@@ -76,9 +76,15 @@ public partial class EditorView
         TimelineView.OverlayPressed += (_, id) => SelectOverlay(id);
         TimelineView.OverlayMenuRequested += (_, id) => ShowOverlayMenu(id);
         TimelineView.OverlayHovered += (_, id) => SetHoverOverlay(id, fromTimeline: true);
+        if (!Features.PenTool)
+        {
+            // Freihand-Stift vorerst aus (Kev, 12.12.2026), die anderen Objekte bleiben.
+            PenToolButton.Visibility = Visibility.Collapsed;
+        }
+
         if (!Features.Overlays)
         {
-            // Zeichen-Werkzeuge vorerst aus: Knopf und Umschalter weg, immer Tonspuren zeigen.
+            // Zeichen-Werkzeuge ganz aus: Knopf und Umschalter weg, immer Tonspuren zeigen.
             OverlayTools.Visibility = Visibility.Collapsed;
             ObjectsModeSwitch.Visibility = Visibility.Collapsed;
         }
