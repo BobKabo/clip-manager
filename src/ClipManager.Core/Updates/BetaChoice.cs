@@ -103,6 +103,17 @@ public static class BetaChoice
         return new KombiInfo(requested, shas);
     }
 
+    /// <summary>
+    /// Soll der Update-Knopf diese Version anbieten? Eine gewählte Beta/Kombi auch mit kleinerer Nummer
+    /// (sie wurde ja bewusst angehakt), eine normale Version nur, wenn sie wirklich neuer ist: Direkt nach dem
+    /// Merge eines PRs ist die letzte normale Version noch die alte, bis der main-Build fertig ist.
+    /// </summary>
+    public static bool ShouldOffer(ReleaseInfo release, Version current, bool currentIsBeta)
+    {
+        var same = UpdateChecker.Normalize(release.Version) == UpdateChecker.Normalize(current) && release.IsBeta == currentIsBeta;
+        return !same && (release.IsBeta || UpdateChecker.IsNewer(release.Version, current));
+    }
+
     public static string Signature(IEnumerable<PullRequestInfo> prs) =>
         string.Join(",", prs.OrderBy(p => p.Number).Select(p => $"{p.Number}={p.HeadSha}"));
 
