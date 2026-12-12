@@ -449,7 +449,7 @@ public partial class SettingsView : UserControl
             _release = await AppUpdater.CheckAsync();
             UpdateStatusText.Text = _release == null
                 ? AppUpdater.LastError ?? $"Du hast die neueste Version ({AppUpdater.CurrentVersionText})."
-                : $"Version {_release.Version.ToString(3)} ist verfügbar (installiert: {AppUpdater.CurrentVersionText}).";
+                : $"Version {BetaChoice.Display(_release)} ist verfügbar (installiert: {AppUpdater.CurrentVersionText}).";
             InstallUpdateButton.Visibility = _release == null ? Visibility.Collapsed : Visibility.Visible;
             (Application.Current.MainWindow as MainWindow)?.ShowUpdate(_release);
         }
@@ -744,7 +744,7 @@ public partial class SettingsView : UserControl
 
     private static string VersionLabel(ReleaseInfo r, Version current)
     {
-        var label = r.Version.ToString(3) + (r.IsBeta ? " Beta" : "");
+        var label = BetaChoice.Display(r);
         if (r.PublishedAt is { } date)
         {
             label += $"  ·  {date.ToLocalTime():dd.MM.yyyy}";

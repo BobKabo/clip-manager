@@ -145,4 +145,35 @@ public class BetaChoiceTests
         Assert.NotNull(BetaChoice.ParseKombi(r.Notes));
         Assert.DoesNotContain(Changelog.CleanNotes(r.Notes), l => l.Contains("kombi:"));
     }
+
+    [Theory]
+    [InlineData("Clippy 0.161.0 Beta (PR #63)", "#63")]
+    [InlineData("Clippy 0.170.1 Beta (Kombi: PR #64 + #63)", "#63 + #64")]
+    [InlineData("63-64", "#63 + #64")]
+    [InlineData("63", "#63")]
+    [InlineData("Clippy 0.160.0", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Zeigt_PR_Nummern(string? text, string? expected) =>
+        Assert.Equal(expected, BetaChoice.PrLabel(text));
+
+    [Fact]
+    public void Anzeige_Mit_Nummern()
+    {
+        Assert.Equal("0.161.0 Beta #63", BetaChoice.Display(Beta63));
+        Assert.Equal("0.160.0", BetaChoice.Display(Main));
+        Assert.Equal("#63", Changelog.ToEntry(Beta63).Prs);
+    }
+
+    [Fact]
+    public void Bietet_Keine_Aeltere_Normale_Version_An()
+    {
+        // Auf 0.172.0 Beta #64, #64 gerade gemergt: 0.166.0 ist älter, erst die neue normale Version zählt
+        var current = new Version(0, 172, 0);
+        Assert.False(BetaChoice.ShouldOffer(Main, current, currentIsBeta: true));
+        Assert.True(BetaChoice.ShouldOffer(Rel("0.173.0", "Clippy 0.173.0", beta: false), current, currentIsBeta: true));
+        // Bewusst gewählte Beta darf kleiner sein, die laufende nicht nochmal
+        Assert.True(BetaChoice.ShouldOffer(Beta63, current, currentIsBeta: true));
+        Assert.False(BetaChoice.ShouldOffer(Beta63, new Version(0, 161, 0), currentIsBeta: true));
+    }
 }

@@ -51,6 +51,32 @@ public static class BetaChoice
             ? int.Parse(m.Groups[1].Value)
             : null;
 
+    /// <summary>
+    /// PR-Nummern zum Anzeigen, z. B. „#63“ oder „#63 + #64“ (aus dem Release-Namen „… (PR #63)“ bzw.
+    /// „… (Kombi: PR #63 + #64)“ oder aus der Kennung im Programm „63-64“). Null, wenn keine drin sind.
+    /// </summary>
+    public static string? PrLabel(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        var open = text.LastIndexOf('(');
+        var part = open >= 0 && text.IndexOf("PR", open, StringComparison.Ordinal) > 0 ? text[open..] : text;
+        var numbers = Regex.Matches(part, @"\d+").Select(m => int.Parse(m.Value)).Where(n => n > 0).Distinct().OrderBy(n => n).ToList();
+        if (open >= 0 ? !part.Contains("PR", StringComparison.Ordinal) : !Regex.IsMatch(text.Trim(), @"^[\d\- +#,]+$"))
+        {
+            return null;
+        }
+
+        return numbers.Count == 0 ? null : string.Join(" + ", numbers.Select(n => $"#{n}"));
+    }
+
+    /// <summary>Version zum Anzeigen: „0.170.0“, „0.170.0 Beta #63“, „0.171.1 Beta #63 + #64“.</summary>
+    public static string Display(ReleaseInfo release) =>
+        release.Version.ToString(3) + (release.IsBeta ? " Beta" + (PrLabel(release.Name) is { } prs ? " " + prs : "") : "");
+
     public static bool IsKombi(ReleaseInfo release) =>
         release.IsBeta && release.Name?.Contains("(Kombi", StringComparison.OrdinalIgnoreCase) == true;
 
@@ -75,6 +101,17 @@ public static class BetaChoice
         }
 
         return new KombiInfo(requested, shas);
+    }
+
+    /// <summary>
+    /// Soll der Update-Knopf diese Version anbieten? Eine gewählte Beta/Kombi auch mit kleinerer Nummer
+    /// (sie wurde ja bewusst angehakt), eine normale Version nur, wenn sie wirklich neuer ist: Direkt nach dem
+    /// Merge eines PRs ist die letzte normale Version noch die alte, bis der main-Build fertig ist.
+    /// </summary>
+    public static bool ShouldOffer(ReleaseInfo release, Version current, bool currentIsBeta)
+    {
+        var same = UpdateChecker.Normalize(release.Version) == UpdateChecker.Normalize(current) && release.IsBeta == currentIsBeta;
+        return !same && (release.IsBeta || UpdateChecker.IsNewer(release.Version, current));
     }
 
     public static string Signature(IEnumerable<PullRequestInfo> prs) =>
