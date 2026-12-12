@@ -63,6 +63,13 @@ public partial class EditorView
         TimelineView.ZoomMenuRequested += (_, id) => ShowZoomMenu(id);
         TimelineView.ZoomAddRequested += (_, at) => ShowZoomAddMenu(at);
         TimelineView.Rendered += (_, _) => QueuePositionZoomCard();
+        TimelineView.TrackRangeChanged += (_, r) =>
+        {
+            _zoomTrackFrom = r.From;
+            _zoomTrackTo = r.To;
+            _zoomTrackStatus = null;
+            UpdateZoomPanel();
+        };
         ZoomCardLayer.SizeChanged += (_, _) => QueuePositionZoomCard();
         ZoomCard.SizeChanged += (_, _) => QueuePositionZoomCard();
         VideoFrame.SizeChanged += (_, _) => UpdateZoomVisuals();
@@ -188,6 +195,11 @@ public partial class EditorView
     {
         var key = _showZoom ? SelectedZoomKey : null;
         ZoomCard.Visibility = key != null ? Visibility.Visible : Visibility.Collapsed;
+        if (key == null || _timeline == null || !key.Advanced)
+        {
+            TimelineView.TrackRange = null;
+        }
+
         if (key == null || _timeline == null)
         {
             return;
@@ -224,6 +236,7 @@ public partial class EditorView
                 ZoomRampOutSlider.Value = key.RampOut;
                 ZoomRampOutText.Text = key.RampOut < 0.05 ? "bleibt" : key.RampOut.ToString("0.0", German) + " s";
                 EnsureTrackRange(key);
+                TimelineView.TrackRange = (_zoomTrackFrom, _zoomTrackTo);
                 ZoomTrackFromButton.Content = ZoomTimeLabel(_zoomTrackFrom);
                 ZoomTrackToButton.Content = ZoomTimeLabel(_zoomTrackTo);
                 var busy = _zoomTrackCts != null;
@@ -246,7 +259,7 @@ public partial class EditorView
                         ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
                         : "Punkte: Abspielkopf an eine Stelle, ins Video klicken. "
                           + (_zoomAutoStep ? "Danach springt das Video 0,5 s weiter, wieder klicken usw." : "Dann weiterspulen (Komma/Punkt) und wieder klicken.")
-                          + " Verfolgen: Von/Bis anklicken = aktuelle Stelle übernehmen.");
+                          + " Verfolgen: Den orangen Balken „Verfolgen“ in der Zoom-Spur an den Rändern auf die Stelle ziehen, dann „Verfolgen starten“.");
             }
         }
         finally

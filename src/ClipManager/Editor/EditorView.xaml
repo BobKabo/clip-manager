@@ -1046,7 +1046,7 @@
                             FontSize="11"
                             FontWeight="SemiBold"
                             Foreground="#B46BFF"
-                            Text="AUTOMATISCH VERFOLGEN" />
+                            Text="AUTOMATISCH VERFOLGEN · Bereich = oranger Balken in der Zoom-Spur" />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock VerticalAlignment="Center" FontSize="12" Text="Von" />
                             <ui:Button

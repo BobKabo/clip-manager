@@ -153,6 +153,7 @@ public sealed partial class TimelineControl : FrameworkElement
         ZoomMove,
         SpeedEdge,
         SpeedMove,
+        TrackRange,
     }
 
     // Tempo-Stellen (Zeitlupe/Zeitraffer) als Band in der Zeitskala unter dem Filmstreifen.
@@ -1096,6 +1097,10 @@ public sealed partial class TimelineControl : FrameworkElement
                 ZoomDragTo(t);
                 return;
 
+            case DragMode.TrackRange:
+                TrackDragTo(t);
+                return;
+
             case DragMode.LaneSelect:
             case DragMode.StripSelect:
                 _selEnd = t;
@@ -1430,6 +1435,12 @@ public sealed partial class TimelineControl : FrameworkElement
     {
         if (_showZoom && point.Y >= LanesTop)
         {
+            var part = TrackPartAt(point);
+            if (part != null && (ZoomKeyAt(point) == null || point.Y >= LanesTop + TrackHandleTop))
+            {
+                return part == 0 ? Cursors.SizeAll : Cursors.SizeWE;
+            }
+
             return ZoomKeyAt(point) != null ? Cursors.SizeWE : Cursors.Hand;
         }
 
