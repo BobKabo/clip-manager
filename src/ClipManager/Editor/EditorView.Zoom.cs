@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using ClipManager.Core;
 using ClipManager.Core.Editing;
 
 namespace ClipManager.Editor;
@@ -33,6 +35,13 @@ public partial class EditorView
     private bool _zoomMoved;
     private bool _zoomTransformed;
 
+    // Erweiterter Zoom: Punkt, der gerade gezogen wird (über seine Zeit), Rahmen fürs Verfolgen, laufende Verfolgung
+    private double? _zoomPointTime;
+    private bool _zoomPickBox;
+    private Point? _zoomBoxStart;
+    private CancellationTokenSource? _zoomTrackCts;
+    private string? _zoomTrackStatus;
+
     private void InitZoom()
     {
         TimelineView.ZoomPressed += (_, id) => SelectZoom(id, seek: id != null);
@@ -48,6 +57,9 @@ public partial class EditorView
     /// <summary>Neuer Clip: Auswahl weg.</summary>
     private void ResetZoomUi()
     {
+        _zoomTrackCts?.Cancel();
+        _zoomPickBox = false;
+        _zoomTrackStatus = null;
         _selectedZoom = null;
         _zoomEditing = false;
         TimelineView.SelectedZoom = null;
@@ -122,6 +134,12 @@ public partial class EditorView
 
     private void StopZoomEditing()
     {
+        if (_zoomPickBox)
+        {
+            _zoomPickBox = false;
+            ZoomEditCanvas.Cursor = null;
+        }
+
         if (_zoomEditing)
         {
             _zoomEditing = false;
@@ -173,10 +191,34 @@ public partial class EditorView
             ZoomSmoothButton.Appearance = Look(key.Motion == ZoomMotion.Smooth);
             ZoomLinearButton.Appearance = Look(key.Motion == ZoomMotion.Linear);
             ZoomCutButton.Appearance = Look(key.Motion == ZoomMotion.Cut);
-            ZoomEditButton.Content = _zoomEditing ? "Ergebnis ansehen" : "Ausschnitt ändern";
+            ZoomEditButton.Content = _zoomEditing ? "Ergebnis ansehen" : key.Advanced ? "Punkte setzen" : "Ausschnitt ändern";
             ZoomEditButton.ToolTip = _zoomEditing
                 ? "Rahmen ausblenden und zeigen, wie es im Export aussieht"
+                : key.Advanced
+                ? "Ganzes Bild mit Pfad zeigen: Klick ins Bild = Punkt zur aktuellen Zeit"
                 : "Ganzes Bild mit Rahmen zeigen: Rahmen ziehen = verschieben, Ecke = Größe";
+
+            // Erweitert
+            ZoomAdvancedCheck.IsChecked = key.Advanced;
+            ZoomAdvancedPanel.Visibility = key.Advanced ? Visibility.Visible : Visibility.Collapsed;
+            if (key.Advanced)
+            {
+                ZoomKeyTitle.Text += $" · {key.Points.Count} Punkte";
+                ZoomSmoothSlider.Value = key.Smooth;
+                ZoomSmoothText.Text = key.Smooth < 0.01 ? "aus" : $"{key.Smooth * 100:0} %";
+                ZoomRampOutSlider.Value = key.RampOut;
+                ZoomRampOutText.Text = key.RampOut < 0.05 ? "bleibt" : key.RampOut.ToString("0.0", German) + " s";
+                ZoomTrackButton.Content = _zoomTrackCts != null ? "Abbrechen" : _zoomPickBox ? "Kein Rahmen" : "Verfolgen …";
+                ZoomTrackButton.Appearance = _zoomPickBox || _zoomTrackCts != null
+                    ? Wpf.Ui.Controls.ControlAppearance.Primary
+                    : Wpf.Ui.Controls.ControlAppearance.Secondary;
+                ZoomAdvancedHint.Text = _zoomTrackStatus
+                    ?? (_zoomPickBox
+                        ? "Zieh im Video einen Rahmen um das, was der Zoom verfolgen soll. Clippy folgt ihm ab der aktuellen Stelle."
+                        : _zoomEditing
+                        ? "Klick ins Bild = Punkt zur aktuellen Zeit · Punkt ziehen = verschieben · Mausrad = Zoom · Rechtsklick = löschen · Komma/Punkt = Bild zurück/vor"
+                        : "„Punkte setzen“: Abspielkopf hinstellen, ins Bild klicken, ein Stück weiter, wieder klicken. Oder „Verfolgen …“.");
+            }
         }
         finally
         {
@@ -329,7 +371,15 @@ public partial class EditorView
         }
 
         var value = Math.Round(e.NewValue, 1);
-        _timeline.UpdateZoom(_selectedZoom, k => k.Zoom = value, recordUndo: false);
+        _timeline.UpdateZoom(_selectedZoom, k =>
+        {
+            k.Zoom = value;
+            if (k.Advanced)
+            {
+                // Stärke gilt für alle Punkte (einzelne per Mausrad im Bild)
+                k.Points = k.Points.Select(p => p with { Zoom = value }).ToList();
+            }
+        }, recordUndo: false);
     }
 
     private void ZoomTransition_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -385,6 +435,7 @@ public partial class EditorView
                 k.Zoom = 1;
                 k.X = 0.5;
                 k.Y = 0.5;
+                k.Points = k.Points.Select(p => p with { Zoom = 1 }).ToList();
             });
         }
     }
@@ -450,9 +501,25 @@ public partial class EditorView
 
         if (!editing || key == null || fw < 2 || fh < 2)
         {
+            if (ZoomPathCanvas.Children.Count > 0)
+            {
+                ZoomPathCanvas.Children.Clear();
+            }
+
             return;
         }
 
+        var plain = key.Advanced ? Visibility.Collapsed : Visibility.Visible;
+        ZoomRect.Visibility = plain;
+        ZoomGrip.Visibility = plain;
+        ZoomDim.Visibility = plain;
+        if (key.Advanced)
+        {
+            DrawZoomPath(key, (at ?? Position).TotalSeconds, fw, fh);
+            return;
+        }
+
+        ZoomPathCanvas.Children.Clear();
         var frame = new ZoomView(key.Zoom, key.X, key.Y).Clamped();
         var (left, top) = frame.Corner;
         var w = fw * frame.Size;
@@ -528,11 +595,347 @@ public partial class EditorView
     private void ZoomEditCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        SelectZoom(null);
+        if (SelectedZoomKey is not { Advanced: true } key || _timeline == null || _selectedZoom == null || FrameW < 2 || FrameH < 2)
+        {
+            SelectZoom(null);
+            return;
+        }
+
+        var p = e.GetPosition(VideoFrame);
+        if (_zoomPickBox)
+        {
+            // Rahmen fürs Verfolgen aufziehen
+            _zoomBoxStart = p;
+            SetTrackBox(p, p);
+            ZoomEditCanvas.CaptureMouse();
+            return;
+        }
+
+        _timeline.BeginChange();
+        _zoomMoved = false;
+        var hit = HitZoomPoint(key, p);
+        if (hit is { } point)
+        {
+            _zoomPointTime = point.Time;
+            if (Math.Abs(Position.TotalSeconds - point.Time) > 0.001)
+            {
+                Seek(TimeSpan.FromSeconds(point.Time));
+            }
+        }
+        else
+        {
+            // Neuer Punkt zur aktuellen Zeit (ersetzt einen Punkt zur selben Zeit)
+            var t = Math.Round(Position.TotalSeconds, 3);
+            var x = Math.Clamp(p.X / FrameW, 0, 1);
+            var y = Math.Clamp(p.Y / FrameH, 0, 1);
+            _timeline.UpdateZoom(_selectedZoom, k =>
+            {
+                k.Points.RemoveAll(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
+                k.Points.Add(new ZoomPoint(t, x, y, k.Zoom));
+            }, recordUndo: false);
+            _zoomPointTime = t;
+            _zoomMoved = true;
+        }
+
+        ZoomEditCanvas.CaptureMouse();
+    }
+
+    private void ZoomEditCanvas_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (SelectedZoomKey is not { Advanced: true } key || _selectedZoom == null || _timeline == null)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (HitZoomPoint(key, e.GetPosition(VideoFrame)) is { } point && key.Points.Count > 1)
+        {
+            _timeline.UpdateZoom(_selectedZoom, k => k.Points.RemoveAll(q => Math.Abs(q.Time - point.Time) < 1e-6));
+        }
+    }
+
+    private void ZoomEditCanvas_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (SelectedZoomKey is not { Advanced: true } key || _selectedZoom == null || _timeline == null
+            || HitZoomPoint(key, e.GetPosition(VideoFrame)) is not { } point)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        var zoom = Math.Clamp(Math.Round(point.Zoom + Math.Sign(e.Delta) * 0.1, 1), 1, ZoomPath.MaxZoom);
+        _timeline.UpdateZoom(_selectedZoom, k =>
+            k.Points = k.Points.Select(q => Math.Abs(q.Time - point.Time) < 1e-6 ? q with { Zoom = zoom } : q).ToList());
+    }
+
+    /// <summary>Punkt unter der Maus (bis 14 px daneben), sonst null.</summary>
+    private ZoomPoint? HitZoomPoint(ZoomKey key, Point p)
+    {
+        ZoomPoint? best = null;
+        var bestDist = 14.0;
+        foreach (var q in key.Points)
+        {
+            var d = Math.Sqrt(Math.Pow(q.X * FrameW - p.X, 2) + Math.Pow(q.Y * FrameH - p.Y, 2));
+            if (d <= bestDist)
+            {
+                best = q;
+                bestDist = d;
+            }
+        }
+
+        return best;
+    }
+
+    private void SetTrackBox(Point a, Point b)
+    {
+        Canvas.SetLeft(ZoomTrackBox, Math.Min(a.X, b.X));
+        Canvas.SetTop(ZoomTrackBox, Math.Min(a.Y, b.Y));
+        ZoomTrackBox.Width = Math.Abs(a.X - b.X);
+        ZoomTrackBox.Height = Math.Abs(a.Y - b.Y);
+        ZoomTrackBox.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Pfad, Punkte (Nummer, rot = unsicher, groß = aktuelle Zeit) und den gerade gezeigten Ausschnitt zeichnen.</summary>
+    private void DrawZoomPath(ZoomKey key, double now, double fw, double fh)
+    {
+        ZoomPathCanvas.Children.Clear();
+        ZoomPathCanvas.Children.Add(new Rectangle { Width = fw, Height = fh, Fill = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)) });
+        var violet = Color.FromRgb(0xB4, 0x6B, 0xFF);
+        var pts = key.Points;
+        if (pts.Count > 1)
+        {
+            var line = new Polyline { Stroke = new SolidColorBrush(violet), StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
+            var a = pts[0].Time;
+            var b = pts[^1].Time;
+            var steps = Math.Clamp((int)((b - a) * 30), 20, 600);
+            for (var i = 0; i <= steps; i++)
+            {
+                var v = ZoomPath.PathCenter(key, a + (b - a) * i / steps);
+                line.Points.Add(new Point(v.X * fw, v.Y * fh));
+            }
+
+            ZoomPathCanvas.Children.Add(line);
+        }
+
+        for (var i = 0; i < pts.Count; i++)
+        {
+            var q = pts[i];
+            var current = Math.Abs(q.Time - now) < ZoomPath.SamePointTime;
+            var size = current ? 26.0 : 18.0;
+            var dot = new Border
+            {
+                Width = size,
+                Height = size,
+                CornerRadius = new CornerRadius(size / 2),
+                Background = new SolidColorBrush(q.Unsure ? Color.FromRgb(0xE0, 0x40, 0x40) : current ? violet : Color.FromRgb(0x2A, 0x21, 0x40)),
+                BorderBrush = new SolidColorBrush(current ? Color.FromRgb(0xFF, 0x9B, 0x6A) : Colors.White),
+                BorderThickness = new Thickness(current ? 2.5 : 1.5),
+                Child = new TextBlock
+                {
+                    Text = (i + 1).ToString(CultureInfo.InvariantCulture),
+                    FontSize = current ? 12 : 10,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                },
+                ToolTip = $"{ZoomTimeLabel(q.Time)} · {q.Zoom.ToString("0.0", German)}×",
+            };
+            Canvas.SetLeft(dot, q.X * fw - size / 2);
+            Canvas.SetTop(dot, q.Y * fh - size / 2);
+            ZoomPathCanvas.Children.Add(dot);
+        }
+
+        // Was zur aktuellen Zeit zu sehen ist (orange, gestrichelt)
+        if (_timeline != null)
+        {
+            var view = _timeline.ZoomAt(TimeSpan.FromSeconds(now));
+            if (!view.IsFull)
+            {
+                var (left, top) = view.Corner;
+                var rect = new Rectangle
+                {
+                    Width = fw * view.Size,
+                    Height = fh * view.Size,
+                    Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x6A)),
+                    StrokeThickness = 2,
+                    StrokeDashArray = new DoubleCollection { 5, 4 },
+                };
+                Canvas.SetLeft(rect, left * fw);
+                Canvas.SetTop(rect, top * fh);
+                ZoomPathCanvas.Children.Add(rect);
+            }
+        }
+    }
+
+    private void ZoomAdvanced_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_zoomPanelUpdating || _selectedZoom == null || _timeline == null)
+        {
+            return;
+        }
+
+        var on = ZoomAdvancedCheck.IsChecked == true;
+        _timeline.UpdateZoom(_selectedZoom, k =>
+        {
+            k.Advanced = on;
+            if (on && k.Points.Count == 0)
+            {
+                // Erster Punkt = bisheriger Ausschnitt, dort wo die Fahrt ankommt
+                k.Points.Add(new ZoomPoint(ZoomPath.ArrivalTime(k), k.X, k.Y, k.Zoom));
+            }
+        });
+        _zoomTrackStatus = null;
+        if (on)
+        {
+            _zoomEditing = true;
+            SetPlaying(false);
+        }
+
+        UpdateZoomPanel();
+        UpdateZoomVisuals();
+    }
+
+    private void ZoomSmooth_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_zoomPanelUpdating && _selectedZoom != null)
+        {
+            var value = Math.Round(e.NewValue, 2);
+            _timeline?.UpdateZoom(_selectedZoom, k => k.Smooth = value, recordUndo: false);
+        }
+    }
+
+    private void ZoomRampOut_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_zoomPanelUpdating && _selectedZoom != null)
+        {
+            var value = Math.Round(e.NewValue, 1);
+            _timeline?.UpdateZoom(_selectedZoom, k => k.RampOut = value, recordUndo: false);
+        }
+    }
+
+    // ---------- Verfolgen ----------
+
+    private void ZoomTrack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_zoomTrackCts != null)
+        {
+            _zoomTrackCts.Cancel();
+            return;
+        }
+
+        _zoomPickBox = !_zoomPickBox;
+        _zoomTrackStatus = null;
+        if (_zoomPickBox)
+        {
+            _zoomEditing = true;
+            SetPlaying(false);
+        }
+
+        ZoomEditCanvas.Cursor = _zoomPickBox ? Cursors.Cross : null;
+        UpdateZoomPanel();
+        UpdateZoomVisuals();
+    }
+
+    private async Task TrackFromBoxAsync(Rect box)
+    {
+        _zoomPickBox = false;
+        ZoomEditCanvas.Cursor = null;
+        ZoomTrackBox.Visibility = Visibility.Collapsed;
+        var id = _selectedZoom;
+        var ffmpeg = App.LocateFfmpeg();
+        if (id == null || _timeline == null || box.Width < 6 || box.Height < 6 || FrameW < 2 || FrameH < 2)
+        {
+            UpdateZoomPanel();
+            return;
+        }
+
+        if (ffmpeg == null)
+        {
+            _zoomTrackStatus = "FFmpeg fehlt, Verfolgen geht nicht.";
+            UpdateZoomPanel();
+            return;
+        }
+
+        var start = Position.TotalSeconds;
+        var max = Math.Min(20, _timeline.Duration.TotalSeconds - start);
+        var frac = (box.X / FrameW, box.Y / FrameH, box.Width / FrameW, box.Height / FrameH);
+        using var cts = new CancellationTokenSource();
+        _zoomTrackCts = cts;
+        _zoomTrackStatus = "Verfolge …";
+        UpdateZoomPanel();
+        try
+        {
+            var progress = new Progress<double>(s =>
+            {
+                if (_zoomTrackCts == cts)
+                {
+                    _zoomTrackStatus = $"Verfolge … {s.ToString("0.0", German)} s";
+                    UpdateZoomPanel();
+                }
+            });
+            var samples = await ClipManager.Core.Media.GrayFrameReader.TrackAsync(
+                ffmpeg.Ffmpeg, _clip.Path, start, max, _info?.Width ?? 0, _info?.Height ?? 0, frac, progress, cts.Token);
+            var zoom = _timeline.FindZoom(id)?.Zoom ?? 2;
+            var points = ClipManager.Core.Media.ObjectTracker.ToPoints(samples, zoom);
+            if (points.Count < 2 || _timeline.FindZoom(id) == null)
+            {
+                _zoomTrackStatus = "Nicht gefunden. Zieh den Rahmen etwas größer um das Objekt, oder setz die Punkte per Hand.";
+                return;
+            }
+
+            var end = samples[^1].Time;
+            _timeline.UpdateZoom(id, k =>
+            {
+                var keep = k.Points.Where(p => p.Time < start - 0.01 || p.Time > end + 0.01).ToList();
+                keep.AddRange(points);
+                k.Points = keep;
+            });
+            var unsure = points.Count(p => p.Unsure);
+            var lost = !cts.IsCancellationRequested && end < start + max - 0.2;
+            _zoomTrackStatus = $"{ZoomTimeLabel(start)} bis {ZoomTimeLabel(end)} verfolgt, {points.Count} Punkte"
+                + (unsure > 0 ? $", {unsure} unsicher (rot, bitte prüfen)" : string.Empty) + "."
+                + (lost ? $" Bei {ZoomTimeLabel(end)} verloren: dort einen Punkt per Hand setzen und von da neu verfolgen." : string.Empty);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Verfolgen in \"{_clip.Path}\" fehlgeschlagen", ex);
+            _zoomTrackStatus = "Verfolgen hat nicht geklappt (Details im Log).";
+        }
+        finally
+        {
+            if (_zoomTrackCts == cts)
+            {
+                _zoomTrackCts = null;
+            }
+
+            UpdateZoomPanel();
+            UpdateZoomVisuals();
+        }
     }
 
     private void ZoomEdit_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_zoomBoxStart is { } boxStart)
+        {
+            e.Handled = true;
+            SetTrackBox(boxStart, e.GetPosition(VideoFrame));
+            return;
+        }
+
+        if (_zoomPointTime is { } pointTime && _selectedZoom != null && _timeline != null && FrameW >= 2 && FrameH >= 2)
+        {
+            e.Handled = true;
+            var p = e.GetPosition(VideoFrame);
+            var x = Math.Clamp(p.X / FrameW, 0, 1);
+            var y = Math.Clamp(p.Y / FrameH, 0, 1);
+            _zoomMoved = true;
+            _timeline.UpdateZoom(_selectedZoom, k =>
+                k.Points = k.Points.Select(q => Math.Abs(q.Time - pointTime) < 1e-6 ? q with { X = x, Y = y, Unsure = false } : q).ToList(),
+                recordUndo: false);
+            return;
+        }
+
         if (_zoomDrag == ZoomDrag.None || _zoomDragOrig is not { } orig || _selectedZoom == null || _timeline == null)
         {
             return;
@@ -582,6 +985,23 @@ public partial class EditorView
 
     private void ZoomEdit_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_zoomBoxStart is { } boxStart)
+        {
+            e.Handled = true;
+            var end = e.GetPosition(VideoFrame);
+            _zoomBoxStart = null;
+            ZoomEditCanvas.ReleaseMouseCapture();
+            _ = TrackFromBoxAsync(new Rect(boxStart, end));
+            return;
+        }
+
+        if (_zoomPointTime != null)
+        {
+            e.Handled = true;
+            EndPointDrag();
+            return;
+        }
+
         if (_zoomDrag != ZoomDrag.None)
         {
             e.Handled = true;
@@ -589,7 +1009,38 @@ public partial class EditorView
         }
     }
 
-    private void ZoomEdit_LostMouseCapture(object sender, MouseEventArgs e) => EndZoomDrag();
+    private void ZoomEdit_LostMouseCapture(object sender, MouseEventArgs e)
+    {
+        if (_zoomBoxStart != null)
+        {
+            // Rahmen abgebrochen (z. B. Fenster gewechselt)
+            _zoomBoxStart = null;
+            ZoomTrackBox.Visibility = Visibility.Collapsed;
+        }
+
+        EndPointDrag();
+        EndZoomDrag();
+    }
+
+    private void EndPointDrag()
+    {
+        if (_zoomPointTime == null)
+        {
+            return;
+        }
+
+        _zoomPointTime = null;
+        if (Mouse.Captured == ZoomEditCanvas)
+        {
+            ZoomEditCanvas.ReleaseMouseCapture();
+        }
+
+        if (!_zoomMoved)
+        {
+            // Nur angeklickt: leeren Rückgängig-Schritt wieder weg.
+            _timeline?.Undo();
+        }
+    }
 
     private void EndZoomDrag()
     {

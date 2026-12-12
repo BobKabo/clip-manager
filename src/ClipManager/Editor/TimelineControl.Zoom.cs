@@ -31,6 +31,9 @@ public sealed partial class TimelineControl
     private static readonly Brush ZoomGlowBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x50, 0xB4, 0x6B, 0xFF)));
     private static readonly Pen ZoomGuidePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0xB4, 0x6B, 0xFF)), 1.5) { DashStyle = DashStyles.Dash });
     private static readonly Pen ZoomBandPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1));
+    private static readonly Brush ZoomPathBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xB4, 0x6B, 0xFF)));
+    private static readonly Pen ZoomPathPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0xB4, 0x6B, 0xFF)), 1));
+    private static readonly Brush ZoomUnsureBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x5A)));
     private static readonly Brush ZoomLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD8, 0xD0, 0xE6)));
 
     private bool _showZoom;
@@ -185,6 +188,23 @@ public sealed partial class TimelineControl
                 dc.DrawRoundedRectangle(ZoomBarBrush, null, new Rect(c.X, lane.Top + 4, end - c.X, 5), 2.5, 2.5);
             }
 
+            if (key.HasPath)
+            {
+                // Erweitert: Band über die ganze Fahrt, Punkte als Kreise (rot = von der Verfolgung, unsicher)
+                var pathEnd = X(TimeSpan.FromSeconds(ZoomPath.EndTime(key)));
+                var bandTop = lane.Top + 2.5;
+                if (pathEnd - end > 1)
+                {
+                    dc.DrawRoundedRectangle(ZoomPathBrush, ZoomPathPen, new Rect(end, bandTop, pathEnd - end, 8), 4, 4);
+                }
+
+                foreach (var p in key.Points)
+                {
+                    var px = X(TimeSpan.FromSeconds(p.Time));
+                    dc.DrawEllipse(p.Unsure ? ZoomUnsureBrush : Brushes.White, null, new Point(px, bandTop + 4), 2.6, 2.6);
+                }
+            }
+
             var selected = key.Id == _selectedZoom || key.Id == _dragZoom;
             var r = DiamondSize / 2;
             var diamond = new StreamGeometry();
@@ -211,7 +231,7 @@ public sealed partial class TimelineControl
 
             dc.DrawGeometry(selected ? ZoomSelectedBrush : ZoomDiamondBrush, ZoomDiamondPen, diamond);
             var label = new FormattedText(
-                key.Zoom.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + "×",
+                key.Zoom.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + "×" + (key.HasPath ? " · Pfad" : string.Empty),
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 Font,
@@ -302,7 +322,7 @@ public sealed partial class TimelineControl
         }
 
         var time = Math.Clamp(t.TotalSeconds + _dragZoomGrab, 0, _timeline.Duration.TotalSeconds);
-        _timeline.UpdateZoom(_dragZoom, k => k.Time = time, recordUndo: false);
+        _timeline.UpdateZoom(_dragZoom, k => k.MoveTo(time), recordUndo: false);
         SeekRequested?.Invoke(this, TimeSpan.FromSeconds(time));
     }
 

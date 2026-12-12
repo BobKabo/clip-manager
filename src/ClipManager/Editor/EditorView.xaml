@@ -188,10 +188,21 @@
                         ClipToBounds="True"
                         LostMouseCapture="ZoomEdit_LostMouseCapture"
                         MouseLeftButtonDown="ZoomEditCanvas_MouseLeftButtonDown"
+                        MouseRightButtonDown="ZoomEditCanvas_MouseRightButtonDown"
+                        MouseWheel="ZoomEditCanvas_MouseWheel"
                         MouseLeftButtonUp="ZoomEdit_MouseLeftButtonUp"
                         MouseMove="ZoomEdit_MouseMove"
                         Visibility="Collapsed">
                         <Path x:Name="ZoomDim" Fill="#8C000000" IsHitTestVisible="False" />
+                        <!-- Erweitert: Pfad, Punkte und aktueller Ausschnitt (gezeichnet in EditorView.Zoom.cs) -->
+                        <Canvas x:Name="ZoomPathCanvas" IsHitTestVisible="False" />
+                        <Rectangle
+                            x:Name="ZoomTrackBox"
+                            IsHitTestVisible="False"
+                            Stroke="#FF9B6A"
+                            StrokeDashArray="4 3"
+                            StrokeThickness="2"
+                            Visibility="Collapsed" />
                         <Border
                             x:Name="ZoomRect"
                             Background="#01FFFFFF"
@@ -823,6 +834,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -962,6 +975,77 @@
                             FontSize="12"
                             Focusable="False"
                             ToolTip="Ganzes Bild (zum Rauszoomen)" />
+                    </StackPanel>
+                    <!-- Erweitert: Zoom folgt Punkten (Zeit + Ort), z. B. einem fliegenden Ball; Verfolgen = Rahmen ziehen -->
+                    <CheckBox
+                        x:Name="ZoomAdvancedCheck"
+                        Grid.Row="3"
+                        Grid.ColumnSpan="4"
+                        Margin="0,6,0,0"
+                        Checked="ZoomAdvanced_Changed"
+                        Content="Erweitert: Zoom folgt Punkten im Bild"
+                        FontSize="12"
+                        Focusable="False"
+                        Unchecked="ZoomAdvanced_Changed" />
+                    <StackPanel
+                        x:Name="ZoomAdvancedPanel"
+                        Grid.Row="4"
+                        Grid.ColumnSpan="4"
+                        Margin="0,4,0,0"
+                        Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <ui:Button
+                                x:Name="ZoomTrackButton"
+                                Padding="8,2"
+                                Click="ZoomTrack_Click"
+                                Content="Verfolgen …"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Rahmen um das Objekt ziehen, Clippy folgt ihm ab hier" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Margin="10,0,0,0"
+                                FontSize="12"
+                                Text="Glätten" />
+                            <Slider
+                                x:Name="ZoomSmoothSlider"
+                                Width="80"
+                                Margin="6,0,4,0"
+                                VerticalAlignment="Center"
+                                Focusable="False"
+                                IsMoveToPointEnabled="True"
+                                Maximum="1"
+                                Minimum="0"
+                                PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
+                                ValueChanged="ZoomSmooth_ValueChanged" />
+                            <TextBlock x:Name="ZoomSmoothText" Width="34" VerticalAlignment="Center" FontSize="12" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                Margin="6,0,0,0"
+                                FontSize="12"
+                                Text="Raus"
+                                ToolTip="Nach dem letzten Punkt wieder rauszoomen (0 = bleibt drin)" />
+                            <Slider
+                                x:Name="ZoomRampOutSlider"
+                                Width="70"
+                                Margin="6,0,4,0"
+                                VerticalAlignment="Center"
+                                Focusable="False"
+                                IsMoveToPointEnabled="True"
+                                Maximum="3"
+                                Minimum="0"
+                                PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
+                                ValueChanged="ZoomRampOut_ValueChanged" />
+                            <TextBlock x:Name="ZoomRampOutText" Width="34" VerticalAlignment="Center" FontSize="12" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Name="ZoomAdvancedHint"
+                            MaxWidth="440"
+                            Margin="0,4,0,0"
+                            HorizontalAlignment="Left"
+                            FontSize="11.5"
+                            Foreground="#C8C2D4"
+                            TextWrapping="Wrap" />
                     </StackPanel>
                 </Grid>
             </Border>
