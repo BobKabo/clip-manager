@@ -141,7 +141,8 @@ public partial class EditorView
             SetPlaying(false);
             if (seek && _timeline?.FindZoom(id) is { } key)
             {
-                Seek(TimeSpan.FromSeconds(key.Time));
+                // Erweitert: zum ersten Punkt (dort wird gearbeitet), sonst zur Raute
+                Seek(TimeSpan.FromSeconds(key.HasPath ? key.Points[0].Time : key.Time));
             }
         }
         else
@@ -858,13 +859,15 @@ public partial class EditorView
         }
 
         var on = ZoomAdvancedCheck.IsChecked == true;
+        // Erster Punkt genau auf dem Bild, das gerade zu sehen ist (Kev 13.12.: lag vorher einen Übergang später).
+        // Die Fahrt rein (Raute) rückt dafür um den Übergang nach vorne.
+        var first = Math.Round(Position.TotalSeconds, 3);
         _timeline.UpdateZoom(_selectedZoom, k =>
         {
             k.Advanced = on;
             if (on && k.Points.Count == 0)
             {
-                // Erster Punkt = bisheriger Ausschnitt, dort wo die Fahrt ankommt
-                k.Points.Add(new ZoomPoint(ZoomPath.ArrivalTime(k), k.X, k.Y, k.Zoom));
+                k.Points.Add(new ZoomPoint(first, k.X, k.Y, k.Zoom));
             }
         });
         _zoomTrackStatus = null;
