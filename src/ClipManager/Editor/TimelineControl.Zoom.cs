@@ -8,12 +8,17 @@ namespace ClipManager.Editor;
 
 /// <summary>
 /// Zoom-Spur unter dem Filmstreifen: Linie = Zoom-Stärke über die Zeit, Rauten = Keyframes,
-/// Balken oben = Dauer der Fahrt. Raute anklicken = auswählen, ziehen = Zeit ändern, Rechtsklick = Menü.
+/// Balken oben = Dauer der Fahrt. Raute anklicken = auswählen, ziehen = Zeit ändern, Rechtsklick = Menü,
+/// Rechtsklick daneben = neuer Zoom an der Stelle. Die Spur ist so hoch wie die Tonspuren; Rauten und Kurve
+/// liegen im oberen Band, darunter ist Platz für die Einstellungs-Karte (<c>EditorView.Zoom.cs</c>).
 /// </summary>
 public sealed partial class TimelineControl
 {
     public const double ZoomLaneHeight = 64;
-    private const double DiamondSize = 12;
+    private const double DiamondSize = 20;
+
+    /// <summary>Erst ab so vielen Pixeln wird eine Raute verschoben (Klick soll sie nicht versehentlich bewegen).</summary>
+    private const double ZoomDragThreshold = 8;
 
     private static readonly Color ZoomColor = Color.FromRgb(0xB4, 0x6B, 0xFF);
     private static readonly Brush ZoomFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0xB4, 0x6B, 0xFF)));
@@ -23,6 +28,9 @@ public sealed partial class TimelineControl
     private static readonly Brush ZoomSelectedBrush = Frozen(new SolidColorBrush(ZoomColor));
     private static readonly Pen ZoomDiamondPen = Frozen(new Pen(Brushes.White, 1.6));
     private static readonly Pen ZoomHoverPen = Frozen(new Pen(new SolidColorBrush(ZoomColor), 3));
+    private static readonly Brush ZoomGlowBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x50, 0xB4, 0x6B, 0xFF)));
+    private static readonly Pen ZoomGuidePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0xB4, 0x6B, 0xFF)), 1.5) { DashStyle = DashStyles.Dash });
+    private static readonly Pen ZoomBandPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1));
     private static readonly Brush ZoomLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD8, 0xD0, 0xE6)));
 
     private bool _showZoom;
@@ -30,12 +38,23 @@ public sealed partial class TimelineControl
     private string? _hoverZoom;
     private string? _dragZoom;
     private double _dragZoomGrab;
+    private bool _zoomDragArmed;
 
     /// <summary>Raute angeklickt (Id), oder null für Klick auf eine leere Stelle der Zoom-Spur.</summary>
     public event EventHandler<string?>? ZoomPressed;
 
     /// <summary>Rechtsklick auf eine Raute.</summary>
     public event EventHandler<string>? ZoomMenuRequested;
+
+    /// <summary>Rechtsklick auf eine leere Stelle der Zoom-Spur: dort einen Zoom anlegen.</summary>
+    public event EventHandler<TimeSpan>? ZoomAddRequested;
+
+    /// <summary>Unterkante des Bands mit Kurve und Rauten (darunter ist die Spur frei).</summary>
+    public static double ZoomBandBottom => LanesTop + ZoomLaneHeight;
+
+    /// <summary>Mitte der Raute in Koordinaten der Zeitleiste, null wenn es sie nicht gibt.</summary>
+    public Point? ZoomDiamondPoint(string id) =>
+        _timeline?.FindZoom(id) is { } key ? DiamondCenter(key) : null;
 
     /// <summary>Unter dem Filmstreifen die Zoom-Spur zeigen (statt Tonspuren/Objekten).</summary>
     public bool ShowZoom
@@ -65,9 +84,9 @@ public sealed partial class TimelineControl
         }
     }
 
-    private Rect ZoomLaneRect(Rect strip) => new(strip.Left, LanesTop, strip.Width, ZoomLaneHeight - 4);
+    private Rect ZoomLaneRect(Rect strip) => new(strip.Left, LanesTop, strip.Width, Math.Max(ZoomLaneHeight, LanesHeight) - 4);
 
-    private Point DiamondCenter(ZoomKey key) => new(X(TimeSpan.FromSeconds(key.Time)), LanesTop + 30);
+    private Point DiamondCenter(ZoomKey key) => new(X(TimeSpan.FromSeconds(key.Time)), LanesTop + 32);
 
     private ZoomKey? ZoomKeyAt(Point p)
     {
@@ -76,13 +95,14 @@ public sealed partial class TimelineControl
             return null;
         }
 
+        // Großzügig: im ganzen oberen Band, links/rechts 14 px um die Raute.
         ZoomKey? best = null;
-        var bestDist = 10.0;
+        var bestDist = 14.0;
         foreach (var key in _timeline.Zooms)
         {
             var c = DiamondCenter(key);
             var d = Math.Abs(c.X - p.X);
-            if (d <= bestDist && Math.Abs(c.Y - p.Y) <= 16)
+            if (d <= bestDist && p.Y <= ZoomBandBottom)
             {
                 best = key;
                 bestDist = d;
@@ -98,9 +118,16 @@ public sealed partial class TimelineControl
         dc.DrawRoundedRectangle(LaneBrush, null, lane, 4, 4);
         dc.PushClip(new RectangleGeometry(lane, 4, 4));
 
+        // Oberes Band (Kurve + Rauten) etwas abheben, darunter ist Platz für die Karte.
+        var band = new Rect(lane.Left, lane.Top, lane.Width, ZoomLaneHeight - 4);
+        if (lane.Height > band.Height + 2)
+        {
+            dc.DrawLine(ZoomBandPen, new Point(lane.Left, band.Bottom + 0.5), new Point(lane.Right, band.Bottom + 0.5));
+        }
+
         // Zoom-Stärke als Linie (unten = 1×, oben = 4×)
-        var bottom = lane.Bottom - 3;
-        var span = lane.Height - 20;
+        var bottom = band.Bottom - 3;
+        var span = band.Height - 20;
         double YOf(double zoom) => bottom - (zoom - 1) / (ZoomPath.MaxZoom - 1) * span;
         var geo = new StreamGeometry();
         var fill = new StreamGeometry();
@@ -115,7 +142,7 @@ public sealed partial class TimelineControl
                 if (first)
                 {
                     g.BeginFigure(pt, false, false);
-                    f.BeginFigure(new Point(x, lane.Bottom), true, true);
+                    f.BeginFigure(new Point(x, band.Bottom), true, true);
                     f.LineTo(pt, false, false);
                     first = false;
                 }
@@ -128,7 +155,7 @@ public sealed partial class TimelineControl
 
             if (!first)
             {
-                f.LineTo(new Point(lane.Right, lane.Bottom), false, false);
+                f.LineTo(new Point(lane.Right, band.Bottom), false, false);
             }
         }
 
@@ -170,8 +197,15 @@ public sealed partial class TimelineControl
             }
 
             diamond.Freeze();
-            if (key.Id == _hoverZoom && !selected)
+            if (selected)
             {
+                // Ausgewählt: Leuchten + senkrechte Linie nach unten zur Karte
+                dc.DrawLine(ZoomGuidePen, new Point(c.X, c.Y + r), new Point(c.X, lane.Bottom));
+                dc.DrawEllipse(ZoomGlowBrush, null, c, r + 6, r + 6);
+            }
+            else if (key.Id == _hoverZoom)
+            {
+                dc.DrawEllipse(ZoomGlowBrush, null, c, r + 4, r + 4);
                 dc.DrawGeometry(null, ZoomHoverPen, diamond);
             }
 
@@ -187,17 +221,31 @@ public sealed partial class TimelineControl
             dc.DrawText(label, new Point(c.X - label.Width / 2, c.Y + r + 2));
         }
 
-        if (tl.Zooms.Count == 0)
+        if (_selectedZoom == null && lane.Height > band.Height + 24)
         {
             var hint = new FormattedText(
-                "Noch kein Zoom. Links auf „+ Zoom hier“ klicken.",
+                tl.Zooms.Count == 0
+                    ? "Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle (oder links „+ Zoom hier“)."
+                    : "Raute anklicken = einstellen · ziehen = Zeit ändern · Rechtsklick in die Spur = neuer Zoom",
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 Font,
                 12,
                 TickTextBrush,
                 1.0);
-            dc.DrawText(hint, new Point(lane.Left + 10, lane.Top + (lane.Height - hint.Height) / 2));
+            dc.DrawText(hint, new Point(lane.Left + 10, band.Bottom + (lane.Bottom - band.Bottom - hint.Height) / 2));
+        }
+        else if (tl.Zooms.Count == 0)
+        {
+            var hint = new FormattedText(
+                "Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle.",
+                CultureInfo.CurrentUICulture,
+                FlowDirection.LeftToRight,
+                Font,
+                12,
+                TickTextBrush,
+                1.0);
+            dc.DrawText(hint, new Point(lane.Left + 10, band.Top + (band.Height - hint.Height) / 2));
         }
 
         dc.Pop();
@@ -217,6 +265,7 @@ public sealed partial class TimelineControl
             _drag = DragMode.ZoomMove;
             _dragZoom = key.Id;
             _dragZoomGrab = key.Time - TimeAt(point.X).TotalSeconds;
+            _zoomDragArmed = false;
             _timeline.BeginChange();
             CaptureMouse();
             ScrubbingChanged?.Invoke(this, true);
@@ -237,9 +286,19 @@ public sealed partial class TimelineControl
 
     private void ZoomDragTo(TimeSpan t)
     {
-        if (_timeline == null || _dragZoom == null || !_moved)
+        if (_timeline == null || _dragZoom == null)
         {
             return;
+        }
+
+        if (!_zoomDragArmed)
+        {
+            if (Math.Abs(_lastDragX - _downX) < ZoomDragThreshold)
+            {
+                return; // nur angeklickt, nicht verschieben
+            }
+
+            _zoomDragArmed = true;
         }
 
         var time = Math.Clamp(t.TotalSeconds + _dragZoomGrab, 0, _timeline.Duration.TotalSeconds);
@@ -249,13 +308,14 @@ public sealed partial class TimelineControl
 
     private void FinishZoomDrag()
     {
-        if (!_moved)
+        if (!_zoomDragArmed)
         {
             // Nur angeklickt: leeren Rückgängig-Schritt wieder weg.
             _timeline?.Undo();
         }
 
         _dragZoom = null;
+        _zoomDragArmed = false;
         InvalidateVisual();
     }
 

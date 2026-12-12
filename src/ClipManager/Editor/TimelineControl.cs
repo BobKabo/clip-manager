@@ -225,11 +225,15 @@ public sealed partial class TimelineControl : FrameworkElement
     public int ObjectLaneRows => Math.Max(3, _overlayLaneCount + 1);
 
     /// <summary>Höhe des Bereichs unter dem Filmstreifen (Tonspuren oder Objekt-Reihen).</summary>
-    public double LanesHeight => _showZoom
-        ? ZoomLaneHeight
-        : _showObjects
-        ? ObjectLaneRows * ObjectLaneHeight
-        : TrackCount * LaneHeight;
+    /// <remarks>
+    /// Ton, Objekte und Zoom sind gleich hoch (mindestens so hoch wie die Tonspuren), damit das Video beim
+    /// Umschalten nicht springt (Kev, 12.12.2026). Nur viele Objekt-Reihen machen es höher.
+    /// </remarks>
+    public double LanesHeight => _showObjects && !_showZoom
+        ? Math.Max(ObjectLaneRows * ObjectLaneHeight, BaseLanesHeight)
+        : BaseLanesHeight;
+
+    private double BaseLanesHeight => Math.Max(TrackCount * LaneHeight, Math.Max(3 * ObjectLaneHeight, ZoomLaneHeight));
 
     /// <summary>Der Nutzer hat auf der Zeitleiste geklickt oder gezogen.</summary>
     public event EventHandler<TimeSpan>? SeekRequested;
@@ -421,7 +425,11 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         RenderPlayhead();
+        Rendered?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Neu gezeichnet (Zoom/Verschieben der Zeitleiste): z. B. Zoom-Karte an die Raute rücken.</summary>
+    public event EventHandler? Rendered;
 
     protected override int VisualChildrenCount => 2;
 
@@ -859,6 +867,12 @@ public sealed partial class TimelineControl : FrameworkElement
         _moved = false;
         ClearSelection();
 
+        // Zoom wird bearbeitet und es wird woanders hingeklickt (Filmstreifen, Griffe …): Bearbeitung beenden.
+        if (_showZoom && _selectedZoom != null && point.Y < LanesTop)
+        {
+            ZoomPressed?.Invoke(this, null);
+        }
+
         if (_showZoom && point.Y >= LanesTop && ZoomMouseDown(point, e))
         {
             return;
@@ -1200,6 +1214,10 @@ public sealed partial class TimelineControl : FrameworkElement
             if (ZoomKeyAt(point) is { } zoomKey)
             {
                 ZoomMenuRequested?.Invoke(this, zoomKey.Id);
+            }
+            else
+            {
+                ZoomAddRequested?.Invoke(this, TimeAt(point.X));
             }
 
             e.Handled = true;

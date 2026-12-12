@@ -1364,7 +1364,7 @@ public partial class EditorView
     private void UpdateTracksHint()
     {
         TracksHint.Text = _showZoom
-            ? "Zoom · Raute ziehen = Zeit ändern · Rechtsklick = Menü"
+            ? "Zoom · Raute anklicken = einstellen · Rechtsklick in die Spur = neuer Zoom"
             : _showObjects
             ? "Objekte · Liste: oben = ganz vorne, zum Umsortieren ziehen · Balken ziehen = Zeit ändern"
             : _audioHint.Length > 0 ? _audioHint : TracksHint.Text;

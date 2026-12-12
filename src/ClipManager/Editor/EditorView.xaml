@@ -584,110 +584,8 @@
                         Margin="0,6,0,0"
                         FontSize="12"
                         Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                        Text="Raute in der Zoom-Spur anklicken, um sie einzustellen."
+                        Text="Rechtsklick in die Zoom-Spur = Zoom an der Stelle. Raute anklicken = einstellen."
                         TextWrapping="Wrap" />
-                    <StackPanel x:Name="ZoomKeyPanel" Margin="0,6,0,0" Visibility="Collapsed">
-                        <TextBlock x:Name="ZoomKeyTitle" FontSize="12" FontWeight="SemiBold" />
-                        <DockPanel Margin="0,4,0,0">
-                            <TextBlock Width="62" VerticalAlignment="Center" FontSize="12" Text="Stärke" />
-                            <TextBlock
-                                x:Name="ZoomStrengthText"
-                                Width="40"
-                                VerticalAlignment="Center"
-                                DockPanel.Dock="Right"
-                                FontSize="12"
-                                TextAlignment="Right" />
-                            <Slider
-                                x:Name="ZoomStrengthSlider"
-                                VerticalAlignment="Center"
-                                Focusable="False"
-                                IsMoveToPointEnabled="True"
-                                Maximum="4"
-                                Minimum="1"
-                                PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
-                                SmallChange="0.1"
-                                ValueChanged="ZoomStrength_ValueChanged" />
-                        </DockPanel>
-                        <DockPanel Margin="0,2,0,0">
-                            <TextBlock
-                                Width="62"
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Text="Übergang"
-                                ToolTip="So lange dauert die Fahrt ab der Raute" />
-                            <TextBlock
-                                x:Name="ZoomTransitionText"
-                                Width="40"
-                                VerticalAlignment="Center"
-                                DockPanel.Dock="Right"
-                                FontSize="12"
-                                TextAlignment="Right" />
-                            <Slider
-                                x:Name="ZoomTransitionSlider"
-                                VerticalAlignment="Center"
-                                Focusable="False"
-                                IsMoveToPointEnabled="True"
-                                Maximum="3"
-                                Minimum="0"
-                                PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
-                                SmallChange="0.1"
-                                ValueChanged="ZoomTransition_ValueChanged" />
-                        </DockPanel>
-                        <StackPanel Margin="0,4,0,0" Orientation="Horizontal">
-                            <ui:Button
-                                x:Name="ZoomSmoothButton"
-                                Padding="8,3"
-                                Click="ZoomMotion_Click"
-                                Content="Weich"
-                                FontSize="12"
-                                Focusable="False"
-                                Tag="Smooth"
-                                ToolTip="Langsam los, schneller, langsam an" />
-                            <ui:Button
-                                x:Name="ZoomLinearButton"
-                                Margin="4,0,0,0"
-                                Padding="8,3"
-                                Click="ZoomMotion_Click"
-                                Content="Gleichmäßig"
-                                FontSize="12"
-                                Focusable="False"
-                                Tag="Linear" />
-                            <ui:Button
-                                x:Name="ZoomCutButton"
-                                Margin="4,0,0,0"
-                                Padding="8,3"
-                                Click="ZoomMotion_Click"
-                                Content="Sofort"
-                                FontSize="12"
-                                Focusable="False"
-                                Tag="Cut"
-                                ToolTip="Springt ohne Fahrt" />
-                        </StackPanel>
-                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
-                            <ui:Button
-                                x:Name="ZoomEditButton"
-                                Padding="8,3"
-                                Click="ZoomEdit_Click"
-                                FontSize="12"
-                                Focusable="False" />
-                            <ui:Button
-                                Margin="4,0,0,0"
-                                Padding="8,3"
-                                Click="ZoomFull_Click"
-                                Content="1×"
-                                FontSize="12"
-                                Focusable="False"
-                                ToolTip="Ganzes Bild (zum Rauszoomen)" />
-                            <ui:Button
-                                Margin="4,0,0,0"
-                                Padding="8,3"
-                                Click="ZoomDelete_Click"
-                                FontSize="12"
-                                Focusable="False"
-                                Icon="{ui:SymbolIcon Delete24}"
-                                ToolTip="Zoom-Keyframe löschen" />
-                        </StackPanel>
-                    </StackPanel>
                 </StackPanel>
                 <ItemsControl x:Name="TrackHeaders" Width="250" HorizontalAlignment="Left">
                     <ItemsControl.ItemTemplate>
@@ -894,5 +792,123 @@
         </DockPanel>
 
 
+        <!-- Zoom: Einstellungs-Karte der gewählten Raute, sitzt unter der Raute in der Zoom-Spur (sonst über dem Filmstreifen) -->
+        <Canvas x:Name="ZoomCardLayer" Grid.RowSpan="5" Panel.ZIndex="40">
+            <Border
+                x:Name="ZoomCard"
+                Padding="12,7,8,7"
+                Background="#F21C1A22"
+                BorderBrush="#B46BFF"
+                BorderThickness="1.5"
+                CornerRadius="10"
+                Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" Opacity="0.55" ShadowDepth="3" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock
+                        x:Name="ZoomKeyTitle"
+                        MinWidth="118"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        FontWeight="SemiBold" />
+                    <Rectangle Width="1" Height="22" Margin="10,0" Fill="#33FFFFFF" />
+                    <TextBlock VerticalAlignment="Center" FontSize="12" Text="Stärke" />
+                    <Slider
+                        x:Name="ZoomStrengthSlider"
+                        Width="130"
+                        Margin="8,0,6,0"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        IsMoveToPointEnabled="True"
+                        Maximum="4"
+                        Minimum="1"
+                        PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
+                        SmallChange="0.1"
+                        ValueChanged="ZoomStrength_ValueChanged" />
+                    <TextBlock x:Name="ZoomStrengthText" Width="34" VerticalAlignment="Center" FontSize="12" />
+                    <Rectangle Width="1" Height="22" Margin="6,0,10,0" Fill="#33FFFFFF" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Text="Übergang"
+                        ToolTip="So lange dauert die Fahrt ab der Raute" />
+                    <Slider
+                        x:Name="ZoomTransitionSlider"
+                        Width="110"
+                        Margin="8,0,6,0"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        IsMoveToPointEnabled="True"
+                        Maximum="3"
+                        Minimum="0"
+                        PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
+                        SmallChange="0.1"
+                        ValueChanged="ZoomTransition_ValueChanged" />
+                    <TextBlock x:Name="ZoomTransitionText" Width="42" VerticalAlignment="Center" FontSize="12" />
+                    <ui:Button
+                        x:Name="ZoomSmoothButton"
+                        Margin="4,0,0,0"
+                        Padding="8,3"
+                        Click="ZoomMotion_Click"
+                        Content="Weich"
+                        FontSize="12"
+                        Focusable="False"
+                        Tag="Smooth"
+                        ToolTip="Langsam los, schneller, langsam an" />
+                    <ui:Button
+                        x:Name="ZoomLinearButton"
+                        Margin="4,0,0,0"
+                        Padding="8,3"
+                        Click="ZoomMotion_Click"
+                        Content="Gleichmäßig"
+                        FontSize="12"
+                        Focusable="False"
+                        Tag="Linear" />
+                    <ui:Button
+                        x:Name="ZoomCutButton"
+                        Margin="4,0,0,0"
+                        Padding="8,3"
+                        Click="ZoomMotion_Click"
+                        Content="Sofort"
+                        FontSize="12"
+                        Focusable="False"
+                        Tag="Cut"
+                        ToolTip="Springt ohne Fahrt" />
+                    <Rectangle Width="1" Height="22" Margin="10,0" Fill="#33FFFFFF" />
+                    <ui:Button
+                        x:Name="ZoomEditButton"
+                        Padding="8,3"
+                        Click="ZoomEdit_Click"
+                        FontSize="12"
+                        Focusable="False" />
+                    <ui:Button
+                        Margin="4,0,0,0"
+                        Padding="8,3"
+                        Click="ZoomFull_Click"
+                        Content="1×"
+                        FontSize="12"
+                        Focusable="False"
+                        ToolTip="Ganzes Bild (zum Rauszoomen)" />
+                    <ui:Button
+                        Margin="4,0,0,0"
+                        Padding="7,3"
+                        Click="ZoomDelete_Click"
+                        FontSize="12"
+                        Focusable="False"
+                        Icon="{ui:SymbolIcon Delete24}"
+                        ToolTip="Zoom löschen (Entf)" />
+                    <ui:Button
+                        Margin="4,0,0,0"
+                        Padding="7,3"
+                        Appearance="Transparent"
+                        Click="ZoomClose_Click"
+                        FontSize="12"
+                        Focusable="False"
+                        Icon="{ui:SymbolIcon Dismiss24}"
+                        ToolTip="Fertig (Esc)" />
+                </StackPanel>
+            </Border>
+        </Canvas>
     </Grid>
 </UserControl>

@@ -37,6 +37,10 @@ public partial class EditorView
     {
         TimelineView.ZoomPressed += (_, id) => SelectZoom(id, seek: id != null);
         TimelineView.ZoomMenuRequested += (_, id) => ShowZoomMenu(id);
+        TimelineView.ZoomAddRequested += (_, at) => ShowZoomAddMenu(at);
+        TimelineView.Rendered += (_, _) => QueuePositionZoomCard();
+        ZoomCardLayer.SizeChanged += (_, _) => QueuePositionZoomCard();
+        ZoomCard.SizeChanged += (_, _) => QueuePositionZoomCard();
         VideoFrame.SizeChanged += (_, _) => UpdateZoomVisuals();
         UpdateZoomPanel();
     }
@@ -139,13 +143,12 @@ public partial class EditorView
         UpdateZoomVisuals();
     }
 
-    // ---------- Linke Leiste ----------
+    // ---------- Einstellungs-Karte (unter der Raute) ----------
 
     private void UpdateZoomPanel()
     {
-        var key = SelectedZoomKey;
-        ZoomKeyPanel.Visibility = key != null ? Visibility.Visible : Visibility.Collapsed;
-        ZoomNoneText.Visibility = key == null ? Visibility.Visible : Visibility.Collapsed;
+        var key = _showZoom ? SelectedZoomKey : null;
+        ZoomCard.Visibility = key != null ? Visibility.Visible : Visibility.Collapsed;
         if (key == null || _timeline == null)
         {
             return;
@@ -155,7 +158,7 @@ public partial class EditorView
         try
         {
             var index = _timeline.Zooms.ToList().FindIndex(z => z.Id == key.Id) + 1;
-            ZoomKeyTitle.Text = $"Zoom {index} von {_timeline.Zooms.Count} · bei {key.Time.ToString("0.0", German)} s";
+            ZoomKeyTitle.Text = $"Zoom {index} von {_timeline.Zooms.Count} · {ZoomTimeLabel(key.Time)}";
             ZoomStrengthSlider.Value = key.Zoom;
             ZoomStrengthText.Text = key.Zoom.ToString("0.0", German) + "×";
             ZoomTransitionSlider.Value = key.Transition;
@@ -174,18 +177,117 @@ public partial class EditorView
             _zoomPanelUpdating = false;
         }
 
+        PositionZoomCard();
+
         static Wpf.Ui.Controls.ControlAppearance Look(bool on) =>
             on ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
     }
 
-    private void AddZoom_Click(object sender, RoutedEventArgs e)
+    private static string ZoomTimeLabel(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        return $"{(int)t.TotalMinutes}:{t.Seconds:00},{t.Milliseconds / 100}";
+    }
+
+    private bool _zoomCardQueued;
+
+    private void QueuePositionZoomCard()
+    {
+        if (_zoomCardQueued || ZoomCard.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        _zoomCardQueued = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            _zoomCardQueued = false;
+            PositionZoomCard();
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// Karte unter die gewählte Raute legen (im freien Teil der Zoom-Spur). Passt sie dort nicht hin,
+    /// kommt sie über den Filmstreifen. Links/rechts bleibt sie im Fenster.
+    /// </summary>
+    private void PositionZoomCard()
+    {
+        if (ZoomCard.Visibility != Visibility.Visible || _selectedZoom == null || !TimelineView.IsVisible
+            || TimelineView.ZoomDiamondPoint(_selectedZoom) is not { } diamond)
+        {
+            return;
+        }
+
+        var w = ZoomCard.ActualWidth;
+        var h = ZoomCard.ActualHeight;
+        if (w <= 0 || h <= 0)
+        {
+            ZoomCard.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            w = ZoomCard.DesiredSize.Width;
+            h = ZoomCard.DesiredSize.Height;
+        }
+
+        GeneralTransform toLayer;
+        try
+        {
+            toLayer = TimelineView.TransformToVisual(ZoomCardLayer);
+        }
+        catch (InvalidOperationException)
+        {
+            return; // gerade umgehängt (Vollbild)
+        }
+
+        var at = toLayer.Transform(diamond);
+        var laneBottom = toLayer.Transform(new Point(0, TimelineControl.LanesTop + TimelineView.LanesHeight - 4)).Y;
+        var below = toLayer.Transform(new Point(0, TimelineControl.ZoomBandBottom)).Y + 4;
+        var top = below + h <= laneBottom + 2
+            ? below
+            : toLayer.Transform(new Point(0, 0)).Y - h - 6;
+        var left = Math.Clamp(at.X - w / 2, 8, Math.Max(8, ZoomCardLayer.ActualWidth - w - 8));
+        Canvas.SetLeft(ZoomCard, Math.Round(left));
+        Canvas.SetTop(ZoomCard, Math.Round(Math.Max(0, top)));
+    }
+
+    private void ZoomClose_Click(object sender, RoutedEventArgs e) => SelectZoom(null);
+
+    /// <summary>Esc = Bearbeitung beenden, Entf = Zoom löschen. True, wenn die Taste verbraucht wurde.</summary>
+    private bool HandleZoomKey(KeyEventArgs e)
+    {
+        if (!_showZoom || _selectedZoom == null || _timeline == null)
+        {
+            return false;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                SelectZoom(null);
+                return true;
+            case Key.Delete:
+            case Key.Back:
+                _timeline.RemoveZoom(_selectedZoom);
+                SelectZoom(null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void ShowZoomAddMenu(TimeSpan at)
+    {
+        SelectZoom(null);
+        ShowMenu(("Zoom hier hinzufügen", Wpf.Ui.Controls.SymbolRegular.ZoomIn24, () => AddZoomAt(at)));
+    }
+
+    private void AddZoom_Click(object sender, RoutedEventArgs e) => AddZoomAt(Position);
+
+    private void AddZoomAt(TimeSpan pos)
     {
         if (_timeline == null)
         {
             return;
         }
 
-        var pos = Position;
         var now = _timeline.ZoomAt(pos);
         var key = new ZoomKey
         {
@@ -196,7 +298,7 @@ public partial class EditorView
         };
         var added = _timeline.AddZoom(key);
         SetShowZoom(true);
-        SelectZoom(added.Id);
+        SelectZoom(added.Id, seek: true);
     }
 
     private void ZoomSlider_MouseDown(object sender, MouseButtonEventArgs e) => _timeline?.BeginChange();
@@ -390,22 +492,14 @@ public partial class EditorView
         element.CaptureMouse();
     }
 
-    /// <summary>Klick neben den Rahmen: Mitte dorthin (und gleich weiterziehen).</summary>
+    /// <summary>
+    /// Klick neben den Rahmen: Bearbeitung beenden (Rahmen springt nicht dorthin, Kev 12.12.2026).
+    /// Verschieben geht nur, indem man in den Rahmen klickt und zieht.
+    /// </summary>
     private void ZoomEditCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if (_selectedZoom == null || _timeline == null || FrameW < 2 || FrameH < 2)
-        {
-            return;
-        }
-
-        var p = e.GetPosition(VideoFrame);
-        _timeline.UpdateZoom(_selectedZoom, k =>
-        {
-            k.X = p.X / FrameW;
-            k.Y = p.Y / FrameH;
-        });
-        BeginZoomDrag(ZoomDrag.Move, ZoomRect, e);
+        SelectZoom(null);
     }
 
     private void ZoomEdit_MouseMove(object sender, MouseEventArgs e)

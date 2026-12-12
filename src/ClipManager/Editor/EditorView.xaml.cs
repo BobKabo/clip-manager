@@ -1094,7 +1094,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             return;
         }
 
-        if (HandleOverlayKey(e))
+        if (HandleZoomKey(e) || HandleOverlayKey(e))
         {
             e.Handled = true;
             return;
