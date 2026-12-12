@@ -83,9 +83,11 @@ public static class SpeedMap
     /// <summary>Tempo bei t (Sekunden im Original), 1 ohne Tempo-Stelle.</summary>
     public static double SpeedAt(IReadOnlyList<SpeedRange> speeds, double seconds)
     {
-        foreach (var s in speeds)
+        // Schleife per Index: die Ton-Vorschau fragt aus einem eigenen Thread, während der Editor ändert.
+        for (var i = 0; i < speeds.Count; i++)
         {
-            if (seconds >= s.Range.Start.TotalSeconds && seconds < s.Range.End.TotalSeconds)
+            var s = i < speeds.Count ? speeds[i] : null;
+            if (s != null && seconds >= s.Range.Start.TotalSeconds && seconds < s.Range.End.TotalSeconds)
             {
                 return s.SpeedAt(seconds);
             }

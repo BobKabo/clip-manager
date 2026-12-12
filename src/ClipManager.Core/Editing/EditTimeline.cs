@@ -632,7 +632,7 @@ public sealed class EditTimeline
             return false;
         }
 
-        Mutate(() => _speeds.RemoveAt(index));
+        Mutate(() => _speeds = _speeds.Where((_, i) => i != index).ToList());
         return true;
     }
 
@@ -651,7 +651,12 @@ public sealed class EditTimeline
             ? Max(min, Min(to, item.Range.End - MinSegment))
             : Min(max, Max(to, item.Range.Start + MinSegment));
         var range = start ? item.Range with { Start = to } : item.Range with { End = to };
-        Apply(() => _speeds[rangeIndex] = item with { Range = range }, recordUndo);
+        Apply(() =>
+        {
+            var list = _speeds.ToList();
+            list[rangeIndex] = item with { Range = range };
+            _speeds = list;
+        }, recordUndo);
         return to;
     }
 
