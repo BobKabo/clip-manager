@@ -16,7 +16,13 @@ internal static class AppUpdater
     public static Version CurrentVersion =>
         Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0, 0);
 
-    public static string CurrentVersionText => CurrentVersion.ToString(3) + (IsBetaBuild ? " Beta" : "");
+    public static string CurrentVersionText =>
+        CurrentVersion.ToString(3) + (IsBetaBuild ? " Beta" + (BetaPrs is { } prs ? " " + prs : "") : "");
+
+    /// <summary>PR-Nummern dieser Beta („#63“ bzw. „#63 + #64“), vom Workflow als Assembly-Metadaten „BetaPrs“ mitgegeben.</summary>
+    public static string? BetaPrs =>
+        BetaChoice.PrLabel(Assembly.GetEntryAssembly()?.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .FirstOrDefault(a => a.Key == "BetaPrs")?.Value);
 
     /// <summary>Beta-Build aus einem PR (der Workflow setzt dann die InformationalVersion auf "…-beta").</summary>
     public static bool IsBetaBuild =>

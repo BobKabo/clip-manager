@@ -71,7 +71,7 @@ internal static class Dialogs
 
         foreach (var entry in entries)
         {
-            var header = $"Version {entry.Version.ToString(3)}{(entry.IsBeta ? " (Beta)" : "")}";
+            var header = $"Version {entry.Version.ToString(3)}{(entry.IsBeta ? $" (Beta{(entry.Prs is { } prs ? " " + prs : "")})" : "")}";
             if (entry.Date is { } date)
             {
                 header += $"  ·  {date.ToLocalTime():dd.MM.yyyy}";

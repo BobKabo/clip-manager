@@ -26,6 +26,7 @@ runs:
         -p:Version=${{ env.APP_VERSION }}
         -p:InformationalVersion=${{ env.INFO_VERSION }}
         -p:IncludeSourceRevisionInInformationalVersion=false
+        -p:BetaPrs=${{ env.BETA_PRS }}
         -o publish
 
     - name: FFmpeg dazulegen

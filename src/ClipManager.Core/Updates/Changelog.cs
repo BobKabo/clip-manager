@@ -1,7 +1,7 @@
 namespace ClipManager.Core.Updates;
 
 /// <summary>Ein Eintrag im Changelog: Version, Datum und was sich geändert hat (Zeilen, "• " = Aufzählung).</summary>
-public sealed record ChangelogEntry(Version Version, bool IsBeta, DateTimeOffset? Date, IReadOnlyList<string> Lines);
+public sealed record ChangelogEntry(Version Version, bool IsBeta, DateTimeOffset? Date, IReadOnlyList<string> Lines, string? Prs = null);
 
 /// <summary>
 /// Baut aus den GitHub-Releases den Changelog. Die Texte kommen aus dem Abschnitt "## Changelog"
@@ -39,7 +39,7 @@ public static class Changelog
             .ToList();
 
     public static ChangelogEntry ToEntry(ReleaseInfo release) =>
-        new(release.Version, release.IsBeta, release.PublishedAt, CleanNotes(release.Notes));
+        new(release.Version, release.IsBeta, release.PublishedAt, CleanNotes(release.Notes), BetaChoice.PrLabel(release.Name));
 
     /// <summary>Macht aus dem Release-Text lesbare Zeilen (ohne Merge-Zeile, Markdown-Sternchen, Leerzeilen).</summary>
     public static IReadOnlyList<string> CleanNotes(string? notes)

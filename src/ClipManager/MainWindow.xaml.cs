@@ -432,7 +432,7 @@ public partial class MainWindow : FluentWindow
         UpdateButton.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
         if (release != null && !_installing)
         {
-            UpdateButton.Content = $"Update auf {release.Version.ToString(3)}{(release.IsBeta ? " (Beta)" : "")}";
+            UpdateButton.Content = $"Update auf {BetaChoice.Display(release)}";
         }
     }
 
@@ -458,7 +458,7 @@ public partial class MainWindow : FluentWindow
             ? " Windows fragt dabei einmal nach Adminrechten."
             : "";
         var older = !UpdateChecker.IsNewer(release.Version, AppUpdater.CurrentVersion);
-        var name = release.Version.ToString(3) + (release.IsBeta ? " Beta" : "");
+        var name = BetaChoice.Display(release);
         var ok = chosenVersion && older
             ? await Dialogs.ConfirmAsync(
                 $"Version {name} installieren?",
