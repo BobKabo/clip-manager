@@ -926,9 +926,9 @@ public partial class EditorView
         if (_zoomPointTime is { } pointTime && _selectedZoom != null && _timeline != null && FrameW >= 2 && FrameH >= 2)
         {
             e.Handled = true;
-            var p = e.GetPosition(VideoFrame);
-            var x = Math.Clamp(p.X / FrameW, 0, 1);
-            var y = Math.Clamp(p.Y / FrameH, 0, 1);
+            var mp = e.GetPosition(VideoFrame);
+            var x = Math.Clamp(mp.X / FrameW, 0, 1);
+            var y = Math.Clamp(mp.Y / FrameH, 0, 1);
             _zoomMoved = true;
             _timeline.UpdateZoom(_selectedZoom, k =>
                 k.Points = k.Points.Select(q => Math.Abs(q.Time - pointTime) < 1e-6 ? q with { X = x, Y = y, Unsure = false } : q).ToList(),
