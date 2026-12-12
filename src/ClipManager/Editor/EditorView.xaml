@@ -559,6 +559,18 @@
                         TextTrimming="CharacterEllipsis"
                         TextWrapping="Wrap" />
                 </DockPanel>
+                <!-- Objekt-Modus: Zoom im Video zeigen oder ganzes Bild (nur wenn es Zooms gibt) -->
+                <CheckBox
+                    x:Name="ObjectsZoomCheck"
+                    Margin="0,0,0,6"
+                    Checked="ObjectsZoom_Changed"
+                    Content="Zoom im Video zeigen"
+                    FontSize="12"
+                    Focusable="False"
+                    IsChecked="True"
+                    ToolTip="Aus = ganzes Bild, praktisch zum Platzieren von Objekten"
+                    Unchecked="ObjectsZoom_Changed"
+                    Visibility="Collapsed" />
                 <!-- Ebenen-Liste: oben = ganz vorne, Einträge ziehen zum Umsortieren -->
                 <ScrollViewer
                     x:Name="LayerArea"

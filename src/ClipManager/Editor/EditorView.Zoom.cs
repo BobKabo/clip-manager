@@ -81,6 +81,7 @@ public partial class EditorView
         {
             TrackHeaders.Visibility = Visibility.Collapsed;
             LayerArea.Visibility = Visibility.Collapsed;
+            ObjectsZoomCheck.Visibility = Visibility.Collapsed;
             AudioModeButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
             ObjectsModeButton.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
             SelectOverlay(null);
@@ -132,6 +133,11 @@ public partial class EditorView
     /// <summary>Zeitleiste geändert (auch Rückgängig): Auswahl prüfen, Anzeige auffrischen.</summary>
     private void OnZoomsChanged()
     {
+        if (_showObjects && !_showZoom)
+        {
+            ObjectsZoomCheck.Visibility = _timeline?.Zooms.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         if (_selectedZoom != null && SelectedZoomKey == null)
         {
             _selectedZoom = null;
@@ -246,6 +252,14 @@ public partial class EditorView
         var left = Math.Clamp(at.X - w / 2, 8, Math.Max(8, ZoomCardLayer.ActualWidth - w - 8));
         Canvas.SetLeft(ZoomCard, Math.Round(left));
         Canvas.SetTop(ZoomCard, Math.Round(Math.Max(0, top)));
+    }
+
+    private void ObjectsZoom_Changed(object sender, RoutedEventArgs e)
+    {
+        if (IsLoaded)
+        {
+            UpdateZoomVisuals();
+        }
     }
 
     private void ZoomClose_Click(object sender, RoutedEventArgs e) => SelectZoom(null);
@@ -417,7 +431,8 @@ public partial class EditorView
 
         // Vorschau: gezoomt wie im Export, auch im Objekt-Modus (Kev 12.12.). Ganzes Bild nur beim Bearbeiten
         // des Zoom-Rahmens und solange ein Objekt ausgewählt ist bzw. gemalt wird (Griffe brauchen das ganze Bild).
-        var objectEditing = _showObjects && (_selectedOverlay != null || _penMode);
+        // Im Objekt-Modus per Haken „Zoom zeigen“ abschaltbar (Kev 12.12.: Objekte lieber im ganzen Bild setzen).
+        var objectEditing = _showObjects && (_selectedOverlay != null || _penMode || ObjectsZoomCheck.IsChecked != true);
         var view = _timeline == null || editing || objectEditing || fw < 2 || fh < 2
             ? ZoomView.Full
             : _timeline.ZoomAt(at ?? Position);

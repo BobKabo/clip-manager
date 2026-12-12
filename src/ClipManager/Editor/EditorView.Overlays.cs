@@ -1346,6 +1346,7 @@ public partial class EditorView
         TimelineView.ShowObjects = on;
         TrackHeaders.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         LayerArea.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ObjectsZoomCheck.Visibility = on && _timeline?.Zooms.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         AudioModeButton.Appearance = on ? Wpf.Ui.Controls.ControlAppearance.Secondary : Wpf.Ui.Controls.ControlAppearance.Primary;
         ObjectsModeButton.Appearance = on ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
         UpdateTracksHint();
