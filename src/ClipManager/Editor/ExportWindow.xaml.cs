@@ -232,7 +232,9 @@ public partial class ExportWindow : FluentWindow
             _info?.Fps ?? 60,
             _encoder,
             limit,
-            layers);
+            layers,
+            _timeline.Zooms.Select(z => z.Clone()).ToList(),
+            _info?.Width ?? 0);
 
         ExportResult result;
         try

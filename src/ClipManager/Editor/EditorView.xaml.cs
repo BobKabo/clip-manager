@@ -63,6 +63,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.DuckClicked += (_, e) => _ = EditVolumeAsync(e.Track, e.Time);
         TimelineView.RemovedClicked += (_, t) => ShowMenu(("Wieder reinnehmen", Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
         InitOverlays();
+        InitZoom();
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _saveTimer.Tick += (_, _) => FlushEdits();
 
@@ -453,6 +454,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         UpdateVideoFrame();
         SyncOverlays(rebuild: true);
         BuildLayerList();
+        ResetZoomUi();
         UpdateTexts();
         // Ab dem Anfang des Schnitts abspielen. Haben die Spuren Ton, startet der Clip erst von selbst, wenn
         // der Ton geladen ist (vorher kurz „Lade Audio“); selbst starten geht trotzdem jederzeit.
@@ -808,6 +810,12 @@ public partial class EditorView : System.Windows.Controls.UserControl
         _playing = playing;
         if (playing)
         {
+            // Beim Abspielen das Ergebnis zeigen, nicht den Rahmen zum Bearbeiten.
+            StopZoomEditing();
+        }
+
+        if (playing)
+        {
             Player.IsMuted = UsesTrackAudio;
             Player.Play();
             _audio?.Play(resumeAt);
@@ -954,6 +962,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         UpdateTexts();
         SyncOverlays();
         BuildLayerList();
+        OnZoomsChanged();
 
         // Speichern gebündelt (beim Ziehen kommen viele Änderungen pro Sekunde).
         _editsDirty = true;

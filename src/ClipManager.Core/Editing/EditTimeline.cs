@@ -31,6 +31,9 @@ public sealed class ClipEditState
 
     /// <summary>Objekte im Video (Boxen, Text, Unschärfe …). Null, wenn keine.</summary>
     public List<OverlayItem>? Overlays { get; set; }
+
+    /// <summary>Zoom-Keyframes. Null, wenn keine.</summary>
+    public List<ZoomKey>? Zooms { get; set; }
 }
 
 /// <summary>
@@ -49,6 +52,7 @@ public sealed class EditTimeline
     private List<TrackEdit> _tracks = new();
     private List<TrackEdit> _defaultTracks = new();
     private List<OverlayItem> _overlays = new();
+    private List<ZoomKey> _zooms = new();
 
     public EditTimeline(TimeSpan duration)
     {
@@ -72,7 +76,7 @@ public sealed class EditTimeline
     public bool CanUndo => _undo.Count > 0;
 
     /// <summary>True, wenn überhaupt etwas geändert wurde.</summary>
-    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0;
+    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0;
 
     /// <summary>Objekte im Video, hinten zuerst (aufsteigendes Z).</summary>
     public IReadOnlyList<OverlayItem> Overlays => _overlays;
@@ -179,6 +183,67 @@ public sealed class EditTimeline
         }, recordUndo);
         return true;
     }
+
+    /// <summary>Zoom-Keyframes, nach Zeit sortiert.</summary>
+    public IReadOnlyList<ZoomKey> Zooms => _zooms;
+
+    public ZoomKey? FindZoom(string id) => _zooms.FirstOrDefault(z => z.Id == id);
+
+    /// <summary>Ausschnitt bei t (Vorschau).</summary>
+    public ZoomView ZoomAt(TimeSpan t) => ZoomPath.At(_zooms, t.TotalSeconds);
+
+    /// <summary>Fügt einen Zoom-Keyframe ein. Gibt den gespeicherten zurück.</summary>
+    public ZoomKey AddZoom(ZoomKey key)
+    {
+        var copy = key.Clone();
+        copy.Normalize(Duration.TotalSeconds);
+        if (_zooms.Any(z => z.Id == copy.Id))
+        {
+            copy.Id = Guid.NewGuid().ToString("N");
+        }
+
+        Mutate(() =>
+        {
+            _zooms.Add(copy);
+            SortZooms();
+        });
+        return copy;
+    }
+
+    public bool RemoveZoom(string id)
+    {
+        var index = _zooms.FindIndex(z => z.Id == id);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Mutate(() => _zooms.RemoveAt(index));
+        return true;
+    }
+
+    /// <summary>Ändert einen Zoom-Keyframe. recordUndo=false für Zwischenschritte beim Ziehen (vorher BeginChange).</summary>
+    public bool UpdateZoom(string id, Action<ZoomKey> change, bool recordUndo = true)
+    {
+        var index = _zooms.FindIndex(z => z.Id == id);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Apply(() =>
+        {
+            var copy = _zooms[index].Clone();
+            change(copy);
+            copy.Id = id;
+            copy.Normalize(Duration.TotalSeconds);
+            _zooms[index] = copy;
+            SortZooms();
+        }, recordUndo);
+        return true;
+    }
+
+    private void SortZooms() => _zooms = _zooms.OrderBy(z => z.Time).ToList();
 
     private void Renumber()
     {
@@ -694,7 +759,7 @@ public sealed class EditTimeline
 
     public void Reset()
     {
-        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0)
+        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0)
         {
             return;
         }
@@ -707,6 +772,7 @@ public sealed class EditTimeline
             _removed.Clear();
             _tracks = _defaultTracks.ToList();
             _overlays = new List<OverlayItem>();
+            _zooms = new List<ZoomKey>();
         });
     }
 
@@ -809,6 +875,7 @@ public sealed class EditTimeline
             }).ToList()
             : null,
         Overlays = _overlays.Count > 0 ? _overlays.Select(o => o.Clone()).ToList() : null,
+        Zooms = _zooms.Count > 0 ? _zooms.Select(z => z.Clone()).ToList() : null,
     };
 
     private void Restore(ClipEditState state)
@@ -842,6 +909,19 @@ public sealed class EditTimeline
             .Select(g => g.First())
             .ToList();
         Renumber();
+
+        _zooms = (state.Zooms ?? new List<ZoomKey>())
+            .Where(z => z != null)
+            .Select(z =>
+            {
+                var copy = z.Clone();
+                copy.Normalize(Duration.TotalSeconds);
+                return copy;
+            })
+            .GroupBy(z => z.Id)
+            .Select(g => g.First())
+            .OrderBy(z => z.Time)
+            .ToList();
 
         _tracks = _defaultTracks.ToList();
         foreach (var saved in state.Tracks ?? new List<TrackEditState>())

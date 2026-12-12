@@ -86,7 +86,7 @@ public partial class EditorView
         {
             // Zeichen-Werkzeuge ganz aus: Knopf und Umschalter weg, immer Tonspuren zeigen.
             OverlayTools.Visibility = Visibility.Collapsed;
-            ObjectsModeSwitch.Visibility = Visibility.Collapsed;
+            ObjectsModeButton.Visibility = Visibility.Collapsed;
         }
 
         SetShowObjects(Features.Overlays && App.Settings.ShowObjectLanes, persist: false);
@@ -274,6 +274,7 @@ public partial class EditorView
 
         UpdateSelectionFrame();
         UpdateLayerDims(pos);
+        UpdateZoomVisuals(pos);
     }
 
     /// <summary>GIF einmal in Einzelbilder zerlegen (im Hintergrund), danach bewegt es sich in der Vorschau.</summary>
@@ -1318,12 +1319,25 @@ public partial class EditorView
 
     // ---------- Umschalter Ton / Objekte und Ebenen-Liste ----------
 
-    private void AudioMode_Click(object sender, RoutedEventArgs e) => SetShowObjects(false, persist: true);
+    private void AudioMode_Click(object sender, RoutedEventArgs e)
+    {
+        SetShowZoom(false);
+        SetShowObjects(false, persist: true);
+    }
 
-    private void ObjectsMode_Click(object sender, RoutedEventArgs e) => SetShowObjects(true, persist: true);
+    private void ObjectsMode_Click(object sender, RoutedEventArgs e)
+    {
+        SetShowZoom(false);
+        SetShowObjects(true, persist: true);
+    }
 
     private void SetShowObjects(bool on, bool persist)
     {
+        if (on)
+        {
+            SetShowZoom(false);
+        }
+
         var changed = _showObjects != on;
         _showObjects = on;
         TimelineView.ShowObjects = on;
@@ -1349,7 +1363,9 @@ public partial class EditorView
 
     private void UpdateTracksHint()
     {
-        TracksHint.Text = _showObjects
+        TracksHint.Text = _showZoom
+            ? "Zoom · Raute ziehen = Zeit ändern · Rechtsklick = Menü"
+            : _showObjects
             ? "Objekte · Liste: oben = ganz vorne, zum Umsortieren ziehen · Balken ziehen = Zeit ändern"
             : _audioHint.Length > 0 ? _audioHint : TracksHint.Text;
     }

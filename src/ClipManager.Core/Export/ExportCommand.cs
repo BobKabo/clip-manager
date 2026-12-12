@@ -34,7 +34,9 @@ public static class ExportCommand
         VideoEncoder encoder,
         int sourceHeight,
         double sourceFps,
-        IReadOnlyList<OverlayLayer>? overlays = null)
+        IReadOnlyList<OverlayLayer>? overlays = null,
+        IReadOnlyList<ZoomKey>? zooms = null,
+        int sourceWidth = 0)
     {
         if (ranges.Count == 0)
         {
@@ -63,7 +65,7 @@ public static class ExportCommand
 
         args.AddRange(new[]
         {
-            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers),
+            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth),
             "-map", "[v]",
         });
 
@@ -110,7 +112,9 @@ public static class ExportCommand
         ExportPlan plan,
         int sourceHeight,
         double sourceFps,
-        IReadOnlyList<OverlayLayer>? overlays = null)
+        IReadOnlyList<OverlayLayer>? overlays = null,
+        IReadOnlyList<ZoomKey>? zooms = null,
+        int sourceWidth = 0)
     {
         var sb = new StringBuilder();
         var n = ranges.Count;
@@ -121,6 +125,19 @@ public static class ExportCommand
         if (layers.Count > 0)
         {
             videoSource = AppendOverlays(sb, layers, offset);
+        }
+
+        // Zoom nach den Objekten (sie zoomen mit, wie in der Vorschau), vor dem Schneiden.
+        var width = sourceWidth > 0 ? sourceWidth : (int)Math.Round(sourceHeight * 16 / 9.0);
+        if (ZoomPath.Filter(zooms, offset.TotalSeconds, width, sourceHeight, sourceFps) is { } zoom)
+        {
+            sb.Append($"{videoSource}{zoom}[zm];");
+            videoSource = "[zm]";
+        }
+
+        var processed = videoSource != "[0:v]";
+        if (processed)
+        {
             if (n > 1)
             {
                 sb.Append($"{videoSource}split={n}");
@@ -137,7 +154,7 @@ public static class ExportCommand
         for (var i = 0; i < n; i++)
         {
             var (s, e) = (ranges[i].Start - offset, ranges[i].End - offset);
-            var from = layers.Count > 0 && n > 1 ? $"[vs{i}]" : videoSource;
+            var from = processed && n > 1 ? $"[vs{i}]" : videoSource;
             sb.Append($"{from}trim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},setpts=PTS-STARTPTS[v{i}];");
         }
 

@@ -15,7 +15,7 @@ namespace ClipManager.Editor;
 /// Anfang/Ende-Griffe, Schnittpunkte und den Abspielkopf. Selbst gezeichnet (OnRender),
 /// weil das schneller und einfacher ist als viele einzelne Steuerelemente.
 /// </summary>
-public sealed class TimelineControl : FrameworkElement
+public sealed partial class TimelineControl : FrameworkElement
 {
     private const double StripTop = 6;
     private const double StripHeight = 64;
@@ -150,6 +150,7 @@ public sealed class TimelineControl : FrameworkElement
         OverlayMove,
         OverlayStart,
         OverlayEnd,
+        ZoomMove,
     }
 
     /// <summary>Mit Rechtsklick auf dem Filmstreifen ein Bereich aufgezogen (Anfang, Ende).</summary>
@@ -209,7 +210,9 @@ public sealed class TimelineControl : FrameworkElement
     public int ObjectLaneRows => Math.Max(3, _overlayLaneCount + 1);
 
     /// <summary>Höhe des Bereichs unter dem Filmstreifen (Tonspuren oder Objekt-Reihen).</summary>
-    public double LanesHeight => _showObjects
+    public double LanesHeight => _showZoom
+        ? ZoomLaneHeight
+        : _showObjects
         ? ObjectLaneRows * ObjectLaneHeight
         : TrackCount * LaneHeight;
 
@@ -518,7 +521,11 @@ public sealed class TimelineControl : FrameworkElement
         DrawHandle(dc, inX, isIn: true);
         DrawHandle(dc, outX, isIn: false);
         DrawRuler(dc, tl.Duration, width);
-        if (_showObjects)
+        if (_showZoom)
+        {
+            DrawZoomLane(dc, tl, strip, inX, outX);
+        }
+        else if (_showObjects)
         {
             DrawObjectLanes(dc, tl, strip, inX, outX);
         }
@@ -836,6 +843,11 @@ public sealed class TimelineControl : FrameworkElement
         _moved = false;
         ClearSelection();
 
+        if (_showZoom && point.Y >= LanesTop && ZoomMouseDown(point, e))
+        {
+            return;
+        }
+
         if (_showObjects && point.Y >= LanesTop)
         {
             if (OverlayBarAt(point) is { } bar)
@@ -981,6 +993,7 @@ public sealed class TimelineControl : FrameworkElement
         if (_drag == DragMode.None)
         {
             Cursor = HoverCursor(point);
+            UpdateZoomHover(point);
             if (_showObjects)
             {
                 var hover = point.Y >= LanesTop ? OverlayBarAt(point)?.Id : null;
@@ -1021,6 +1034,10 @@ public sealed class TimelineControl : FrameworkElement
         {
             case DragMode.Playhead:
                 SeekRequested?.Invoke(this, t);
+                return;
+
+            case DragMode.ZoomMove:
+                ZoomDragTo(t);
                 return;
 
             case DragMode.LaneSelect:
@@ -1120,6 +1137,17 @@ public sealed class TimelineControl : FrameworkElement
     {
         base.OnMouseRightButtonDown(e);
         var point = e.GetPosition(this);
+        if (_timeline != null && _drag == DragMode.None && _showZoom && point.Y >= LanesTop)
+        {
+            if (ZoomKeyAt(point) is { } zoomKey)
+            {
+                ZoomMenuRequested?.Invoke(this, zoomKey.Id);
+            }
+
+            e.Handled = true;
+            return;
+        }
+
         if (_timeline == null || _drag != DragMode.None || (point.Y >= LanesTop && !_showObjects))
         {
             return;
@@ -1228,6 +1256,10 @@ public sealed class TimelineControl : FrameworkElement
                 ClearSelection();
                 return;
 
+            case DragMode.ZoomMove:
+                FinishZoomDrag();
+                break;
+
             case DragMode.OverlayMove:
             case DragMode.OverlayStart:
             case DragMode.OverlayEnd:
@@ -1301,6 +1333,11 @@ public sealed class TimelineControl : FrameworkElement
 
     private Cursor HoverCursor(Point point)
     {
+        if (_showZoom && point.Y >= LanesTop)
+        {
+            return ZoomKeyAt(point) != null ? Cursors.SizeWE : Cursors.Hand;
+        }
+
         if (_showObjects && point.Y >= LanesTop)
         {
             return OverlayBarAt(point) is { } bar ? (bar.Edge != 0 ? Cursors.SizeWE : Cursors.SizeAll) : Cursors.Hand;
@@ -1556,7 +1593,7 @@ public sealed class TimelineControl : FrameworkElement
 
     private int? LaneAt(double y)
     {
-        if (_showObjects || TrackCount == 0 || y < LanesTop)
+        if (_showObjects || _showZoom || TrackCount == 0 || y < LanesTop)
         {
             return null;
         }
