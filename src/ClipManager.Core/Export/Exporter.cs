@@ -15,7 +15,14 @@ public sealed record ExportRequest(
     double SourceFps,
     VideoEncoder Encoder,
     double? LimitMb,
-    IReadOnlyList<OverlayLayer>? Overlays = null);
+    IReadOnlyList<OverlayLayer>? Overlays = null,
+    IReadOnlyList<SpeedRange>? Speeds = null)
+{
+    /// <summary>Länge des fertigen Clips (mit Zeitlupe/Zeitraffer).</summary>
+    public TimeSpan OutputDuration => Speeds is { Count: > 0 }
+        ? SpeedMap.OutputDuration(SpeedMap.Pieces(Ranges, Speeds))
+        : Ranges.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Duration);
+}
 
 public sealed record ExportResult(bool Success, string? OutputPath, long Bytes, ExportPlan? Plan, string? Error, int Attempts);
 
@@ -32,7 +39,7 @@ public sealed class Exporter
 
     public async Task<ExportResult> RunAsync(ExportRequest request, IProgress<ExportProgress>? progress, CancellationToken ct)
     {
-        var outputDuration = request.Ranges.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Duration);
+        var outputDuration = request.OutputDuration;
         var plan = request.LimitMb is { } limit
             ? ExportPlanner.Plan(limit, outputDuration, request.SourceHeight, request.SourceFps)
             : FullQualityPlan(request.SourceHeight, request.SourceFps);
@@ -64,7 +71,7 @@ public sealed class Exporter
         {
             var label = attempt == 1 ? "Exportiere" : $"Noch zu groß, Versuch {attempt}";
             var args = ExportCommand.Build(
-                request.Input, partial, request.Ranges, request.AudioTracks, plan, request.Encoder, request.SourceHeight, request.SourceFps, request.Overlays);
+                request.Input, partial, request.Ranges, request.AudioTracks, plan, request.Encoder, request.SourceHeight, request.SourceFps, request.Overlays, request.Speeds);
             Log.Info($"Export Versuch {attempt}: {plan.Describe()}, Encoder {request.Encoder}");
 
             var (exitCode, stderr) = await RunFfmpegAsync(request.FfmpegPath, args, outputDuration, label, progress, ct).ConfigureAwait(false);
