@@ -50,6 +50,8 @@ public partial class EditorView
     private double _zoomTrackFrom;
     private double _zoomTrackTo;
     private string? _zoomCardAnchor;
+    private Point? _zoomCardManual;      // von Hand verschobene Karte (links/oben), gilt solange dieselbe Raute offen ist
+    private Point? _zoomCardGrab;
     private double _zoomCardLeft;
 
 
@@ -194,7 +196,8 @@ public partial class EditorView
     private void UpdateZoomPanel()
     {
         var key = _showZoom ? SelectedZoomKey : null;
-        ZoomCard.Visibility = key != null ? Visibility.Visible : Visibility.Collapsed;
+        // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.)
+        ZoomCard.Visibility = key != null && !_zoomPickBox ? Visibility.Visible : Visibility.Collapsed;
         if (key == null || _timeline == null || !key.Advanced)
         {
             TimelineView.TrackRange = null;
@@ -351,6 +354,15 @@ public partial class EditorView
             ? laneBottom - h
             : toLayer.Transform(new Point(0, 0)).Y - h - 6;
         var maxLeft = Math.Max(8, ZoomCardLayer.ActualWidth - w - 8);
+        if (_zoomCardManual is { } manual && _zoomCardAnchor == _selectedZoom)
+        {
+            // Von Hand verschoben: dort lassen (nur im Fenster halten)
+            Canvas.SetLeft(ZoomCard, Math.Round(Math.Clamp(manual.X, 0, maxLeft)));
+            Canvas.SetTop(ZoomCard, Math.Round(Math.Clamp(manual.Y, 0, Math.Max(0, ZoomCardLayer.ActualHeight - h))));
+            return;
+        }
+
+        _zoomCardManual = null;
         var left = Math.Clamp(at.X - w / 2, 8, maxLeft);
         // Solange dieselbe Raute offen ist, bleibt die Karte stehen (Kev 12.12.: beim Ziehen am Übergang wanderte sie mit).
         // Nur wenn die Raute aus dem Bereich der Karte rausläuft, rückt sie nach.
@@ -363,6 +375,56 @@ public partial class EditorView
         _zoomCardLeft = left;
         Canvas.SetLeft(ZoomCard, Math.Round(left));
         Canvas.SetTop(ZoomCard, Math.Round(Math.Max(0, top)));
+    }
+
+    // Karte am Titel verschieben
+    private void ZoomCardHeader_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && FindAncestor<ButtonBase>(d) != null)
+        {
+            return; // Knöpfe im Titel (löschen, schließen) normal
+        }
+
+        _zoomCardGrab = e.GetPosition(ZoomCard);
+        ((UIElement)sender).CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void ZoomCardHeader_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_zoomCardGrab is not { } grab || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var p = e.GetPosition(ZoomCardLayer);
+        var left = Math.Clamp(p.X - grab.X, 0, Math.Max(0, ZoomCardLayer.ActualWidth - ZoomCard.ActualWidth));
+        var top = Math.Clamp(p.Y - grab.Y, 0, Math.Max(0, ZoomCardLayer.ActualHeight - ZoomCard.ActualHeight));
+        _zoomCardManual = new Point(left, top);
+        _zoomCardAnchor = _selectedZoom;
+        Canvas.SetLeft(ZoomCard, Math.Round(left));
+        Canvas.SetTop(ZoomCard, Math.Round(top));
+    }
+
+    private void ZoomCardHeader_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_zoomCardGrab != null)
+        {
+            _zoomCardGrab = null;
+            ((UIElement)sender).ReleaseMouseCapture();
+            e.Handled = true;
+        }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? d)
+        where T : DependencyObject
+    {
+        while (d != null && d is not T)
+        {
+            d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        }
+
+        return d as T;
     }
 
     private void ObjectsZoom_Changed(object sender, RoutedEventArgs e)
@@ -386,6 +448,18 @@ public partial class EditorView
         switch (e.Key)
         {
             case Key.Escape:
+                if (_zoomPickBox)
+                {
+                    // Rahmen ziehen abbrechen, Karte kommt zurück
+                    _zoomPickBox = false;
+                    _zoomBoxStart = null;
+                    ZoomTrackBox.Visibility = Visibility.Collapsed;
+                    ZoomEditCanvas.Cursor = null;
+                    UpdateZoomPanel();
+                    UpdateZoomVisuals();
+                    return true;
+                }
+
                 SelectZoom(null);
                 return true;
             case Key.Delete:
@@ -865,7 +939,7 @@ public partial class EditorView
         var text = _zoomTrackCts != null
             ? _zoomTrackStatus ?? "Verfolge …"
             : _zoomPickBox
-            ? $"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)}"
+            ? $"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)} · Esc = abbrechen"
             : $"Klick ins Bild = Punkt bei {ZoomTimeLabel(now)}"
               + (_zoomAutoStep ? $" · danach geht's {StepLabel(_zoomStep)} weiter" : $" · dann „Weiter ▶“ in der Karte (+{StepLabel(_zoomStep)})")
               + " · Punkt ziehen = verschieben · Rechtsklick = löschen";

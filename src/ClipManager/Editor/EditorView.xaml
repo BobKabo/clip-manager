@@ -843,7 +843,15 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <DockPanel Grid.ColumnSpan="4" Margin="0,0,0,4">
+                    <DockPanel
+                        Grid.ColumnSpan="4"
+                        Margin="0,0,0,4"
+                        Background="Transparent"
+                        Cursor="SizeAll"
+                        MouseLeftButtonDown="ZoomCardHeader_MouseLeftButtonDown"
+                        MouseLeftButtonUp="ZoomCardHeader_MouseLeftButtonUp"
+                        MouseMove="ZoomCardHeader_MouseMove"
+                        ToolTip="Hier anfassen und ziehen = Karte verschieben">
                         <ui:Button
                             Padding="5,2"
                             Appearance="Transparent"
