@@ -685,6 +685,8 @@ public partial class EditorView
             var t = Math.Round(Position.TotalSeconds, 3);
             var x = Math.Clamp(p.X / FrameW, 0, 1);
             var y = Math.Clamp(p.Y / FrameH, 0, 1);
+            // Gab es hier schon einen Punkt (z. B. den ersten nach „Erweitert“), wird er nur versetzt: dann nicht weiterspringen (Kev 13.12.)
+            var replaces = key.Points.Any(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
             _timeline.UpdateZoom(_selectedZoom, k =>
             {
                 k.Points.RemoveAll(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
@@ -692,7 +694,7 @@ public partial class EditorView
             }, recordUndo: false);
             _zoomPointTime = t;
             _zoomMoved = true;
-            _zoomNewPoint = true;
+            _zoomNewPoint = !replaces;
         }
 
         ZoomEditCanvas.CaptureMouse();
