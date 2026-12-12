@@ -326,6 +326,7 @@ public partial class EditorView
         BuildOverlayProps();
         UpdateSelectionFrame();
         BuildLayerList();
+        UpdateZoomVisuals();
     }
 
     private void SetHoverOverlay(string? id, bool fromTimeline)
@@ -736,6 +737,7 @@ public partial class EditorView
         OverlayHintText.Text = "Ins Video malen. Fertig: Stift-Knopf oder Esc";
         OverlayHintBar.Visibility = Visibility.Visible;
         BuildOverlayProps();
+        UpdateZoomVisuals();
     }
 
     private void EndPenMode()
@@ -746,6 +748,7 @@ public partial class EditorView
         }
 
         _penMode = false;
+        UpdateZoomVisuals();
         var id = _penItemId;
         _penItemId = null;
         VideoFrame.Cursor = null;

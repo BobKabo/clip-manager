@@ -415,8 +415,10 @@ public partial class EditorView
         var editing = _showZoom && _zoomEditing && key != null && !_playing && _timeline != null;
         ZoomEditCanvas.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
 
-        // Vorschau: beim Bearbeiten (Rahmen) und im Objekt-Modus das ganze Bild, sonst gezoomt wie im Export.
-        var view = _timeline == null || editing || _showObjects || fw < 2 || fh < 2
+        // Vorschau: gezoomt wie im Export, auch im Objekt-Modus (Kev 12.12.). Ganzes Bild nur beim Bearbeiten
+        // des Zoom-Rahmens und solange ein Objekt ausgewählt ist bzw. gemalt wird (Griffe brauchen das ganze Bild).
+        var objectEditing = _showObjects && (_selectedOverlay != null || _penMode);
+        var view = _timeline == null || editing || objectEditing || fw < 2 || fh < 2
             ? ZoomView.Full
             : _timeline.ZoomAt(at ?? Position);
         ApplyZoomTransform(view, fw, fh);
@@ -451,6 +453,7 @@ public partial class EditorView
             {
                 Player.RenderTransform = Transform.Identity;
                 OverlayCanvas.RenderTransform = Transform.Identity;
+                OverlayEditCanvas.RenderTransform = Transform.Identity;
                 VideoFrame.Clip = null;
                 _zoomTransformed = false;
             }
@@ -464,6 +467,7 @@ public partial class EditorView
         matrix.Freeze();
         Player.RenderTransform = matrix;
         OverlayCanvas.RenderTransform = matrix;
+        OverlayEditCanvas.RenderTransform = matrix; // Hover-Rahmen passt dann zum gezoomten Objekt
         if (!_zoomTransformed || VideoFrame.Clip is not RectangleGeometry { Rect: var r } || r.Width != fw || r.Height != fh)
         {
             VideoFrame.Clip = new RectangleGeometry(new Rect(0, 0, fw, fh));
