@@ -660,6 +660,31 @@ public sealed class EditTimeline
         return to;
     }
 
+    /// <summary>
+    /// Ganze Tempo-Stelle verschieben, sodass sie bei <paramref name="start"/> beginnt (Länge bleibt,
+    /// nicht über Nachbarn oder Clip-Rand hinaus). Gibt den neuen Anfang zurück.
+    /// </summary>
+    public TimeSpan? MoveSpeedRange(int rangeIndex, TimeSpan start, bool recordUndo = true)
+    {
+        if (rangeIndex < 0 || rangeIndex >= _speeds.Count)
+        {
+            return null;
+        }
+
+        var item = _speeds[rangeIndex];
+        var length = item.Range.Duration;
+        var min = rangeIndex > 0 ? _speeds[rangeIndex - 1].Range.End : TimeSpan.Zero;
+        var max = (rangeIndex < _speeds.Count - 1 ? _speeds[rangeIndex + 1].Range.Start : Duration) - length;
+        start = max < min ? item.Range.Start : Max(min, Min(start, max));
+        Apply(() =>
+        {
+            var list = _speeds.ToList();
+            list[rangeIndex] = item with { Range = new TimeRange(start, start + length) };
+            _speeds = list;
+        }, recordUndo);
+        return start;
+    }
+
     /// <summary>Alle Ränder von Tempo-Stellen (zum Einrasten/Ziehen).</summary>
     public IEnumerable<TimeSpan> SpeedEdges => _speeds.SelectMany(s => new[] { s.Range.Start, s.Range.End });
 

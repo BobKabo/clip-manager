@@ -87,3 +87,41 @@ public class TempoStreamTests
         Assert.InRange(stream.SourceAt(Rate * 2), 2.4, 2.6);
     }
 }
+
+public class TempoStreamPositionTests
+{
+    [Fact]
+    public void Position_NeverJumpsBack_AtVerySlowSpeed()
+    {
+        long pos = 0;
+        Func<float[], int, int, int> source = (buffer, offset, count) =>
+        {
+            for (var i = 0; i < count; i++)
+            {
+                buffer[offset + i] = (float)Math.Sin((pos + i / 2) * 0.05);
+            }
+
+            pos += count / 2;
+            return count;
+        };
+
+        // 0,5–1,5 s mit 0,1×, mit Übergang
+        var stream = new TempoStream(source, t => t >= 0.5 && t < 1.5 ? 0.1 : 1, 48000, 2);
+        stream.Reset(0);
+        var buffer = new float[9600];
+        var last = 0.0;
+        for (var block = 0; block < 300; block++)
+        {
+            stream.Read(buffer, 0, buffer.Length);
+            for (long f = block * 4800L; f < (block + 1) * 4800L; f += 480)
+            {
+                var at = stream.SourceAt(f);
+                Assert.True(at >= last - 1e-9, $"Rücksprung bei {f}: {at} < {last}");
+                last = at;
+            }
+        }
+
+        // 300 × 0,1 s Ausgabe = 30 s: 0,5 s normal, dann 1 s Original in 10 s, danach wieder normal
+        Assert.InRange(last, 20, 21);
+    }
+}

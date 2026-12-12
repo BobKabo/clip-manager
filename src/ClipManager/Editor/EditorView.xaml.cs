@@ -804,7 +804,12 @@ public partial class EditorView : System.Windows.Controls.UserControl
     {
         var tempo = _playing && _timeline != null && TempoInPreview ? _timeline.SpeedAt(pos) : 1;
         var ratio = Math.Round(tempo * _syncFactor, 3);
-        if (Math.Abs(Player.SpeedRatio - ratio) > 0.001)
+
+        // Jedes Umstellen kostet den Windows-Player einen kleinen Hänger: im Übergang nur in Stufen von
+        // ein paar Prozent nachstellen, genau 1 und das Endtempo aber immer genau treffen.
+        var current = Player.SpeedRatio;
+        var exact = Math.Abs(ratio - 1) < 0.001 || Math.Abs(ratio - tempo) < 0.001;
+        if (Math.Abs(current - ratio) > 0.001 && (exact || Math.Abs(current - ratio) / ratio > 0.06))
         {
             Player.SpeedRatio = ratio;
         }

@@ -24,6 +24,10 @@ public sealed class TempoStream
     private long _outFrames;
     private double _start;
     private bool _stretching;
+
+    // Stelle im Original, die das nächste ausgegebene Sample zeigt. Läuft nur vorwärts: pro Sample um
+    // Tempo/Samplerate weiter (früher aus dem Füllstand des Streckers geschätzt, das sprang hin und her).
+    private double _outSource;
     private bool _flushed;
 
     /// <param name="readSource">Liest Samples (verschachtelt) aus der Quelle: (Puffer, Versatz, Anzahl) → gelesen.</param>
@@ -47,6 +51,7 @@ public sealed class TempoStream
         _outFrames = 0;
         _stretching = false;
         _flushed = false;
+        _outSource = sourceSeconds;
         lock (_marks)
         {
             _marks.Clear();
@@ -66,10 +71,12 @@ public sealed class TempoStream
 
             var mark = _marks[0];
             var drop = 0;
+            double? next = null;
             for (var i = 0; i < _marks.Count; i++)
             {
                 if (_marks[i].OutFrame > outFrame)
                 {
+                    next = _marks[i].Source;
                     break;
                 }
 
@@ -83,7 +90,9 @@ public sealed class TempoStream
                 _marks.RemoveRange(0, drop - 1);
             }
 
-            return mark.Source + (outFrame - mark.OutFrame) / _rate * mark.Speed;
+            // Nie über die nächste Marke hinaus: so läuft die Position gleichmäßig vorwärts, ohne Rücksprünge.
+            var at = mark.Source + (outFrame - mark.OutFrame) / _rate * mark.Speed;
+            return next is { } limit ? Math.Min(at, limit) : at;
         }
     }
 
@@ -107,8 +116,11 @@ public sealed class TempoStream
                     break;
                 }
 
-                Mark(_outFrames, SourceSeconds, 1);
+                // Ohne Strecker gibt es keine Verzögerung: Ausgabe = gerade gelesene Stelle.
+                _outSource = SourceSeconds;
+                Mark(_outFrames, _outSource, 1);
                 _sourceFrames += read;
+                _outSource = SourceSeconds;
                 _outFrames += read;
                 written += read;
                 continue;
@@ -120,11 +132,11 @@ public sealed class TempoStream
                 var got = _processor.ReceiveSamples(span, frames - written);
                 if (got > 0)
                 {
-                    // Was jetzt rauskommt, liegt um das noch Unverarbeitete hinter dem bereits Gelesenen.
-                    var pending = _processor.UnprocessedSampleCount + _processor.AvailableSamples;
-                    var current = _processor.Tempo;
-                    var at = SourceSeconds - (pending + got * current) / _rate;
-                    Mark(_outFrames, Math.Max(_start, at), current);
+                    // Pro ausgegebenem Sample rückt die Stelle im Original um das Tempo an dieser Stelle weiter,
+                    // aber nie über das hinaus, was schon gelesen wurde.
+                    var current = Math.Clamp(_speedAt(_outSource), 0.01, 100);
+                    Mark(_outFrames, _outSource, current);
+                    _outSource = Math.Min(_outSource + got * current / _rate, SourceSeconds);
                     _outFrames += got;
                     written += got;
                     continue;
@@ -153,7 +165,10 @@ public sealed class TempoStream
             }
 
             _stretching = Math.Abs(speed - 1) >= 0.0001 || _processor.UnprocessedSampleCount > 0 || _processor.AvailableSamples > 0;
-            _processor.Tempo = speed;
+            if (Math.Abs(_processor.Tempo - speed) > 0.0001)
+            {
+                _processor.Tempo = speed;
+            }
             _processor.PutSamples(new ReadOnlySpan<float>(_block, 0, readBlock * _channels), readBlock);
             _sourceFrames += readBlock;
         }

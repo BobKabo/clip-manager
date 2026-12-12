@@ -151,6 +151,7 @@ public sealed class TimelineControl : FrameworkElement
         OverlayStart,
         OverlayEnd,
         SpeedEdge,
+        SpeedMove,
     }
 
     // Tempo-Stellen (Zeitlupe/Zeitraffer) als Band in der Zeitskala unter dem Filmstreifen.
@@ -161,6 +162,7 @@ public sealed class TimelineControl : FrameworkElement
     private static readonly Brush TempoTextBrush = Brushes.White;
     private int _dragSpeedIndex = -1;
     private bool _dragSpeedStart;
+    private TimeSpan _dragSpeedGrab; // beim Verschieben: Abstand Maus ↔ Anfang der Stelle
 
     /// <summary>Tempo-Stelle angeklickt (links oder rechts): Menü zum Ändern/Löschen, Zeit im Original.</summary>
     public event EventHandler<TimeSpan>? SpeedClicked;
@@ -888,9 +890,15 @@ public sealed class TimelineControl : FrameworkElement
             return;
         }
 
-        if (InTempoBand(point.Y) && _timeline.SpeedRangeIndexAt(TimeAt(x)) >= 0)
+        if (InTempoBand(point.Y) && _timeline.SpeedRangeIndexAt(TimeAt(x)) is var speedIndex and >= 0)
         {
-            SpeedClicked?.Invoke(this, TimeAt(x));
+            // Ganze Tempo-Stelle mit links verschieben (Menü gibt es per Rechtsklick).
+            _drag = DragMode.SpeedMove;
+            _dragSpeedIndex = speedIndex;
+            _dragSpeedGrab = TimeAt(x) - _timeline.Speeds[speedIndex].Range.Start;
+            _timeline.BeginChange();
+            CaptureMouse();
+            ScrubbingChanged?.Invoke(this, true);
             e.Handled = true;
             return;
         }
@@ -1097,6 +1105,14 @@ public sealed class TimelineControl : FrameworkElement
 
                 return;
 
+            case DragMode.SpeedMove:
+                if (_timeline.MoveSpeedRange(_dragSpeedIndex, t - _dragSpeedGrab, recordUndo: false) is { } moveStart)
+                {
+                    SeekRequested?.Invoke(this, moveStart);
+                }
+
+                return;
+
             case DragMode.SpeedEdge:
                 if (_timeline.MoveSpeedEdge(_dragSpeedIndex, _dragSpeedStart, t, recordUndo: false) is { } speedEdge)
                 {
@@ -1246,10 +1262,12 @@ public sealed class TimelineControl : FrameworkElement
                 _timeline?.SetOut(_dragValue);
                 break;
             case DragMode.SpeedEdge:
+            case DragMode.SpeedMove:
                 if (!_moved)
                 {
+                    // Nur angeklickt: leeren Rückgängig-Schritt wieder weg, Abspielkopf dorthin.
                     _timeline?.Undo();
-                    SpeedClicked?.Invoke(this, t);
+                    SeekRequested?.Invoke(this, t);
                 }
 
                 _dragSpeedIndex = -1;
@@ -1374,7 +1392,7 @@ public sealed class TimelineControl : FrameworkElement
 
             if (_timeline.SpeedRangeIndexAt(TimeAt(point.X)) >= 0)
             {
-                return Cursors.Hand;
+                return Cursors.SizeAll;
             }
         }
 

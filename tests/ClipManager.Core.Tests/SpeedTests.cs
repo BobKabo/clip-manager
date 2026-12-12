@@ -150,4 +150,18 @@ public class SpeedTests
         Assert.DoesNotContain("atempo", filter);
         Assert.DoesNotContain("fps=", filter);
     }
+
+    [Fact]
+    public void Timeline_MoveWholeRange_StaysBetweenNeighbors()
+    {
+        var t = new EditTimeline(S(20));
+        t.SetSpeedRange(S(2), S(4), 0.5);
+        t.SetSpeedRange(S(8), S(10), 2);
+        Assert.Equal(S(5), t.MoveSpeedRange(0, S(5)));
+        Assert.Equal(new TimeRange(S(5), S(7)), t.Speeds[0].Range);
+        Assert.Equal(S(6), t.MoveSpeedRange(0, S(9))); // stößt an den Nachbarn
+        Assert.Equal(S(18), t.MoveSpeedRange(1, S(30))); // nicht übers Ende
+        t.Undo();
+        Assert.Equal(new TimeRange(S(8), S(10)), t.Speeds[1].Range);
+    }
 }
