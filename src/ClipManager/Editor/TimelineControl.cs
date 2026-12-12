@@ -150,7 +150,22 @@ public sealed class TimelineControl : FrameworkElement
         OverlayMove,
         OverlayStart,
         OverlayEnd,
+        SpeedEdge,
+        SpeedMove,
     }
+
+    // Tempo-Stellen (Zeitlupe/Zeitraffer) als Band in der Zeitskala unter dem Filmstreifen.
+    private const double TempoTop = StripTop + StripHeight + 1;
+    private const double TempoHeight = RulerHeight - 1;
+    private static readonly Color SlowColor = Color.FromRgb(0x2D, 0xD4, 0xBF);
+    private static readonly Color FastColor = Color.FromRgb(0xFF, 0x5C, 0x8A);
+    private static readonly Brush TempoTextBrush = Brushes.White;
+    private int _dragSpeedIndex = -1;
+    private bool _dragSpeedStart;
+    private TimeSpan _dragSpeedGrab; // beim Verschieben: Abstand Maus ↔ Anfang der Stelle
+
+    /// <summary>Tempo-Stelle angeklickt (links oder rechts): Menü zum Ändern/Löschen, Zeit im Original.</summary>
+    public event EventHandler<TimeSpan>? SpeedClicked;
 
     /// <summary>Mit Rechtsklick auf dem Filmstreifen ein Bereich aufgezogen (Anfang, Ende).</summary>
     public event EventHandler<(TimeSpan Start, TimeSpan End)>? StripRangeSelected;
@@ -518,6 +533,7 @@ public sealed class TimelineControl : FrameworkElement
         DrawHandle(dc, inX, isIn: true);
         DrawHandle(dc, outX, isIn: false);
         DrawRuler(dc, tl.Duration, width);
+        DrawTempo(dc, tl, strip);
         if (_showObjects)
         {
             DrawObjectLanes(dc, tl, strip, inX, outX);
@@ -861,6 +877,32 @@ public sealed class TimelineControl : FrameworkElement
             }
         }
 
+        if (InTempoBand(point.Y) && SpeedEdgeAt(x) is { } speedEdge)
+        {
+            // Rand einer Tempo-Stelle ziehen
+            _drag = DragMode.SpeedEdge;
+            _dragSpeedIndex = speedEdge.Index;
+            _dragSpeedStart = speedEdge.Start;
+            _timeline.BeginChange();
+            CaptureMouse();
+            ScrubbingChanged?.Invoke(this, true);
+            e.Handled = true;
+            return;
+        }
+
+        if (InTempoBand(point.Y) && _timeline.SpeedRangeIndexAt(TimeAt(x)) is var speedIndex and >= 0)
+        {
+            // Ganze Tempo-Stelle mit links verschieben (Menü gibt es per Rechtsklick).
+            _drag = DragMode.SpeedMove;
+            _dragSpeedIndex = speedIndex;
+            _dragSpeedGrab = TimeAt(x) - _timeline.Speeds[speedIndex].Range.Start;
+            _timeline.BeginChange();
+            CaptureMouse();
+            ScrubbingChanged?.Invoke(this, true);
+            e.Handled = true;
+            return;
+        }
+
         var lane = LaneAt(point.Y);
         if (lane is { } track && MutedEdgeAt(track, x) is { } edge)
         {
@@ -1063,6 +1105,22 @@ public sealed class TimelineControl : FrameworkElement
 
                 return;
 
+            case DragMode.SpeedMove:
+                if (_timeline.MoveSpeedRange(_dragSpeedIndex, t - _dragSpeedGrab, recordUndo: false) is { } moveStart)
+                {
+                    SeekRequested?.Invoke(this, moveStart);
+                }
+
+                return;
+
+            case DragMode.SpeedEdge:
+                if (_timeline.MoveSpeedEdge(_dragSpeedIndex, _dragSpeedStart, t, recordUndo: false) is { } speedEdge)
+                {
+                    SeekRequested?.Invoke(this, speedEdge);
+                }
+
+                return;
+
             case DragMode.DuckEdge:
                 if (_timeline.MoveDuckEdge(_dragTrack, _dragRange, _dragStart, t, recordUndo: false) is { } duckEdge)
                 {
@@ -1132,6 +1190,14 @@ public sealed class TimelineControl : FrameworkElement
             return;
         }
 
+        // Rechtsklick auf eine Tempo-Stelle: Menü ändern/löschen.
+        if (InTempoBand(point.Y) && _timeline.SpeedRangeIndexAt(TimeAt(point.X)) >= 0)
+        {
+            SpeedClicked?.Invoke(this, TimeAt(point.X));
+            e.Handled = true;
+            return;
+        }
+
         _downX = point.X;
         _moved = false;
         _drag = DragMode.StripSelect;
@@ -1194,6 +1260,17 @@ public sealed class TimelineControl : FrameworkElement
                 break;
             case DragMode.Out:
                 _timeline?.SetOut(_dragValue);
+                break;
+            case DragMode.SpeedEdge:
+            case DragMode.SpeedMove:
+                if (!_moved)
+                {
+                    // Nur angeklickt: leeren Rückgängig-Schritt wieder weg, Abspielkopf dorthin.
+                    _timeline?.Undo();
+                    SeekRequested?.Invoke(this, t);
+                }
+
+                _dragSpeedIndex = -1;
                 break;
             case DragMode.SplitEdge:
             case DragMode.MutedEdge:
@@ -1306,6 +1383,19 @@ public sealed class TimelineControl : FrameworkElement
             return OverlayBarAt(point) is { } bar ? (bar.Edge != 0 ? Cursors.SizeWE : Cursors.SizeAll) : Cursors.Hand;
         }
 
+        if (InTempoBand(point.Y) && _timeline != null)
+        {
+            if (SpeedEdgeAt(point.X) != null)
+            {
+                return Cursors.SizeWE;
+            }
+
+            if (_timeline.SpeedRangeIndexAt(TimeAt(point.X)) >= 0)
+            {
+                return Cursors.SizeAll;
+            }
+        }
+
         var lane = LaneAt(point.Y);
         if ((lane is { } track && (MutedEdgeAt(track, point.X) != null || DuckEdgeAt(track, point.X) != null)) || RemovedEdgeAt(point.X) != null)
         {
@@ -1318,6 +1408,115 @@ public sealed class TimelineControl : FrameworkElement
         }
 
         return HitTest(point.X) == DragMode.Playhead ? Cursors.Hand : Cursors.SizeWE;
+    }
+
+    private static bool InTempoBand(double y) => y >= TempoTop && y < TempoTop + TempoHeight;
+
+    /// <summary>Rand einer Tempo-Stelle unter x (Nummer, Anfang/Ende).</summary>
+    private (int Index, bool Start)? SpeedEdgeAt(double x)
+    {
+        if (_timeline is not { } tl)
+        {
+            return null;
+        }
+
+        var speeds = tl.Speeds;
+        for (var i = 0; i < speeds.Count; i++)
+        {
+            if (Math.Abs(X(speeds[i].Range.Start) - x) <= EdgeGrab)
+            {
+                return (i, true);
+            }
+
+            if (Math.Abs(X(speeds[i].Range.End) - x) <= EdgeGrab)
+            {
+                return (i, false);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Tempo-Stellen: farbiges Band (türkis = Zeitlupe, pink = Zeitraffer) unter dem Filmstreifen, an den
+    /// Übergängen blasser, in der Mitte das Tempo als Text. Im Filmstreifen ein dünner Strich in derselben Farbe.
+    /// </summary>
+    private void DrawTempo(DrawingContext dc, EditTimeline tl, Rect strip)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        foreach (var speed in tl.Speeds)
+        {
+            var a = X(speed.Range.Start);
+            var b = X(speed.Range.End);
+            if (b < strip.Left || a > strip.Right)
+            {
+                continue;
+            }
+
+            var left = Math.Max(a, strip.Left);
+            var right = Math.Min(b, strip.Right);
+            if (right - left < 1)
+            {
+                continue;
+            }
+
+            var color = speed.IsSlow ? SlowColor : FastColor;
+            var band = new Rect(left, TempoTop, right - left, TempoHeight);
+
+            // Verlauf: blass am Rand, kräftig wo das volle Tempo erreicht ist.
+            var (rampIn, rampOut) = speed.Ramps;
+            var width = Math.Max(1, b - a);
+            var inStop = Math.Clamp((X(speed.Range.Start + TimeSpan.FromSeconds(rampIn)) - a) / width, 0, 1);
+            var outStop = Math.Clamp((X(speed.Range.End - TimeSpan.FromSeconds(rampOut)) - a) / width, 0, 1);
+            var weak = Color.FromArgb(0x40, color.R, color.G, color.B);
+            var strong = Color.FromArgb(0xB0, color.R, color.G, color.B);
+            // Verlauf auf den ganzen Bereich bezogen, auch wenn reingezoomt nur ein Teil sichtbar ist.
+            var brush = new LinearGradientBrush
+            {
+                StartPoint = new Point(a, 0),
+                EndPoint = new Point(a + width, 0),
+                MappingMode = BrushMappingMode.Absolute,
+                GradientStops =
+                {
+                    new GradientStop(weak, 0),
+                    new GradientStop(strong, inStop),
+                    new GradientStop(strong, outStop),
+                    new GradientStop(weak, 1),
+                },
+            };
+
+            brush.Freeze();
+            dc.DrawRoundedRectangle(brush, null, band, 3, 3);
+
+            var line = new Pen(new SolidColorBrush(color), 2);
+            line.Freeze();
+            dc.DrawLine(line, new Point(left, StripTop + StripHeight - 1), new Point(right, StripTop + StripHeight - 1));
+
+            var text = new FormattedText(
+                SpeedRange.Format(speed.Speed),
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                new Typeface(Font.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+                11,
+                TempoTextBrush,
+                dpi);
+            if (text.Width + 6 < band.Width)
+            {
+                dc.DrawText(text, new Point(band.Left + (band.Width - text.Width) / 2, band.Top + (band.Height - text.Height) / 2));
+            }
+
+            var grip = new SolidColorBrush(color);
+            grip.Freeze();
+            if (a >= strip.Left)
+            {
+                DrawEdgeGrip(dc, a, TempoTop, TempoHeight, grip);
+            }
+
+            if (b <= strip.Right)
+            {
+                DrawEdgeGrip(dc, b, TempoTop, TempoHeight, grip);
+            }
+        }
     }
 
     /// <summary>Rand einer leiser gemachten Stelle in einer Spur unter x (Bereich-Nummer, Anfang/Ende).</summary>

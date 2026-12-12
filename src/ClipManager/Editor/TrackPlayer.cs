@@ -21,6 +21,7 @@ public sealed class TrackPlayer : IDisposable
     private readonly VolumeSampleProvider _master;
     private readonly WaveOutEvent _output;
     private readonly GateProvider _gate;
+    private readonly Core.Media.TempoStream _tempo;
     private TimeSpan _startTime;
     private long _seekMarkBytes;
     private bool _playing;
@@ -39,7 +40,15 @@ public sealed class TrackPlayer : IDisposable
         }
 
         _master = new VolumeSampleProvider(mixer);
-        _gate = new GateProvider(this, _master);
+
+        // Zeitlupe/Zeitraffer: Tempo ändern ohne Tonhöhe (wie atempo im Export). Bei Tempo 1 unverändert.
+        _tempo = new Core.Media.TempoStream(
+            _master.Read,
+            t => ApplyTempo ? timeline.SpeedAt(TimeSpan.FromSeconds(t)) : 1,
+            format.SampleRate,
+            format.Channels);
+        _tempo.Reset(0);
+        _gate = new GateProvider(this, _tempo, format);
         _output = new WaveOutEvent { DesiredLatency = 100, NumberOfBuffers = 3 };
         _output.Init(_gate);
     }
@@ -66,6 +75,9 @@ public sealed class TrackPlayer : IDisposable
 
     public bool IsPlaying => _playing;
 
+    /// <summary>Tempo-Stellen (Zeitlupe/Zeitraffer) mit abspielen. Aus = alles normal schnell.</summary>
+    public volatile bool ApplyTempo = true;
+
     /// <summary>Was gerade aus dem Lautsprecher kommt (Zeit im Original).</summary>
     public TimeSpan Position
     {
@@ -81,9 +93,7 @@ public sealed class TrackPlayer : IDisposable
                 }
 
                 // Erst wenn die alten Puffer abgespielt sind, ist der neue Ton zu hören.
-                var played = position - _seekMarkBytes;
-                var bytesPerSecond = (double)_output.OutputWaveFormat.AverageBytesPerSecond;
-                return _startTime + TimeSpan.FromSeconds(Math.Max(0, played) / bytesPerSecond);
+                return PositionAt(position);
             }
         }
     }
@@ -103,6 +113,7 @@ public sealed class TrackPlayer : IDisposable
                 track.Position = t;
             }
 
+            _tempo.Reset(t.TotalSeconds);
             _startTime = t;
             _seekMarkBytes = _gate.WrittenBytes;
             _playing = true;
@@ -124,12 +135,19 @@ public sealed class TrackPlayer : IDisposable
                 return;
             }
 
-            var played = position - _seekMarkBytes;
-            _startTime += TimeSpan.FromSeconds(Math.Max(0, played) / (double)_output.OutputWaveFormat.AverageBytesPerSecond);
+            _startTime = PositionAt(position);
             _playing = false;
         }
 
         _output.Pause();
+    }
+
+    /// <summary>Stelle im Original zu "so viele Bytes sind schon aus dem Lautsprecher" (mit Tempo-Stellen).</summary>
+    private TimeSpan PositionAt(long outputBytes)
+    {
+        var played = Math.Max(0, outputBytes - _seekMarkBytes);
+        var frames = played / _output.OutputWaveFormat.BlockAlign;
+        return TimeSpan.FromSeconds(_tempo.SourceAt(frames));
     }
 
     public void Dispose()
@@ -152,17 +170,18 @@ public sealed class TrackPlayer : IDisposable
     private sealed class GateProvider : ISampleProvider
     {
         private readonly TrackPlayer _owner;
-        private readonly ISampleProvider _source;
+        private readonly Core.Media.TempoStream _source;
 
-        public GateProvider(TrackPlayer owner, ISampleProvider source)
+        public GateProvider(TrackPlayer owner, Core.Media.TempoStream source, WaveFormat format)
         {
             _owner = owner;
             _source = source;
+            WaveFormat = format;
         }
 
         public long WrittenBytes { get; private set; }
 
-        public WaveFormat WaveFormat => _source.WaveFormat;
+        public WaveFormat WaveFormat { get; }
 
         public int Read(float[] buffer, int offset, int count)
         {
