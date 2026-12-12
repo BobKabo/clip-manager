@@ -59,7 +59,8 @@ public sealed class ObjectTracker
     {
         var size = Math.Max(_tw, _th) * _step;
         var speed = Math.Sqrt(_vx * _vx + _vy * _vy);
-        var radius = (int)Math.Ceiling(Math.Max(12, size * 1.2) + speed * 1.5);
+        // Suchradius: mind. 2× Objektgröße bzw. 3 % der Bildbreite (kleine, schnelle Objekte springen weit), plus Tempo
+        var radius = (int)Math.Ceiling(Math.Max(Math.Max(12, size * 2), frame.Width * 0.03) + speed * 1.5);
         var px = _cx + _vx;
         var py = _cy + _vy;
 
@@ -67,6 +68,17 @@ public sealed class ObjectTracker
         var coarse = Math.Max(2, _step);
         var (bx, by, best) = Search(frame, px, py, radius, coarse);
         (bx, by, best) = Search(frame, bx, by, coarse, 1);
+        if (best < UnsureScore)
+        {
+            // Nicht sicher: im weiteren Umkreis noch einmal suchen (z. B. Richtungswechsel, Aufprall)
+            var wide = Math.Max(radius * 3, (int)(frame.Width * 0.08));
+            var (wx, wy, wb) = Search(frame, _cx, _cy, wide, Math.Max(3, coarse * 2));
+            (wx, wy, wb) = Search(frame, wx, wy, Math.Max(3, coarse * 2), 1);
+            if (wb > best + 0.1)
+            {
+                (bx, by, best) = (wx, wy, wb);
+            }
+        }
 
         if (best >= LostScore)
         {
@@ -256,7 +268,28 @@ public sealed class ObjectTracker
 /// <summary>Liest Bilder eines Clips als kleine Graustufen-Bilder per FFmpeg (für die Verfolgung).</summary>
 public static class GrayFrameReader
 {
+    /// <summary>Normale Breite der Bilder fürs Verfolgen.</summary>
     public const int Width = 480;
+
+    /// <summary>Höchstens so breit, auch bei kleinen Objekten (Tempo).</summary>
+    public const int MaxWidth = 1600;
+
+    /// <summary>So groß soll das Objekt im Verfolgen-Bild mindestens sein (Pixel, kürzere Seite).</summary>
+    public const double MinObjectPixels = 28;
+
+    /// <summary>
+    /// Breite der Bilder fürs Verfolgen: 480, bei kleinen Objekten so viel mehr, dass der Rahmen mind. ~28 px hat
+    /// (Kev 12.12.2026: kleine Objekte gingen schlecht), höchstens 1600 bzw. Originalbreite. Immer gerade.
+    /// </summary>
+    public static int WidthFor(int sourceWidth, int sourceHeight, double boxW, double boxH)
+    {
+        var aspect = sourceWidth > 0 && sourceHeight > 0 ? (double)sourceHeight / sourceWidth : 9.0 / 16;
+        var shortSide = Math.Min(boxW, boxH * aspect); // als Anteil der Breite
+        var wanted = shortSide > 0 ? MinObjectPixels / shortSide : Width;
+        var max = sourceWidth > 0 ? Math.Min(MaxWidth, sourceWidth) : MaxWidth;
+        var w = Math.Clamp(wanted, Width, Math.Max(Width, max));
+        return (int)Math.Round(w / 2) * 2;
+    }
     public const double Fps = 30;
 
     /// <summary>Bilder ab start (Sekunden) für höchstens duration Sekunden. Höhe passend zum Seitenverhältnis (gerade).</summary>
@@ -267,11 +300,12 @@ public static class GrayFrameReader
         double duration,
         int sourceWidth,
         int sourceHeight,
-        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default,
+        int width = Width)
     {
         var height = sourceWidth > 0 && sourceHeight > 0
-            ? Math.Max(2, (int)Math.Round(Width * (double)sourceHeight / sourceWidth / 2) * 2)
-            : 270;
+            ? Math.Max(2, (int)Math.Round(width * (double)sourceHeight / sourceWidth / 2) * 2)
+            : Math.Max(2, (int)Math.Round(width * 9.0 / 16 / 2) * 2);
         var info = new ProcessStartInfo(ffmpeg)
         {
             UseShellExecute = false,
@@ -285,7 +319,7 @@ public static class GrayFrameReader
             "-ss", start.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
             "-i", file,
             "-t", duration.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-            "-an", "-vf", $"fps={Fps.ToString(System.Globalization.CultureInfo.InvariantCulture)},scale={Width}:{height},format=gray",
+            "-an", "-vf", $"fps={Fps.ToString(System.Globalization.CultureInfo.InvariantCulture)},scale={width}:{height}:flags=area,format=gray",
             "-f", "rawvideo", "pipe:1",
         })
         {
@@ -295,7 +329,7 @@ public static class GrayFrameReader
         using var process = new Process { StartInfo = info };
         process.Start();
         _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        var size = Width * height;
+        var size = width * height;
         var stream = process.StandardOutput.BaseStream;
         var index = 0;
         try
@@ -315,7 +349,7 @@ public static class GrayFrameReader
                     read += n;
                 }
 
-                yield return new GrayFrame(start + index / Fps, Width, height, buffer);
+                yield return new GrayFrame(start + index / Fps, width, height, buffer);
                 index++;
             }
         }
@@ -353,7 +387,8 @@ public static class GrayFrameReader
         ObjectTracker? tracker = null;
         try
         {
-        await foreach (var frame in ReadAsync(ffmpeg, file, start, maxSeconds, sourceWidth, sourceHeight, cancellationToken).ConfigureAwait(false))
+        var width = WidthFor(sourceWidth, sourceHeight, box.W, box.H);
+        await foreach (var frame in ReadAsync(ffmpeg, file, start, maxSeconds, sourceWidth, sourceHeight, cancellationToken, width).ConfigureAwait(false))
         {
             if (tracker == null)
             {

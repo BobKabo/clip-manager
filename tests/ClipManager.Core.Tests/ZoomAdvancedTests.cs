@@ -274,6 +274,53 @@ public class ZoomAdvancedTests
         Assert.InRange(end.Y, 170 / 360.0 - 0.02, 170 / 360.0 + 0.02);
     }
 
+    [Fact]
+    public void WidthFor_GrowsForSmallObjects()
+    {
+        Assert.Equal(480, GrayFrameReader.WidthFor(1920, 1080, 0.2, 0.3)); // großes Objekt: wie bisher
+        var small = GrayFrameReader.WidthFor(2560, 1440, 0.01, 0.018);  // ~26 px im Original
+        Assert.InRange(small, 1500, 1600);
+        Assert.Equal(1280, GrayFrameReader.WidthFor(1280, 720, 0.005, 0.009)); // nie größer als das Original
+        Assert.Equal(0, GrayFrameReader.WidthFor(1920, 1080, 0.05, 0.05) % 2);
+    }
+
+    [Fact]
+    public async Task TrackAsync_FollowsSmallFastObject()
+    {
+        var ffmpeg = FfmpegLocator.Locate(null, Environment.GetEnvironmentVariable("CLIPMANAGER_FFMPEG_DIR") ?? "-", Environment.GetEnvironmentVariable("PATH"));
+        if (ffmpeg?.Ffprobe == null)
+        {
+            return;
+        }
+
+        using var dir = new TempDir();
+        var video = Path.Combine(dir.Path, "ball.mp4");
+        // Kleiner „Ball“ (24 px in 1920 breit, Kev 12.12.: kleine Objekte gingen schlecht) fliegt schnell (600 px/s) und schräg
+        var make = await new ProcessRunner().RunAsync(
+            ffmpeg.Ffmpeg,
+            new[]
+            {
+                "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=4",
+                "-f", "lavfi", "-i", "color=white:s=24x24:r=30:d=4",
+                "-filter_complex", "[1]drawbox=x=8:y=8:w=8:h=8:color=red:t=fill[b];[0][b]overlay=x='200+600*t':y='300+150*t'",
+                "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-y", video,
+            },
+            TimeSpan.FromSeconds(120));
+        Assert.True(make.ExitCode == 0, make.StdErr);
+
+        // Rahmen bei t=0,5 um den Ball (Mitte 512/387), etwas größer als der Ball
+        var cx = 200 + 600 * 0.5 + 12;
+        var cy = 300 + 150 * 0.5 + 12;
+        var samples = await GrayFrameReader.TrackAsync(ffmpeg.Ffmpeg, video, 0.5, 2.5, 1920, 1080, ((cx - 18) / 1920, (cy - 18) / 1080, 36 / 1920.0, 36 / 1080.0));
+        Assert.True(samples.Count > 60, $"nur {samples.Count} Bilder: " + string.Join(" ", samples.Select(s => $"{s.Time:0.00}:{s.X * 1920:0},{s.Y * 1080:0},{s.Score:0.00}")));
+        foreach (var s in samples)
+        {
+            var ex = (212 + 600 * s.Time) / 1920;
+            var ey = (312 + 150 * s.Time) / 1080;
+            Assert.True(Math.Abs(s.X - ex) < 0.006 && Math.Abs(s.Y - ey) < 0.01, $"bei {s.Time:0.00}: {s.X * 1920:0},{s.Y * 1080:0} statt {ex * 1920:0},{ey * 1080:0}");
+        }
+    }
+
     /// <summary>Winziger Rechner für die FFmpeg-Ausdrücke, die ZoomPath erzeugt (if, lt, clip, exp, pow, + - * /).</summary>
     private sealed class Expr
     {
