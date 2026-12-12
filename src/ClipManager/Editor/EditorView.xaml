@@ -1009,16 +1009,6 @@
                                 FontSize="12"
                                 Focusable="False"
                                 ToolTip="Punkt zur aktuellen Zeit setzen, danach im Video an die richtige Stelle ziehen. Oder einfach ins Video klicken." />
-                            <CheckBox
-                                x:Name="ZoomAutoStepCheck"
-                                Margin="10,0,0,0"
-                                VerticalAlignment="Center"
-                                Checked="ZoomAutoStep_Changed"
-                                Content="Nach jedem Punkt 0,5 s weiter"
-                                FontSize="12"
-                                Focusable="False"
-                                IsChecked="True"
-                                Unchecked="ZoomAutoStep_Changed" />
                             <ui:Button
                                 x:Name="ZoomPointsToggle"
                                 Margin="10,0,0,0"
@@ -1028,6 +1018,42 @@
                                 Focusable="False"
                                 ToolTip="Alle Punkte als Liste: anklicken = hinspringen, ✕ = löschen" />
                         </StackPanel>
+                        <!-- Bild für Bild: Abstand wählen, Punkt setzen, „Weiter ▶“ (Kev 12.12.) -->
+                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+                            <TextBlock VerticalAlignment="Center" FontSize="12" Text="Abstand" />
+                            <StackPanel x:Name="ZoomStepButtons" Margin="8,0,0,0" Orientation="Horizontal">
+                                <ui:Button Padding="7,2" Click="ZoomStep_Click" Content="0,1 s" FontSize="12" Focusable="False" Tag="0.1" />
+                                <ui:Button Margin="3,0,0,0" Padding="7,2" Click="ZoomStep_Click" Content="0,25 s" FontSize="12" Focusable="False" Tag="0.25" />
+                                <ui:Button Margin="3,0,0,0" Padding="7,2" Click="ZoomStep_Click" Content="0,5 s" FontSize="12" Focusable="False" Tag="0.5" />
+                                <ui:Button Margin="3,0,0,0" Padding="7,2" Click="ZoomStep_Click" Content="1 s" FontSize="12" Focusable="False" Tag="1" />
+                            </StackPanel>
+                            <ui:Button
+                                Margin="12,0,0,0"
+                                Padding="8,2"
+                                Click="ZoomStepBack_Click"
+                                Content="◀ Zurück"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Video um den Abstand zurück" />
+                            <ui:Button
+                                x:Name="ZoomStepNextButton"
+                                Margin="4,0,0,0"
+                                Padding="10,2"
+                                Appearance="Primary"
+                                Click="ZoomStepNext_Click"
+                                Content="Weiter ▶"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Video um den Abstand weiter, dann den nächsten Punkt setzen" />
+                        </StackPanel>
+                        <CheckBox
+                            x:Name="ZoomAutoStepCheck"
+                            Margin="0,4,0,0"
+                            Checked="ZoomAutoStep_Changed"
+                            Content="Nach jedem Klick ins Video automatisch weiter"
+                            FontSize="12"
+                            Focusable="False"
+                            Unchecked="ZoomAutoStep_Changed" />
                         <Border
                             x:Name="ZoomPointsBox"
                             MaxHeight="132"

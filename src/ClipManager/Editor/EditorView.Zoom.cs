@@ -41,7 +41,8 @@ public partial class EditorView
     private Point? _zoomBoxStart;
     private CancellationTokenSource? _zoomTrackCts;
     private string? _zoomTrackStatus;
-    private bool _zoomAutoStep = true;
+    private bool _zoomAutoStep;
+    private double _zoomStep = 0.25;
     private bool _zoomNewPoint;
     private bool _zoomPointsOpen;
     private string? _zoomPointsSignature;
@@ -51,8 +52,6 @@ public partial class EditorView
     private string? _zoomCardAnchor;
     private double _zoomCardLeft;
 
-    /// <summary>So weit springt der Abspielkopf nach einem neuen Punkt (Haken „Nach jedem Punkt 0,5 s weiter“).</summary>
-    private const double ZoomAutoStepSeconds = 0.5;
 
     /// <summary>Längster Bereich, der am Stück verfolgt wird.</summary>
     private const double ZoomTrackMaxSeconds = 30;
@@ -247,6 +246,12 @@ public partial class EditorView
                     ? Wpf.Ui.Controls.ControlAppearance.Primary
                     : Wpf.Ui.Controls.ControlAppearance.Secondary;
                 ZoomAutoStepCheck.IsChecked = _zoomAutoStep;
+                foreach (var b in ZoomStepButtons.Children.OfType<Wpf.Ui.Controls.Button>())
+                {
+                    b.Appearance = Look(Math.Abs(double.Parse((string)b.Tag, CultureInfo.InvariantCulture) - _zoomStep) < 1e-6);
+                }
+
+                ZoomStepNextButton.Content = $"Weiter ▶  +{StepLabel(_zoomStep)}";
                 ZoomPointsToggle.Content = $"Punkte ({key.Points.Count}) {(_zoomPointsOpen ? "▴" : "▾")}";
                 ZoomPointsBox.Visibility = _zoomPointsOpen ? Visibility.Visible : Visibility.Collapsed;
                 if (_zoomPointsOpen)
@@ -258,7 +263,7 @@ public partial class EditorView
                     ?? (_zoomPickBox
                         ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
                         : "Punkte: Abspielkopf an eine Stelle, ins Video klicken. "
-                          + (_zoomAutoStep ? "Danach springt das Video 0,5 s weiter, wieder klicken usw." : "Dann weiterspulen (Komma/Punkt) und wieder klicken.")
+                          + (_zoomAutoStep ? $"Danach springt das Video {StepLabel(_zoomStep)} weiter, wieder klicken usw." : $"Dann „Weiter ▶“ (+{StepLabel(_zoomStep)}) und wieder klicken.")
                           + " Verfolgen: Den orangen Balken „Verfolgen“ in der Zoom-Spur an den Rändern auf die Stelle ziehen, dann „Verfolgen starten“.");
             }
         }
@@ -826,7 +831,7 @@ public partial class EditorView
             : _zoomPickBox
             ? $"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)}"
             : $"Klick ins Bild = Punkt bei {ZoomTimeLabel(now)}"
-              + (_zoomAutoStep ? " · danach geht's 0,5 s weiter" : " · dann weiterspulen (Komma/Punkt)")
+              + (_zoomAutoStep ? $" · danach geht's {StepLabel(_zoomStep)} weiter" : $" · dann „Weiter ▶“ in der Karte (+{StepLabel(_zoomStep)})")
               + " · Punkt ziehen = verschieben · Rechtsklick = löschen";
         var banner = new Grid { Width = fw, IsHitTestVisible = false };
         banner.Children.Add(new Border
@@ -1009,6 +1014,40 @@ public partial class EditorView
         _zoomEditing = true;
         SetPlaying(false);
         _zoomTrackStatus = $"Punkt bei {ZoomTimeLabel(t)} gesetzt. Zieh ihn im Video an die richtige Stelle.";
+        UpdateZoomPanel();
+        UpdateZoomVisuals();
+    }
+
+    private static string StepLabel(double s) => s.ToString("0.##", German) + " s";
+
+    private void ZoomStep_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag })
+        {
+            _zoomStep = double.Parse(tag, CultureInfo.InvariantCulture);
+            _zoomTrackStatus = null;
+            UpdateZoomPanel();
+            UpdateZoomVisuals();
+        }
+    }
+
+    private void ZoomStepNext_Click(object sender, RoutedEventArgs e) => ZoomStepBy(_zoomStep);
+
+    private void ZoomStepBack_Click(object sender, RoutedEventArgs e) => ZoomStepBy(-_zoomStep);
+
+    /// <summary>Bild für Bild: Video um den Abstand weiter/zurück, Punkte-Modus an.</summary>
+    private void ZoomStepBy(double delta)
+    {
+        if (_timeline == null)
+        {
+            return;
+        }
+
+        SetPlaying(false);
+        _zoomEditing = true;
+        var t = Math.Clamp(Position.TotalSeconds + delta, 0, _timeline.Duration.TotalSeconds);
+        Seek(TimeSpan.FromSeconds(t));
+        _zoomTrackStatus = null;
         UpdateZoomPanel();
         UpdateZoomVisuals();
     }
@@ -1319,7 +1358,7 @@ public partial class EditorView
         if (_zoomNewPoint && _zoomAutoStep && _timeline != null)
         {
             // Neuer Punkt gesetzt: ein Stück weiter, damit man direkt den nächsten setzen kann
-            var next = Math.Min(Position.TotalSeconds + ZoomAutoStepSeconds, _timeline.Duration.TotalSeconds);
+            var next = Math.Min(Position.TotalSeconds + _zoomStep, _timeline.Duration.TotalSeconds);
             Seek(TimeSpan.FromSeconds(next));
         }
 
