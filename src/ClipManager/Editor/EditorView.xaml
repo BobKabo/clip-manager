@@ -295,7 +295,7 @@
                             <Button Click="AddText_Click" Style="{StaticResource RoundToolButton}" ToolTip="Text">
                                 <Path Data="M5,5 H19 M12,5 V20" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button Click="AddPen_Click" Style="{StaticResource RoundToolButton}" ToolTip="Stift (malen)">
+                            <Button x:Name="PenToolButton" Click="AddPen_Click" Style="{StaticResource RoundToolButton}" ToolTip="Stift (malen)">
                                 <Path Data="M3,17 C6,11 9,19 12,14 S17,8 21,10" Style="{StaticResource ToolIcon}" />
                             </Button>
                             <Button Click="AddImage_Click" Style="{StaticResource RoundToolButton}" ToolTip="Bild (PNG, JPG …)">
@@ -311,7 +311,7 @@
                         Background="#C0141218"
                         Click="Pencil_Click"
                         Style="{StaticResource RoundToolButton}"
-                        ToolTip="Zeichnen: Box, Kreis, Unschärfe, Text, Stift, Bild">
+                        ToolTip="Objekte: Box, Kreis, Unschärfe, Text, Bild">
                         <Path
                             Width="20"
                             Height="20"
