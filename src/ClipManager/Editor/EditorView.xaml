@@ -993,20 +993,96 @@
                         Grid.ColumnSpan="4"
                         Margin="0,4,0,0"
                         Visibility="Collapsed">
+                        <!-- Punkte per Hand (Kev 12.12.: mehrere Punkte war schwer zu verstehen) -->
+                        <TextBlock
+                            Margin="0,2,0,3"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Foreground="#B46BFF"
+                            Text="PUNKTE PER HAND" />
                         <StackPanel Orientation="Horizontal">
                             <ui:Button
-                                x:Name="ZoomTrackButton"
+                                x:Name="ZoomAddPointButton"
                                 Padding="8,2"
-                                Click="ZoomTrack_Click"
-                                Content="Verfolgen …"
+                                Click="ZoomAddPoint_Click"
+                                Content="+ Punkt hier"
                                 FontSize="12"
                                 Focusable="False"
-                                ToolTip="Rahmen um das Objekt ziehen, Clippy folgt ihm ab hier" />
+                                ToolTip="Punkt zur aktuellen Zeit setzen, danach im Video an die richtige Stelle ziehen. Oder einfach ins Video klicken." />
+                            <CheckBox
+                                x:Name="ZoomAutoStepCheck"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Checked="ZoomAutoStep_Changed"
+                                Content="Nach jedem Punkt 0,5 s weiter"
+                                FontSize="12"
+                                Focusable="False"
+                                IsChecked="True"
+                                Unchecked="ZoomAutoStep_Changed" />
+                            <ui:Button
+                                x:Name="ZoomPointsToggle"
+                                Margin="10,0,0,0"
+                                Padding="8,2"
+                                Click="ZoomPointsToggle_Click"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Alle Punkte als Liste: anklicken = hinspringen, ✕ = löschen" />
+                        </StackPanel>
+                        <Border
+                            x:Name="ZoomPointsBox"
+                            MaxHeight="132"
+                            Margin="0,4,0,0"
+                            Background="#22FFFFFF"
+                            CornerRadius="6"
+                            Visibility="Collapsed">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="ZoomPointsList" Margin="2" />
+                            </ScrollViewer>
+                        </Border>
+
+                        <!-- Automatisch verfolgen: Von/Bis festlegen, dann Rahmen ziehen -->
+                        <TextBlock
+                            Margin="0,8,0,3"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Foreground="#B46BFF"
+                            Text="AUTOMATISCH VERFOLGEN" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock VerticalAlignment="Center" FontSize="12" Text="Von" />
+                            <ui:Button
+                                x:Name="ZoomTrackFromButton"
+                                Margin="6,0,0,0"
+                                Padding="8,2"
+                                Click="ZoomTrackFrom_Click"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Klick = aktuelle Stelle (Abspielkopf) als Anfang nehmen" />
+                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12" Text="bis" />
+                            <ui:Button
+                                x:Name="ZoomTrackToButton"
+                                Margin="6,0,0,0"
+                                Padding="8,2"
+                                Click="ZoomTrackTo_Click"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Klick = aktuelle Stelle (Abspielkopf) als Ende nehmen" />
+                            <ui:Button
+                                x:Name="ZoomTrackButton"
+                                Margin="10,0,0,0"
+                                Padding="8,2"
+                                Click="ZoomTrack_Click"
+                                Content="Verfolgen starten"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Springt zu „Von“, dann Rahmen um das Objekt ziehen" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
                             <TextBlock
                                 VerticalAlignment="Center"
-                                Margin="10,0,0,0"
                                 FontSize="12"
-                                Text="Glätten" />
+                                Text="Glätten"
+                                ToolTip="Ruhigere Fahrt, kleine Wackler zwischen den Punkten werden ausgeglichen" />
                             <Slider
                                 x:Name="ZoomSmoothSlider"
                                 Width="80"
@@ -1020,10 +1096,10 @@
                                 ValueChanged="ZoomSmooth_ValueChanged" />
                             <TextBlock x:Name="ZoomSmoothText" Width="34" VerticalAlignment="Center" FontSize="12" />
                             <TextBlock
-                                VerticalAlignment="Center"
                                 Margin="6,0,0,0"
+                                VerticalAlignment="Center"
                                 FontSize="12"
-                                Text="Raus"
+                                Text="Am Ende raus"
                                 ToolTip="Nach dem letzten Punkt wieder rauszoomen (0 = bleibt drin)" />
                             <Slider
                                 x:Name="ZoomRampOutSlider"
@@ -1036,12 +1112,12 @@
                                 Minimum="0"
                                 PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
                                 ValueChanged="ZoomRampOut_ValueChanged" />
-                            <TextBlock x:Name="ZoomRampOutText" Width="34" VerticalAlignment="Center" FontSize="12" />
+                            <TextBlock x:Name="ZoomRampOutText" Width="40" VerticalAlignment="Center" FontSize="12" />
                         </StackPanel>
                         <TextBlock
                             x:Name="ZoomAdvancedHint"
                             MaxWidth="440"
-                            Margin="0,4,0,0"
+                            Margin="0,6,0,0"
                             HorizontalAlignment="Left"
                             FontSize="11.5"
                             Foreground="#C8C2D4"
