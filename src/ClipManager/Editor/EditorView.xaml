@@ -181,6 +181,47 @@
                     <Canvas x:Name="OverlayEditCanvas" />
                     <!-- Strich, der gerade mit dem Stift gemalt wird -->
                     <Canvas x:Name="PenCanvas" IsHitTestVisible="False" />
+                    <!-- Zoom: Ausschnitt der gewählten Raute (ziehen = verschieben, Ecke = Größe, Klick daneben = Mitte dorthin) -->
+                    <Canvas
+                        x:Name="ZoomEditCanvas"
+                        Background="#01000000"
+                        ClipToBounds="True"
+                        LostMouseCapture="ZoomEdit_LostMouseCapture"
+                        MouseLeftButtonDown="ZoomEditCanvas_MouseLeftButtonDown"
+                        MouseLeftButtonUp="ZoomEdit_MouseLeftButtonUp"
+                        MouseMove="ZoomEdit_MouseMove"
+                        Visibility="Collapsed">
+                        <Path x:Name="ZoomDim" Fill="#8C000000" IsHitTestVisible="False" />
+                        <Border
+                            x:Name="ZoomRect"
+                            Background="#01FFFFFF"
+                            BorderBrush="#B46BFF"
+                            BorderThickness="2"
+                            CornerRadius="4"
+                            Cursor="SizeAll"
+                            MouseLeftButtonDown="ZoomRect_MouseLeftButtonDown">
+                            <Border
+                                Margin="6"
+                                Padding="6,2"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Background="#B0000000"
+                                CornerRadius="4"
+                                IsHitTestVisible="False">
+                                <TextBlock x:Name="ZoomRectLabel" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                            </Border>
+                        </Border>
+                        <Border
+                            x:Name="ZoomGrip"
+                            Width="14"
+                            Height="14"
+                            Background="White"
+                            BorderBrush="#B46BFF"
+                            BorderThickness="2"
+                            CornerRadius="3"
+                            Cursor="SizeNWSE"
+                            MouseLeftButtonDown="ZoomGrip_MouseLeftButtonDown" />
+                    </Canvas>
                 </Grid>
                 <TextBlock
                     x:Name="LoadingText"
@@ -469,9 +510,8 @@
                 <DockPanel Width="250" Height="92" HorizontalAlignment="Left">
                     <DockPanel Margin="0,0,0,6" DockPanel.Dock="Bottom">
                         <ui:Button
-                            Padding="8,3"
+                            Padding="6,3"
                             Click="CollapseTracks_Click"
-                            Content="Einklappen"
                             DockPanel.Dock="Left"
                             FontSize="12"
                             Focusable="False"
@@ -498,6 +538,16 @@
                                 FontSize="12"
                                 Focusable="False"
                                 ToolTip="Objekte (Boxen, Text, Unschärfe …) zeigen, mit Ebenen" />
+                            <ui:Button
+                                x:Name="ZoomModeButton"
+                                Margin="4,0,0,0"
+                                Padding="10,3"
+                                Appearance="Secondary"
+                                Click="ZoomMode_Click"
+                                Content="Zoom"
+                                FontSize="12"
+                                Focusable="False"
+                                ToolTip="Zoom-Spur: ins Bild reinzoomen, von Stelle zu Stelle fahren" />
                         </StackPanel>
                     </DockPanel>
                     <TextBlock
@@ -509,6 +559,18 @@
                         TextTrimming="CharacterEllipsis"
                         TextWrapping="Wrap" />
                 </DockPanel>
+                <!-- Objekt-Modus: Zoom im Video zeigen oder ganzes Bild (nur wenn es Zooms gibt) -->
+                <CheckBox
+                    x:Name="ObjectsZoomCheck"
+                    Margin="0,0,0,6"
+                    Checked="ObjectsZoom_Changed"
+                    Content="Zoom im Video zeigen"
+                    FontSize="12"
+                    Focusable="False"
+                    IsChecked="True"
+                    ToolTip="Aus = ganzes Bild, praktisch zum Platzieren von Objekten"
+                    Unchecked="ObjectsZoom_Changed"
+                    Visibility="Collapsed" />
                 <!-- Ebenen-Liste: oben = ganz vorne, Einträge ziehen zum Umsortieren -->
                 <ScrollViewer
                     x:Name="LayerArea"
@@ -518,6 +580,25 @@
                     Visibility="Collapsed">
                     <StackPanel x:Name="LayerList" />
                 </ScrollViewer>
+                <!-- Zoom: Keyframe setzen und einstellen -->
+                <StackPanel x:Name="ZoomPanel" Width="250" HorizontalAlignment="Left" Visibility="Collapsed">
+                    <ui:Button
+                        HorizontalAlignment="Stretch"
+                        Appearance="Primary"
+                        Click="AddZoom_Click"
+                        Content="+ Zoom hier"
+                        FontSize="12"
+                        Focusable="False"
+                        Icon="{ui:SymbolIcon ZoomIn24}"
+                        ToolTip="Neuer Zoom-Keyframe am Abspielkopf" />
+                    <TextBlock
+                        x:Name="ZoomNoneText"
+                        Margin="0,6,0,0"
+                        FontSize="12"
+                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                        Text="Rechtsklick in die Zoom-Spur = Zoom an der Stelle. Raute anklicken = einstellen."
+                        TextWrapping="Wrap" />
+                </StackPanel>
                 <ItemsControl x:Name="TrackHeaders" Width="250" HorizontalAlignment="Left">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type editor:TrackRowViewModel}">
@@ -723,5 +804,167 @@
         </DockPanel>
 
 
+        <!-- Zoom: Einstellungs-Karte der gewählten Raute, sitzt unter der Raute in der Zoom-Spur (sonst über dem Filmstreifen) -->
+        <Canvas x:Name="ZoomCardLayer" Grid.RowSpan="5" Panel.ZIndex="40">
+            <Border
+                x:Name="ZoomCard"
+                Padding="12,6,6,8"
+                Background="#F21C1A22"
+                BorderBrush="#B46BFF"
+                BorderThickness="1.5"
+                CornerRadius="10"
+                Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" Opacity="0.55" ShadowDepth="3" />
+                </Border.Effect>
+                <!-- Kompakt (Kev 12.12.): oben Titel + Knöpfe, darunter zwei Zeilen Regler | Bewegung bzw. Ausschnitt -->
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Grid.ColumnSpan="4" Margin="0,0,0,4">
+                        <ui:Button
+                            Padding="5,2"
+                            Appearance="Transparent"
+                            Click="ZoomClose_Click"
+                            DockPanel.Dock="Right"
+                            FontSize="11"
+                            Focusable="False"
+                            Icon="{ui:SymbolIcon Dismiss24}"
+                            ToolTip="Fertig (Esc)" />
+                        <ui:Button
+                            Margin="0,0,2,0"
+                            Padding="5,2"
+                            Appearance="Transparent"
+                            Click="ZoomDelete_Click"
+                            DockPanel.Dock="Right"
+                            FontSize="11"
+                            Focusable="False"
+                            Icon="{ui:SymbolIcon Delete24}"
+                            ToolTip="Zoom löschen (Entf)" />
+                        <TextBlock
+                            x:Name="ZoomKeyTitle"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            FontWeight="SemiBold" />
+                    </DockPanel>
+
+                    <TextBlock Grid.Row="1" VerticalAlignment="Center" FontSize="12" Text="Stärke" />
+                    <Slider
+                        x:Name="ZoomStrengthSlider"
+                        Grid.Row="1"
+                        Grid.Column="1"
+                        Width="120"
+                        Margin="8,0,4,0"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        IsMoveToPointEnabled="True"
+                        Maximum="4"
+                        Minimum="1"
+                        PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
+                        SmallChange="0.1"
+                        ValueChanged="ZoomStrength_ValueChanged" />
+                    <TextBlock
+                        x:Name="ZoomStrengthText"
+                        Grid.Row="1"
+                        Grid.Column="2"
+                        Width="40"
+                        VerticalAlignment="Center"
+                        FontSize="12" />
+                    <StackPanel
+                        Grid.Row="1"
+                        Grid.Column="3"
+                        Margin="6,0,0,0"
+                        Orientation="Horizontal">
+                        <ui:Button
+                            x:Name="ZoomSmoothButton"
+                            Padding="8,2"
+                            Click="ZoomMotion_Click"
+                            Content="Weich"
+                            FontSize="12"
+                            Focusable="False"
+                            Tag="Smooth"
+                            ToolTip="Langsam los, schneller, langsam an" />
+                        <ui:Button
+                            x:Name="ZoomLinearButton"
+                            Margin="4,0,0,0"
+                            Padding="8,2"
+                            Click="ZoomMotion_Click"
+                            Content="Gleichmäßig"
+                            FontSize="12"
+                            Focusable="False"
+                            Tag="Linear" />
+                        <ui:Button
+                            x:Name="ZoomCutButton"
+                            Margin="4,0,0,0"
+                            Padding="8,2"
+                            Click="ZoomMotion_Click"
+                            Content="Sofort"
+                            FontSize="12"
+                            Focusable="False"
+                            Tag="Cut"
+                            ToolTip="Springt ohne Fahrt" />
+                    </StackPanel>
+
+                    <TextBlock
+                        Grid.Row="2"
+                        Margin="0,4,0,0"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Text="Übergang"
+                        ToolTip="So lange dauert die Fahrt ab der Raute" />
+                    <Slider
+                        x:Name="ZoomTransitionSlider"
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Width="120"
+                        Margin="8,4,4,0"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        IsMoveToPointEnabled="True"
+                        Maximum="3"
+                        Minimum="0"
+                        PreviewMouseLeftButtonDown="ZoomSlider_MouseDown"
+                        SmallChange="0.1"
+                        ValueChanged="ZoomTransition_ValueChanged" />
+                    <TextBlock
+                        x:Name="ZoomTransitionText"
+                        Grid.Row="2"
+                        Grid.Column="2"
+                        Width="40"
+                        Margin="0,4,0,0"
+                        VerticalAlignment="Center"
+                        FontSize="12" />
+                    <StackPanel
+                        Grid.Row="2"
+                        Grid.Column="3"
+                        Margin="6,4,0,0"
+                        Orientation="Horizontal">
+                        <ui:Button
+                            x:Name="ZoomEditButton"
+                            Padding="8,2"
+                            Click="ZoomEdit_Click"
+                            FontSize="12"
+                            Focusable="False" />
+                        <ui:Button
+                            Margin="4,0,0,0"
+                            Padding="8,2"
+                            Click="ZoomFull_Click"
+                            Content="1×"
+                            FontSize="12"
+                            Focusable="False"
+                            ToolTip="Ganzes Bild (zum Rauszoomen)" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Canvas>
     </Grid>
 </UserControl>

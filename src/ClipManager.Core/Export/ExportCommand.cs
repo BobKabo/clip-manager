@@ -35,6 +35,8 @@ public static class ExportCommand
         int sourceHeight,
         double sourceFps,
         IReadOnlyList<OverlayLayer>? overlays = null,
+        IReadOnlyList<ZoomKey>? zooms = null,
+        int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null)
     {
         if (ranges.Count == 0)
@@ -64,7 +66,7 @@ public static class ExportCommand
 
         args.AddRange(new[]
         {
-            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, speeds),
+            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds),
             "-map", "[v]",
         });
 
@@ -112,6 +114,8 @@ public static class ExportCommand
         int sourceHeight,
         double sourceFps,
         IReadOnlyList<OverlayLayer>? overlays = null,
+        IReadOnlyList<ZoomKey>? zooms = null,
+        int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null)
     {
         var sb = new StringBuilder();
@@ -134,6 +138,19 @@ public static class ExportCommand
         if (layers.Count > 0)
         {
             videoSource = AppendOverlays(sb, layers, offset);
+        }
+
+        // Zoom nach den Objekten (sie zoomen mit, wie in der Vorschau), vor dem Schneiden.
+        var width = sourceWidth > 0 ? sourceWidth : (int)Math.Round(sourceHeight * 16 / 9.0);
+        if (ZoomPath.Filter(zooms, offset.TotalSeconds, width, sourceHeight, sourceFps) is { } zoom)
+        {
+            sb.Append($"{videoSource}{zoom}[zm];");
+            videoSource = "[zm]";
+        }
+
+        var processed = videoSource != "[0:v]";
+        if (processed)
+        {
             if (n > 1)
             {
                 sb.Append($"{videoSource}split={n}");
@@ -150,7 +167,7 @@ public static class ExportCommand
         for (var i = 0; i < n; i++)
         {
             var (s, e) = (pieces[i].Range.Start - offset, pieces[i].Range.End - offset);
-            var from = layers.Count > 0 && n > 1 ? $"[vs{i}]" : videoSource;
+            var from = processed && n > 1 ? $"[vs{i}]" : videoSource;
             sb.Append($"{from}{VideoPieceFilter(pieces[i], offset, sourceFps)}[v{i}];");
         }
 

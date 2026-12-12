@@ -16,6 +16,8 @@ public sealed record ExportRequest(
     VideoEncoder Encoder,
     double? LimitMb,
     IReadOnlyList<OverlayLayer>? Overlays = null,
+    IReadOnlyList<ZoomKey>? Zooms = null,
+    int SourceWidth = 0,
     IReadOnlyList<SpeedRange>? Speeds = null)
 {
     /// <summary>Länge des fertigen Clips (mit Zeitlupe/Zeitraffer).</summary>
@@ -71,7 +73,8 @@ public sealed class Exporter
         {
             var label = attempt == 1 ? "Exportiere" : $"Noch zu groß, Versuch {attempt}";
             var args = ExportCommand.Build(
-                request.Input, partial, request.Ranges, request.AudioTracks, plan, request.Encoder, request.SourceHeight, request.SourceFps, request.Overlays, request.Speeds);
+                request.Input, partial, request.Ranges, request.AudioTracks, plan, request.Encoder, request.SourceHeight, request.SourceFps, request.Overlays,
+                request.Zooms, request.SourceWidth, request.Speeds);
             Log.Info($"Export Versuch {attempt}: {plan.Describe()}, Encoder {request.Encoder}");
 
             var (exitCode, stderr) = await RunFfmpegAsync(request.FfmpegPath, args, outputDuration, label, progress, ct).ConfigureAwait(false);

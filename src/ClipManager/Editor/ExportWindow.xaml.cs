@@ -237,6 +237,8 @@ public partial class ExportWindow : FluentWindow
             _encoder,
             limit,
             layers,
+            _timeline.Zooms.Select(z => z.Clone()).ToList(),
+            _info?.Width ?? 0,
             _speeds);
 
         ExportResult result;

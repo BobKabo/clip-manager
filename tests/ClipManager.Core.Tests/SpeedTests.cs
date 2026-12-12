@@ -133,7 +133,7 @@ public class SpeedTests
         var plan = ExportPlanner.Plan(50, S(10), 1080, 60);
         var ranges = new[] { new TimeRange(S(0), S(10)) };
         var speeds = new[] { SpeedRange.Create(new TimeRange(S(2), S(4)), 0.25, 0, 0, smooth: true) };
-        var filter = ExportCommand.BuildFilter(ranges, S(0), ExportPlanner.DefaultMix(1), plan, 1080, 60, null, speeds);
+        var filter = ExportCommand.BuildFilter(ranges, S(0), ExportPlanner.DefaultMix(1), plan, 1080, 60, null, speeds: speeds);
         Assert.Contains("setpts=(PTS-STARTPTS)/0.25,minterpolate=fps=60", filter);
         Assert.Contains("trim=start=2:end=4.05,", filter);
         Assert.Contains("atempo=0.5,atempo=0.5,apad=whole_dur=8,atrim=end=8", filter);
