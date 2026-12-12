@@ -76,7 +76,14 @@ public partial class EditorView
         TimelineView.OverlayPressed += (_, id) => SelectOverlay(id);
         TimelineView.OverlayMenuRequested += (_, id) => ShowOverlayMenu(id);
         TimelineView.OverlayHovered += (_, id) => SetHoverOverlay(id, fromTimeline: true);
-        SetShowObjects(App.Settings.ShowObjectLanes, persist: false);
+        if (!Features.Overlays)
+        {
+            // Zeichen-Werkzeuge vorerst aus: Knopf und Umschalter weg, immer Tonspuren zeigen.
+            OverlayTools.Visibility = Visibility.Collapsed;
+            ObjectsModeSwitch.Visibility = Visibility.Collapsed;
+        }
+
+        SetShowObjects(Features.Overlays && App.Settings.ShowObjectLanes, persist: false);
     }
 
     // ---------- Videofläche ----------
@@ -135,6 +142,18 @@ public partial class EditorView
     /// <summary>Objekte über dem Video an den Stand der Zeitleiste anpassen.</summary>
     private void SyncOverlays(bool rebuild = false)
     {
+        if (!Features.Overlays)
+        {
+            // Vorhandene Objekte nicht zeigen (bleiben gespeichert).
+            if (OverlayCanvas.Children.Count > 0)
+            {
+                OverlayCanvas.Children.Clear();
+                _overlayHosts.Clear();
+            }
+
+            return;
+        }
+
         if (_timeline == null || FrameW < 2 || FrameH < 2)
         {
             return;
@@ -1613,6 +1632,19 @@ public partial class EditorView
     private void ShowStripMenu(TimeSpan start, TimeSpan end)
     {
         var length = TimeText.Format(end - start);
+        if (!Features.Overlays)
+        {
+            ShowMenu(
+                ($"Rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
+                ($"Nur das behalten ({length})", Wpf.Ui.Controls.SymbolRegular.ArrowStepIn24, () => _timeline?.KeepOnly(start, end)),
+                ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
+                {
+                    Seek(start);
+                    SetPlaying(true);
+                }));
+            return;
+        }
+
         ShowMenu(
             ($"Rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             ($"Nur das behalten ({length})", Wpf.Ui.Controls.SymbolRegular.ArrowStepIn24, () => _timeline?.KeepOnly(start, end)),
