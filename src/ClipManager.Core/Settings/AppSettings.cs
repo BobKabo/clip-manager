@@ -217,6 +217,20 @@ public sealed class AppSettings
     /// <summary>Auch Beta-Versionen (Vorabversionen aus offenen PRs) als Update anbieten.</summary>
     public bool BetaUpdates { get; set; }
 
+    /// <summary>
+    /// Angehakte Betas (PR-Nummern). Null = nie ausgewählt: dann gibt's wie früher die neueste Beta.
+    /// Leer = keine Beta (normale Version). Mehrere = Kombi-Beta, die GitHub für genau diese PRs baut.
+    /// </summary>
+    public List<int>? BetaSelection { get; set; }
+
+    /// <summary>GitHub-Schlüssel zum Starten von Kombi-Builds, verschlüsselt (Windows-DPAPI, nur dieser Benutzer).</summary>
+    public string? GitHubTokenProtected { get; set; }
+
+    /// <summary>Welche Kombi zuletzt bei GitHub bestellt wurde (<see cref="Updates.BetaChoice.Signature"/>) und wann.</summary>
+    public string? KombiRequestSignature { get; set; }
+
+    public DateTimeOffset? KombiRequestedAt { get; set; }
+
     /// <summary>Version beim letzten Start. Ist die jetzige neuer, zeigt das Programm einmal "Was ist neu".</summary>
     public string? LastRunVersion { get; set; }
 

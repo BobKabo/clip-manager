@@ -14,7 +14,8 @@ public sealed record ReleaseInfo(
     long SizeBytes,
     bool IsBeta = false,
     DateTimeOffset? PublishedAt = null,
-    string? SetupUrl = null);
+    string? SetupUrl = null,
+    string? Name = null);
 
 /// <summary>
 /// Fragt bei GitHub nach dem neuesten Release. Jedes Release enthält die Datei
@@ -48,6 +49,12 @@ public sealed class UpdateChecker
 
     public static string DownloadUrlFor(string tag, string asset = AssetName) =>
         $"https://github.com/{Owner}/{Repository}/releases/download/{Uri.EscapeDataString(tag)}/{asset}";
+
+    /// <summary>
+    /// GitHub-Schlüssel (optional). Mit Schlüssel erlaubt die API 5000 statt 60 Abfragen pro Stunde,
+    /// und die Release-Texte kommen vollständig (mit Kombi-Kennung).
+    /// </summary>
+    public string? Token { get; set; }
 
     /// <summary>Warum die letzte Abfrage nichts geliefert hat (für die Anzeige), sonst null.</summary>
     public string? LastError { get; private set; }
@@ -125,6 +132,10 @@ public sealed class UpdateChecker
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("ClipManager", "1.0"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/atom+xml"));
+        if (!string.IsNullOrWhiteSpace(Token) && url.StartsWith("https://api.github.com/", StringComparison.Ordinal))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token.Trim());
+        }
 
         try
         {
@@ -180,7 +191,8 @@ public sealed class UpdateChecker
                 var beta = tag.EndsWith("-beta", StringComparison.OrdinalIgnoreCase);
                 DateTimeOffset? updated = DateTimeOffset.TryParse((string?)entry.Element(atom + "updated"), out var d) ? d : null;
                 var notes = HtmlToText((string?)entry.Element(atom + "content"));
-                list.Add(new ReleaseInfo(version, tag, DownloadUrlFor(tag), notes, 0, beta, updated, DownloadUrlFor(tag, SetupAssetName)));
+                var title = ((string?)entry.Element(atom + "title"))?.Trim();
+                list.Add(new ReleaseInfo(version, tag, DownloadUrlFor(tag), notes, 0, beta, updated, DownloadUrlFor(tag, SetupAssetName), title));
             }
 
             return list.OrderByDescending(r => Normalize(r.Version)).ThenBy(r => r.IsBeta).ToList();
@@ -295,7 +307,8 @@ public sealed class UpdateChecker
                 var beta = root.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True;
                 DateTimeOffset? published = root.TryGetProperty("published_at", out var p) && p.ValueKind == JsonValueKind.String
                     && DateTimeOffset.TryParse(p.GetString(), out var date) ? date : null;
-                return new ReleaseInfo(version, tag, downloadUrl, notes, size, beta, published, setupUrl);
+                var name = root.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                return new ReleaseInfo(version, tag, downloadUrl, notes, size, beta, published, setupUrl, name);
             }
 
             return null;
