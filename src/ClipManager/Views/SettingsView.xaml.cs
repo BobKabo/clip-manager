@@ -25,6 +25,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SectionList.SelectedIndex = _lastSection;
+        AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
     }
 
     /// <summary>Links einen Bereich gewählt: nur diesen rechts anzeigen.</summary>
@@ -114,6 +115,8 @@ public partial class SettingsView : UserControl
             {
                 UpdateStatusText.Text = $"Installiert: Version {AppUpdater.CurrentVersionText}";
             }
+
+            ShowBetaCard();
         }
         finally
         {
@@ -446,7 +449,7 @@ public partial class SettingsView : UserControl
             _release = await AppUpdater.CheckAsync();
             UpdateStatusText.Text = _release == null
                 ? AppUpdater.LastError ?? $"Du hast die neueste Version ({AppUpdater.CurrentVersionText})."
-                : $"Version {_release.Version.ToString(3)} ist verfügbar (installiert: {AppUpdater.CurrentVersionText}).";
+                : $"Version {BetaChoice.Display(_release)} ist verfügbar (installiert: {AppUpdater.CurrentVersionText}).";
             InstallUpdateButton.Visibility = _release == null ? Visibility.Collapsed : Visibility.Visible;
             (Application.Current.MainWindow as MainWindow)?.ShowUpdate(_release);
         }
@@ -465,7 +468,216 @@ public partial class SettingsView : UserControl
 
         App.Settings.BetaUpdates = BetaSwitch.IsChecked == true;
         App.SaveSettings();
+        ShowBetaCard();
         CheckUpdate_Click(sender, e);
+    }
+
+    // ---------- Betas per Häkchen ----------
+
+    /// <summary>Eine offene Beta (PR) in der Liste.</summary>
+    private sealed class BetaRow
+    {
+        public required int Number { get; init; }
+        public required string Heading { get; init; }
+        public required string Details { get; init; }
+        public required string Tag { get; init; }
+        public bool IsChecked { get; set; }
+    }
+
+    private bool _loadingBetas;
+
+    private void ShowBetaCard()
+    {
+        var on = App.Settings.BetaUpdates;
+        BetaCard.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (on)
+        {
+            _ = LoadBetasAsync();
+        }
+    }
+
+    private async Task LoadBetasAsync()
+    {
+        if (_loadingBetas)
+        {
+            return;
+        }
+
+        _loadingBetas = true;
+        BetaListStatus.Visibility = Visibility.Visible;
+        BetaListStatus.Text = "Lade offene Betas …";
+        try
+        {
+            var releases = await AppUpdater.GetReleasesAsync();
+            var betas = AppUpdater.Betas();
+            var prs = await betas.GetOpenPullRequestsAsync();
+            if (prs == null)
+            {
+                BetaListStatus.Text = betas.LastError ?? "GitHub hat keine Betas geliefert.";
+                BetaList.ItemsSource = null;
+                return;
+            }
+
+            // Was steckt in der Version, die gerade läuft?
+            var current = releases.FirstOrDefault(AppUpdater.IsCurrent);
+            var running = new HashSet<int>();
+            if (current != null && BetaChoice.PrNumberOf(current) is { } single)
+            {
+                running.Add(single);
+            }
+            else if (current != null && BetaChoice.ParseKombi(current.Notes) is { } kombi)
+            {
+                running.UnionWith(kombi.Shas.Keys);
+            }
+
+            var selection = App.Settings.BetaSelection;
+            BetaList.ItemsSource = prs.Select(pr =>
+            {
+                var beta = UpdateChecker.Newest(releases.Where(r => BetaChoice.PrNumberOf(r) == pr.Number), includeBeta: true);
+                var lines = beta == null ? new List<string>() : Changelog.CleanNotes(beta.Notes).Take(4).ToList();
+                return new BetaRow
+                {
+                    Number = pr.Number,
+                    Heading = $"PR #{pr.Number} · {pr.Title}",
+                    Details = lines.Count > 0 ? string.Join("\n", lines) : beta == null ? "Beta wird noch gebaut" : "",
+                    Tag = running.Contains(pr.Number) ? "hast du gerade" : beta == null ? "wird gebaut" : $"Beta {beta.Version.ToString(3)}",
+                    IsChecked = selection?.Contains(pr.Number) ?? running.Contains(pr.Number),
+                };
+            }).ToList();
+            BetaListStatus.Text = "Gerade gibt es keine offenen Betas.";
+            BetaListStatus.Visibility = prs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        finally
+        {
+            _loadingBetas = false;
+            UpdateBetaSummary();
+            ShowBetaState();
+        }
+    }
+
+    private List<int> CheckedBetas() =>
+        (BetaList.ItemsSource as IEnumerable<BetaRow> ?? Enumerable.Empty<BetaRow>()).Where(r => r.IsChecked).Select(r => r.Number).ToList();
+
+    private void BetaRow_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loadingBetas)
+        {
+            UpdateBetaSummary();
+        }
+    }
+
+    private void UpdateBetaSummary()
+    {
+        var count = CheckedBetas().Count;
+        BetaSummaryText.Text = count switch
+        {
+            0 => "Nichts angehakt = normale Version",
+            1 => "Eine Beta: wird direkt installiert",
+            _ => $"{count} Betas: GitHub baut sie zusammen (ca. 10 Min)",
+        };
+        BetaInstallButton.Content = count > 1 ? "Zusammen bauen und installieren" : "Installieren";
+    }
+
+    /// <summary>Stand (Kombi wird gebaut / Schlüssel fehlt / Hinweis) anzeigen.</summary>
+    private void ShowBetaState()
+    {
+        var hasToken = AppUpdater.GetToken() != null;
+        BetaBuildPanel.Visibility = AppUpdater.KombiBuilding ? Visibility.Visible : Visibility.Collapsed;
+        if (AppUpdater.KombiBuilding)
+        {
+            var since = App.Settings.KombiRequestedAt is { } at ? (int)Math.Max(0, (DateTimeOffset.Now - at).TotalMinutes) : 0;
+            BetaBuildText.Text = $"{AppUpdater.BetaStatus} Läuft seit {since} Min, dauert meistens ca. 10 Min. " +
+                "Du kannst die Einstellungen zumachen und weiter Clips schneiden: Wenn sie fertig ist, kommt unten „Update auf …“.";
+        }
+
+        TokenPanel.Visibility = AppUpdater.KombiNeedsToken && !hasToken ? Visibility.Visible : Visibility.Collapsed;
+        TokenRemoveButton.Visibility = hasToken ? Visibility.Visible : Visibility.Collapsed;
+
+        var missing = AppUpdater.LastPlan is { Release: { } kombi } && BetaChoice.ParseKombi(kombi.Notes) is { } info
+            ? info.Missing.ToList()
+            : new List<int>();
+        var note = !AppUpdater.KombiBuilding && !AppUpdater.KombiNeedsToken ? AppUpdater.BetaStatus : null;
+        if (missing.Count > 0)
+        {
+            note = (note == null ? "" : note + "\n") +
+                $"{string.Join(", ", missing.Select(n => $"PR #{n}"))} passt gerade nicht mit den anderen zusammen (ändern dieselbe Stelle) und ist erstmal nicht mit drin.";
+        }
+
+        BetaConflictText.Text = note ?? "";
+        BetaConflictText.Visibility = note == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void BetaInstall_Click(object sender, RoutedEventArgs e)
+    {
+        App.Settings.BetaSelection = CheckedBetas();
+        App.SaveSettings();
+        BetaInstallButton.IsEnabled = false;
+        try
+        {
+            var release = await AppUpdater.CheckAsync();
+            var window = Application.Current.MainWindow as MainWindow;
+            window?.ShowUpdate(release);
+            ShowBetaState();
+            if (release != null && window != null)
+            {
+                await window.InstallUpdateAsync(release, chosenVersion: true);
+            }
+            else if (AppUpdater.LastPlan is { Release: { } same } && AppUpdater.IsCurrent(same))
+            {
+                BetaConflictText.Text = "Genau die hast du schon drauf.";
+                BetaConflictText.Visibility = Visibility.Visible;
+            }
+            else if (AppUpdater.BetaStatus == null && AppUpdater.LastError is { } error)
+            {
+                BetaConflictText.Text = error;
+                BetaConflictText.Visibility = Visibility.Visible;
+            }
+        }
+        finally
+        {
+            BetaInstallButton.IsEnabled = true;
+        }
+    }
+
+    private void TokenOpenGitHub_Click(object sender, RoutedEventArgs e) =>
+        ShellFiles.OpenWithDefaultApp(GitHubBetas.NewTokenPage);
+
+    private async void TokenSave_Click(object sender, RoutedEventArgs e)
+    {
+        var token = TokenBox.Password.Trim();
+        if (token.Length == 0)
+        {
+            TokenStatusText.Text = "Erst den Schlüssel einfügen.";
+            return;
+        }
+
+        TokenSaveButton.IsEnabled = false;
+        TokenStatusText.Text = "Prüfe …";
+        try
+        {
+            var betas = AppUpdater.Betas(token);
+            if (!await betas.CheckTokenAsync())
+            {
+                TokenStatusText.Text = betas.LastError ?? "Der Schlüssel klappt nicht.";
+                return;
+            }
+
+            AppUpdater.SetToken(token);
+            TokenBox.Clear();
+            TokenStatusText.Text = "";
+            TokenPanel.Visibility = Visibility.Collapsed;
+            BetaInstall_Click(sender, e);
+        }
+        finally
+        {
+            TokenSaveButton.IsEnabled = true;
+        }
+    }
+
+    private void TokenRemove_Click(object sender, RoutedEventArgs e)
+    {
+        AppUpdater.SetToken(null);
+        ShowBetaState();
     }
 
     private async void Changelog_Click(object sender, RoutedEventArgs e)
@@ -532,7 +744,7 @@ public partial class SettingsView : UserControl
 
     private static string VersionLabel(ReleaseInfo r, Version current)
     {
-        var label = r.Version.ToString(3) + (r.IsBeta ? " Beta" : "");
+        var label = BetaChoice.Display(r);
         if (r.PublishedAt is { } date)
         {
             label += $"  ·  {date.ToLocalTime():dd.MM.yyyy}";

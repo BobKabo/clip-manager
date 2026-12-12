@@ -701,6 +701,121 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Betas per Häkchen (nur mit „Beta-Versionen bekommen“) -->
+                    <Border x:Name="BetaCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Welche Betas willst du haben?" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Hak an, was du testen willst. Mehrere geht auch: dann baut GitHub eine Version mit allen zusammen (dauert ca. 10 Minuten). Nichts angehakt = normale Version." />
+                            <TextBlock x:Name="BetaListStatus" Style="{StaticResource Hint}" Text="Lade offene Betas …" />
+                            <ItemsControl x:Name="BetaList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border
+                                            Margin="0,0,0,8"
+                                            Padding="12,10"
+                                            Background="#22000000"
+                                            BorderBrush="#18FFFFFF"
+                                            BorderThickness="1"
+                                            CornerRadius="10">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <CheckBox
+                                                    VerticalAlignment="Top"
+                                                    Checked="BetaRow_Changed"
+                                                    IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                    Unchecked="BetaRow_Changed" />
+                                                <StackPanel Grid.Column="1" Margin="4,4,12,0">
+                                                    <TextBlock
+                                                        FontWeight="SemiBold"
+                                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                        Text="{Binding Heading}"
+                                                        TextWrapping="Wrap" />
+                                                    <TextBlock
+                                                        Margin="0,2,0,0"
+                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                        Text="{Binding Details}"
+                                                        TextWrapping="Wrap" />
+                                                </StackPanel>
+                                                <Border
+                                                    Grid.Column="2"
+                                                    Padding="8,2"
+                                                    VerticalAlignment="Top"
+                                                    Background="#18FFFFFF"
+                                                    CornerRadius="10">
+                                                    <TextBlock FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding Tag}" />
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock
+                                x:Name="BetaConflictText"
+                                Margin="0,4,0,0"
+                                Foreground="#FFFFB454"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="BetaSummaryText" Style="{StaticResource Label}" TextWrapping="Wrap" />
+                                <ui:Button
+                                    x:Name="BetaInstallButton"
+                                    Grid.Column="1"
+                                    Margin="12,0,0,0"
+                                    Appearance="Primary"
+                                    Click="BetaInstall_Click"
+                                    Content="Installieren"
+                                    Icon="{ui:SymbolIcon ArrowDownload24}" />
+                            </Grid>
+
+                            <!-- Kombi wird gebaut -->
+                            <StackPanel x:Name="BetaBuildPanel" Margin="0,14,0,0" Visibility="Collapsed">
+                                <ProgressBar Height="6" IsIndeterminate="True" />
+                                <TextBlock x:Name="BetaBuildText" Margin="0,8,0,0" Style="{StaticResource Hint}" />
+                            </StackPanel>
+
+                            <!-- Einmalig: GitHub-Schlüssel -->
+                            <StackPanel x:Name="TokenPanel" Margin="0,16,0,0" Visibility="Collapsed">
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Einmalig: Schlüssel von GitHub" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Damit Clippy für dich bei GitHub eine Kombi bauen lassen darf. Der Schlüssel kann nur Builds starten, sonst nichts. Er wird verschlüsselt nur auf deinem PC gespeichert." />
+                                <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap">
+                                    1. Auf „Bei GitHub erstellen“ klicken (ist schon ausgefüllt)<LineBreak />
+                                    2. Bei „Repository access“ „Only select repositories“ und dann clip-manager auswählen<LineBreak />
+                                    3. Unten auf „Generate token“ klicken und den Schlüssel kopieren<LineBreak />
+                                    4. Hier einfügen und speichern</TextBlock>
+                                <ui:Button
+                                    Margin="0,12,0,0"
+                                    Click="TokenOpenGitHub_Click"
+                                    Content="Bei GitHub erstellen"
+                                    Icon="{ui:SymbolIcon Open24}" />
+                                <PasswordBox x:Name="TokenBox" Margin="0,12,0,0" />
+                                <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                                    <ui:Button
+                                        x:Name="TokenSaveButton"
+                                        Appearance="Primary"
+                                        Click="TokenSave_Click"
+                                        Content="Speichern und bauen"
+                                        Icon="{ui:SymbolIcon Key24}" />
+                                    <TextBlock x:Name="TokenStatusText" Margin="12,0,0,0" Style="{StaticResource Label}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </StackPanel>
+                            <ui:Button
+                                x:Name="TokenRemoveButton"
+                                Margin="0,14,0,0"
+                                Click="TokenRemove_Click"
+                                Content="GitHub-Schlüssel entfernen"
+                                Icon="{ui:SymbolIcon Delete24}"
+                                Visibility="Collapsed" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- FFmpeg -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>

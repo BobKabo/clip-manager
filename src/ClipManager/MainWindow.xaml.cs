@@ -33,7 +33,10 @@ public partial class MainWindow : FluentWindow
         {
             await ShowWhatsNewAsync();
             ShowUpdate(await AppUpdater.CheckAsync());
+            WatchKombi();
         };
+        _kombiTimer.Tick += async (_, _) => await KombiTickAsync();
+        AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(WatchKombi));
         Loaded += (_, _) => RefreshDisk();
         _diskTimer.Tick += (_, _) => RefreshDisk();
         _diskTimer.Start();
@@ -369,6 +372,59 @@ public partial class MainWindow : FluentWindow
         }
     }
 
+    // ---------- Kombi-Beta abwarten ----------
+
+    // Solange GitHub eine bestellte Kombi baut: jede Minute nachsehen, ob sie fertig ist (höchstens 60 Minuten).
+    private readonly DispatcherTimer _kombiTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private DateTime _kombiWatchSince;
+    private bool _kombiTicking;
+
+    private void WatchKombi()
+    {
+        if (AppUpdater.KombiBuilding && !_kombiTimer.IsEnabled)
+        {
+            _kombiWatchSince = DateTime.Now;
+            _kombiTimer.Start();
+        }
+        else if (!AppUpdater.KombiBuilding)
+        {
+            _kombiTimer.Stop();
+        }
+    }
+
+    private async Task KombiTickAsync()
+    {
+        if (_kombiTicking || _installing)
+        {
+            return;
+        }
+
+        _kombiTicking = true;
+        try
+        {
+            if (DateTime.Now - _kombiWatchSince > TimeSpan.FromMinutes(60) || await AppUpdater.KombiFailedAsync())
+            {
+                _kombiTimer.Stop();
+                return;
+            }
+
+            var release = await AppUpdater.CheckAsync();
+            if (release != null)
+            {
+                _kombiTimer.Stop();
+                ShowUpdate(release);
+            }
+        }
+        catch (Exception ex)
+        {
+            Core.Log.Error("Kombi-Beta abfragen", ex);
+        }
+        finally
+        {
+            _kombiTicking = false;
+        }
+    }
+
     /// <summary>Zeigt den Update-Knopf an (oder versteckt ihn bei null).</summary>
     public void ShowUpdate(ReleaseInfo? release)
     {
@@ -376,7 +432,7 @@ public partial class MainWindow : FluentWindow
         UpdateButton.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
         if (release != null && !_installing)
         {
-            UpdateButton.Content = $"Update auf {release.Version.ToString(3)}{(release.IsBeta ? " (Beta)" : "")}";
+            UpdateButton.Content = $"Update auf {BetaChoice.Display(release)}";
         }
     }
 
@@ -402,7 +458,7 @@ public partial class MainWindow : FluentWindow
             ? " Windows fragt dabei einmal nach Adminrechten."
             : "";
         var older = !UpdateChecker.IsNewer(release.Version, AppUpdater.CurrentVersion);
-        var name = release.Version.ToString(3) + (release.IsBeta ? " Beta" : "");
+        var name = BetaChoice.Display(release);
         var ok = chosenVersion && older
             ? await Dialogs.ConfirmAsync(
                 $"Version {name} installieren?",

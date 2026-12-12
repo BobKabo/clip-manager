@@ -15,9 +15,15 @@
     <!-- Erlaubt das Bauen auf Nicht-Windows-Rechnern (z.B. in der Cloud); laufen tut es nur unter Windows. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
+
+  <!-- Beta-Builds: PR-Nummern („63“ oder „63-64“ bei Kombis), setzt der Workflow per -p:BetaPrs. Anzeige „Beta #63“ -->
+  <ItemGroup Condition="'$(BetaPrs)' != ''">
+    <AssemblyMetadata Include="BetaPrs" Value="$(BetaPrs)" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="3.0.5" />
     <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\clippy.png" />
