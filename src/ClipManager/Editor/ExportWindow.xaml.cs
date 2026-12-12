@@ -202,7 +202,8 @@ public partial class ExportWindow : FluentWindow
         // Objekte (Boxen, Text, Unschärfe …) in Originalgröße als Bilder zeichnen, FFmpeg legt sie drüber.
         IReadOnlyList<OverlayLayer>? layers = null;
         string? layerFolder = null;
-        if (_timeline.Overlays.Count > 0)
+        // Zeichen-Werkzeuge vorerst aus: gespeicherte Objekte nicht mit exportieren.
+        if (Features.Overlays && _timeline.Overlays.Count > 0)
         {
             try
             {

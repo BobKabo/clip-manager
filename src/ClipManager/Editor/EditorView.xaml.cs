@@ -1153,7 +1153,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             SelectOverlay(null);
         }
 
-        OverlayTools.Visibility = editing;
+        OverlayTools.Visibility = Features.Overlays ? editing : Visibility.Collapsed;
         HeaderBar.Visibility = editing;
         TracksArea.Visibility = editing;
         ToolsBar.Visibility = editing;

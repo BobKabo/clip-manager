@@ -478,7 +478,7 @@
                             Icon="{ui:SymbolIcon ChevronDoubleLeft20}"
                             ToolTip="Spuren einklappen, damit das Video mehr Platz hat" />
                         <!-- Umschalter: unter dem Filmstreifen Tonspuren oder Objekte zeigen -->
-                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                        <StackPanel x:Name="ObjectsModeSwitch" HorizontalAlignment="Right" Orientation="Horizontal">
                             <ui:Button
                                 x:Name="AudioModeButton"
                                 Padding="10,3"
