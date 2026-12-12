@@ -99,6 +99,11 @@ public sealed partial class TimelineControl : FrameworkElement
     /// <summary>Höhe der Fläche über dem Filmstreifen, in der beim Zoomen der Rollbalken liegt.</summary>
     private const double ThumbTop = 1;
     private const double ThumbHeight = 4;
+    /// <summary>Mit der Maus in der Nähe wird der Rollbalken dicker (ragt etwas über den Filmstreifen), Kev 13.12.</summary>
+    private const double ThumbHotHeight = 11;
+    /// <summary>Bis so weit unter dem oberen Rand gilt die Maus als „am Rollbalken“.</summary>
+    private const double ThumbHotZone = 14;
+    private bool _thumbHot;
     private static readonly Brush ThumbTrackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
     private static readonly Brush ThumbBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)));
     private static readonly Brush ZoomTextBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)));
@@ -676,8 +681,9 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var track = ThumbTrackRect(width);
-        dc.DrawRoundedRectangle(ThumbTrackBrush, null, track, 2, 2);
-        dc.DrawRoundedRectangle(ThumbBrush, null, ThumbRect(width), 2, 2);
+        var radius = track.Height / 2;
+        dc.DrawRoundedRectangle(ThumbTrackBrush, null, track, radius, radius);
+        dc.DrawRoundedRectangle(ThumbBrush, null, ThumbRect(width), radius, radius);
 
         var text = new FormattedText(
             $"{_zoom.Zoom:0.#}×",
@@ -692,8 +698,33 @@ public sealed partial class TimelineControl : FrameworkElement
         dc.DrawText(text, new Point(box.Left + 3, box.Top));
     }
 
-    private static Rect ThumbTrackRect(double width) =>
-        new(Pad, ThumbTop, Math.Max(1, width - 2 * Pad), ThumbHeight);
+    private Rect ThumbTrackRect(double width) =>
+        new(Pad, ThumbTop, Math.Max(1, width - 2 * Pad), _thumbHot || _thumbDrag ? ThumbHotHeight : ThumbHeight);
+
+    /// <summary>Liegt der Punkt (reingezoomt) auf dem Rollbalken bzw. in seiner Nähe?</summary>
+    private bool OnThumbBar(Point point)
+    {
+        if (!_zoom.IsZoomed)
+        {
+            return false;
+        }
+
+        var track = ThumbTrackRect(ActualWidth);
+        var bottom = _thumbHot ? track.Bottom + 2 : StripTop;
+        return point.Y < bottom && point.X >= track.Left && point.X <= track.Right;
+    }
+
+    /// <summary>Rollbalken dicker machen, sobald die Maus oben in die Nähe kommt.</summary>
+    private void UpdateThumbHot(Point point)
+    {
+        var hot = _zoom.IsZoomed && point.Y >= 0 && point.Y < ThumbHotZone
+            && point.X >= Pad && point.X <= ActualWidth - Pad;
+        if (hot != _thumbHot)
+        {
+            _thumbHot = hot;
+            InvalidateVisual();
+        }
+    }
 
     private Rect ThumbRect(double width)
     {
@@ -836,7 +867,7 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var point = e.GetPosition(this);
-        if (_zoom.IsZoomed && point.Y < StripTop && ThumbTrackRect(ActualWidth).Contains(new Point(point.X, ThumbTop + 1)))
+        if (OnThumbBar(point))
         {
             // Rollbalken: am Griff ziehen, daneben klicken = dorthin springen
             var thumb = ThumbRect(ActualWidth);
@@ -1024,7 +1055,12 @@ public sealed partial class TimelineControl : FrameworkElement
             return;
         }
 
-        if (_drag == DragMode.None && _zoom.IsZoomed && point.Y < StripTop && ThumbTrackRect(ActualWidth).Contains(new Point(x, ThumbTop + 1)))
+        if (_drag == DragMode.None && !_panning)
+        {
+            UpdateThumbHot(point);
+        }
+
+        if (_drag == DragMode.None && OnThumbBar(point))
         {
             Cursor = Cursors.Hand;
             return;
@@ -1202,6 +1238,12 @@ public sealed partial class TimelineControl : FrameworkElement
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
+        if (_thumbHot && !_thumbDrag)
+        {
+            _thumbHot = false;
+            InvalidateVisual();
+        }
+
         if (_hoverOverlay != null && _drag == DragMode.None)
         {
             HoverOverlay = null;
