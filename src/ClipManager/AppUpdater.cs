@@ -31,7 +31,7 @@ internal static class AppUpdater
     {
         try
         {
-            var checker = new UpdateChecker(Http);
+            var checker = new UpdateChecker(Http) { Token = GetToken() };
             var releases = await checker.GetReleasesAsync(cancellationToken);
             LastError = checker.LastError;
             return releases;
@@ -43,13 +43,25 @@ internal static class AppUpdater
         }
     }
 
-    /// <summary>Gibt ein neueres Release zurück, oder null (auch wenn offline).</summary>
+    /// <summary>
+    /// Gibt die Version zurück, die der Update-Knopf anbieten soll, oder null (auch wenn offline).
+    /// Mit Beta-Auswahl (Häkchen in den Einstellungen) die Version, die zur Auswahl passt – auch wenn ihre
+    /// Nummer kleiner ist. Für mehrere Betas wird bei Bedarf eine Kombi bei GitHub bestellt (<see cref="KombiBuilding"/>).
+    /// </summary>
     public static async Task<ReleaseInfo?> CheckAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            var checker = new UpdateChecker(Http);
-            var release = await checker.GetLatestAsync(App.Settings.BetaUpdates, cancellationToken);
+            var settings = App.Settings;
+            if (settings.BetaUpdates && settings.BetaSelection != null)
+            {
+                return await CheckSelectionAsync(settings.BetaSelection, cancellationToken);
+            }
+
+            BetaStatus = null;
+            KombiBuilding = false;
+            var checker = new UpdateChecker(Http) { Token = GetToken() };
+            var release = await checker.GetLatestAsync(settings.BetaUpdates, cancellationToken);
             LastError = checker.LastError;
             return release != null && UpdateChecker.IsNewer(release.Version, CurrentVersion) ? release : null;
         }
@@ -58,6 +70,151 @@ internal static class AppUpdater
             LastError = "Keine Verbindung zu GitHub. Bist du online?";
             return null;
         }
+    }
+
+    // ---------- Beta-Auswahl (Häkchen) ----------
+
+    /// <summary>Kurzer Stand der Beta-Auswahl für die Einstellungen (z. B. „GitHub baut deine Kombi …“), sonst null.</summary>
+    public static string? BetaStatus { get; private set; }
+
+    /// <summary>Wartet gerade auf eine Kombi, die GitHub baut (Hauptfenster fragt dann regelmäßig nach).</summary>
+    public static bool KombiBuilding { get; private set; }
+
+    /// <summary>Mehrere Betas angehakt, aber kein GitHub-Schlüssel da.</summary>
+    public static bool KombiNeedsToken { get; private set; }
+
+    /// <summary>Letzte Rechnung zur Auswahl (für die Anzeige, z. B. welche PRs in der Kombi fehlen).</summary>
+    public static BetaPlan? LastPlan { get; private set; }
+
+    /// <summary>Stand der Beta-Auswahl hat sich geändert (Einstellungen zeigen ihn an).</summary>
+    public static event EventHandler? BetaStatusChanged;
+
+    private static void SetBetaStatus(string? text, bool building = false, bool needsToken = false)
+    {
+        BetaStatus = text;
+        KombiBuilding = building;
+        KombiNeedsToken = needsToken;
+        BetaStatusChanged?.Invoke(null, EventArgs.Empty);
+    }
+
+    /// <summary>Ist das die Version, die gerade läuft?</summary>
+    public static bool IsCurrent(ReleaseInfo release) =>
+        UpdateChecker.Normalize(release.Version) == UpdateChecker.Normalize(CurrentVersion) && release.IsBeta == IsBetaBuild;
+
+    public static GitHubBetas Betas(string? token = null) => new(Http, token ?? GetToken());
+
+    private static async Task<ReleaseInfo?> CheckSelectionAsync(IReadOnlyCollection<int> selection, CancellationToken cancellationToken)
+    {
+        var checker = new UpdateChecker(Http) { Token = GetToken() };
+        var releases = await checker.GetReleasesAsync(cancellationToken);
+        var betas = Betas();
+        var prs = await betas.GetOpenPullRequestsAsync(cancellationToken);
+        LastError = checker.LastError ?? betas.LastError;
+        if (releases.Count == 0 || prs == null)
+        {
+            return null;
+        }
+
+        var plan = BetaChoice.Plan(releases, selection, prs);
+        LastPlan = plan;
+        switch (plan.Kind)
+        {
+            case BetaPlanKind.Waiting:
+                SetBetaStatus($"Die Beta von PR #{plan.Prs[0].Number} wird gerade noch gebaut. Schau in ein paar Minuten nochmal.");
+                return null;
+            case BetaPlanKind.NeedsBuild:
+                await RequestKombiAsync(plan, force: false, cancellationToken);
+                return null;
+            default:
+                SetBetaStatus(null);
+                return plan.Release == null || IsCurrent(plan.Release) ? null : plan.Release;
+        }
+    }
+
+    /// <summary>
+    /// Bestellt bei GitHub die Kombi für <paramref name="plan"/> (nur einmal pro Stand, außer <paramref name="force"/>).
+    /// Ohne Schlüssel passiert nichts, dann steht <see cref="KombiNeedsToken"/>.
+    /// </summary>
+    public static async Task<bool> RequestKombiAsync(BetaPlan plan, bool force, CancellationToken cancellationToken = default)
+    {
+        var settings = App.Settings;
+        var numbers = string.Join(" + ", plan.Prs.Select(p => $"#{p.Number}"));
+        if (GetToken() == null)
+        {
+            SetBetaStatus("Für mehrere Betas zusammen braucht Clippy einmal einen Schlüssel von GitHub.", needsToken: true);
+            return false;
+        }
+
+        var now = DateTimeOffset.Now;
+        if (!force && !BetaChoice.ShouldRequest(plan.Signature, settings.KombiRequestSignature, settings.KombiRequestedAt, now, TimeSpan.FromMinutes(45)))
+        {
+            SetBetaStatus($"GitHub baut deine Kombi (PR {numbers}) …", building: true);
+            return true;
+        }
+
+        var betas = Betas();
+        if (!await betas.RequestKombiAsync(plan.Prs.Select(p => p.Number), cancellationToken))
+        {
+            SetBetaStatus($"Kombi konnte nicht bestellt werden: {betas.LastError}");
+            return false;
+        }
+
+        settings.KombiRequestSignature = plan.Signature;
+        settings.KombiRequestedAt = now;
+        App.SaveSettings();
+        Core.Log.Info($"Kombi-Beta bestellt: {plan.Signature}");
+        SetBetaStatus($"GitHub baut deine Kombi (PR {numbers}) …", building: true);
+        return true;
+    }
+
+    /// <summary>Fragt, ob der bestellte Kombi-Build fehlgeschlagen ist (dann Hinweis statt weiter warten).</summary>
+    public static async Task<bool> KombiFailedAsync(CancellationToken cancellationToken = default)
+    {
+        if (App.Settings.KombiRequestedAt is not { } since || GetToken() == null)
+        {
+            return false;
+        }
+
+        var run = await Betas().GetKombiRunAsync(since, cancellationToken);
+        if (run?.Failed != true)
+        {
+            return false;
+        }
+
+        // Nicht gleich wieder bestellen: erst wenn sich an einem PR etwas ändert
+        SetBetaStatus("GitHub konnte die Kombi nicht bauen (Tests oder Bauen fehlgeschlagen). Sag Claude Bescheid.");
+        return true;
+    }
+
+    // ---------- GitHub-Schlüssel (verschlüsselt mit Windows-DPAPI, nur für diesen Benutzer lesbar) ----------
+
+    public static string? GetToken()
+    {
+        var stored = App.Settings.GitHubTokenProtected;
+        if (string.IsNullOrWhiteSpace(stored))
+        {
+            return null;
+        }
+
+        try
+        {
+            var bytes = System.Security.Cryptography.ProtectedData.Unprotect(
+                Convert.FromBase64String(stored), null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
+            return Encoding.UTF8.GetString(bytes);
+        }
+        catch (Exception ex) when (ex is FormatException or System.Security.Cryptography.CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    public static void SetToken(string? token)
+    {
+        App.Settings.GitHubTokenProtected = string.IsNullOrWhiteSpace(token)
+            ? null
+            : Convert.ToBase64String(System.Security.Cryptography.ProtectedData.Protect(
+                Encoding.UTF8.GetBytes(token.Trim()), null, System.Security.Cryptography.DataProtectionScope.CurrentUser));
+        App.SaveSettings();
     }
 
     /// <summary>

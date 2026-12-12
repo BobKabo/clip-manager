@@ -1,0 +1,66 @@
+name: Clippy bauen
+description: Tests, Shader, Programm, FFmpeg und Installer bauen (der Installer-Test ist ein eigener Job). Erwartet APP_VERSION und INFO_VERSION in der Umgebung, Ergebnis in publish/ und setup-out/.
+runs:
+  using: composite
+  steps:
+    - name: Tests
+      shell: pwsh
+      run: dotnet test tests/ClipManager.Core.Tests -c Release
+
+    - name: Shader übersetzen
+      shell: pwsh
+      run: |
+        $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter fxc.exe |
+          Where-Object { $_.FullName -like '*\x64\*' } | Sort-Object FullName -Descending | Select-Object -First 1
+        if (-not $fxc) { throw "fxc.exe nicht gefunden" }
+        & $fxc.FullName /nologo /T ps_2_0 /E main /Fo src/ClipManager/Editor/Shaders/VideoLevels.ps src/ClipManager/Editor/Shaders/VideoLevels.fx
+        if ($LASTEXITCODE -ne 0) { throw "fxc fehlgeschlagen" }
+
+    - name: Programm bauen
+      shell: pwsh
+      run: >
+        dotnet publish src/ClipManager/ClipManager.csproj -c Release -r win-x64
+        --self-contained true
+        -p:PublishSingleFile=true
+        -p:IncludeNativeLibrariesForSelfExtract=true
+        -p:Version=${{ env.APP_VERSION }}
+        -p:InformationalVersion=${{ env.INFO_VERSION }}
+        -p:IncludeSourceRevisionInInformationalVersion=false
+        -o publish
+
+    - name: FFmpeg dazulegen
+      shell: pwsh
+      run: |
+        $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip"
+        Invoke-WebRequest $url -OutFile ffmpeg.zip
+        Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-tmp
+        $bin = Get-ChildItem ffmpeg-tmp -Recurse -Directory -Filter bin | Select-Object -First 1
+        New-Item -ItemType Directory -Force publish/ffmpeg | Out-Null
+        Copy-Item "$($bin.FullName)/*" publish/ffmpeg/
+        if (-not (Test-Path publish/ffmpeg/ffmpeg.exe)) { throw "ffmpeg.exe fehlt" }
+        if (-not (Test-Path publish/ffmpeg/ffprobe.exe)) { throw "ffprobe.exe fehlt" }
+        & publish/ffmpeg/ffmpeg.exe -hide_banner -version | Select-Object -First 1
+
+    - uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/inno
+        key: innosetup-7.1.1
+
+    # Installer (Clippy-Setup.exe) mit Inno Setup, siehe installer/Clippy.iss
+    - name: Installer bauen
+      shell: pwsh
+      run: |
+        $inno = Join-Path $env:RUNNER_TEMP 'inno'
+        # Feste Version (von jrsoftware.org/isdl.php), damit der Build nicht plötzlich anders aussieht
+        $iscc = Join-Path $inno 'ISCC.exe'
+        # Aus dem Cache (Schritt davor) geht es ohne Download und Installation (spart ~1 Minute)
+        if (-not (Test-Path $iscc)) {
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile (Join-Path $env:RUNNER_TEMP 'is.exe')
+          Start-Process (Join-Path $env:RUNNER_TEMP 'is.exe') -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=`"$inno`""
+        }
+        if (-not (Test-Path $iscc)) { throw "Inno Setup wurde nicht installiert" }
+        $text = $env:APP_VERSION
+        if ($env:INFO_VERSION -like '*-beta') { $text = "$env:APP_VERSION Beta" }
+        & $iscc /Q "/DAppVersion=$env:APP_VERSION" "/DAppVersionText=$text" "/DSourceDir=$((Resolve-Path publish).Path)" installer/Clippy.iss
+        if ($LASTEXITCODE -ne 0) { throw "Installer konnte nicht gebaut werden" }
+        Get-Item setup-out/Clippy-Setup.exe | Select-Object Name, Length

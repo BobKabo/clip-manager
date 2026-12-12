@@ -33,7 +33,10 @@ public partial class MainWindow : FluentWindow
         {
             await ShowWhatsNewAsync();
             ShowUpdate(await AppUpdater.CheckAsync());
+            WatchKombi();
         };
+        _kombiTimer.Tick += async (_, _) => await KombiTickAsync();
+        AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(WatchKombi));
         Loaded += (_, _) => RefreshDisk();
         _diskTimer.Tick += (_, _) => RefreshDisk();
         _diskTimer.Start();
@@ -366,6 +369,59 @@ public partial class MainWindow : FluentWindow
         catch (Exception ex)
         {
             Core.Log.Error("Changelog konnte nicht angezeigt werden", ex);
+        }
+    }
+
+    // ---------- Kombi-Beta abwarten ----------
+
+    // Solange GitHub eine bestellte Kombi baut: jede Minute nachsehen, ob sie fertig ist (höchstens 60 Minuten).
+    private readonly DispatcherTimer _kombiTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private DateTime _kombiWatchSince;
+    private bool _kombiTicking;
+
+    private void WatchKombi()
+    {
+        if (AppUpdater.KombiBuilding && !_kombiTimer.IsEnabled)
+        {
+            _kombiWatchSince = DateTime.Now;
+            _kombiTimer.Start();
+        }
+        else if (!AppUpdater.KombiBuilding)
+        {
+            _kombiTimer.Stop();
+        }
+    }
+
+    private async Task KombiTickAsync()
+    {
+        if (_kombiTicking || _installing)
+        {
+            return;
+        }
+
+        _kombiTicking = true;
+        try
+        {
+            if (DateTime.Now - _kombiWatchSince > TimeSpan.FromMinutes(60) || await AppUpdater.KombiFailedAsync())
+            {
+                _kombiTimer.Stop();
+                return;
+            }
+
+            var release = await AppUpdater.CheckAsync();
+            if (release != null)
+            {
+                _kombiTimer.Stop();
+                ShowUpdate(release);
+            }
+        }
+        catch (Exception ex)
+        {
+            Core.Log.Error("Kombi-Beta abfragen", ex);
+        }
+        finally
+        {
+            _kombiTicking = false;
         }
     }
 

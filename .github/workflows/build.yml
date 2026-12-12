@@ -5,13 +5,22 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      prs:
+        description: "Kombi-Beta: PR-Nummern, die zusammen gebaut werden (z. B. 63 64). Leer = normaler Build von main."
+        required: false
+        default: ""
 
 permissions:
   contents: write
 
 jobs:
   build:
+    # Kombi-Auftrag aus dem Programm: nur der Kombi-Job läuft
+    if: github.event_name != 'workflow_dispatch' || inputs.prs == ''
     runs-on: windows-latest
+    # Normal ~5 Minuten. Hängt etwas, bricht der Lauf ab statt ewig zu blockieren.
+    timeout-minutes: 30
     env:
       APP_VERSION: 0.${{ github.run_number }}.0
       # PR-Builds sind Beta-Versionen (InformationalVersion endet auf -beta, das Programm zeigt "Beta")
@@ -23,77 +32,13 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Tests
-        run: dotnet test tests/ClipManager.Core.Tests -c Release
-
-      - name: Shader übersetzen
-        shell: pwsh
-        run: |
-          $fxc = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter fxc.exe |
-            Where-Object { $_.FullName -like '*\x64\*' } | Sort-Object FullName -Descending | Select-Object -First 1
-          if (-not $fxc) { throw "fxc.exe nicht gefunden" }
-          & $fxc.FullName /nologo /T ps_2_0 /E main /Fo src/ClipManager/Editor/Shaders/VideoLevels.ps src/ClipManager/Editor/Shaders/VideoLevels.fx
-          if ($LASTEXITCODE -ne 0) { throw "fxc fehlgeschlagen" }
-
-      - name: Programm bauen
-        run: >
-          dotnet publish src/ClipManager/ClipManager.csproj -c Release -r win-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:Version=${{ env.APP_VERSION }}
-          -p:InformationalVersion=${{ env.INFO_VERSION }}
-          -p:IncludeSourceRevisionInInformationalVersion=false
-          -o publish
-
-      - name: FFmpeg dazulegen
-        shell: pwsh
-        run: |
-          $url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip"
-          Invoke-WebRequest $url -OutFile ffmpeg.zip
-          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-tmp
-          $bin = Get-ChildItem ffmpeg-tmp -Recurse -Directory -Filter bin | Select-Object -First 1
-          New-Item -ItemType Directory -Force publish/ffmpeg | Out-Null
-          Copy-Item "$($bin.FullName)/*" publish/ffmpeg/
-          if (-not (Test-Path publish/ffmpeg/ffmpeg.exe)) { throw "ffmpeg.exe fehlt" }
-          if (-not (Test-Path publish/ffmpeg/ffprobe.exe)) { throw "ffprobe.exe fehlt" }
-          & publish/ffmpeg/ffmpeg.exe -hide_banner -version | Select-Object -First 1
+      - uses: ./.github/actions/bauen
 
       - uses: actions/upload-artifact@v4
         with:
           name: ClipManager-win-x64
           path: publish/
           retention-days: 30
-
-      # Installer (Clippy-Setup.exe) mit Inno Setup, siehe installer/Clippy.iss
-      - name: Installer bauen
-        shell: pwsh
-        run: |
-          $inno = Join-Path $env:RUNNER_TEMP 'inno'
-          # Feste Version (von jrsoftware.org/isdl.php), damit der Build nicht plötzlich anders aussieht
-          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile (Join-Path $env:RUNNER_TEMP 'is.exe')
-          Start-Process (Join-Path $env:RUNNER_TEMP 'is.exe') -Wait -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', '/CURRENTUSER', "/DIR=`"$inno`""
-          $iscc = Join-Path $inno 'ISCC.exe'
-          if (-not (Test-Path $iscc)) { throw "Inno Setup wurde nicht installiert" }
-          $text = $env:APP_VERSION
-          if ($env:INFO_VERSION -like '*-beta') { $text = "$env:APP_VERSION Beta" }
-          & $iscc /Q "/DAppVersion=$env:APP_VERSION" "/DAppVersionText=$text" "/DSourceDir=$((Resolve-Path publish).Path)" installer/Clippy.iss
-          if ($LASTEXITCODE -ne 0) { throw "Installer konnte nicht gebaut werden" }
-          Get-Item setup-out/Clippy-Setup.exe | Select-Object Name, Length
-
-      # Installer einmal durchklicken (installieren, Update-Modus, deinstallieren) und jede Seite fotografieren
-      - name: Installer testen
-        shell: pwsh
-        # Normal ~2 Minuten. Hängt etwas, bricht der Schritt ab statt den ganzen Build zu blockieren.
-        timeout-minutes: 10
-        run: pwsh -File installer/installer-testen.ps1 -Setup setup-out/Clippy-Setup.exe -Out installer-bilder
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Installer-Bilder
-          path: installer-bilder/
-          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
@@ -155,3 +100,105 @@ jobs:
           Compress-Archive -Path publish/* -DestinationPath ClipManager-win-x64.zip
           gh release create "v$env:INFO_VERSION" ClipManager-win-x64.zip setup-out/Clippy-Setup.exe --prerelease --target "$env:PR_BRANCH" `
             --title "Clippy $env:APP_VERSION Beta (PR #$env:PR_NUMBER)" --notes "$notes"
+
+  # Installer einmal durchklicken (installieren, Update-Modus, deinstallieren) und jede Seite fotografieren.
+  # Eigener Job nach dem Build: hält die Beta/das Release nicht auf. Läuft nur, wenn sich am Installer
+  # oder am Workflow etwas geändert hat (sonst kostete er bei jedem PR Minuten und hing manchmal).
+  installer-test:
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Hat sich am Installer was geändert?
+        id: changed
+        shell: bash
+        run: |
+          repo="${{ github.repository }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+          else
+            files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo installer/)
+          fi
+          if echo "$files" | grep -qE '^(installer/|\.github/)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Nichts am Installer geändert, Test übersprungen"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.changed.outputs.run == 'true'
+
+      - uses: actions/download-artifact@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          name: Clippy-Setup
+          path: setup-out
+
+      - name: Installer testen
+        if: steps.changed.outputs.run == 'true'
+        shell: pwsh
+        timeout-minutes: 10
+        run: pwsh -File installer/installer-testen.ps1 -Setup setup-out/Clippy-Setup.exe -Out installer-bilder
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: Installer-Bilder
+          path: installer-bilder/
+          retention-days: 14
+
+  # Kombi-Beta: mehrere PRs zusammen in einer Version. Clippy startet das über die GitHub-API
+  # (workflow_dispatch mit prs = "63 64"), wenn man in den Einstellungen mehrere Betas anhakt.
+  # Nur ein Lauf gleichzeitig, ein neuer Auftrag bricht den alten ab (der neueste zählt).
+  kombi:
+    if: github.event_name == 'workflow_dispatch' && inputs.prs != ''
+    runs-on: windows-latest
+    timeout-minutes: 40
+    concurrency:
+      group: kombi-beta
+      cancel-in-progress: true
+    env:
+      # .1 hinter der Laufnummer, damit sich die Kombi nie mit einer normalen Beta (….0) beißt
+      APP_VERSION: 0.${{ github.run_number }}.1
+      INFO_VERSION: 0.${{ github.run_number }}.1-beta
+      GH_TOKEN: ${{ github.token }}
+      KOMBI_PRS: ${{ inputs.prs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: PRs zusammenführen
+        shell: bash
+        run: |
+          git config user.name "Clippy Kombi"
+          git config user.email "kombi@users.noreply.github.com"
+          # Skript aus dem Stand des Workflows nehmen, dann auf main wechseln und dort zusammenführen
+          cp .github/kombi/zusammenfuehren.sh "$RUNNER_TEMP/zusammenfuehren.sh"
+          git checkout -q -B kombi "origin/${{ github.event.repository.default_branch }}"
+          # Nur Zahlen durchlassen (kommt aus dem Programm)
+          prs=$(echo "$KOMBI_PRS" | tr -c '0-9' ' ')
+          bash "$RUNNER_TEMP/zusammenfuehren.sh" "${{ github.repository }}" "$RUNNER_TEMP/kombi" $prs
+          cat "$RUNNER_TEMP/kombi/notes.md"
+          if [ ! -s "$RUNNER_TEMP/kombi/drin.txt" ]; then echo "::error::Keiner der PRs ließ sich zusammenführen"; exit 1; fi
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: ./.github/actions/bauen
+
+      - name: Kombi-Beta erstellen
+        shell: pwsh
+        run: |
+          $repo = "${{ github.repository }}"
+          $titel = (Get-Content "$env:RUNNER_TEMP/kombi/titel.txt" -Raw).Trim()
+          Compress-Archive -Path publish/* -DestinationPath ClipManager-win-x64.zip
+          gh release create "v$env:INFO_VERSION" ClipManager-win-x64.zip setup-out/Clippy-Setup.exe --prerelease `
+            --title "Clippy $env:APP_VERSION Beta (Kombi: $titel)" --notes-file "$env:RUNNER_TEMP/kombi/notes.md"
+
+          # Ältere Kombi-Betas weg (es gibt immer nur die neueste)
+          $releases = gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json
+          foreach ($r in $releases | Where-Object { $_.prerelease -and $_.name -like '*(Kombi*' -and $_.tag_name -ne "v$env:INFO_VERSION" }) {
+            gh release delete $r.tag_name --cleanup-tag --yes
+          }
+          exit 0
