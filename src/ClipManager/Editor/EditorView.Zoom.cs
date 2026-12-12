@@ -246,8 +246,12 @@ public partial class EditorView
         var at = toLayer.Transform(diamond);
         var laneBottom = toLayer.Transform(new Point(0, TimelineControl.LanesTop + TimelineView.LanesHeight - 4)).Y;
         var below = toLayer.Transform(new Point(0, TimelineControl.ZoomBandBottom)).Y + 4;
-        var top = below + h <= laneBottom + 2
+        // Darf notfalls bis knapp unter die Beschriftung der Raute hochrutschen, damit sie in der Spur bleibt.
+        var highest = at.Y + 28;
+        var top = below + h <= laneBottom
             ? below
+            : laneBottom - h >= highest
+            ? laneBottom - h
             : toLayer.Transform(new Point(0, 0)).Y - h - 6;
         var left = Math.Clamp(at.X - w / 2, 8, Math.Max(8, ZoomCardLayer.ActualWidth - w - 8));
         Canvas.SetLeft(ZoomCard, Math.Round(left));
