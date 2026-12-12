@@ -870,7 +870,7 @@
                             FontWeight="SemiBold" />
                     </DockPanel>
 
-                    <TextBlock Grid.Row="1" VerticalAlignment="Center" FontSize="12" Text="Stärke" />
+                    <TextBlock x:Name="ZoomStrengthLabel" Grid.Row="1" VerticalAlignment="Center" FontSize="12" Text="Stärke" />
                     <Slider
                         x:Name="ZoomStrengthSlider"
                         Grid.Row="1"

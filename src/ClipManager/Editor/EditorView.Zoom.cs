@@ -210,8 +210,15 @@ public partial class EditorView
         {
             var index = _timeline.Zooms.ToList().FindIndex(z => z.Id == key.Id) + 1;
             ZoomKeyTitle.Text = $"Zoom {index} von {_timeline.Zooms.Count} · {ZoomTimeLabel(key.Time)}";
-            ZoomStrengthSlider.Value = key.Zoom;
-            ZoomStrengthText.Text = key.Zoom.ToString("0.0", German) + "×";
+            var current = key.HasPath ? CurrentZoomPoint(key) : null;
+            ZoomStrengthSlider.Value = current?.Zoom ?? key.Zoom;
+            ZoomStrengthLabel.Text = current != null
+                ? $"Stärke P{key.Points.IndexOf(current) + 1}"
+                : key.HasPath ? "Stärke alle" : "Stärke";
+            ZoomStrengthLabel.ToolTip = key.HasPath
+                ? "Steht der Abspielkopf auf einem Punkt, gilt die Stärke nur für diesen Punkt, sonst für alle"
+                : null;
+            ZoomStrengthText.Text = (current?.Zoom ?? key.Zoom).ToString("0.0", German) + "×";
             ZoomTransitionSlider.Value = key.Transition;
             ZoomTransitionSlider.IsEnabled = key.Motion != ZoomMotion.Cut;
             ZoomTransitionText.Text = key.Motion == ZoomMotion.Cut ? "sofort" : key.Transition.ToString("0.0", German) + " s";
@@ -429,15 +436,41 @@ public partial class EditorView
         }
 
         var value = Math.Round(e.NewValue, 1);
+        if (SelectedZoomKey is { HasPath: true } key && CurrentZoomPoint(key) is { } point)
+        {
+            // Erweitert + Abspielkopf auf einem Punkt: Stärke nur für diesen Punkt (Kev 13.12.: jeder Punkt eigene Stufe)
+            SetPointZoom(point.Time, value, recordUndo: false);
+            return;
+        }
+
         _timeline.UpdateZoom(_selectedZoom, k =>
         {
             k.Zoom = value;
             if (k.Advanced)
             {
-                // Stärke gilt für alle Punkte (einzelne per Mausrad im Bild)
+                // Kein Punkt gewählt: Stärke gilt für alle Punkte
                 k.Points = k.Points.Select(p => p with { Zoom = value }).ToList();
             }
         }, recordUndo: false);
+    }
+
+    /// <summary>Punkt genau an der aktuellen Zeit (der „gewählte“), sonst null.</summary>
+    private ZoomPoint? CurrentZoomPoint(ZoomKey key)
+    {
+        var now = Position.TotalSeconds;
+        return key.Points.FirstOrDefault(q => Math.Abs(q.Time - now) < ZoomPath.SamePointTime);
+    }
+
+    private void SetPointZoom(double time, double zoom, bool recordUndo = true)
+    {
+        if (_selectedZoom == null || _timeline == null)
+        {
+            return;
+        }
+
+        zoom = Math.Clamp(Math.Round(zoom, 1), 1, ZoomPath.MaxZoom);
+        _timeline.UpdateZoom(_selectedZoom, k =>
+            k.Points = k.Points.Select(q => Math.Abs(q.Time - time) < 1e-6 ? q with { Zoom = zoom } : q).ToList(), recordUndo);
     }
 
     private void ZoomTransition_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -1108,6 +1141,24 @@ public partial class EditorView
             delete.Click += (_, _) => DeleteZoomPoint(time);
             DockPanel.SetDock(delete, Dock.Right);
             row.Children.Add(delete);
+
+            // Eigene Zoom-Stufe pro Punkt
+            var zoomOfPoint = q.Zoom;
+            foreach (var (text, delta) in new[] { ("+", 0.1), ("−", -0.1) })
+            {
+                var b = new Wpf.Ui.Controls.Button
+                {
+                    Content = text,
+                    Padding = new Thickness(7, 0, 7, 0),
+                    Margin = new Thickness(2, 0, 0, 0),
+                    FontSize = 12,
+                    Focusable = false,
+                    ToolTip = delta > 0 ? "Mehr reinzoomen (nur dieser Punkt)" : "Weniger reinzoomen (nur dieser Punkt)",
+                };
+                b.Click += (_, _) => SetPointZoom(time, zoomOfPoint + delta);
+                DockPanel.SetDock(b, Dock.Right);
+                row.Children.Add(b);
+            }
             var label = new TextBlock
             {
                 Text = $"{i + 1}.   {ZoomTimeLabel(q.Time)}   {q.Zoom.ToString("0.0", German)}×" + (q.Unsure ? "   unsicher" : string.Empty),
