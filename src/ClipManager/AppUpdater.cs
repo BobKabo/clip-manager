@@ -133,7 +133,7 @@ internal static class AppUpdater
                 return null;
             default:
                 SetBetaStatus(null);
-                return plan.Release == null || IsCurrent(plan.Release) ? null : plan.Release;
+                return plan.Release != null && BetaChoice.ShouldOffer(plan.Release, CurrentVersion, IsBetaBuild) ? plan.Release : null;
         }
     }
 
