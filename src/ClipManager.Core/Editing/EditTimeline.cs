@@ -34,6 +34,8 @@ public sealed class ClipEditState
 
     /// <summary>Zoom-Keyframes. Null, wenn keine.</summary>
     public List<ZoomKey>? Zooms { get; set; }
+    /// <summary>Stellen mit anderem Tempo: [Start, Ende, Tempo, Übergang rein, Übergang raus, flüssig 0/1]. Null, wenn keine.</summary>
+    public List<double[]>? Speeds { get; set; }
 }
 
 /// <summary>
@@ -53,6 +55,7 @@ public sealed class EditTimeline
     private List<TrackEdit> _defaultTracks = new();
     private List<OverlayItem> _overlays = new();
     private List<ZoomKey> _zooms = new();
+    private List<SpeedRange> _speeds = new();
 
     public EditTimeline(TimeSpan duration)
     {
@@ -76,7 +79,7 @@ public sealed class EditTimeline
     public bool CanUndo => _undo.Count > 0;
 
     /// <summary>True, wenn überhaupt etwas geändert wurde.</summary>
-    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0;
+    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0 || _speeds.Count > 0;
 
     /// <summary>Objekte im Video, hinten zuerst (aufsteigendes Z).</summary>
     public IReadOnlyList<OverlayItem> Overlays => _overlays;
@@ -633,7 +636,150 @@ public sealed class EditTimeline
         }
     }
 
-    public TimeSpan OutputDuration => KeptRanges.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Duration);
+    /// <summary>Länge des fertigen Clips (mit Zeitlupe/Zeitraffer).</summary>
+    public TimeSpan OutputDuration => _speeds.Count == 0
+        ? KeptRanges.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Duration)
+        : SpeedMap.OutputDuration(SpeedPieces);
+
+    /// <summary>Stellen mit anderem Tempo, sortiert, ohne Überschneidung.</summary>
+    public IReadOnlyList<SpeedRange> Speeds => _speeds;
+
+    /// <summary>Die behaltenen Bereiche als Stücke mit festem Tempo (für Export und Vorschau).</summary>
+    public IReadOnlyList<SpeedPiece> SpeedPieces => SpeedMap.Pieces(KeptRanges, _speeds);
+
+    /// <summary>Tempo bei t (1 = normal).</summary>
+    public double SpeedAt(TimeSpan t) => SpeedMap.SpeedAt(_speeds, t.TotalSeconds);
+
+    public int SpeedRangeIndexAt(TimeSpan t) => _speeds.FindIndex(s => s.Range.Contains(t));
+
+    public SpeedRange? SpeedRangeAt(TimeSpan t) => _speeds.FirstOrDefault(s => s.Range.Contains(t));
+
+    /// <summary>
+    /// Setzt das Tempo von a bis b. Überdeckt alte Tempo-Stellen in dem Bereich (der Rest von ihnen bleibt).
+    /// Tempo 1 = dort wieder normal.
+    /// </summary>
+    public bool SetSpeedRange(TimeSpan a, TimeSpan b, double speed, double rampIn = SpeedRange.RampSeconds, double rampOut = SpeedRange.RampSeconds, bool smooth = false)
+    {
+        var range = Ordered(a, b);
+        if (range.Duration < MinSegment)
+        {
+            return false;
+        }
+
+        var item = SpeedRange.Create(range, speed, rampIn, rampOut, smooth);
+        Mutate(() =>
+        {
+            var list = CutOut(_speeds, range);
+            if (Math.Abs(item.Speed - 1) > 0.001)
+            {
+                list.Add(item);
+            }
+
+            _speeds = list.OrderBy(s => s.Range.Start).ToList();
+        });
+        return true;
+    }
+
+    /// <summary>Ändert die Tempo-Stelle bei t (gleicher Bereich, neue Werte).</summary>
+    public bool ChangeSpeedAt(TimeSpan t, double speed, double rampIn, double rampOut, bool smooth)
+    {
+        var current = SpeedRangeAt(t);
+        return current != null && SetSpeedRange(current.Range.Start, current.Range.End, speed, rampIn, rampOut, smooth);
+    }
+
+    /// <summary>Macht die Tempo-Stelle bei t wieder normal.</summary>
+    public bool RemoveSpeedAt(TimeSpan t)
+    {
+        var index = SpeedRangeIndexAt(t);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Mutate(() => _speeds = _speeds.Where((_, i) => i != index).ToList());
+        return true;
+    }
+
+    /// <summary>Rand einer Tempo-Stelle verschieben (nicht über Nachbarn hinaus). Gibt die neue Stelle des Rands zurück.</summary>
+    public TimeSpan? MoveSpeedEdge(int rangeIndex, bool start, TimeSpan to, bool recordUndo = true)
+    {
+        if (rangeIndex < 0 || rangeIndex >= _speeds.Count)
+        {
+            return null;
+        }
+
+        var item = _speeds[rangeIndex];
+        var min = rangeIndex > 0 ? _speeds[rangeIndex - 1].Range.End : TimeSpan.Zero;
+        var max = rangeIndex < _speeds.Count - 1 ? _speeds[rangeIndex + 1].Range.Start : Duration;
+        to = start
+            ? Max(min, Min(to, item.Range.End - MinSegment))
+            : Min(max, Max(to, item.Range.Start + MinSegment));
+        var range = start ? item.Range with { Start = to } : item.Range with { End = to };
+        Apply(() =>
+        {
+            var list = _speeds.ToList();
+            list[rangeIndex] = item with { Range = range };
+            _speeds = list;
+        }, recordUndo);
+        return to;
+    }
+
+    /// <summary>
+    /// Ganze Tempo-Stelle verschieben, sodass sie bei <paramref name="start"/> beginnt (Länge bleibt,
+    /// nicht über Nachbarn oder Clip-Rand hinaus). Gibt den neuen Anfang zurück.
+    /// </summary>
+    public TimeSpan? MoveSpeedRange(int rangeIndex, TimeSpan start, bool recordUndo = true)
+    {
+        if (rangeIndex < 0 || rangeIndex >= _speeds.Count)
+        {
+            return null;
+        }
+
+        var item = _speeds[rangeIndex];
+        var length = item.Range.Duration;
+        var min = rangeIndex > 0 ? _speeds[rangeIndex - 1].Range.End : TimeSpan.Zero;
+        var max = (rangeIndex < _speeds.Count - 1 ? _speeds[rangeIndex + 1].Range.Start : Duration) - length;
+        start = max < min ? item.Range.Start : Max(min, Min(start, max));
+        Apply(() =>
+        {
+            var list = _speeds.ToList();
+            list[rangeIndex] = item with { Range = new TimeRange(start, start + length) };
+            _speeds = list;
+        }, recordUndo);
+        return start;
+    }
+
+    /// <summary>Alle Ränder von Tempo-Stellen (zum Einrasten/Ziehen).</summary>
+    public IEnumerable<TimeSpan> SpeedEdges => _speeds.SelectMany(s => new[] { s.Range.Start, s.Range.End });
+
+    private static List<SpeedRange> CutOut(IEnumerable<SpeedRange> speeds, TimeRange cut)
+    {
+        var result = new List<SpeedRange>();
+        foreach (var s in speeds)
+        {
+            if (s.Range.End <= cut.Start || s.Range.Start >= cut.End)
+            {
+                result.Add(s);
+                continue;
+            }
+
+            if (s.Range.Start < cut.Start && cut.Start - s.Range.Start >= MinSegment)
+            {
+                result.Add(s with { Range = new TimeRange(s.Range.Start, cut.Start) });
+            }
+
+            if (s.Range.End > cut.End && s.Range.End - cut.End >= MinSegment)
+            {
+                result.Add(s with { Range = new TimeRange(cut.End, s.Range.End) });
+            }
+        }
+
+        return result;
+    }
+
+    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
     public TimelineSegment? SegmentAt(TimeSpan t) =>
         Segments.FirstOrDefault(s => t >= s.Start && t < s.End)
@@ -759,7 +905,7 @@ public sealed class EditTimeline
 
     public void Reset()
     {
-        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0)
+        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0 && _speeds.Count == 0)
         {
             return;
         }
@@ -773,6 +919,7 @@ public sealed class EditTimeline
             _tracks = _defaultTracks.ToList();
             _overlays = new List<OverlayItem>();
             _zooms = new List<ZoomKey>();
+            _speeds = new List<SpeedRange>();
         });
     }
 
@@ -876,6 +1023,9 @@ public sealed class EditTimeline
             : null,
         Overlays = _overlays.Count > 0 ? _overlays.Select(o => o.Clone()).ToList() : null,
         Zooms = _zooms.Count > 0 ? _zooms.Select(z => z.Clone()).ToList() : null,
+        Speeds = _speeds.Count > 0
+            ? _speeds.Select(s => new[] { s.Range.Start.TotalSeconds, s.Range.End.TotalSeconds, s.Speed, s.RampIn, s.RampOut, s.Smooth ? 1 : 0 }).ToList()
+            : null,
     };
 
     private void Restore(ClipEditState state)
@@ -922,6 +1072,30 @@ public sealed class EditTimeline
             .Select(g => g.First())
             .OrderBy(z => z.Time)
             .ToList();
+
+        var speeds = new List<SpeedRange>();
+        foreach (var d in (state.Speeds ?? new List<double[]>()).Where(d => d is { Length: >= 3 } && double.IsFinite(d[2])))
+        {
+            var range = Ordered(Clamp(TimeSpan.FromSeconds(d[0])), Clamp(TimeSpan.FromSeconds(d[1])));
+            if (range.Duration < MinSegment)
+            {
+                continue;
+            }
+
+            var item = SpeedRange.Create(
+                range,
+                d[2],
+                d.Length >= 4 ? d[3] : SpeedRange.RampSeconds,
+                d.Length >= 5 ? d[4] : SpeedRange.RampSeconds,
+                d.Length >= 6 && d[5] > 0);
+            if (Math.Abs(item.Speed - 1) > 0.001)
+            {
+                speeds = CutOut(speeds, range);
+                speeds.Add(item);
+            }
+        }
+
+        _speeds = speeds.OrderBy(s => s.Range.Start).ToList();
 
         _tracks = _defaultTracks.ToList();
         foreach (var saved in state.Tracks ?? new List<TrackEditState>())

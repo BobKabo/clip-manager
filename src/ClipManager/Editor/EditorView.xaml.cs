@@ -61,6 +61,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.RangeSelected += (_, e) => ShowRangeMenu(e.Track, e.Start, e.End);
         TimelineView.MutedClicked += (_, e) => ShowMenu(("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
         TimelineView.DuckClicked += (_, e) => _ = EditVolumeAsync(e.Track, e.Time);
+        TimelineView.SpeedClicked += (_, t) => ShowSpeedMenu(t);
         TimelineView.RemovedClicked += (_, t) => ShowMenu(("Wieder reinnehmen", Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
         InitOverlays();
         InitZoom();
@@ -725,6 +726,13 @@ public partial class EditorView : System.Windows.Controls.UserControl
                 return;
             }
 
+            if (_audio != null)
+            {
+                _audio.ApplyTempo = TempoInPreview;
+            }
+
+            ApplyVideoSpeed(pos);
+
             // Bild am Ton ausrichten, wenn sie auseinanderlaufen (der Ton wird nie zurückgesetzt).
             // Nach einem Sprung braucht der Windows-Player etwas, bis seine Position wieder stimmt.
             if (_audio != null && DateTime.UtcNow - _lastAudioSync > TimeSpan.FromMilliseconds(400)
@@ -781,9 +789,29 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private TimeSpan _hardSyncBackoff = HardSyncStart;
     private DateTime _nextHardSync = DateTime.MinValue;
 
+    // Faktor zum Angleichen ans Ton-Tempo (1 = passt), kommt zum Tempo der Stelle (Zeitlupe/Zeitraffer) dazu.
+    private double _syncFactor = 1;
+
     private void SetVideoSpeed(double ratio)
     {
-        if (Math.Abs(Player.SpeedRatio - ratio) > 0.001)
+        _syncFactor = ratio;
+        ApplyVideoSpeed(Position);
+    }
+
+    /// <summary>Tempo-Stellen werden nur mit "Schnitte in der Vorschau" abgespielt (wie rausgeschnittene Teile).</summary>
+    private bool TempoInPreview => PreviewCutsCheck.IsChecked == true;
+
+    /// <summary>Bild-Tempo = Tempo der Stelle × Angleichung an den Ton.</summary>
+    private void ApplyVideoSpeed(TimeSpan pos)
+    {
+        var tempo = _playing && _timeline != null && TempoInPreview ? _timeline.SpeedAt(pos) : 1;
+        var ratio = Math.Round(tempo * _syncFactor, 3);
+
+        // Jedes Umstellen kostet den Windows-Player einen kleinen Hänger: im Übergang nur in Stufen von
+        // ein paar Prozent nachstellen, genau 1 und das Endtempo aber immer genau treffen.
+        var current = Player.SpeedRatio;
+        var exact = Math.Abs(ratio - 1) < 0.001 || Math.Abs(ratio - tempo) < 0.001;
+        if (Math.Abs(current - ratio) > 0.001 && (exact || Math.Abs(current - ratio) / ratio > 0.06))
         {
             Player.SpeedRatio = ratio;
         }
@@ -818,7 +846,13 @@ public partial class EditorView : System.Windows.Controls.UserControl
         {
             Player.IsMuted = UsesTrackAudio;
             Player.Play();
+            if (_audio != null)
+            {
+                _audio.ApplyTempo = TempoInPreview;
+            }
+
             _audio?.Play(resumeAt);
+            ApplyVideoSpeed(resumeAt);
             // Der Windows-Player braucht nach dem Start oder einem Sprung etwas, bis seine Position
             // wieder läuft. So lange nicht nachziehen, sonst springt der Ton zurück und man hört Stellen doppelt.
             _lastAudioSync = DateTime.UtcNow;
@@ -1293,6 +1327,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             ($"Nur in \"{name}\" stumm schalten ({length})", Wpf.Ui.Controls.SymbolRegular.SpeakerMute24, () => _timeline?.MuteTrackRange(track, start, end)),
             ($"Lautstärke in \"{name}\" ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
             ($"Aus dem ganzen Clip rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
+            SpeedMenuItem(start, end),
             ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
             {
                 Seek(start);

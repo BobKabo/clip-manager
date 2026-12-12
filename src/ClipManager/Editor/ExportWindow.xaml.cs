@@ -27,6 +27,9 @@ public partial class ExportWindow : FluentWindow
     private readonly IReadOnlyList<TimeRange> _ranges;
     private readonly IReadOnlyList<TrackEdit> _audio;
     private readonly TimeSpan _outputDuration;
+
+    // Zeitlupe/Zeitraffer
+    private readonly IReadOnlyList<SpeedRange> _speeds;
     private string? _savedPath;
     private MediaInfo? _info;
     private VideoEncoder _encoder = VideoEncoder.Cpu;
@@ -49,7 +52,8 @@ public partial class ExportWindow : FluentWindow
         _ranges = timeline.KeptRanges;
         _saveMode = saveMode;
         _audio = timeline.AudibleTracks.ToList();
-        _outputDuration = _ranges.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.Duration);
+        _speeds = timeline.Speeds;
+        _outputDuration = timeline.OutputDuration;
 
         var s = App.Settings;
         TargetCombo.ItemsSource = new[]
@@ -234,7 +238,8 @@ public partial class ExportWindow : FluentWindow
             limit,
             layers,
             _timeline.Zooms.Select(z => z.Clone()).ToList(),
-            _info?.Width ?? 0);
+            _info?.Width ?? 0,
+            _speeds);
 
         ExportResult result;
         try

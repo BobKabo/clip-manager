@@ -36,7 +36,8 @@ public static class ExportCommand
         double sourceFps,
         IReadOnlyList<OverlayLayer>? overlays = null,
         IReadOnlyList<ZoomKey>? zooms = null,
-        int sourceWidth = 0)
+        int sourceWidth = 0,
+        IReadOnlyList<SpeedRange>? speeds = null)
     {
         if (ranges.Count == 0)
         {
@@ -65,7 +66,7 @@ public static class ExportCommand
 
         args.AddRange(new[]
         {
-            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth),
+            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds),
             "-map", "[v]",
         });
 
@@ -114,10 +115,22 @@ public static class ExportCommand
         double sourceFps,
         IReadOnlyList<OverlayLayer>? overlays = null,
         IReadOnlyList<ZoomKey>? zooms = null,
-        int sourceWidth = 0)
+        int sourceWidth = 0,
+        IReadOnlyList<SpeedRange>? speeds = null)
     {
         var sb = new StringBuilder();
-        var n = ranges.Count;
+
+        // Stücke mit festem Tempo (ohne Zeitlupe/Zeitraffer genau die behaltenen Bereiche).
+        var pieces = speeds is { Count: > 0 }
+            ? SpeedMap.Pieces(ranges, speeds)
+            : ranges.Select(r => new SpeedPiece(r, 1, false)).ToList();
+        if (pieces.Count == 0)
+        {
+            pieces = ranges.Select(r => new SpeedPiece(r, 1, false)).ToList();
+        }
+
+        var changesSpeed = pieces.Any(p => !p.IsNormal);
+        var n = pieces.Count;
 
         // Objekte zuerst ins ganze Video (Zeiten ab dem Sprungpunkt), danach schneiden.
         var videoSource = "[0:v]";
@@ -153,9 +166,9 @@ public static class ExportCommand
         // Video: Bereiche ausschneiden und aneinanderhängen
         for (var i = 0; i < n; i++)
         {
-            var (s, e) = (ranges[i].Start - offset, ranges[i].End - offset);
+            var (s, e) = (pieces[i].Range.Start - offset, pieces[i].Range.End - offset);
             var from = processed && n > 1 ? $"[vs{i}]" : videoSource;
-            sb.Append($"{from}trim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},setpts=PTS-STARTPTS[v{i}];");
+            sb.Append($"{from}{VideoPieceFilter(pieces[i], offset, sourceFps)}[v{i}];");
         }
 
         var videoOut = "vc";
@@ -184,6 +197,11 @@ public static class ExportCommand
         {
             post.Add($"fps={F(plan.Fps)}");
         }
+        else if (changesSpeed && sourceFps > 1)
+        {
+            // Zeitraffer liefert mehr Bilder pro Sekunde, Zeitlupe weniger: gleichmäßig auf die Bildrate bringen.
+            post.Add($"fps={F(sourceFps)}");
+        }
 
         sb.Append($"[{videoOut}]{(post.Count > 0 ? string.Join(',', post) : "null")}[v]");
 
@@ -211,9 +229,9 @@ public static class ExportCommand
 
                 for (var i = 0; i < n; i++)
                 {
-                    var (s, e) = (ranges[i].Start - offset, ranges[i].End - offset);
+                    var (s, e) = (pieces[i].Range.Start - offset, pieces[i].Range.End - offset);
                     var source = n > 1 ? $"[s{track}_{i}]" : $"[0:a:{track}]{gain}";
-                    sb.Append($"{source}atrim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},asetpts=PTS-STARTPTS[a{track}_{i}];");
+                    sb.Append($"{source}atrim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},asetpts=PTS-STARTPTS{AudioSpeedFilter(pieces[i])}[a{track}_{i}];");
                 }
 
                 if (n > 1)
@@ -249,6 +267,75 @@ public static class ExportCommand
 
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Ein Stück Bild ausschneiden und aufs Tempo bringen: Zeitstempel strecken/stauchen. Flüssige Zeitlupe rechnet
+    /// Zwischenbilder (Bewegung wird geschätzt), sonst werden Bilder einfach länger gezeigt.
+    /// </summary>
+    public static string VideoPieceFilter(SpeedPiece piece, TimeSpan offset, double sourceFps)
+    {
+        var s = (piece.Range.Start - offset).TotalSeconds;
+        var e = (piece.Range.End - offset).TotalSeconds;
+        if (piece.IsNormal)
+        {
+            return $"trim=start={F(s)}:end={F(e)},setpts=PTS-STARTPTS";
+        }
+
+        // Sehr kurze Stücke (Stufen im Übergang) haben zu wenige Bilder dafür: dort Bilder einfach länger zeigen.
+        if (piece.Smooth && piece.Speed < 1 && sourceFps > 1 && piece.Range.Duration.TotalSeconds >= MinSmoothSeconds)
+        {
+            // Zwischenbilder gibt es nur zwischen zwei echten Bildern: ein paar Bilder mehr nehmen
+            // und danach genau auf die Länge abschneiden, sonst fehlt am Ende ein Stück.
+            var length = piece.OutputDuration.TotalSeconds;
+            return $"trim=start={F(s)}:end={F4(e + 3 / sourceFps)},setpts=(PTS-STARTPTS)/{F4(piece.Speed)}"
+                + $",minterpolate=fps={F(sourceFps)}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,trim=end={F4(length)}";
+        }
+
+        return $"trim=start={F(s)}:end={F(e)},setpts=(PTS-STARTPTS)/{F4(piece.Speed)}";
+    }
+
+    /// <summary>
+    /// Ton-Tempo eines Stücks (mit Komma vorne, leer bei normalem Tempo): atempo ändert die Geschwindigkeit,
+    /// ohne die Tonhöhe zu ändern. Ein atempo geht nur bis 0,5×, darunter mehrere hintereinander.
+    /// Danach genau auf die Länge des Bildes gebracht, damit Ton und Bild über viele Stücke nicht auseinanderlaufen.
+    /// </summary>
+    public static string AudioSpeedFilter(SpeedPiece piece)
+    {
+        if (piece.IsNormal)
+        {
+            return string.Empty;
+        }
+
+        var sb = new StringBuilder();
+        foreach (var factor in TempoChain(piece.Speed))
+        {
+            sb.Append($",atempo={F4(factor)}");
+        }
+
+        var length = F4(piece.OutputDuration.TotalSeconds);
+        sb.Append($",apad=whole_dur={length},atrim=end={length}");
+        return sb.ToString();
+    }
+
+    /// <summary>Zerlegt ein Tempo in atempo-Schritte zwischen 0,5 und 100 (z.B. 0,2 = 0,5 · 0,4).</summary>
+    public static IReadOnlyList<double> TempoChain(double speed)
+    {
+        var result = new List<double>();
+        var rest = speed;
+        while (rest < 0.5)
+        {
+            result.Add(0.5);
+            rest /= 0.5;
+        }
+
+        result.Add(rest);
+        return result;
+    }
+
+    /// <summary>Kürzeste Stelle (im Original), für die Zwischenbilder berechnet werden.</summary>
+    public const double MinSmoothSeconds = 0.2;
+
+    private static string F4(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
     /// <summary>Nur Objekte, die im exportierten Bereich überhaupt vorkommen.</summary>
     public static IReadOnlyList<OverlayLayer> VisibleLayers(IReadOnlyList<OverlayLayer>? overlays, TimeSpan offset, TimeSpan end) =>
