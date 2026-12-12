@@ -19,8 +19,8 @@ jobs:
     # Kombi-Auftrag aus dem Programm: nur der Kombi-Job läuft
     if: github.event_name != 'workflow_dispatch' || inputs.prs == ''
     runs-on: windows-latest
-    # Normal ~10 Minuten. Hängt etwas (z. B. der Installer-Test), bricht der Lauf ab statt ewig zu blockieren.
-    timeout-minutes: 40
+    # Normal ~5 Minuten. Hängt etwas, bricht der Lauf ab statt ewig zu blockieren.
+    timeout-minutes: 30
     env:
       APP_VERSION: 0.${{ github.run_number }}.0
       # PR-Builds sind Beta-Versionen (InformationalVersion endet auf -beta, das Programm zeigt "Beta")
@@ -39,13 +39,6 @@ jobs:
           name: ClipManager-win-x64
           path: publish/
           retention-days: 30
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: Installer-Bilder
-          path: installer-bilder/
-          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
@@ -108,6 +101,51 @@ jobs:
           gh release create "v$env:INFO_VERSION" ClipManager-win-x64.zip setup-out/Clippy-Setup.exe --prerelease --target "$env:PR_BRANCH" `
             --title "Clippy $env:APP_VERSION Beta (PR #$env:PR_NUMBER)" --notes "$notes"
 
+  # Installer einmal durchklicken (installieren, Update-Modus, deinstallieren) und jede Seite fotografieren.
+  # Eigener Job nach dem Build: hält die Beta/das Release nicht auf. Läuft nur, wenn sich am Installer
+  # oder am Workflow etwas geändert hat (sonst kostete er bei jedem PR Minuten und hing manchmal).
+  installer-test:
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Hat sich am Installer was geändert?
+        id: changed
+        shell: bash
+        run: |
+          repo="${{ github.repository }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+          else
+            files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo installer/)
+          fi
+          if echo "$files" | grep -qE '^(installer/|\.github/)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Nichts am Installer geändert, Test übersprungen"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.changed.outputs.run == 'true'
+
+      - uses: actions/download-artifact@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          name: Clippy-Setup
+          path: setup-out
+
+      - name: Installer testen
+        if: steps.changed.outputs.run == 'true'
+        shell: pwsh
+        timeout-minutes: 10
+        run: pwsh -File installer/installer-testen.ps1 -Setup setup-out/Clippy-Setup.exe -Out installer-bilder
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: Installer-Bilder
+          path: installer-bilder/
+          retention-days: 14
+
   # Kombi-Beta: mehrere PRs zusammen in einer Version. Clippy startet das über die GitHub-API
   # (workflow_dispatch mit prs = "63 64"), wenn man in den Einstellungen mehrere Betas anhakt.
   # Nur ein Lauf gleichzeitig, ein neuer Auftrag bricht den alten ab (der neueste zählt).
@@ -127,7 +165,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
 
       - name: PRs zusammenführen
@@ -135,9 +172,12 @@ jobs:
         run: |
           git config user.name "Clippy Kombi"
           git config user.email "kombi@users.noreply.github.com"
+          # Skript aus dem Stand des Workflows nehmen, dann auf main wechseln und dort zusammenführen
+          cp .github/kombi/zusammenfuehren.sh "$RUNNER_TEMP/zusammenfuehren.sh"
+          git checkout -q -B kombi "origin/${{ github.event.repository.default_branch }}"
           # Nur Zahlen durchlassen (kommt aus dem Programm)
           prs=$(echo "$KOMBI_PRS" | tr -c '0-9' ' ')
-          bash .github/kombi/zusammenfuehren.sh "${{ github.repository }}" "$RUNNER_TEMP/kombi" $prs
+          bash "$RUNNER_TEMP/zusammenfuehren.sh" "${{ github.repository }}" "$RUNNER_TEMP/kombi" $prs
           cat "$RUNNER_TEMP/kombi/notes.md"
           if [ ! -s "$RUNNER_TEMP/kombi/drin.txt" ]; then echo "::error::Keiner der PRs ließ sich zusammenführen"; exit 1; fi
 
