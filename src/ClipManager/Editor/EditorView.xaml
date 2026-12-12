@@ -518,7 +518,7 @@
                 Grid.Column="1"
                 Width="258"
                 ClipToBounds="True">
-                <DockPanel Width="250" Height="92" HorizontalAlignment="Left">
+                <DockPanel Width="250" Height="98" HorizontalAlignment="Left">
                     <DockPanel Margin="0,0,0,6" DockPanel.Dock="Bottom">
                         <ui:Button
                             Padding="6,3"
