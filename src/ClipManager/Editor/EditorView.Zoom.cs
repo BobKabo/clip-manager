@@ -404,9 +404,15 @@ public partial class EditorView
             return;
         }
 
-        SelectZoom(id);
+        // Nur das Menü, die Einstellungs-Karte geht dabei nicht auf (Kev 12.12.). Offene Karte einer anderen Raute schließen.
+        if (_selectedZoom != null && _selectedZoom != id)
+        {
+            SelectZoom(null);
+        }
+
         ShowMenu(new (string, Wpf.Ui.Controls.SymbolRegular, Action)[]
         {
+            ("Einstellen …", Wpf.Ui.Controls.SymbolRegular.Settings24, () => SelectZoom(id, seek: true)),
             ("Zoom löschen", Wpf.Ui.Controls.SymbolRegular.Delete24, () =>
             {
                 _timeline?.RemoveZoom(id);
