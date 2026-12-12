@@ -797,8 +797,9 @@ public partial class EditorView
             var replaces = key.Points.Any(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
             _timeline.UpdateZoom(_selectedZoom, k =>
             {
+                var zoom = InheritedZoom(k, t);
                 k.Points.RemoveAll(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
-                k.Points.Add(new ZoomPoint(t, x, y, k.Zoom));
+                k.Points.Add(new ZoomPoint(t, x, y, zoom));
             }, recordUndo: false);
             _zoomPointTime = t;
             _zoomMoved = true;
@@ -1120,14 +1121,33 @@ public partial class EditorView
         var y = view.IsFull ? near?.Y ?? 0.5 : view.Y;
         _timeline.UpdateZoom(_selectedZoom, k =>
         {
+            var zoom = InheritedZoom(k, t);
             k.Points.RemoveAll(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
-            k.Points.Add(new ZoomPoint(t, x, y, near?.Zoom ?? k.Zoom));
+            k.Points.Add(new ZoomPoint(t, x, y, zoom));
         });
         _zoomEditing = true;
         SetPlaying(false);
         _zoomTrackStatus = $"Punkt bei {ZoomTimeLabel(t)} gesetzt. Zieh ihn im Video an die richtige Stelle.";
         UpdateZoomPanel();
         UpdateZoomVisuals();
+    }
+
+    /// <summary>
+    /// Zoom für einen neuen Punkt zur Zeit t: ein Punkt zur selben Zeit behält seinen Zoom,
+    /// sonst gilt der Zoom des Punkts davor (Kev 13.12.: bleibt gleich, bis man ihn ändert),
+    /// ohne Punkt davor der nächste danach, sonst der Zoom der Raute.
+    /// </summary>
+    private static double InheritedZoom(ZoomKey k, double t)
+    {
+        var same = k.Points.FirstOrDefault(q => Math.Abs(q.Time - t) < ZoomPath.SamePointTime);
+        if (same != null)
+        {
+            return same.Zoom;
+        }
+
+        var before = k.Points.Where(q => q.Time < t).OrderByDescending(q => q.Time).FirstOrDefault();
+        var after = k.Points.Where(q => q.Time > t).OrderBy(q => q.Time).FirstOrDefault();
+        return (before ?? after)?.Zoom ?? k.Zoom;
     }
 
     private static string StepLabel(double s) => s.ToString("0.##", German) + " s";
