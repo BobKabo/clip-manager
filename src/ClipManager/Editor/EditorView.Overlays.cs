@@ -73,7 +73,15 @@ public partial class EditorView
         VideoFrame.SizeChanged += (_, _) => SyncOverlays(rebuild: true);
         TimelineView.StripRangeSelected += (_, e) => ShowStripMenu(e.Start, e.End);
         // Balken anklicken/ziehen wählt nur aus, die Stelle im Video bleibt wo sie ist (Wunsch Kev).
-        TimelineView.OverlayPressed += (_, id) => SelectOverlay(id);
+        TimelineView.OverlayPressed += (_, id) =>
+        {
+            SelectOverlay(id);
+            // Sound: Linksklick öffnet die kleine Karte (Kev 13.12.2026, wie beim Zoom)
+            if (id != null && _timeline?.FindOverlay(id) is { IsSound: true })
+            {
+                OpenSoundCard(id);
+            }
+        };
         TimelineView.OverlayMenuRequested += (_, id) => ShowOverlayMenu(id);
         TimelineView.OverlayHovered += (_, id) => SetHoverOverlay(id, fromTimeline: true);
         if (!Features.PenTool)
@@ -178,6 +186,13 @@ public partial class EditorView
         foreach (var item in _timeline.Overlays)
         {
             seen.Add(item.Id);
+            if (!item.IsVisual)
+            {
+                // Sound: nichts im Bild, nur Wellenform für die Zeitleiste holen
+                LoadSoundPeaks(item);
+                continue;
+            }
+
             if (!_overlayHosts.TryGetValue(item.Id, out var host) || host.Item.Kind != item.Kind)
             {
                 if (host != null)
@@ -246,6 +261,8 @@ public partial class EditorView
         {
             SelectOverlay(null);
         }
+
+        SyncSoundCard();
 
         if (_hoverOverlay != null && !seen.Contains(_hoverOverlay))
         {
@@ -328,6 +345,7 @@ public partial class EditorView
         UpdateSelectionFrame();
         BuildLayerList();
         UpdateZoomVisuals();
+        SyncSoundCard();
     }
 
     private void SetHoverOverlay(string? id, bool fromTimeline)
@@ -370,12 +388,12 @@ public partial class EditorView
             return;
         }
 
-        if (_hoverOverlay != null && _hoverOverlay != _selectedOverlay && _timeline.FindOverlay(_hoverOverlay) is { } hover && hover.IsVisibleAt(Position))
+        if (_hoverOverlay != null && _hoverOverlay != _selectedOverlay && _timeline.FindOverlay(_hoverOverlay) is { IsVisual: true } hover && hover.IsVisibleAt(Position))
         {
             OverlayEditCanvas.Children.Add(Frame(hover, (Brush)FindResource("AccentFillColorDefaultBrush"), handles: false));
         }
 
-        if (_selectedOverlay != null && _timeline.FindOverlay(_selectedOverlay) is { } item && (item.IsVisibleAt(Position) || _overlayDrag != OverlayDrag.None))
+        if (_selectedOverlay != null && _timeline.FindOverlay(_selectedOverlay) is { IsVisual: true } item && (item.IsVisibleAt(Position) || _overlayDrag != OverlayDrag.None))
         {
             OverlayEditCanvas.Children.Add(Frame(item, Brushes.White, handles: true));
         }
@@ -897,7 +915,8 @@ public partial class EditorView
                 (item.W, item.H, item.Color, item.Text) = (0.3, 0.12, "#FFFFFF", "Text");
                 break;
             case OverlayKind.Image:
-                var path = PickImage();
+                var path = _pendingImage ?? PickImage();
+                _pendingImage = null;
                 if (path == null)
                 {
                     return;
@@ -932,6 +951,9 @@ public partial class EditorView
             Dispatcher.BeginInvoke(new Action(FocusOverlayText), System.Windows.Threading.DispatcherPriority.Input);
         }
     }
+
+    /// <summary>Gezogenes Bild (schon kopiert), wird statt des Datei-Dialogs genommen.</summary>
+    private string? _pendingImage;
 
     private static string? PickImage()
     {
@@ -975,8 +997,9 @@ public partial class EditorView
         OverlayPropsPanel.Children.Clear();
         _overlayTextBox = null;
         var item = _selectedOverlay != null ? _timeline?.FindOverlay(_selectedOverlay) : null;
-        if (item == null && !_penMode)
+        if ((item == null && !_penMode) || item is { IsSound: true })
         {
+            // Sounds werden in ihrer eigenen kleinen Karte bearbeitet.
             OverlayPropsBar.Visibility = Visibility.Collapsed;
             return;
         }
@@ -1452,7 +1475,7 @@ public partial class EditorView
             dock.Children.Add(number);
             dock.Children.Add(new TextBlock
             {
-                Text = item.Label,
+                Text = item.IsSound ? "♪ " + item.Label : item.Label,
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1505,6 +1528,11 @@ public partial class EditorView
         }
 
         SelectOverlay(id);
+        if (_timeline.FindOverlay(id) is { IsSound: true })
+        {
+            OpenSoundCard(id);
+        }
+
         // SelectOverlay baut die Liste neu, deshalb die neue Zeile suchen
         _layerDragItem = LayerList.Children.OfType<Border>().FirstOrDefault(b => (string)b.Tag == id) ?? row;
         _layerDragStartY = e.GetPosition(LayerList).Y;
@@ -1601,6 +1629,19 @@ public partial class EditorView
         }
 
         SelectOverlay(id);
+        if (item.IsSound)
+        {
+            // Sound: nur Bearbeiten (Karte) oder Löschen (Kev 13.12.2026)
+            ShowMenu(
+                ("Bearbeiten", Wpf.Ui.Controls.SymbolRegular.Edit24, () => OpenSoundCard(id)),
+                ($"„{item.Label}“ löschen", Wpf.Ui.Controls.SymbolRegular.Delete24, () =>
+                {
+                    _timeline?.RemoveOverlay(id);
+                    SelectOverlay(null);
+                }));
+            return;
+        }
+
         var index = _timeline.Overlays.ToList().FindIndex(o => o.Id == id);
         var items = new List<(string, Wpf.Ui.Controls.SymbolRegular, Action)>
         {
@@ -1682,6 +1723,7 @@ public partial class EditorView
             ("Unschärfe hier einfügen", Wpf.Ui.Controls.SymbolRegular.Blur24, () => AddOverlay(OverlayKind.Blur, start, end)),
             ("Text hier einfügen", Wpf.Ui.Controls.SymbolRegular.TextT24, () => AddOverlay(OverlayKind.Text, start, end)),
             ("Bild hier einfügen …", Wpf.Ui.Controls.SymbolRegular.ImageAdd24, () => AddOverlay(OverlayKind.Image, start, end)),
+            ("Sound hier einfügen …", Wpf.Ui.Controls.SymbolRegular.MusicNote224, () => _ = AddSoundAsync(start, end)),
             ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
             {
                 Seek(start);

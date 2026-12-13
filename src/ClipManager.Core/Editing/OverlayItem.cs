@@ -9,6 +9,9 @@ public enum OverlayKind
     Text,
     Pen,
     Image,
+
+    /// <summary>Eigener Sound (mp3, wav, Ton aus einem Video …): nichts im Bild, wird zum Ton dazugemischt.</summary>
+    Sound,
 }
 
 /// <summary>
@@ -71,12 +74,111 @@ public sealed class OverlayItem
 
     public int Z { get; set; }
 
+    // ---------- Sound ----------
+
+    public const double MaxSoundVolume = 2.0;
+    public const double MaxSoundFade = 3.0;
+
+    /// <summary>Wie viel leiser der Clip-Ton wird, solange ein Sound mit <see cref="DuckClip"/> läuft (dB).</summary>
+    public const double ClipDuckDb = -12;
+
+    /// <summary>Sound: Pfad der WAV-Kopie im Programmordner (48 kHz, Stereo), nicht das Original.</summary>
+    public string? SoundPath { get; set; }
+
+    /// <summary>Sound: Name der Originaldatei (für die Anzeige).</summary>
+    public string? SoundName { get; set; }
+
+    /// <summary>Sound: Länge der ganzen Datei in Sekunden (0 = unbekannt).</summary>
+    public double SoundLength { get; set; }
+
+    /// <summary>Sound: an welcher Stelle der Datei (Sekunden) der Balken anfängt. Linken Rand ziehen ändert das.</summary>
+    public double SoundOffset { get; set; }
+
+    /// <summary>Sound: Lautstärke (1 = unverändert, 0–2).</summary>
+    public double Volume { get; set; } = 1;
+
+    /// <summary>Sound: Einblenden am Anfang (Sekunden).</summary>
+    public double FadeIn { get; set; }
+
+    /// <summary>Sound: Ausblenden am Ende (Sekunden).</summary>
+    public double FadeOut { get; set; }
+
+    /// <summary>Sound: am Ende von vorne anfangen (Balken darf dann länger sein als der Sound).</summary>
+    public bool Loop { get; set; }
+
+    /// <summary>Sound: Clip-Ton leiser machen, solange der Sound läuft (für Musik).</summary>
+    public bool DuckClip { get; set; }
+
+    public bool IsSound => Kind == OverlayKind.Sound;
+
+    /// <summary>Tatsächliche Übergänge: passen beide nicht in die Länge, werden sie anteilig gekürzt.</summary>
+    public (double In, double Out) SoundFades
+    {
+        get
+        {
+            var length = End - Start;
+            var total = FadeIn + FadeOut;
+            if (total <= length || total <= 0)
+            {
+                return (FadeIn, FadeOut);
+            }
+
+            var scale = Math.Max(0, length) / total;
+            return (FadeIn * scale, FadeOut * scale);
+        }
+    }
+
+    /// <summary>Stelle in der Sound-Datei (Sekunden) zur Zeit t im Clip, null außerhalb des Balkens.</summary>
+    public double? SoundTimeAt(double t)
+    {
+        if (t < Start || t >= End)
+        {
+            return null;
+        }
+
+        var at = SoundOffset + (t - Start);
+        if (Loop && SoundLength > 0.01)
+        {
+            at %= SoundLength;
+        }
+
+        return at;
+    }
+
+    /// <summary>Lautstärke-Faktor des Sounds zur Zeit t (Lautstärke mal Ein-/Ausblenden, linear wie afade im Export).</summary>
+    public double SoundGainAt(double t)
+    {
+        if (t < Start || t >= End)
+        {
+            return 0;
+        }
+
+        var (fadeIn, fadeOut) = SoundFades;
+        var u = t - Start;
+        var gain = Volume;
+        if (fadeIn > 0 && u < fadeIn)
+        {
+            gain *= u / fadeIn;
+        }
+
+        var left = End - t;
+        if (fadeOut > 0 && left < fadeOut)
+        {
+            gain *= left / fadeOut;
+        }
+
+        return gain;
+    }
+
     public TimeRange Range => new(TimeSpan.FromSeconds(Start), TimeSpan.FromSeconds(End));
 
     public bool IsVisibleAt(TimeSpan t) => t.TotalSeconds >= Start && t.TotalSeconds <= End;
 
     /// <summary>Kann gedreht werden (Stift-Zeichnungen nicht, die liegen übers ganze Bild).</summary>
-    public bool CanRotate => Kind != OverlayKind.Pen;
+    public bool CanRotate => Kind is not (OverlayKind.Pen or OverlayKind.Sound);
+
+    /// <summary>Liegt im Bild (alles außer Sounds).</summary>
+    public bool IsVisual => Kind != OverlayKind.Sound;
 
     public OverlayItem Clone()
     {
@@ -123,6 +225,21 @@ public sealed class OverlayItem
             Rotation = 0;
         }
 
+        Volume = Math.Clamp(Finite(Volume, 1), 0, MaxSoundVolume);
+        FadeIn = Math.Clamp(Finite(FadeIn, 0), 0, MaxSoundFade);
+        FadeOut = Math.Clamp(Finite(FadeOut, 0), 0, MaxSoundFade);
+        SoundLength = Math.Max(0, Finite(SoundLength, 0));
+        SoundOffset = Math.Clamp(Finite(SoundOffset, 0), 0, SoundLength > 0 ? Math.Max(0, SoundLength - EditTimeline.MinSegment.TotalSeconds) : double.MaxValue);
+        if (Kind == OverlayKind.Sound && !Loop && SoundLength > 0)
+        {
+            // Ohne Wiederholen höchstens bis zum Ende der Datei.
+            var max = Start + SoundLength - SoundOffset;
+            if (End > max)
+            {
+                End = Math.Max(Math.Min(max, Math.Max(0, duration)), Math.Min(Start + EditTimeline.MinSegment.TotalSeconds, Math.Max(0, duration)));
+            }
+        }
+
         Blur = Math.Clamp(Finite(Blur, DefaultBlur), MinBlur, MaxBlur);
         Stroke = Math.Clamp(Finite(Stroke, DefaultStroke), 0.001, 0.05);
         Color = NormalizeColor(Color);
@@ -155,6 +272,7 @@ public sealed class OverlayItem
         OverlayKind.Text => string.IsNullOrWhiteSpace(Text) ? "Text" : Text!.Trim(),
         OverlayKind.Pen => "Stift",
         OverlayKind.Image => "Bild",
+        OverlayKind.Sound => string.IsNullOrWhiteSpace(SoundName) ? "Sound" : SoundName!,
         _ => "Objekt",
     };
 }

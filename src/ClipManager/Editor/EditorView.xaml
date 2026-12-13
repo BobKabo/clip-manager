@@ -353,6 +353,9 @@
                             <Button Click="AddImage_Click" Style="{StaticResource RoundToolButton}" ToolTip="Bild (PNG, JPG …)">
                                 <Path Data="M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L16,12 L20,16 M15,8.5 A1,1 0 1 1 14.99,8.5" Style="{StaticResource ToolIcon}" />
                             </Button>
+                            <Button Click="AddSound_Click" Style="{StaticResource RoundToolButton}" ToolTip="Sound (mp3, wav, Ton aus Videos …)">
+                                <Path Data="M9,18 V6 L20,4 V16 M9,18 A2.5,2.5 0 1 1 8.99,18 M20,16 A2.5,2.5 0 1 1 19.99,16" Style="{StaticResource ToolIcon}" />
+                            </Button>
                         </StackPanel>
                     </Border>
                     <Button
@@ -1270,6 +1273,72 @@
                                 ValueChanged="ZoomRampOut_ValueChanged" />
                         </DockPanel>
                     </StackPanel>
+                </StackPanel>
+            </Border>
+            <!-- Sound-Objekt: kleine Karte über dem grünen Balken (Linksklick auf den Balken, Rechtsklick → Bearbeiten) -->
+            <Border
+                x:Name="SoundCard"
+                Width="340"
+                Padding="14,10,14,12"
+                Background="#F526262B"
+                BorderBrush="#3A3A42"
+                BorderThickness="1"
+                CornerRadius="12"
+                TextElement.FontSize="13"
+                TextElement.Foreground="#F2F2F4"
+                Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" Opacity="0.55" ShadowDepth="4" />
+                </Border.Effect>
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <ui:Button
+                            Width="30"
+                            Height="28"
+                            Padding="0"
+                            Click="SoundClose_Click"
+                            DockPanel.Dock="Right"
+                            FontSize="12"
+                            Focusable="False"
+                            Icon="{ui:SymbolIcon Dismiss24}"
+                            ToolTip="Fertig (Esc)" />
+                        <ui:Button
+                            Width="30"
+                            Height="28"
+                            Margin="0,0,6,0"
+                            Padding="0"
+                            Click="SoundDelete_Click"
+                            DockPanel.Dock="Right"
+                            FontSize="12"
+                            Focusable="False"
+                            Icon="{ui:SymbolIcon Delete24}"
+                            ToolTip="Sound löschen (Entf)" />
+                        <Border
+                            Width="30"
+                            Height="30"
+                            Margin="0,0,10,0"
+                            Background="#26B07A"
+                            CornerRadius="7"
+                            DockPanel.Dock="Left">
+                            <ui:SymbolIcon
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="16"
+                                Foreground="White"
+                                Symbol="MusicNote224" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="SoundCardTitle"
+                                FontWeight="SemiBold"
+                                TextTrimming="CharacterEllipsis" />
+                            <TextBlock
+                                x:Name="SoundCardInfo"
+                                FontSize="12"
+                                Foreground="#A5A5AD" />
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel x:Name="SoundCardPanel" />
                 </StackPanel>
             </Border>
         </Canvas>
