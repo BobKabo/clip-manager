@@ -31,6 +31,9 @@ public sealed partial class TimelineControl
     private static readonly Brush ZoomGlowBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x50, 0xB4, 0x6B, 0xFF)));
     private static readonly Pen ZoomGuidePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0xB4, 0x6B, 0xFF)), 1.5) { DashStyle = DashStyles.Dash });
     private static readonly Pen ZoomBandPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1));
+    private static readonly Brush ZoomPathBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xB4, 0x6B, 0xFF)));
+    private static readonly Pen ZoomPathPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0xB4, 0x6B, 0xFF)), 1));
+    private static readonly Brush ZoomUnsureBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x5A)));
     private static readonly Brush ZoomLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD8, 0xD0, 0xE6)));
 
     private bool _showZoom;
@@ -39,6 +42,132 @@ public sealed partial class TimelineControl
     private string? _dragZoom;
     private double _dragZoomGrab;
     private bool _zoomDragArmed;
+
+    // Bereich fürs automatische Verfolgen (orange, Ränder ziehbar, oben am Schild verschieben)
+    private static readonly Color TrackColor = Color.FromRgb(0xFF, 0x9B, 0x6A);
+    private static readonly Brush TrackFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x2C, 0xFF, 0x9B, 0x6A)));
+    private static readonly Brush TrackHandleBrush = Frozen(new SolidColorBrush(TrackColor));
+    private static readonly Pen TrackEdgePen = Frozen(new Pen(new SolidColorBrush(TrackColor), 1.5));
+    private static readonly Brush TrackLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x1C, 0x18, 0x24)));
+    private const double TrackLabelTop = 12;
+    private const double TrackLabelHeight = 15;
+    private const double TrackHandleTop = 44; // unter Raute + Beschriftung: dort gewinnt der Rand gegen die Raute
+    private (double From, double To)? _trackRange;
+    private int _trackDragEdge; // -1 = Anfang, 1 = Ende, 0 = ganzer Bereich
+    private double _trackDragGrab;
+    private (double From, double To) _trackDragOrig;
+
+    /// <summary>Bereich fürs Verfolgen geändert (gezogen), Zeiten in Sekunden im Original.</summary>
+    public event EventHandler<(double From, double To)>? TrackRangeChanged;
+
+    /// <summary>Bereich fürs automatische Verfolgen, null = nicht anzeigen.</summary>
+    public (double From, double To)? TrackRange
+    {
+        get => _trackRange;
+        set
+        {
+            if (_trackRange != value)
+            {
+                _trackRange = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>Rand (−1/1) oder Schild (0) des Verfolgen-Bereichs unter der Maus, sonst null.</summary>
+    private int? TrackPartAt(Point p)
+    {
+        if (_trackRange is not { } r || p.Y < LanesTop || p.Y > ZoomBandBottom)
+        {
+            return null;
+        }
+
+        var xs = X(TimeSpan.FromSeconds(r.From));
+        var xe = X(TimeSpan.FromSeconds(r.To));
+        if (Math.Abs(p.X - xe) <= 7)
+        {
+            return 1;
+        }
+
+        if (Math.Abs(p.X - xs) <= 7)
+        {
+            return -1;
+        }
+
+        return p.X > xs && p.X < xe && p.Y >= LanesTop + TrackLabelTop - 2 && p.Y <= LanesTop + TrackLabelTop + TrackLabelHeight + 2 ? 0 : null;
+    }
+
+    private void DrawTrackRange(DrawingContext dc, Rect band)
+    {
+        if (_trackRange is not { } r)
+        {
+            return;
+        }
+
+        var xs = X(TimeSpan.FromSeconds(r.From));
+        var xe = X(TimeSpan.FromSeconds(r.To));
+        if (xe < band.Left || xs > band.Right)
+        {
+            return;
+        }
+
+        dc.DrawRectangle(TrackFillBrush, null, new Rect(xs, band.Top, Math.Max(1, xe - xs), band.Height));
+        dc.DrawLine(TrackEdgePen, new Point(xs, band.Top), new Point(xs, band.Bottom));
+        dc.DrawLine(TrackEdgePen, new Point(xe, band.Top), new Point(xe, band.Bottom));
+        foreach (var x in new[] { xs, xe })
+        {
+            dc.DrawRoundedRectangle(TrackHandleBrush, null, new Rect(x - 3.5, band.Top + TrackHandleTop, 7, Math.Max(8, band.Height - TrackHandleTop - 2)), 3, 3);
+        }
+
+        var label = new FormattedText(
+            "Verfolgen",
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            Font,
+            10.5,
+            TrackLabelBrush,
+            1.0);
+        var w = label.Width + 10;
+        if (xe - xs >= w + 8)
+        {
+            var box = new Rect(xs + 5, band.Top + TrackLabelTop, w, TrackLabelHeight);
+            dc.DrawRoundedRectangle(TrackHandleBrush, null, box, 4, 4);
+            dc.DrawText(label, new Point(box.Left + 5, box.Top + (box.Height - label.Height) / 2));
+        }
+    }
+
+    private void TrackDragTo(TimeSpan t)
+    {
+        if (_timeline == null)
+        {
+            return;
+        }
+
+        var duration = _timeline.Duration.TotalSeconds;
+        var now = t.TotalSeconds;
+        var (from, to) = _trackDragOrig;
+        const double min = 0.3;
+        const double max = 30;
+        switch (_trackDragEdge)
+        {
+            case -1:
+                from = Math.Clamp(now, Math.Max(0, to - max), to - min);
+                break;
+            case 1:
+                to = Math.Clamp(now, from + min, Math.Min(duration, from + max));
+                break;
+            default:
+                var len = to - from;
+                from = Math.Clamp(now - _trackDragGrab, 0, Math.Max(0, duration - len));
+                to = from + len;
+                break;
+        }
+
+        _trackRange = (from, to);
+        InvalidateVisual();
+        TrackRangeChanged?.Invoke(this, (from, to));
+        SeekRequested?.Invoke(this, TimeSpan.FromSeconds(_trackDragEdge == 1 ? to : from));
+    }
 
     /// <summary>Raute angeklickt (Id), oder null für Klick auf eine leere Stelle der Zoom-Spur.</summary>
     public event EventHandler<string?>? ZoomPressed;
@@ -175,6 +304,8 @@ public sealed partial class TimelineControl
             dc.DrawRectangle(OutsideBrush, null, new Rect(outX, lane.Top, lane.Right - outX, lane.Height));
         }
 
+        DrawTrackRange(dc, band);
+
         // Fahrt-Balken + Rauten
         foreach (var key in tl.Zooms)
         {
@@ -183,6 +314,23 @@ public sealed partial class TimelineControl
             if (end - c.X > 1)
             {
                 dc.DrawRoundedRectangle(ZoomBarBrush, null, new Rect(c.X, lane.Top + 4, end - c.X, 5), 2.5, 2.5);
+            }
+
+            if (key.HasPath)
+            {
+                // Erweitert: Band über die ganze Fahrt, Punkte als Kreise (rot = von der Verfolgung, unsicher)
+                var pathEnd = X(TimeSpan.FromSeconds(ZoomPath.EndTime(key)));
+                var bandTop = lane.Top + 2.5;
+                if (pathEnd - end > 1)
+                {
+                    dc.DrawRoundedRectangle(ZoomPathBrush, ZoomPathPen, new Rect(end, bandTop, pathEnd - end, 8), 4, 4);
+                }
+
+                foreach (var p in key.Points)
+                {
+                    var px = X(TimeSpan.FromSeconds(p.Time));
+                    dc.DrawEllipse(p.Unsure ? ZoomUnsureBrush : Brushes.White, null, new Point(px, bandTop + 4), 2.6, 2.6);
+                }
             }
 
             var selected = key.Id == _selectedZoom || key.Id == _dragZoom;
@@ -211,7 +359,7 @@ public sealed partial class TimelineControl
 
             dc.DrawGeometry(selected ? ZoomSelectedBrush : ZoomDiamondBrush, ZoomDiamondPen, diamond);
             var label = new FormattedText(
-                key.Zoom.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + "×",
+                key.Zoom.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + "×" + (key.HasPath ? " · Pfad" : string.Empty),
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 Font,
@@ -259,6 +407,19 @@ public sealed partial class TimelineControl
             return false;
         }
 
+        if (TrackPartAt(point) is { } part && _trackRange is { } range && (ZoomKeyAt(point) == null || point.Y >= LanesTop + TrackHandleTop))
+        {
+            // Verfolgen-Bereich: Rand = länger/kürzer, Schild = verschieben (Auswahl bleibt)
+            _drag = DragMode.TrackRange;
+            _trackDragEdge = part;
+            _trackDragOrig = range;
+            _trackDragGrab = TimeAt(point.X).TotalSeconds - range.From;
+            CaptureMouse();
+            ScrubbingChanged?.Invoke(this, true);
+            e.Handled = true;
+            return true;
+        }
+
         if (ZoomKeyAt(point) is { } key)
         {
             ZoomPressed?.Invoke(this, key.Id);
@@ -302,7 +463,7 @@ public sealed partial class TimelineControl
         }
 
         var time = Math.Clamp(t.TotalSeconds + _dragZoomGrab, 0, _timeline.Duration.TotalSeconds);
-        _timeline.UpdateZoom(_dragZoom, k => k.Time = time, recordUndo: false);
+        _timeline.UpdateZoom(_dragZoom, k => k.MoveTo(time), recordUndo: false);
         SeekRequested?.Invoke(this, TimeSpan.FromSeconds(time));
     }
 

@@ -89,7 +89,8 @@ public partial class EditorView
             ObjectsModeButton.Visibility = Visibility.Collapsed;
         }
 
-        SetShowObjects(Features.Overlays && App.Settings.ShowObjectLanes, persist: false);
+        // Beim Öffnen eines Clips immer „Ton“ (Kev 12.12.2026: landete oft in „Objekte“, weil der letzte Modus gemerkt wurde).
+        SetShowObjects(false, persist: false);
     }
 
     // ---------- Videofläche ----------

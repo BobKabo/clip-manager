@@ -17,12 +17,13 @@ namespace ClipManager.Editor;
 /// </summary>
 public sealed partial class TimelineControl : FrameworkElement
 {
-    private const double StripTop = 6;
+    // Oben 12 px frei: dort liegt reingezoomt der Rollbalken und wird beim Drüberfahren nach oben dicker (Kev 13.12.)
+    private const double StripTop = 12;
     private const double StripHeight = 64;
     private const double RulerHeight = 18;
 
     /// <summary>Wo die Spur-Zeilen anfangen und wie hoch jede ist (der Editor richtet die Spur-Köpfe danach aus).</summary>
-    public const double LanesTop = 6 + 64 + 18 + 4;
+    public const double LanesTop = StripTop + StripHeight + RulerHeight + 4;
     public const double LaneHeight = 34;
 
     /// <summary>Höhe einer Objekt-Reihe (Boxen, Text … als Balken).</summary>
@@ -97,8 +98,15 @@ public sealed partial class TimelineControl : FrameworkElement
     private BitmapSource[]? _stripFrames;
 
     /// <summary>Höhe der Fläche über dem Filmstreifen, in der beim Zoomen der Rollbalken liegt.</summary>
-    private const double ThumbTop = 1;
+    private const double ThumbBottom = StripTop - 2;
     private const double ThumbHeight = 4;
+    /// <summary>Mit der Maus drüber wächst der Rollbalken weich nach oben (nie in den Filmstreifen), Kev 13.12.</summary>
+    private const double ThumbHotHeight = 10;
+    private bool _thumbHot;
+    /// <summary>0 = dünn, 1 = dick; läuft per Animation hin und her.</summary>
+    private double _thumbGrow;
+    private bool _thumbAnimating;
+    private TimeSpan _thumbLastFrame;
     private static readonly Brush ThumbTrackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
     private static readonly Brush ThumbBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)));
     private static readonly Brush ZoomTextBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)));
@@ -153,6 +161,7 @@ public sealed partial class TimelineControl : FrameworkElement
         ZoomMove,
         SpeedEdge,
         SpeedMove,
+        TrackRange,
     }
 
     // Tempo-Stellen (Zeitlupe/Zeitraffer) als Band in der Zeitskala unter dem Filmstreifen.
@@ -675,8 +684,9 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var track = ThumbTrackRect(width);
-        dc.DrawRoundedRectangle(ThumbTrackBrush, null, track, 2, 2);
-        dc.DrawRoundedRectangle(ThumbBrush, null, ThumbRect(width), 2, 2);
+        var radius = track.Height / 2;
+        dc.DrawRoundedRectangle(ThumbTrackBrush, null, track, radius, radius);
+        dc.DrawRoundedRectangle(ThumbBrush, null, ThumbRect(width), radius, radius);
 
         var text = new FormattedText(
             $"{_zoom.Zoom:0.#}×",
@@ -691,8 +701,60 @@ public sealed partial class TimelineControl : FrameworkElement
         dc.DrawText(text, new Point(box.Left + 3, box.Top));
     }
 
-    private static Rect ThumbTrackRect(double width) =>
-        new(Pad, ThumbTop, Math.Max(1, width - 2 * Pad), ThumbHeight);
+    private Rect ThumbTrackRect(double width)
+    {
+        var ease = 1 - Math.Pow(1 - _thumbGrow, 3);
+        var h = ThumbHeight + (ThumbHotHeight - ThumbHeight) * ease;
+        return new Rect(Pad, ThumbBottom - h, Math.Max(1, width - 2 * Pad), h);
+    }
+
+    /// <summary>Liegt der Punkt (reingezoomt) auf dem Rollbalken bzw. in seiner Nähe?</summary>
+    private bool OnThumbBar(Point point)
+    {
+        if (!_zoom.IsZoomed)
+        {
+            return false;
+        }
+
+        var track = ThumbTrackRect(ActualWidth);
+        return point.Y < StripTop && point.X >= track.Left && point.X <= track.Right;
+    }
+
+    /// <summary>Rollbalken dicker machen, sobald die Maus oben in die Nähe kommt.</summary>
+    private void UpdateThumbHot(Point point)
+    {
+        SetThumbHot(_zoom.IsZoomed && point.Y >= 0 && point.Y < StripTop
+            && point.X >= Pad && point.X <= ActualWidth - Pad);
+    }
+
+    private void SetThumbHot(bool hot)
+    {
+        _thumbHot = hot;
+        var target = _thumbHot || _thumbDrag ? 1.0 : 0.0;
+        if (!_thumbAnimating && Math.Abs(target - _thumbGrow) > 1e-6)
+        {
+            _thumbAnimating = true;
+            _thumbLastFrame = TimeSpan.Zero;
+            CompositionTarget.Rendering += ThumbAnimate;
+        }
+    }
+
+    /// <summary>Dicker/dünner werden in ~140 ms, Bild für Bild.</summary>
+    private void ThumbAnimate(object? sender, EventArgs e)
+    {
+        var now = e is RenderingEventArgs r ? r.RenderingTime : TimeSpan.Zero;
+        var dt = _thumbLastFrame == TimeSpan.Zero ? 1.0 / 60 : Math.Clamp((now - _thumbLastFrame).TotalSeconds, 0, 0.1);
+        _thumbLastFrame = now;
+        var target = _thumbHot || _thumbDrag ? 1.0 : 0.0;
+        var step = dt / 0.14;
+        _thumbGrow = target > _thumbGrow ? Math.Min(target, _thumbGrow + step) : Math.Max(target, _thumbGrow - step);
+        InvalidateVisual();
+        if (Math.Abs(_thumbGrow - target) < 1e-6)
+        {
+            _thumbAnimating = false;
+            CompositionTarget.Rendering -= ThumbAnimate;
+        }
+    }
 
     private Rect ThumbRect(double width)
     {
@@ -776,7 +838,13 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         _panning = false;
+        var wasThumbDrag = _thumbDrag;
         _thumbDrag = false;
+        if (wasThumbDrag)
+        {
+            UpdateThumbHot(Mouse.GetPosition(this));
+        }
+
         Cursor = null;
         if (IsMouseCaptured)
         {
@@ -835,7 +903,7 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var point = e.GetPosition(this);
-        if (_zoom.IsZoomed && point.Y < StripTop && ThumbTrackRect(ActualWidth).Contains(new Point(point.X, ThumbTop + 1)))
+        if (OnThumbBar(point))
         {
             // Rollbalken: am Griff ziehen, daneben klicken = dorthin springen
             var thumb = ThumbRect(ActualWidth);
@@ -1023,7 +1091,12 @@ public sealed partial class TimelineControl : FrameworkElement
             return;
         }
 
-        if (_drag == DragMode.None && _zoom.IsZoomed && point.Y < StripTop && ThumbTrackRect(ActualWidth).Contains(new Point(x, ThumbTop + 1)))
+        if (_drag == DragMode.None && !_panning)
+        {
+            UpdateThumbHot(point);
+        }
+
+        if (_drag == DragMode.None && OnThumbBar(point))
         {
             Cursor = Cursors.Hand;
             return;
@@ -1094,6 +1167,10 @@ public sealed partial class TimelineControl : FrameworkElement
 
             case DragMode.ZoomMove:
                 ZoomDragTo(t);
+                return;
+
+            case DragMode.TrackRange:
+                TrackDragTo(t);
                 return;
 
             case DragMode.LaneSelect:
@@ -1197,6 +1274,11 @@ public sealed partial class TimelineControl : FrameworkElement
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
+        if (!_thumbDrag)
+        {
+            SetThumbHot(false);
+        }
+
         if (_hoverOverlay != null && _drag == DragMode.None)
         {
             HoverOverlay = null;
@@ -1269,6 +1351,7 @@ public sealed partial class TimelineControl : FrameworkElement
         base.OnLostMouseCapture(e);
         _panning = false;
         _thumbDrag = false;
+        SetThumbHot(_thumbHot && IsMouseOver);
         _autoScroll.Stop();
         FinishDrag(null);
     }
@@ -1430,6 +1513,12 @@ public sealed partial class TimelineControl : FrameworkElement
     {
         if (_showZoom && point.Y >= LanesTop)
         {
+            var part = TrackPartAt(point);
+            if (part != null && (ZoomKeyAt(point) == null || point.Y >= LanesTop + TrackHandleTop))
+            {
+                return part == 0 ? Cursors.SizeAll : Cursors.SizeWE;
+            }
+
             return ZoomKeyAt(point) != null ? Cursors.SizeWE : Cursors.Hand;
         }
 
