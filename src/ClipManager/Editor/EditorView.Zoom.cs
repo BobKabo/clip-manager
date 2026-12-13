@@ -984,7 +984,7 @@ public partial class EditorView
     private string ZoomModeOf(ZoomKey key) =>
         !key.Advanced ? "Fixed" : _zoomModes.TryGetValue(key.Id, out var m) ? m : "Points";
 
-    private void ZoomMode_Click(object sender, RoutedEventArgs e)
+    private void ZoomKind_Click(object sender, RoutedEventArgs e)
     {
         if (_selectedZoom == null || _timeline == null || SelectedZoomKey is not { } key || sender is not FrameworkElement { Tag: string mode })
         {

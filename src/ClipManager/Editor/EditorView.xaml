@@ -901,7 +901,7 @@
                             Padding="10,5"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
-                            Click="ZoomMode_Click"
+                            Click="ZoomKind_Click"
                             Focusable="False"
                             Tag="Fixed">
                             <StackPanel>
@@ -915,7 +915,7 @@
                             Padding="10,5"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
-                            Click="ZoomMode_Click"
+                            Click="ZoomKind_Click"
                             Focusable="False"
                             Tag="Points">
                             <StackPanel>
@@ -929,7 +929,7 @@
                             Padding="10,5"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
-                            Click="ZoomMode_Click"
+                            Click="ZoomKind_Click"
                             Focusable="False"
                             Tag="Auto">
                             <StackPanel>
