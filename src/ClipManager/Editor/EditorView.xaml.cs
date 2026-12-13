@@ -59,7 +59,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.SiblingClicked += TimelineView_SiblingClicked;
         TimelineView.ScrubbingChanged += Timeline_ScrubbingChanged;
         TimelineView.RangeSelected += (_, e) => ShowRangeMenu(e.Track, e.Start, e.End);
-        TimelineView.MutedClicked += (_, e) => ShowMenu(("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
+        TimelineView.MutedClicked += (_, e) => ShowMenu(
+            ("Lautstärke ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = EditMutedAsync(e.Track, e.Time)),
+            ("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
         TimelineView.DuckClicked += (_, e) => _ = EditVolumeAsync(e.Track, e.Time);
         TimelineView.EffectRangeClicked += (_, id) => OpenEffectRange(id);
         TimelineView.EffectRangeMenuRequested += (_, id) => ShowEffectRangeMenu(id);
@@ -1353,6 +1355,30 @@ public partial class EditorView : System.Windows.Controls.UserControl
         else if (choice == VolumeChoice.Mute)
         {
             _timeline?.MuteTrackRange(track, start, end);
+        }
+    }
+
+    /// <summary>Stumme Stelle im Lautstärke-Fenster bearbeiten (Haken „Ganz stumm“ ist gesetzt).</summary>
+    private async Task EditMutedAsync(int track, TimeSpan time)
+    {
+        if (_timeline is not { } timeline || track < 0 || track >= timeline.Tracks.Count
+            || timeline.MutedRangeIndexAt(track, time) is not (var index and >= 0))
+        {
+            return;
+        }
+
+        var range = timeline.Tracks[track].Muted[index];
+        var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
+        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync($"Lautstärke ändern – {name}", null, muted: true);
+        if (choice == VolumeChoice.Apply)
+        {
+            // Statt stumm: leiser/lauter mit Übergängen
+            _timeline?.UnmuteTrackAt(track, time);
+            _timeline?.DuckTrackRange(track, range.Start, range.End, db, fadeIn, fadeOut);
+        }
+        else if (choice == VolumeChoice.Reset)
+        {
+            _timeline?.UnmuteTrackAt(track, time);
         }
     }
 

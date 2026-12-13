@@ -28,7 +28,7 @@ internal static class VolumeDialog
     private static double _lastFadeIn = DuckRange.FadeSeconds;
     private static double _lastFadeOut = DuckRange.FadeSeconds;
 
-    public static async Task<(VolumeChoice Choice, double Db, double FadeIn, double FadeOut)> ShowAsync(string title, DuckRange? current)
+    public static async Task<(VolumeChoice Choice, double Db, double FadeIn, double FadeOut)> ShowAsync(string title, DuckRange? current, bool muted = false)
     {
         var db = current?.Db ?? _lastDb;
         var fadeIn = current?.FadeIn ?? _lastFadeIn;
@@ -57,7 +57,7 @@ internal static class VolumeDialog
         panel.Children.Add(presets);
 
         // Ganz stumm (wie „Nur in … stumm schalten“), Kev 13.12.2026
-        var mute = new CheckBox { Content = "Ganz stumm schalten", Margin = new Thickness(0, -6, 0, 14) };
+        var mute = new CheckBox { Content = "Ganz stumm schalten", Margin = new Thickness(0, -6, 0, 14), IsChecked = muted };
         panel.Children.Add(mute);
 
         var inSlider = AddSlider(panel, "Übergang am Anfang", 0, 3, 0.05, fadeIn, FormatSeconds);
@@ -77,7 +77,7 @@ internal static class VolumeDialog
             PrimaryButtonText = "Übernehmen",
             CloseButtonText = "Abbrechen",
             SecondaryButtonText = "Wieder normal",
-            IsSecondaryButtonEnabled = current != null,
+            IsSecondaryButtonEnabled = current != null || muted,
         };
 
         void UpdateMute()
@@ -92,6 +92,7 @@ internal static class VolumeDialog
 
         mute.Checked += (_, _) => UpdateMute();
         mute.Unchecked += (_, _) => UpdateMute();
+        UpdateMute();
 
         var result = await box.ShowDialogAsync();
         if (result == UiMessageBoxResult.Secondary)
