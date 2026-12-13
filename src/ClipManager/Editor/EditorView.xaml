@@ -836,6 +836,8 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -878,10 +880,69 @@
                             FontWeight="SemiBold" />
                     </DockPanel>
 
-                    <TextBlock x:Name="ZoomStrengthLabel" Grid.Row="1" VerticalAlignment="Center" FontSize="12" Text="Stärke" />
+                    <!-- Was soll der Zoom machen? (Variante B, Kev 13.12.: Karte war schwer zu verstehen) -->
+                    <TextBlock
+                        Grid.Row="1"
+                        Grid.ColumnSpan="4"
+                        Margin="0,0,0,3"
+                        FontSize="11"
+                        FontWeight="SemiBold"
+                        Foreground="#B46BFF"
+                        Text="WAS SOLL DER ZOOM MACHEN?" />
+                    <UniformGrid
+                        x:Name="ZoomModeTiles"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="4"
+                        Margin="0,18,0,8"
+                        Columns="3">
+                        <ui:Button
+                            x:Name="ZoomModeFixedButton"
+                            Margin="0,0,4,0"
+                            Padding="10,5"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Click="ZoomMode_Click"
+                            Focusable="False"
+                            Tag="Fixed">
+                            <StackPanel>
+                                <TextBlock FontSize="13" FontWeight="SemiBold" Text="Fest" />
+                                <TextBlock FontSize="11" Opacity="0.8" Text="zoomt auf eine Stelle" />
+                            </StackPanel>
+                        </ui:Button>
+                        <ui:Button
+                            x:Name="ZoomModePointsButton"
+                            Margin="2,0,2,0"
+                            Padding="10,5"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Click="ZoomMode_Click"
+                            Focusable="False"
+                            Tag="Points">
+                            <StackPanel>
+                                <TextBlock FontSize="13" FontWeight="SemiBold" Text="Punkte" />
+                                <TextBlock FontSize="11" Opacity="0.8" Text="du klickst, wo er hin soll" />
+                            </StackPanel>
+                        </ui:Button>
+                        <ui:Button
+                            x:Name="ZoomModeAutoButton"
+                            Margin="4,0,0,0"
+                            Padding="10,5"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Click="ZoomMode_Click"
+                            Focusable="False"
+                            Tag="Auto">
+                            <StackPanel>
+                                <TextBlock FontSize="13" FontWeight="SemiBold" Text="Automatisch" />
+                                <TextBlock FontSize="11" Opacity="0.8" Text="KI folgt einem Objekt" />
+                            </StackPanel>
+                        </ui:Button>
+                    </UniformGrid>
+
+                    <TextBlock x:Name="ZoomStrengthLabel" Grid.Row="2" VerticalAlignment="Center" FontSize="12" Text="Stärke" />
                     <Slider
                         x:Name="ZoomStrengthSlider"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Grid.Column="1"
                         Width="120"
                         Margin="8,0,4,0"
@@ -895,13 +956,13 @@
                         ValueChanged="ZoomStrength_ValueChanged" />
                     <TextBlock
                         x:Name="ZoomStrengthText"
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Grid.Column="2"
                         Width="40"
                         VerticalAlignment="Center"
                         FontSize="12" />
                     <StackPanel
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Grid.Column="3"
                         Margin="6,0,0,0"
                         Orientation="Horizontal">
@@ -936,7 +997,7 @@
                     </StackPanel>
 
                     <TextBlock
-                        Grid.Row="2"
+                        Grid.Row="3"
                         Margin="0,4,0,0"
                         VerticalAlignment="Center"
                         FontSize="12"
@@ -944,7 +1005,7 @@
                         ToolTip="So lange dauert die Fahrt ab der Raute" />
                     <Slider
                         x:Name="ZoomTransitionSlider"
-                        Grid.Row="2"
+                        Grid.Row="3"
                         Grid.Column="1"
                         Width="120"
                         Margin="8,4,4,0"
@@ -958,14 +1019,14 @@
                         ValueChanged="ZoomTransition_ValueChanged" />
                     <TextBlock
                         x:Name="ZoomTransitionText"
-                        Grid.Row="2"
+                        Grid.Row="3"
                         Grid.Column="2"
                         Width="40"
                         Margin="0,4,0,0"
                         VerticalAlignment="Center"
                         FontSize="12" />
                     <StackPanel
-                        Grid.Row="2"
+                        Grid.Row="3"
                         Grid.Column="3"
                         Margin="6,4,0,0"
                         Orientation="Horizontal">
@@ -987,21 +1048,23 @@
                     <!-- Erweitert: Zoom folgt Punkten (Zeit + Ort), z. B. einem fliegenden Ball; Verfolgen = Rahmen ziehen -->
                     <CheckBox
                         x:Name="ZoomAdvancedCheck"
-                        Grid.Row="3"
+                        Grid.Row="4"
                         Grid.ColumnSpan="4"
                         Margin="0,6,0,0"
                         Checked="ZoomAdvanced_Changed"
                         Content="Erweitert: Zoom folgt Punkten im Bild"
+                        Visibility="Collapsed"
                         FontSize="12"
                         Focusable="False"
                         Unchecked="ZoomAdvanced_Changed" />
                     <StackPanel
                         x:Name="ZoomAdvancedPanel"
-                        Grid.Row="4"
+                        Grid.Row="5"
                         Grid.ColumnSpan="4"
                         Margin="0,4,0,0"
                         Visibility="Collapsed">
                         <!-- Punkte per Hand (Kev 12.12.: mehrere Punkte war schwer zu verstehen) -->
+                        <StackPanel x:Name="ZoomHandSection">
                         <TextBlock
                             Margin="0,2,0,3"
                             FontSize="11"
@@ -1017,14 +1080,6 @@
                                 FontSize="12"
                                 Focusable="False"
                                 ToolTip="Punkt zur aktuellen Zeit setzen, danach im Video an die richtige Stelle ziehen. Oder einfach ins Video klicken." />
-                            <ui:Button
-                                x:Name="ZoomPointsToggle"
-                                Margin="10,0,0,0"
-                                Padding="8,2"
-                                Click="ZoomPointsToggle_Click"
-                                FontSize="12"
-                                Focusable="False"
-                                ToolTip="Alle Punkte als Liste: anklicken = hinspringen, ✕ = löschen" />
                         </StackPanel>
                         <!-- Bild für Bild: Abstand wählen, Punkt setzen, „Weiter ▶“ (Kev 12.12.) -->
                         <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
@@ -1062,25 +1117,16 @@
                             FontSize="12"
                             Focusable="False"
                             Unchecked="ZoomAutoStep_Changed" />
-                        <Border
-                            x:Name="ZoomPointsBox"
-                            MaxHeight="132"
-                            Margin="0,4,0,0"
-                            Background="#22FFFFFF"
-                            CornerRadius="6"
-                            Visibility="Collapsed">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel x:Name="ZoomPointsList" Margin="2" />
-                            </ScrollViewer>
-                        </Border>
+                        </StackPanel>
 
                         <!-- Automatisch verfolgen: Von/Bis festlegen, dann Rahmen ziehen -->
+                        <StackPanel x:Name="ZoomTrackSection">
                         <TextBlock
                             Margin="0,8,0,3"
                             FontSize="11"
                             FontWeight="SemiBold"
                             Foreground="#B46BFF"
-                            Text="AUTOMATISCH VERFOLGEN MIT KI · Bereich = oranger Balken in der Zoom-Spur"
+                            Text="AUTOMATISCH VERFOLGEN MIT KI"
                             ToolTip="Normal mit der kleinen, schnellen KI. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen." />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock VerticalAlignment="Center" FontSize="12" Text="Von" />
@@ -1111,6 +1157,28 @@
                                 Focusable="False"
                                 ToolTip="Springt zu „Von“, dann Rahmen um das Objekt ziehen" />
                         </StackPanel>
+                        </StackPanel>
+
+                        <!-- Punkte-Liste (für Punkte und Automatisch: rote Punkte prüfen) -->
+                        <ui:Button
+                            x:Name="ZoomPointsToggle"
+                            Margin="0,8,0,0"
+                            Padding="8,2"
+                            Click="ZoomPointsToggle_Click"
+                            FontSize="12"
+                            Focusable="False"
+                            ToolTip="Alle Punkte als Liste: anklicken = hinspringen, −/+ = Zoom, ✕ = löschen" />
+                        <Border
+                            x:Name="ZoomPointsBox"
+                            MaxHeight="132"
+                            Margin="0,4,0,0"
+                            Background="#22FFFFFF"
+                            CornerRadius="6"
+                            Visibility="Collapsed">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel x:Name="ZoomPointsList" Margin="2" />
+                            </ScrollViewer>
+                        </Border>
 
                         <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
                             <TextBlock
@@ -1149,15 +1217,17 @@
                                 ValueChanged="ZoomRampOut_ValueChanged" />
                             <TextBlock x:Name="ZoomRampOutText" Width="40" VerticalAlignment="Center" FontSize="12" />
                         </StackPanel>
-                        <TextBlock
-                            x:Name="ZoomAdvancedHint"
-                            MaxWidth="440"
-                            Margin="0,6,0,0"
-                            HorizontalAlignment="Left"
-                            FontSize="11.5"
-                            Foreground="#C8C2D4"
-                            TextWrapping="Wrap" />
                     </StackPanel>
+                    <TextBlock
+                        x:Name="ZoomAdvancedHint"
+                        Grid.Row="6"
+                        Grid.ColumnSpan="4"
+                        MaxWidth="460"
+                        Margin="0,6,0,0"
+                        HorizontalAlignment="Left"
+                        FontSize="11.5"
+                        Foreground="#C8C2D4"
+                        TextWrapping="Wrap" />
                 </Grid>
             </Border>
         </Canvas>

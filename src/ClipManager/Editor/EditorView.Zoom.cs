@@ -28,6 +28,9 @@ public partial class EditorView
 
     private bool _showZoom;
     private string? _selectedZoom;
+
+    /// <summary>Gewählte Kachel je Zoom mit Punkten: „Points“ oder „Auto“ (nur für die Karte, nicht gespeichert).</summary>
+    private readonly Dictionary<string, string> _zoomModes = new();
     private bool _zoomEditing;
     private bool _zoomPanelUpdating;
     private ZoomDrag _zoomDrag;
@@ -199,7 +202,7 @@ public partial class EditorView
         var key = _showZoom ? SelectedZoomKey : null;
         // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.)
         ZoomCard.Visibility = key != null && !_zoomPickBox ? Visibility.Visible : Visibility.Collapsed;
-        if (key == null || _timeline == null || !key.Advanced)
+        if (key == null || _timeline == null || ZoomModeOf(key) != "Auto")
         {
             TimelineView.TrackRange = null;
         }
@@ -236,9 +239,20 @@ public partial class EditorView
                 ? "Ganzes Bild mit Pfad zeigen: Klick ins Bild = Punkt zur aktuellen Zeit"
                 : "Ganzes Bild mit Rahmen zeigen: Rahmen ziehen = verschieben, Ecke = Größe";
 
-            // Erweitert
+            // Erweitert: welche Kachel (Fest / Punkte / Automatisch)
+            var mode = ZoomModeOf(key);
+            ZoomModeFixedButton.Appearance = Look(mode == "Fixed");
+            ZoomModePointsButton.Appearance = Look(mode == "Points");
+            ZoomModeAutoButton.Appearance = Look(mode == "Auto");
             ZoomAdvancedCheck.IsChecked = key.Advanced;
             ZoomAdvancedPanel.Visibility = key.Advanced ? Visibility.Visible : Visibility.Collapsed;
+            ZoomHandSection.Visibility = mode == "Points" ? Visibility.Visible : Visibility.Collapsed;
+            ZoomTrackSection.Visibility = mode == "Auto" ? Visibility.Visible : Visibility.Collapsed;
+            ZoomAdvancedHint.Text = mode == "Fixed"
+                ? _zoomEditing
+                    ? "Im Video den Rahmen an die Stelle schieben, auf die gezoomt wird. Ecke ziehen = Größe."
+                    : "„Ausschnitt ändern“ zeigt den Rahmen im Video. Soll der Zoom etwas folgen? Oben „Punkte“ oder „Automatisch“ wählen."
+                : string.Empty;
             if (key.Advanced)
             {
                 ZoomKeyTitle.Text += $" · {key.Points.Count} Punkte";
@@ -247,7 +261,11 @@ public partial class EditorView
                 ZoomRampOutSlider.Value = key.RampOut;
                 ZoomRampOutText.Text = key.RampOut < 0.05 ? "bleibt" : key.RampOut.ToString("0.0", German) + " s";
                 EnsureTrackRange(key);
-                TimelineView.TrackRange = (_zoomTrackFrom, _zoomTrackTo);
+                if (mode == "Auto")
+                {
+                    TimelineView.TrackRange = (_zoomTrackFrom, _zoomTrackTo);
+                }
+
                 ZoomTrackFromButton.Content = ZoomTimeLabel(_zoomTrackFrom);
                 ZoomTrackToButton.Content = ZoomTimeLabel(_zoomTrackTo);
                 var busy = _zoomTrackCts != null;
@@ -271,12 +289,14 @@ public partial class EditorView
                     FillZoomPointsList(key);
                 }
 
+                var engine = App.Settings.Sam2Tracking ? "SAM 2" : "der kleinen KI (genauer: SAM 2 in Einstellungen → Allgemein)";
                 ZoomAdvancedHint.Text = _zoomTrackStatus
                     ?? (_zoomPickBox
                         ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
-                        : "Punkte: Abspielkopf an eine Stelle, ins Video klicken. "
-                          + (_zoomAutoStep ? $"Danach springt das Video {StepLabel(_zoomStep)} weiter, wieder klicken usw." : $"Dann „Weiter ▶“ (+{StepLabel(_zoomStep)}) und wieder klicken.")
-                          + " Verfolgen: Den orangen Balken „Verfolgen“ in der Zoom-Spur an den Rändern auf die Stelle ziehen, dann „Verfolgen starten“.");
+                        : mode == "Auto"
+                        ? $"Den orangen Balken „Verfolgen“ in der Zoom-Spur auf die Stelle ziehen, dann „Verfolgen starten“ und einen Rahmen um das Objekt ziehen. Verfolgt wird mit {engine}. Rote Punkte danach kurz prüfen."
+                        : "Abspielkopf an eine Stelle, ins Video aufs Objekt klicken. "
+                          + (_zoomAutoStep ? $"Danach springt das Video {StepLabel(_zoomStep)} weiter, wieder klicken usw." : $"Dann „Weiter ▶“ (+{StepLabel(_zoomStep)}) und wieder klicken."));
             }
         }
         finally
@@ -960,6 +980,34 @@ public partial class EditorView
         ZoomPathCanvas.Children.Add(banner);
     }
 
+    /// <summary>Kachel der Karte: „Fixed“ (kein Erweitert), sonst „Points“ oder „Auto“.</summary>
+    private string ZoomModeOf(ZoomKey key) =>
+        !key.Advanced ? "Fixed" : _zoomModes.TryGetValue(key.Id, out var m) ? m : "Points";
+
+    private void ZoomMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedZoom == null || _timeline == null || SelectedZoomKey is not { } key || sender is not FrameworkElement { Tag: string mode })
+        {
+            return;
+        }
+
+        var wasAdvanced = key.Advanced;
+        if (mode != "Fixed")
+        {
+            _zoomModes[key.Id] = mode;
+        }
+
+        _zoomTrackStatus = null;
+        if (wasAdvanced != (mode != "Fixed"))
+        {
+            SetZoomAdvanced(mode != "Fixed");
+            return;
+        }
+
+        UpdateZoomPanel();
+        UpdateZoomVisuals();
+    }
+
     private void ZoomAdvanced_Changed(object sender, RoutedEventArgs e)
     {
         if (_zoomPanelUpdating || _selectedZoom == null || _timeline == null)
@@ -967,7 +1015,16 @@ public partial class EditorView
             return;
         }
 
-        var on = ZoomAdvancedCheck.IsChecked == true;
+        SetZoomAdvanced(ZoomAdvancedCheck.IsChecked == true);
+    }
+
+    private void SetZoomAdvanced(bool on)
+    {
+        if (_selectedZoom == null || _timeline == null)
+        {
+            return;
+        }
+
         // Erster Punkt genau auf dem Bild, das gerade zu sehen ist (Kev 13.12.: lag vorher einen Übergang später).
         // Die Fahrt rein (Raute) rückt dafür um den Übergang nach vorne.
         var first = Math.Round(Position.TotalSeconds, 3);
