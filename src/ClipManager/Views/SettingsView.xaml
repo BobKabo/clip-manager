@@ -180,6 +180,19 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- VST-Plugins -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="VST-Plugins" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Effekte wie Hall, EQ oder Kompressor auf einzelne Tonspuren, alle Spuren oder nur einen Bereich legen. Geht mit 64-Bit-VST3-Plugins. Eingeschaltet gibt es im Editor an jeder Spur einen FX-Knopf." />
+                            <ui:ToggleSwitch
+                                x:Name="VstSwitch"
+                                Checked="VstSwitch_Changed"
+                                Content="VST-Plugins im Editor"
+                                Unchecked="VstSwitch_Changed" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- KI fürs Verfolgen -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>

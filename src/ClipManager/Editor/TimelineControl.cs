@@ -53,6 +53,24 @@ public sealed partial class TimelineControl : FrameworkElement
     private static readonly Brush FxRangeLineBrush = Frozen(new SolidColorBrush(FxRangeColor));
     private static readonly Brush FxRangeTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xC8, 0xF5, 0xDA)));
     private string? _dragFxId;
+    private bool _showEffectRanges = true;
+
+    /// <summary>Plugin-Bereiche zeigen und bedienbar (aus, wenn VST-Plugins in den Einstellungen aus sind).</summary>
+    public bool ShowEffectRanges
+    {
+        get => _showEffectRanges;
+        set
+        {
+            _showEffectRanges = value;
+            InvalidateVisual();
+        }
+    }
+
+    // Alt + ziehen: ganze Stelle verschieben (0 = stumm, 1 = Lautstärke, 2 = Plugin-Bereich)
+    private int _blockKind;
+    private TimeSpan _blockGrab;
+    private IReadOnlyList<TimeRange> _blockMuted = Array.Empty<TimeRange>();
+    private IReadOnlyList<DuckRange> _blockDucks = Array.Empty<DuckRange>();
     private static readonly Brush MutedGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xE8, 0x40, 0x4C)));
     private static readonly Brush RemovedGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)));
     private static readonly Pen GripOutlinePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0x10, 0x10, 0x10)), 1));
@@ -161,6 +179,7 @@ public sealed partial class TimelineControl : FrameworkElement
         MutedEdge,
         DuckEdge,
         FxEdge,
+        BlockMove,
         StripSelect,
         OverlayMove,
         OverlayStart,
@@ -1011,7 +1030,11 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var lane = LaneAt(point.Y);
-        if (lane is { } track && MutedEdgeAt(track, x) is { } edge)
+        if (lane is { } blockTrack && (Keyboard.Modifiers & ModifierKeys.Alt) != 0 && StartBlockMove(blockTrack, TimeAt(x)))
+        {
+            // Alt + ziehen: ganze Stelle verschieben
+        }
+        else if (lane is { } track && MutedEdgeAt(track, x) is { } edge)
         {
             // Rand eines stummen Bereichs ziehen
             _drag = DragMode.MutedEdge;
@@ -1251,6 +1274,21 @@ public sealed partial class TimelineControl : FrameworkElement
 
                 return;
 
+            case DragMode.BlockMove:
+                var newStart = t - _blockGrab;
+                var blockStart = _blockKind switch
+                {
+                    0 => _timeline.MoveMutedRange(_dragTrack, _blockMuted, _dragRange, newStart, recordUndo: false),
+                    1 => _timeline.MoveDuckRange(_dragTrack, _blockDucks, _dragRange, newStart, recordUndo: false),
+                    _ => _dragFxId != null ? _timeline.MoveEffectRange(_dragFxId, newStart, recordUndo: false) : null,
+                };
+                if (blockStart is { } movedStart)
+                {
+                    SeekRequested?.Invoke(this, movedStart);
+                }
+
+                return;
+
             case DragMode.FxEdge:
                 if (_dragFxId != null && _timeline.MoveEffectRangeEdge(_dragFxId, _dragStart, t, recordUndo: false) is { } fxEdge)
                 {
@@ -1338,7 +1376,7 @@ public sealed partial class TimelineControl : FrameworkElement
 
         // Rechtsklick auf einen Plugin-Bereich in einer Spur: Menü.
         if (_timeline != null && _drag == DragMode.None && LaneAt(point.Y) is { } fxLane
-            && _timeline.EffectRangeAt(fxLane, TimeAt(point.X)) is { } fxHit)
+            && FxRangeAt(fxLane, TimeAt(point.X)) is { } fxHit)
         {
             EffectRangeMenuRequested?.Invoke(this, fxHit.Id);
             e.Handled = true;
@@ -1440,6 +1478,14 @@ public sealed partial class TimelineControl : FrameworkElement
 
                 _dragSpeedIndex = -1;
                 break;
+            case DragMode.BlockMove:
+                if (!_moved)
+                {
+                    _timeline?.Undo();
+                }
+
+                _dragFxId = null;
+                break;
             case DragMode.FxEdge:
                 if (!_moved)
                 {
@@ -1540,7 +1586,7 @@ public sealed partial class TimelineControl : FrameworkElement
                 {
                     DuckClicked?.Invoke(this, (track, t));
                 }
-                else if (_timeline?.EffectRangeAt(track, t) is { } fxRange)
+                else if (FxRangeAt(track, t) is { } fxRange)
                 {
                     EffectRangeClicked?.Invoke(this, fxRange.Id);
                 }
@@ -1596,6 +1642,13 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var lane = LaneAt(point.Y);
+        if (lane is { } altTrack && (Keyboard.Modifiers & ModifierKeys.Alt) != 0 && _timeline is { } altTl
+            && (altTl.MutedRangeIndexAt(altTrack, TimeAt(point.X)) >= 0 || altTl.DuckRangeIndexAt(altTrack, TimeAt(point.X)) >= 0
+                || FxRangeAt(altTrack, TimeAt(point.X)) != null))
+        {
+            return Cursors.SizeAll;
+        }
+
         if ((lane is { } track && (MutedEdgeAt(track, point.X) != null || DuckEdgeAt(track, point.X) != null || FxEdgeAt(track, point.X) != null)) || RemovedEdgeAt(point.X) != null)
         {
             return Cursors.SizeWE;
@@ -1718,10 +1771,52 @@ public sealed partial class TimelineControl : FrameworkElement
         }
     }
 
+    /// <summary>Stelle unter t für Alt + ziehen suchen und das Verschieben starten (oben liegende Stelle zuerst).</summary>
+    private bool StartBlockMove(int track, TimeSpan t)
+    {
+        if (_timeline is not { } tl || track >= tl.Tracks.Count)
+        {
+            return false;
+        }
+
+        var edit = tl.Tracks[track];
+        if (edit.Enabled && tl.MutedRangeIndexAt(track, t) is var mi and >= 0)
+        {
+            _blockKind = 0;
+            _dragRange = mi;
+            _blockMuted = edit.Muted.ToList();
+            _blockGrab = t - edit.Muted[mi].Start;
+        }
+        else if (edit.Enabled && tl.DuckRangeIndexAt(track, t) is var di and >= 0)
+        {
+            _blockKind = 1;
+            _dragRange = di;
+            _blockDucks = edit.Ducked.ToList();
+            _blockGrab = t - edit.Ducked[di].Range.Start;
+        }
+        else if (FxRangeAt(track, t) is { } fx)
+        {
+            _blockKind = 2;
+            _dragFxId = fx.Id;
+            _blockGrab = t - TimeSpan.FromSeconds(fx.Start);
+        }
+        else
+        {
+            return false;
+        }
+
+        _drag = DragMode.BlockMove;
+        _dragTrack = track;
+        tl.BeginChange();
+        return true;
+    }
+
+    private EffectRange? FxRangeAt(int track, TimeSpan t) => _showEffectRanges ? _timeline?.EffectRangeAt(track, t) : null;
+
     /// <summary>Rand eines Plugin-Bereichs in einer Spur unter x (Id, Anfang/Ende).</summary>
     private (string Id, bool Start)? FxEdgeAt(int track, double x)
     {
-        if (_timeline is not { } tl || track >= tl.Tracks.Count)
+        if (!_showEffectRanges || _timeline is not { } tl || track >= tl.Tracks.Count)
         {
             return null;
         }
@@ -2050,7 +2145,7 @@ public sealed partial class TimelineControl : FrameworkElement
                 dc.Pop();
             }
 
-            foreach (var fxRange in tl.EffectRangesOf(i))
+            foreach (var fxRange in _showEffectRanges ? tl.EffectRangesOf(i) : Array.Empty<EffectRange>())
             {
                 DrawEffectRange(dc, tl, fxRange, lane, strip);
             }

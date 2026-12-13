@@ -757,6 +757,70 @@ public sealed class EditTimeline
         return start ? range.Start : range.End;
     }
 
+    /// <summary>
+    /// Ganze stumme Stelle verschieben (Alt + ziehen, Kev 13.12.2026). <paramref name="before"/> = Stellen beim Start
+    /// des Ziehens, damit überfahrene Stellen erst beim Loslassen zusammenwachsen. Gibt den neuen Anfang zurück.
+    /// </summary>
+    public TimeSpan? MoveMutedRange(int index, IReadOnlyList<TimeRange> before, int rangeIndex, TimeSpan newStart, bool recordUndo = true)
+    {
+        if (TrackAt(index) is not { } track || rangeIndex < 0 || rangeIndex >= before.Count)
+        {
+            return null;
+        }
+
+        var old = before[rangeIndex];
+        var moved = Shifted(old, newStart);
+        var muted = RangeSet.Add(before.Where((_, n) => n != rangeIndex), moved);
+        Apply(() => _tracks[index] = track with { Muted = muted }, recordUndo);
+        return moved.Start;
+    }
+
+    /// <summary>Ganze Stelle mit geänderter Lautstärke verschieben (wie <see cref="MoveMutedRange"/>).</summary>
+    public TimeSpan? MoveDuckRange(int index, IReadOnlyList<DuckRange> before, int rangeIndex, TimeSpan newStart, bool recordUndo = true)
+    {
+        if (TrackAt(index) is not { } track || rangeIndex < 0 || rangeIndex >= before.Count)
+        {
+            return null;
+        }
+
+        var old = before[rangeIndex];
+        var moved = Shifted(old.Range, newStart);
+        var ducked = AddDuck(before.Where((_, n) => n != rangeIndex), old with { Range = moved });
+        Apply(() => _tracks[index] = track with { Ducked = ducked }, recordUndo);
+        return moved.Start;
+    }
+
+    /// <summary>Ganzen Plugin-Bereich verschieben (Länge bleibt).</summary>
+    public TimeSpan? MoveEffectRange(string id, TimeSpan newStart, bool recordUndo = true)
+    {
+        var index = _effectRanges.FindIndex(r => r.Id == id);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var copy = _effectRanges[index].Clone();
+        var moved = Shifted(new TimeRange(TimeSpan.FromSeconds(copy.Start), TimeSpan.FromSeconds(copy.End)), newStart);
+        copy.Start = moved.Start.TotalSeconds;
+        copy.End = moved.End.TotalSeconds;
+        Apply(() =>
+        {
+            var list = _effectRanges.ToList();
+            list[index] = copy;
+            _effectRanges = list;
+        }, recordUndo);
+        return moved.Start;
+    }
+
+    /// <summary>Bereich mit gleicher Länge an neuen Anfang, innerhalb des Clips.</summary>
+    private TimeRange Shifted(TimeRange range, TimeSpan newStart)
+    {
+        var length = range.End - range.Start;
+        var latest = Duration - length;
+        var start = newStart < TimeSpan.Zero ? TimeSpan.Zero : newStart > latest ? latest : newStart;
+        return new TimeRange(start, start + length);
+    }
+
     /// <summary>Holt den entfernten Teil bei t zurück.</summary>
     public bool RestoreAt(TimeSpan t) => SegmentAt(t) is { Removed: true } && ToggleRemovedAt(t);
 

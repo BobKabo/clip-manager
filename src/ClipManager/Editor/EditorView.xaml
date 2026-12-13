@@ -719,7 +719,8 @@
                                         Content="{Binding FxText}"
                                         DockPanel.Dock="Right"
                                         Style="{StaticResource FxButton}"
-                                        ToolTip="VST-Plugins für diese Spur" />
+                                        ToolTip="VST-Plugins für diese Spur"
+                                        Visibility="{Binding FxVisibility}" />
                                     <TextBlock
                                         Width="36"
                                         VerticalAlignment="Center"

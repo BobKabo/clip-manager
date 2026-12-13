@@ -157,7 +157,7 @@ public partial class ExportWindow : FluentWindow
         var trackText = _audio.Count == 0
             ? "ohne Ton"
             : "Ton: " + string.Join(", ", _audio.Select(t => App.Settings.TrackName(t.Index, _info?.AudioTracks.ElementAtOrDefault(t.Index)?.Title, _timeline.Tracks.Count)));
-        if (_timeline.HasActiveEffects && _audio.Count > 0)
+        if (_editor.UsesEffects && _audio.Count > 0)
         {
             trackText += " · mit VST-Plugins";
         }
@@ -233,7 +233,7 @@ public partial class ExportWindow : FluentWindow
 
         // VST-Plugins: Ton erst selbst mit den Plugins mischen (wie in der Vorschau), FFmpeg nimmt dann diese WAV.
         string? premix = null;
-        if (_timeline.HasActiveEffects && _audio.Count > 0)
+        if (_editor.UsesEffects && _audio.Count > 0)
         {
             try
             {

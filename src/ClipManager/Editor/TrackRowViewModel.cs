@@ -111,6 +111,9 @@ public sealed class TrackRowViewModel : INotifyPropertyChanged
 
     public bool HasFx => _fxCount > 0;
 
+    /// <summary>FX-Knopf nur, wenn VST-Plugins in den Einstellungen an sind.</summary>
+    public System.Windows.Visibility FxVisibility => App.Settings.VstPlugins ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
     /// <summary>Werte aus der Zeitleiste übernehmen (z.B. nach Rückgängig), ohne neue Änderungen auszulösen.</summary>
     public void SyncFromTimeline()
     {

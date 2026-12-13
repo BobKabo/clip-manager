@@ -92,6 +92,7 @@ public partial class SettingsView : UserControl
             SubfoldersSwitch.IsChecked = s.ScanSubfolders;
             BetaSwitch.IsChecked = s.BetaUpdates;
             VideoColorsSwitch.IsChecked = s.CorrectVideoColors;
+            VstSwitch.IsChecked = s.VstPlugins;
             Sam2Switch.IsChecked = s.Sam2Tracking && Sam2Models.IsInstalled(App.Sam2Folder);
             ShowSam2State();
             AudioCacheLimitSlider.Value = Math.Clamp(s.AudioCacheMaxGb, 1, 50);
@@ -225,6 +226,17 @@ public partial class SettingsView : UserControl
         }
 
         App.Settings.CorrectVideoColors = VideoColorsSwitch.IsChecked == true;
+        App.SaveSettings();
+    }
+
+    private void VstSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        App.Settings.VstPlugins = VstSwitch.IsChecked == true;
         App.SaveSettings();
     }
 

@@ -1330,7 +1330,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
         var length = TimeText.Format(end - start);
         ShowMenu(
             ($"Lautstärke in \"{name}\" ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
-            ($"Plugin nur hier in \"{name}\" …", Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end)),
+            App.Settings.VstPlugins
+                ? ($"Plugin nur hier in \"{name}\" …", Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end))
+                : default,
             ($"Aus dem ganzen Clip rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             SpeedMenuItem(start, end),
             ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
@@ -1393,6 +1395,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         };
         foreach (var (text, icon, action) in items)
         {
+            if (text == null)
+            {
+                continue; // ausgeblendeter Eintrag
+            }
+
             var item = new System.Windows.Controls.MenuItem
             {
                 Header = text,

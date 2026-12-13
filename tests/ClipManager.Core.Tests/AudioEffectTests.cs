@@ -223,4 +223,30 @@ public class AudioEffectTests
         Assert.Equal(0.5, range.GainAt(3.995), 6);
         Assert.Equal(0, range.GainAt(4));
     }
+
+    [Fact]
+    public void AltDrag_MovesWholeBlocks_KeepsLength()
+    {
+        var timeline = Timeline();
+        timeline.MuteTrackRange(1, S(2), S(4));
+        timeline.MuteTrackRange(1, S(10), S(12));
+        var before = timeline.Tracks[1].Muted;
+        timeline.BeginChange();
+        Assert.Equal(S(6), timeline.MoveMutedRange(1, before, 0, S(6), recordUndo: false));
+        Assert.Equal(S(28), timeline.MoveMutedRange(1, before, 0, S(29), recordUndo: false));
+        Assert.Equal(S(6), timeline.MoveMutedRange(1, before, 0, S(6), recordUndo: false));
+        Assert.Equal(new[] { (6.0, 8.0), (10.0, 12.0) }, timeline.Tracks[1].Muted.Select(r => (r.Start.TotalSeconds, r.End.TotalSeconds)));
+
+        timeline.DuckTrackRange(2, S(1), S(3), -12, 0.3, 0.3);
+        var ducks = timeline.Tracks[2].Ducked;
+        Assert.Equal(S(0), timeline.MoveDuckRange(2, ducks, 0, S(-5)));
+        var duck = Assert.Single(timeline.Tracks[2].Ducked);
+        Assert.Equal((0.0, 2.0, -12.0), (duck.Range.Start.TotalSeconds, duck.Range.End.TotalSeconds, duck.Db));
+
+        var fx = timeline.AddEffectRange(1, S(5), S(7))!;
+        Assert.Equal(S(20), timeline.MoveEffectRange(fx.Id, S(20)));
+        Assert.Equal((20.0, 22.0), (timeline.EffectRanges[0].Start, timeline.EffectRanges[0].End));
+        Assert.True(timeline.Undo());
+        Assert.Equal(5.0, timeline.EffectRanges[0].Start);
+    }
 }

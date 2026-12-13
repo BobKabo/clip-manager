@@ -25,8 +25,10 @@ public partial class EditorView
     /// <summary>Nach dem Laden der Zeitleiste: Plugins des Clips laden.</summary>
     private void InitEffects()
     {
-        if (_timeline == null)
+        TimelineView.ShowEffectRanges = App.Settings.VstPlugins;
+        if (_timeline == null || !App.Settings.VstPlugins)
         {
+            UpdateMasterFx();
             return;
         }
 
@@ -65,7 +67,7 @@ public partial class EditorView
         var count = _timeline?.EffectsFor(AudioEffect.AllTracks).Count ?? 0;
         MasterFxButton.Content = count > 0 ? $"FX {count}" : "FX";
         MasterFxButton.Tag = count > 0 ? "on" : null;
-        MasterFxRow.Visibility = !_showZoom && !_showObjects && (_timeline?.Tracks.Count ?? 0) > 0
+        MasterFxRow.Visibility = App.Settings.VstPlugins && !_showZoom && !_showObjects && (_timeline?.Tracks.Count ?? 0) > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
@@ -74,6 +76,9 @@ public partial class EditorView
     /// Für den Export: Ton mit Plugins fertig gemischt als WAV, ab <paramref name="from"/> bis <paramref name="to"/> im Original.
     /// Null, wenn FFmpeg fehlt oder die Spuren nicht geholt werden konnten.
     /// </summary>
+    /// <summary>Plugins hörbar und eingeschaltet (aus = Export ohne Plugins, wie die Vorschau).</summary>
+    public bool UsesEffects => App.Settings.VstPlugins && _timeline?.HasActiveEffects == true;
+
     public async Task<string?> RenderEffectsMixAsync(TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct)
     {
         var ffmpeg = App.LocateFfmpeg();
