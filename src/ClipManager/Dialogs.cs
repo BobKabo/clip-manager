@@ -22,6 +22,19 @@ internal static class Dialogs
         return await box.ShowDialogAsync() == UiMessageBoxResult.Primary;
     }
 
+    public static async Task InfoAsync(string title, string text)
+    {
+        var box = new UiMessageBox
+        {
+            Title = title,
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
+            CloseButtonText = "OK",
+            IsPrimaryButtonEnabled = false,
+            IsSecondaryButtonEnabled = false,
+        };
+        await box.ShowDialogAsync();
+    }
+
     public static async Task ErrorAsync(string text)
     {
         var box = new UiMessageBox

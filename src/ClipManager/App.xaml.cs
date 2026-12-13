@@ -81,6 +81,13 @@ public partial class App : Application
 
     public static string LogFolder => Path.GetDirectoryName(Log.FilePath) ?? AppDirectory;
 
+    /// <summary>Leichte KI fürs Verfolgen (kommt mit dem Programm).</summary>
+    public static string VitModelPath => Path.Combine(AppDirectory, "Ki", "vittrack.onnx");
+
+    /// <summary>Hier landet SAM 2, wenn man es einschaltet (fester Ort, nicht im verschiebbaren Zwischenspeicher).</summary>
+    public static string Sam2Folder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager", "ki", "sam2");
+
     private static Task<FfmpegStatus>? _ffmpegStatus;
 
     /// <summary>FFmpeg- und GPU-Prüfung, nur einmal pro Programmstart (der GPU-Test dauert ein paar Sekunden).</summary>

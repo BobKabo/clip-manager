@@ -11,7 +11,8 @@ namespace ClipManager;
 /// <summary>Sucht nach neuen Versionen auf GitHub und installiert sie.</summary>
 internal static class AppUpdater
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(15) };
+    /// <summary>Für Downloads (Updates, KI-Modelle).</summary>
+    internal static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(15) };
 
     public static Version CurrentVersion =>
         Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0, 0, 0);

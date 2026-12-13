@@ -1080,7 +1080,8 @@
                             FontSize="11"
                             FontWeight="SemiBold"
                             Foreground="#B46BFF"
-                            Text="AUTOMATISCH VERFOLGEN · Bereich = oranger Balken in der Zoom-Spur" />
+                            Text="AUTOMATISCH VERFOLGEN MIT KI · Bereich = oranger Balken in der Zoom-Spur"
+                            ToolTip="Normal mit der kleinen, schnellen KI. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen." />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock VerticalAlignment="Center" FontSize="12" Text="Von" />
                             <ui:Button

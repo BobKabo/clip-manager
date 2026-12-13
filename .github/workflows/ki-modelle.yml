@@ -1,0 +1,50 @@
+name: KI-Modelle spiegeln
+
+# Legt die KI-Modelle fürs Verfolgen einmalig als Release „ki-modelle-1“ ab (Vorabversion, nie „latest“,
+# damit der Update-Knopf sie ignoriert). Clippy lädt SAM 2 von dort erst, wenn man es einschaltet.
+# Läuft nur, wenn sich diese Datei ändert; ist alles schon da, passiert nichts.
+on:
+  pull_request:
+    paths: [".github/workflows/ki-modelle.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  spiegeln:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ki-modelle-1
+    steps:
+      - name: Modelle laden und ablegen
+        run: |
+          set -euo pipefail
+          repo="${{ github.repository }}"
+          # Schon da (alle Dateien hochgeladen)? Dann nichts tun.
+          if [ "$(gh api "repos/$repo/releases/tags/$TAG" --jq '.assets | length' 2>/dev/null || echo 0)" -ge 10 ]; then
+            echo "Modelle liegen schon im Release $TAG."
+            exit 0
+          fi
+          mkdir m && cd m
+          vit=https://huggingface.co/opencv/object_tracking_vittrack/resolve/main
+          sam=https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/main
+          curl -fsSL -o vittrack.onnx "$vit/object_tracking_vittrack_2023sep.onnx"
+          curl -fsSL -o LICENSE-vittrack.txt "$vit/LICENSE"
+          curl -fsSL -o sam2-constants.json "$sam/constants.json"
+          curl -fsSL -o sam2-README.md "$sam/README.md"
+          for f in vision_encoder mask_decoder memory_encoder memory_attention pointer_tpos; do
+            curl -fsSL -o "sam2-$f.onnx" "$sam/onnx/$f.onnx"
+            # Manche Graphen haben die Gewichte in einer Extra-Datei
+            curl -fsSL -o "sam2-$f.onnx.data" "$sam/onnx/$f.onnx.data" || rm -f "sam2-$f.onnx.data"
+          done
+          sha256sum * | tee SHA256SUMS.txt
+          ls -la
+          if ! gh release view "$TAG" -R "$repo" >/dev/null 2>&1; then
+            gh release create "$TAG" -R "$repo" --prerelease --latest=false \
+              --title "KI-Modelle fürs Verfolgen (nicht installieren)" \
+              --notes "Modelle für Clippys Verfolgen. VitTrack (OpenCV Zoo, Apache 2.0), SAM 2.1 Tiny Video ONNX (Meta / square-zero-labs, Apache 2.0). Kein Programm-Update."
+          fi
+          gh release upload "$TAG" -R "$repo" --clobber *

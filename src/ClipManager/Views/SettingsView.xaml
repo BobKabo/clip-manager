@@ -180,6 +180,45 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- KI fürs Verfolgen -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="KI fürs Verfolgen" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Beim erweiterten Zoom kann Clippy ein Objekt automatisch verfolgen. Normal macht das eine kleine, schnelle KI, die schon dabei ist. Sie rechnet auf deiner Grafikkarte (NVIDIA, AMD oder Intel), sonst auf dem Prozessor." />
+                            <ui:ToggleSwitch
+                                x:Name="Sam2Switch"
+                                Checked="Sam2Switch_Changed"
+                                Content="SAM 2 benutzen (sehr genau, lädt einmal ~190 MB)"
+                                Unchecked="Sam2Switch_Changed" />
+                            <ProgressBar
+                                x:Name="Sam2Progress"
+                                Height="4"
+                                Margin="0,10,0,0"
+                                Maximum="1"
+                                Visibility="Collapsed" />
+                            <TextBlock
+                                x:Name="Sam2StatusText"
+                                Margin="0,8,0,0"
+                                Style="{StaticResource Hint}"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
+                            <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
+                                <ui:Button
+                                    x:Name="Sam2InfoButton"
+                                    Margin="0,0,8,0"
+                                    Click="Sam2Info_Click"
+                                    Content="Was ist SAM 2?"
+                                    Icon="{ui:SymbolIcon Info24}" />
+                                <ui:Button
+                                    x:Name="Sam2RemoveButton"
+                                    Click="Sam2Remove_Click"
+                                    Content="SAM 2 löschen"
+                                    Icon="{ui:SymbolIcon Delete24}"
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Speicherplatz -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -876,6 +915,11 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Style="{StaticResource CardTitle}" Margin="0" Text="Credits" />
                                 <TextBlock Margin="0,4,0,0" Style="{StaticResource Label}" Text="Credits to Yippie for the Logo and the Name" />
+                                <TextBlock
+                                    Margin="0,8,0,0"
+                                    Style="{StaticResource Hint}"
+                                    Text="KI fürs Verfolgen: VitTrack aus dem OpenCV Zoo und SAM 2.1 von Meta (ONNX-Fassung von square-zero-labs), beide unter Apache-Lizenz 2.0."
+                                    TextWrapping="Wrap" />
                                 <ui:Button
                                     Margin="0,10,0,0"
                                     Click="GitHub_Click"

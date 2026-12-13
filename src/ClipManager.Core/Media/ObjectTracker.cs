@@ -306,65 +306,10 @@ public static class GrayFrameReader
         var height = sourceWidth > 0 && sourceHeight > 0
             ? Math.Max(2, (int)Math.Round(width * (double)sourceHeight / sourceWidth / 2) * 2)
             : Math.Max(2, (int)Math.Round(width * 9.0 / 16 / 2) * 2);
-        var info = new ProcessStartInfo(ffmpeg)
+        var vf = $"fps={Fps.ToString(System.Globalization.CultureInfo.InvariantCulture)},scale={width}:{height}:flags=area,format=gray";
+        await foreach (var (time, pixels) in RawFrames.ReadAsync(ffmpeg, file, start, duration, vf, width * height, Fps, cancellationToken).ConfigureAwait(false))
         {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        foreach (var a in new[]
-        {
-            "-hide_banner", "-loglevel", "error",
-            "-ss", start.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-            "-i", file,
-            "-t", duration.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-            "-an", "-vf", $"fps={Fps.ToString(System.Globalization.CultureInfo.InvariantCulture)},scale={width}:{height}:flags=area,format=gray",
-            "-f", "rawvideo", "pipe:1",
-        })
-        {
-            info.ArgumentList.Add(a);
-        }
-
-        using var process = new Process { StartInfo = info };
-        process.Start();
-        _ = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        var size = width * height;
-        var stream = process.StandardOutput.BaseStream;
-        var index = 0;
-        try
-        {
-            while (!cancellationToken.IsCancellationRequested)
-            {
-                var buffer = new byte[size];
-                var read = 0;
-                while (read < size)
-                {
-                    var n = await stream.ReadAsync(buffer.AsMemory(read, size - read), cancellationToken).ConfigureAwait(false);
-                    if (n == 0)
-                    {
-                        yield break;
-                    }
-
-                    read += n;
-                }
-
-                yield return new GrayFrame(start + index / Fps, width, height, buffer);
-                index++;
-            }
-        }
-        finally
-        {
-            try
-            {
-                if (!process.HasExited)
-                {
-                    process.Kill(entireProcessTree: true);
-                }
-            }
-            catch (InvalidOperationException)
-            {
-            }
+            yield return new GrayFrame(time, width, height, pixels);
         }
     }
 

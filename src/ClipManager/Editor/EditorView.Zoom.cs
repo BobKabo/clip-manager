@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using ClipManager.Core;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Media.Ai;
 
 namespace ClipManager.Editor;
 
@@ -1324,7 +1325,7 @@ public partial class EditorView
         var frac = (box.X / FrameW, box.Y / FrameH, box.Width / FrameW, box.Height / FrameH);
         using var cts = new CancellationTokenSource();
         _zoomTrackCts = cts;
-        _zoomTrackStatus = "Verfolge …";
+        _zoomTrackStatus = App.Settings.Sam2Tracking ? "Verfolge mit SAM 2 … (erstes Mal lädt kurz)" : "Verfolge …";
         UpdateZoomPanel();
         UpdateZoomVisuals();
         try
@@ -1338,8 +1339,12 @@ public partial class EditorView
                     UpdateZoomVisuals();
                 }
             });
-            var samples = await ClipManager.Core.Media.GrayFrameReader.TrackAsync(
-                ffmpeg.Ffmpeg, _clip.Path, start, max, _info?.Width ?? 0, _info?.Height ?? 0, frac, progress, cts.Token);
+            var kind = App.Settings.Sam2Tracking ? TrackerKind.Sam2 : TrackerKind.Vit;
+            var run = await AiTracking.TrackAsync(
+                ffmpeg.Ffmpeg, _clip.Path, start, max, _info?.Width ?? 0, _info?.Height ?? 0, frac, kind,
+                App.VitModelPath, App.Sam2Folder, progress, cts.Token, m => Log.Info(m));
+            var samples = run.Samples;
+            Log.Info($"Verfolgt mit {run.Kind} auf {run.Device}: {samples.Count} Treffer");
             var zoom = _timeline.FindZoom(id)?.Zoom ?? 2;
             var points = ClipManager.Core.Media.ObjectTracker.ToPoints(samples, zoom);
             if (points.Count < 2 || _timeline.FindZoom(id) == null)
@@ -1357,7 +1362,13 @@ public partial class EditorView
             });
             var unsure = points.Count(p => p.Unsure);
             var lost = !cts.IsCancellationRequested && end < start + max - 0.2;
-            _zoomTrackStatus = $"{ZoomTimeLabel(start)} bis {ZoomTimeLabel(end)} verfolgt, {points.Count} Punkte"
+            var by = run.Kind switch
+            {
+                TrackerKind.Sam2 => "SAM 2",
+                TrackerKind.Vit => "KI",
+                _ => "ohne KI",
+            };
+            _zoomTrackStatus = $"{ZoomTimeLabel(start)} bis {ZoomTimeLabel(end)} verfolgt ({by}, {run.Device}), {points.Count} Punkte"
                 + (unsure > 0 ? $", {unsure} unsicher (rot, bitte prüfen)" : string.Empty) + "."
                 + (lost ? $" Bei {ZoomTimeLabel(end)} verloren: dort einen Punkt per Hand setzen und von da neu verfolgen." : string.Empty);
         }

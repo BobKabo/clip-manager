@@ -177,6 +177,12 @@ public sealed class AppSettings
 
     public long AudioCacheMaxBytes() => Math.Clamp(AudioCacheMaxGb, 1, 100) * 1024L * 1024 * 1024;
 
+    /// <summary>
+    /// Verfolgen beim erweiterten Zoom mit SAM 2 statt der leichten KI. Standard aus; die ~190 MB werden erst beim
+    /// Einschalten geladen (Kev 13.12.2026).
+    /// </summary>
+    public bool Sam2Tracking { get; set; }
+
     /// <summary>Tonspuren im Editor eingeklappt (nur Filmstreifen + kleine An/Aus-Knöpfe). Gilt für alle Clips.</summary>
     public bool TracksCollapsed { get; set; }
 
