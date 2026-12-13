@@ -49,6 +49,13 @@
                     <ui:SymbolIcon Symbol="FolderOpen24" />
                 </MenuItem.Icon>
             </MenuItem>
+            <MenuItem Header="Spiel zuordnen" SubmenuOpened="MenuGame_SubmenuOpened">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Games24" />
+                </MenuItem.Icon>
+                <!-- Wird beim Aufklappen im Code gefüllt; der Platzhalter sorgt für den Pfeil -->
+                <MenuItem Header="…" IsEnabled="False" />
+            </MenuItem>
             <Separator />
             <MenuItem
                 Click="MenuHide_Click"
@@ -72,6 +79,32 @@
                 </MenuItem.Icon>
             </MenuItem>
         </ContextMenu>
+
+        <!-- Eintrag der Spiel-Auswahl: Name links, Anzahl rechts; Überschriften (SPIELE, ORDNER) klein und blass -->
+        <DataTemplate x:Key="GameChoiceTemplate" DataType="{x:Type local:GameChoice}">
+            <DockPanel MinWidth="150">
+                <TextBlock
+                    x:Name="Count"
+                    Margin="16,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right"
+                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                    Text="{Binding CountText}" />
+                <TextBlock
+                    x:Name="Label"
+                    VerticalAlignment="Center"
+                    Text="{Binding Label}"
+                    TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                    <Setter TargetName="Label" Property="FontSize" Value="10" />
+                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <Setter TargetName="Label" Property="Margin" Value="0,6,0,0" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
         <!-- Glas-Pinsel und Knopf-Stile kommen aus Views/GlassStyles.xaml (App-weit) -->
 
@@ -569,12 +602,27 @@
                 VerticalAlignment="Center"
                 DockPanel.Dock="Right"
                 Orientation="Horizontal">
+                <!-- Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, erkannte Spiele, Nicht erkannt, darunter Ordner -->
                 <ComboBox
-                    x:Name="FolderCombo"
-                    MinWidth="150"
+                    x:Name="GameCombo"
+                    MinWidth="190"
+                    MaxDropDownHeight="520"
                     Margin="8,0,0,0"
                     FontSize="12"
-                    SelectionChanged="Filter_Changed" />
+                    ItemTemplate="{StaticResource GameChoiceTemplate}"
+                    SelectionChanged="GameCombo_SelectionChanged"
+                    ToolTip="Clips nach Spiel (oder Ordner) anzeigen">
+                    <ComboBox.ItemContainerStyle>
+                        <Style BasedOn="{StaticResource {x:Type ComboBoxItem}}" TargetType="ComboBoxItem">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                    <Setter Property="IsEnabled" Value="False" />
+                                    <Setter Property="Focusable" Value="False" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ComboBox.ItemContainerStyle>
+                </ComboBox>
                 <ComboBox
                     x:Name="SortCombo"
                     MinWidth="170"
@@ -641,6 +689,13 @@
                         Content="Aus Kategorie entfernen"
                         Icon="{ui:SymbolIcon TagDismiss24}"
                         Visibility="Collapsed" />
+                    <ui:Button
+                        x:Name="GameSelectedButton"
+                        Margin="0,0,8,0"
+                        Click="GameSelected_Click"
+                        Content="Spiel zuordnen"
+                        Icon="{ui:SymbolIcon Games24}"
+                        ToolTip="Ausgewählte Clips einem Spiel zuordnen (nur in Clippy gemerkt, Datei bleibt)" />
                     <ui:Button
                         x:Name="HideSelectedButton"
                         Margin="0,0,8,0"

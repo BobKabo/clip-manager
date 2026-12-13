@@ -38,6 +38,7 @@ public partial class LibraryView : UserControl
     private HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _names = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _games = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, TimeSpan> _durations = new(StringComparer.OrdinalIgnoreCase);
     private List<ClipCategory> _categories = new();
     private Dictionary<long, HashSet<string>> _members = new();
@@ -98,7 +99,6 @@ public partial class LibraryView : UserControl
     {
         var version = ++_refreshVersion;
         var folders = App.Settings.ClipFolders.ToList();
-        UpdateFolderCombo(folders);
         UpdateWatchers(folders);
 
         if (folders.Count == 0)
@@ -106,6 +106,7 @@ public partial class LibraryView : UserControl
             _allClips = Array.Empty<ClipFile>();
             _signature = string.Empty;
             SummaryText.Text = string.Empty;
+            UpdateGameCombo();
             ApplyFilter(resetPage: true);
             return;
         }
@@ -117,10 +118,11 @@ public partial class LibraryView : UserControl
 
         var exportFolder = App.ExportFolder;
         var subfolders = App.Settings.ScanSubfolders;
-        var (clips, favorites, durations, edits, names, seen, hidden) = await Task.Run(() =>
-            (ClipScanner.Scan(folders, exportFolder, subfolders), App.Db.GetFavorites(), App.Db.GetDurations(), App.Db.GetEdits(), App.Db.GetDisplayNames(), App.Db.GetSeen(), App.Db.GetHidden()));
+        var (clips, favorites, durations, edits, names, seen, hidden, games) = await Task.Run(() =>
+            (ClipScanner.Scan(folders, exportFolder, subfolders), App.Db.GetFavorites(), App.Db.GetDurations(), App.Db.GetEdits(), App.Db.GetDisplayNames(), App.Db.GetSeen(), App.Db.GetHidden(), App.Db.GetGames()));
         var edited = new HashSet<string>(edits.Keys, StringComparer.OrdinalIgnoreCase);
         _hidden = hidden;
+        _games = games;
         LoadCategories();
 
         if (version != _refreshVersion)
@@ -131,6 +133,7 @@ public partial class LibraryView : UserControl
         var signature = string.Join('\n', clips.Select(c => $"{c.Path}|{c.SizeBytes}|{c.ModifiedUtc.Ticks}"));
         if (onlyIfChanged && signature == _signature)
         {
+            UpdateGameCombo();
             return;
         }
 
@@ -142,6 +145,7 @@ public partial class LibraryView : UserControl
         _edits = edits;
         _names = names;
         _seen = seen;
+        UpdateGameCombo();
         UpdateSummary(analyzed: null);
         ApplyFilter(resetPage: false);
         _ = AnalyzeAllAsync(clips);
@@ -170,7 +174,8 @@ public partial class LibraryView : UserControl
             _ => EditedFilter.All,
         },
         OnlyPaths: ShowTag is long id ? _members.GetValueOrDefault(id) ?? new HashSet<string>() : null,
-        Folder: (FolderCombo.SelectedItem as FolderItem)?.Path,
+        Folder: (GameCombo.SelectedItem as GameChoice)?.Folder,
+        Game: (GameCombo.SelectedItem as GameChoice)?.Game,
         Search: SearchBox.Text,
         Sort: SortCombo.SelectedIndex switch
         {
@@ -214,7 +219,7 @@ public partial class LibraryView : UserControl
 
     private void ApplyFilter(bool resetPage)
     {
-        _filtered = LibraryQuery.Apply(_allClips, CurrentFilter(), _favorites, _durations, _edited, _names, _hidden);
+        _filtered = LibraryQuery.Apply(_allClips, CurrentFilter(), _favorites, _durations, _edited, _names, _hidden, _games);
         UpdateTabCounts();
         if (resetPage)
         {
@@ -497,24 +502,58 @@ public partial class LibraryView : UserControl
         SummaryText.Text = text;
     }
 
-    private void UpdateFolderCombo(IReadOnlyList<string> folders)
+    /// <summary>
+    /// Füllt die Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, erkannte Spiele (meiste Clips zuerst),
+    /// Nicht erkannt und bei mehreren Clip-Ordnern darunter die Ordner. Gezählt werden die nicht versteckten Clips.
+    /// Die bisherige Auswahl bleibt, solange es sie noch gibt.
+    /// </summary>
+    private void UpdateGameCombo()
     {
-        var selected = (FolderCombo.SelectedItem as FolderItem)?.Path;
-        var items = new List<FolderItem> { new(null, "Alle Ordner") };
-        items.AddRange(folders.Select(f => new FolderItem(f, Path.GetFileName(f) is { Length: > 0 } n ? n : f)));
+        var selected = GameCombo.SelectedItem as GameChoice;
+        var visible = _allClips.Where(c => !_hidden.Contains(c.Path)).ToList();
+        var (games, unknown) = ClipGames.Group(visible, _games);
+
+        var items = new List<GameChoice> { new("Alle Spiele", Count: visible.Count) };
+        if (games.Count > 0)
+        {
+            items.Add(new GameChoice("SPIELE", IsHeader: true));
+            items.AddRange(games.Select(g => new GameChoice(g.Name, Game: g.Key, Count: g.Count)));
+        }
+
+        items.Add(new GameChoice("Nicht erkannt", Game: ClipGames.UnknownKey, Count: unknown));
+
+        var folders = App.Settings.ClipFolders;
+        if (folders.Count > 1)
+        {
+            items.Add(new GameChoice("ORDNER", IsHeader: true));
+            items.AddRange(folders.Select(f => new GameChoice(
+                Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : f,
+                Folder: f,
+                Count: visible.Count(c => AppSettingsPathEquals(f, c.RootFolder)))));
+        }
 
         _updatingFilters = true;
         try
         {
-            FolderCombo.ItemsSource = items;
-            FolderCombo.DisplayMemberPath = nameof(FolderItem.Label);
-            FolderCombo.SelectedItem = items.FirstOrDefault(i => i.Path != null && AppSettingsPathEquals(i.Path, selected)) ?? items[0];
-            FolderCombo.Visibility = folders.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            GameCombo.ItemsSource = items;
+            GameCombo.SelectedItem = items.FirstOrDefault(i => i.SameAs(selected)) ?? items[0];
         }
         finally
         {
             _updatingFilters = false;
         }
+    }
+
+    private void GameCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GameCombo.SelectedItem is GameChoice { IsHeader: true })
+        {
+            // Überschriften sind nicht wählbar (z.B. per Tastatur): zurück auf die vorige Auswahl.
+            GameCombo.SelectedItem = e.RemovedItems.OfType<GameChoice>().FirstOrDefault() ?? (GameCombo.ItemsSource as IList<GameChoice>)?[0];
+            return;
+        }
+
+        Filter_Changed(sender, e);
     }
 
     private static bool AppSettingsPathEquals(string a, string? b) =>
@@ -1200,6 +1239,7 @@ public partial class LibraryView : UserControl
         }
 
         FillShowBar(ShowTag);
+        UpdateGameCombo();
         ApplyFilter(resetPage: false);
     }
 
@@ -1831,8 +1871,141 @@ public partial class LibraryView : UserControl
         UpdateTabCounts();
     }
 
+    // ---------- Spiel zuordnen ----------
+
+    /// <summary>Rechtsklick → „Spiel zuordnen“: Untermenü beim Aufklappen füllen.</summary>
+    private void MenuGame_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, sender) || sender is not MenuItem parent || TileOf(sender) is not { } tile)
+        {
+            return;
+        }
+
+        FillGameMenu(parent, new[] { tile.Clip.Path });
+    }
+
+    /// <summary>Auswahl-Leiste → „Spiel zuordnen“ für alle ausgewählten Clips.</summary>
+    private void GameSelected_Click(object sender, RoutedEventArgs e)
+    {
+        var paths = _selected.ToList();
+        if (paths.Count == 0)
+        {
+            SummaryText.Text = "Erst Clips auswählen";
+            return;
+        }
+
+        var menu = new ContextMenu { PlacementTarget = GameSelectedButton };
+        FillGameMenu(menu, paths);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>
+    /// Einträge: alle bekannten Spiele (aktuelles mit Haken), „Neues Spiel …“, „Kein Spiel“ (= Nicht erkannt)
+    /// und „Automatisch“ (Zuordnung von Hand wieder weg, Spiel kommt aus dem Dateinamen).
+    /// </summary>
+    private void FillGameMenu(ItemsControl menu, IReadOnlyList<string> paths)
+    {
+        menu.Items.Clear();
+        var clips = _allClips.Where(c => paths.Contains(c.Path, StringComparer.OrdinalIgnoreCase)).ToList();
+        var currentKeys = clips.Select(c => ClipGames.KeyOf(c, _games)).Distinct().ToList();
+        var current = currentKeys.Count == 1 ? currentKeys[0] : null;
+
+        var (games, _) = ClipGames.Group(_allClips.Where(c => !_hidden.Contains(c.Path)), _games);
+        foreach (var game in games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var item = new MenuItem
+            {
+                Header = game.Name,
+                IsChecked = game.Key == current,
+            };
+            var name = game.Name;
+            item.Click += async (_, _) => await AssignGameAsync(paths, name);
+            menu.Items.Add(item);
+        }
+
+        if (games.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+        }
+
+        var create = new MenuItem { Header = "Neues Spiel …", Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24 } };
+        create.Click += async (_, _) =>
+        {
+            var name = await Dialogs.PromptAsync("Spiel zuordnen", "Name des Spiels (z.B. Valorant, Minecraft):", string.Empty, "Zuordnen");
+            if (!string.IsNullOrWhiteSpace(name) && ClipGames.Key(name).Length > 0)
+            {
+                await AssignGameAsync(paths, name.Trim());
+            }
+        };
+        menu.Items.Add(create);
+
+        var none = new MenuItem
+        {
+            Header = "Kein Spiel (Nicht erkannt)",
+            IsChecked = current == ClipGames.UnknownKey,
+            Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.QuestionCircle24 },
+        };
+        none.Click += async (_, _) => await AssignGameAsync(paths, string.Empty);
+        menu.Items.Add(none);
+
+        if (paths.Any(_games.ContainsKey))
+        {
+            var auto = new MenuItem
+            {
+                Header = "Automatisch (aus dem Dateinamen)",
+                Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.ArrowReset24 },
+            };
+            auto.Click += async (_, _) => await AssignGameAsync(paths, null);
+            menu.Items.Add(auto);
+        }
+    }
+
+    /// <summary>
+    /// Merkt das Spiel in der Datenbank (Datei bleibt, wie sie ist). null = wieder automatisch, leer = Nicht erkannt.
+    /// </summary>
+    private async Task AssignGameAsync(IReadOnlyList<string> paths, string? game)
+    {
+        try
+        {
+            App.Db.SetGame(paths, game);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Spiel konnte nicht zugeordnet werden", ex);
+            await Dialogs.ErrorAsync(ex.Message);
+            return;
+        }
+
+        foreach (var path in paths)
+        {
+            if (game == null)
+            {
+                _games.Remove(path);
+            }
+            else
+            {
+                _games[path] = game.Trim();
+            }
+        }
+
+        if (_selecting)
+        {
+            SetSelecting(false);
+        }
+
+        StopPreviews();
+        UpdateGameCombo();
+        ApplyFilter(resetPage: false);
+        var count = paths.Count == 1 ? "1 Clip" : $"{paths.Count} Clips";
+        SummaryText.Text = game switch
+        {
+            null => $"{count}: Spiel wieder automatisch aus dem Namen",
+            "" => $"{count} bei „Nicht erkannt“",
+            _ => $"{count} zu „{game.Trim()}“ zugeordnet",
+        };
+    }
+
     private static ClipTileViewModel? TileOf(object sender) =>
         (sender as FrameworkElement)?.DataContext as ClipTileViewModel;
 
-    private sealed record FolderItem(string? Path, string Label);
 }
