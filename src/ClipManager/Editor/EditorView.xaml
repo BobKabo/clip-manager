@@ -826,6 +826,15 @@
                                         Content="Auf alle Spuren kopieren"
                                         Focusable="False"
                                         ToolTip="Gleiche Plugins mit gleichen Einstellungen auf alle anderen Spuren (deren Plugins werden ersetzt)" />
+                                    <ui:Button
+                                        x:Name="FxRemoveRangeButton"
+                                        Margin="8,0,0,0"
+                                        Appearance="Secondary"
+                                        Click="FxRemoveRange_Click"
+                                        Content="Bereich löschen"
+                                        Focusable="False"
+                                        Visibility="Collapsed"
+                                        ToolTip="Plugin-Bereich samt seiner Plugins entfernen" />
                                 </WrapPanel>
                                 <TextBlock
                                     x:Name="FxHint"
@@ -845,7 +854,7 @@
                                     MaxHeight="280"
                                     Margin="0,8,0,0"
                                     VerticalScrollBarVisibility="Auto">
-                                    <StackPanel x:Name="FxPickList" />
+                                    <StackPanel x:Name="FxPickList" Margin="0,0,16,0" />
                                 </ScrollViewer>
                                 <TextBlock
                                     x:Name="FxPickStatus"

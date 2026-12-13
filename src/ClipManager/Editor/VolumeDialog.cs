@@ -13,6 +13,9 @@ internal enum VolumeChoice
     Cancel,
     Apply,
     Reset,
+
+    /// <summary>Haken „Ganz stumm“: Stelle wird zu einer stummen Stelle.</summary>
+    Mute,
 }
 
 /// <summary>
@@ -32,7 +35,7 @@ internal static class VolumeDialog
         var fadeOut = current?.FadeOut ?? _lastFadeOut;
 
         var panel = new StackPanel { Width = 380 };
-        var dbSlider = AddSlider(panel, "Lautstärke", DuckRange.MinDb, DuckRange.MaxDb, 1, db, FormatDb);
+        var dbSlider = AddDbSlider(panel, db);
         panel.Children.Add(new TextBlock
         {
             Text = "Minus = leiser, plus = lauter. −6 dB ist etwa halb so laut, −20 dB fast weg.",
@@ -52,6 +55,10 @@ internal static class VolumeDialog
         }
 
         panel.Children.Add(presets);
+
+        // Ganz stumm (wie „Nur in … stumm schalten“), Kev 13.12.2026
+        var mute = new CheckBox { Content = "Ganz stumm schalten", Margin = new Thickness(0, -6, 0, 14) };
+        panel.Children.Add(mute);
 
         var inSlider = AddSlider(panel, "Übergang am Anfang", 0, 3, 0.05, fadeIn, FormatSeconds);
         var outSlider = AddSlider(panel, "Übergang am Ende", 0, 3, 0.05, fadeOut, FormatSeconds);
@@ -73,6 +80,19 @@ internal static class VolumeDialog
             IsSecondaryButtonEnabled = current != null,
         };
 
+        void UpdateMute()
+        {
+            var on = mute.IsChecked == true;
+            foreach (var child in panel.Children.OfType<UIElement>().Where(c => c != mute))
+            {
+                child.IsEnabled = !on;
+                child.Opacity = on ? 0.45 : 1;
+            }
+        }
+
+        mute.Checked += (_, _) => UpdateMute();
+        mute.Unchecked += (_, _) => UpdateMute();
+
         var result = await box.ShowDialogAsync();
         if (result == UiMessageBoxResult.Secondary)
         {
@@ -84,11 +104,94 @@ internal static class VolumeDialog
             return (VolumeChoice.Cancel, 0, 0, 0);
         }
 
+        if (mute.IsChecked == true)
+        {
+            return (VolumeChoice.Mute, 0, 0, 0);
+        }
+
         _lastDb = dbSlider.Value == 0 ? _lastDb : dbSlider.Value;
         _lastFadeIn = inSlider.Value;
         _lastFadeOut = outSlider.Value;
         return (VolumeChoice.Apply, dbSlider.Value, inSlider.Value, outSlider.Value);
     }
+
+    /// <summary>Regler für dB, daneben ein Feld zum Eintippen (z.B. „-7,5“).</summary>
+    private static Slider AddDbSlider(Panel panel, double value)
+    {
+        var input = new TextBox
+        {
+            Width = 64,
+            TextAlignment = TextAlignment.Right,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(4, 2, 4, 2),
+            ToolTip = $"dB eintippen ({DuckRange.MinDb:0} bis +{DuckRange.MaxDb:0}), Enter = übernehmen",
+        };
+        var unit = new TextBlock { Text = "dB", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+        var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        right.Children.Add(input);
+        right.Children.Add(unit);
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        DockPanel.SetDock(right, Dock.Right);
+        header.Children.Add(right);
+        header.Children.Add(new TextBlock { Text = "Lautstärke", VerticalAlignment = VerticalAlignment.Center });
+
+        var slider = new Slider
+        {
+            Minimum = DuckRange.MinDb,
+            Maximum = DuckRange.MaxDb,
+            TickFrequency = 0.1,
+            IsSnapToTickEnabled = true,
+            SmallChange = 1,
+            LargeChange = 5,
+            Value = Math.Clamp(value, DuckRange.MinDb, DuckRange.MaxDb),
+            Margin = new Thickness(0, 0, 0, 10),
+        };
+
+        var typing = false;
+        input.Text = FormatNumber(slider.Value);
+        slider.ValueChanged += (_, e) =>
+        {
+            if (!typing)
+            {
+                input.Text = FormatNumber(e.NewValue);
+            }
+        };
+        input.TextChanged += (_, _) =>
+        {
+            if (TryParseDb(input.Text, out var typed))
+            {
+                typing = true;
+                slider.Value = Math.Clamp(typed, DuckRange.MinDb, DuckRange.MaxDb);
+                typing = false;
+            }
+        };
+        input.LostFocus += (_, _) => input.Text = FormatNumber(slider.Value);
+        input.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                input.Text = FormatNumber(slider.Value);
+                input.SelectAll();
+            }
+        };
+
+        panel.Children.Add(header);
+        panel.Children.Add(slider);
+        return slider;
+    }
+
+    /// <summary>„-7,5“, „−12“, „+3 dB“ … als Zahl.</summary>
+    private static bool TryParseDb(string text, out double value)
+    {
+        var t = text.Replace("dB", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace('−', '-')
+            .Replace(',', '.')
+            .Trim();
+        return double.TryParse(t, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+    }
+
+    private static string FormatNumber(double db) =>
+        (db > 0 ? "+" : string.Empty) + Math.Round(db, 1).ToString("0.#", CultureInfo.GetCultureInfo("de-DE"));
 
     private static Slider AddSlider(Panel panel, string label, double min, double max, double step, double value, Func<double, string> format)
     {

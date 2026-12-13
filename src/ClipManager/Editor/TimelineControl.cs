@@ -47,6 +47,12 @@ public sealed partial class TimelineControl : FrameworkElement
     private static readonly Brush BoostGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x50)));
     private static readonly Pen DuckMidPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), 1) { DashStyle = DashStyles.Dash });
     private static readonly Brush DuckTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xCF, 0xE6, 0xFF)));
+    // Plugin-Bereiche (VST nur in einem Zeitraum): grün
+    private static readonly Color FxRangeColor = Color.FromRgb(0x4A, 0xD6, 0x8A);
+    private static readonly Brush FxRangeBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0x4A, 0xD6, 0x8A)));
+    private static readonly Brush FxRangeLineBrush = Frozen(new SolidColorBrush(FxRangeColor));
+    private static readonly Brush FxRangeTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xC8, 0xF5, 0xDA)));
+    private string? _dragFxId;
     private static readonly Brush MutedGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xE8, 0x40, 0x4C)));
     private static readonly Brush RemovedGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)));
     private static readonly Pen GripOutlinePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0x10, 0x10, 0x10)), 1));
@@ -154,6 +160,7 @@ public sealed partial class TimelineControl : FrameworkElement
         SplitEdge,
         MutedEdge,
         DuckEdge,
+        FxEdge,
         StripSelect,
         OverlayMove,
         OverlayStart,
@@ -335,6 +342,12 @@ public sealed partial class TimelineControl : FrameworkElement
 
     /// <summary>Klick auf eine leiser gemachte Stelle einer Spur.</summary>
     public event EventHandler<(int Track, TimeSpan Time)>? DuckClicked;
+
+    /// <summary>Klick auf einen Plugin-Bereich einer Spur (Id).</summary>
+    public event EventHandler<string>? EffectRangeClicked;
+
+    /// <summary>Rechtsklick auf einen Plugin-Bereich einer Spur (Id).</summary>
+    public event EventHandler<string>? EffectRangeMenuRequested;
 
     /// <summary>Klick auf einen rausgeschnittenen Teil.</summary>
     public event EventHandler<TimeSpan>? RemovedClicked;
@@ -1016,6 +1029,15 @@ public sealed partial class TimelineControl : FrameworkElement
             _dragStart = duckEdge.Start;
             _timeline.BeginChange();
         }
+        else if (lane is { } fxTrack && FxEdgeAt(fxTrack, x) is { } fxEdge)
+        {
+            // Rand eines Plugin-Bereichs ziehen
+            _drag = DragMode.FxEdge;
+            _dragTrack = fxTrack;
+            _dragFxId = fxEdge.Id;
+            _dragStart = fxEdge.Start;
+            _timeline.BeginChange();
+        }
         else if (RemovedEdgeAt(x) is { } split)
         {
             // Rand eines rausgeschnittenen Teils ziehen (in Spur oder oben)
@@ -1229,6 +1251,14 @@ public sealed partial class TimelineControl : FrameworkElement
 
                 return;
 
+            case DragMode.FxEdge:
+                if (_dragFxId != null && _timeline.MoveEffectRangeEdge(_dragFxId, _dragStart, t, recordUndo: false) is { } fxEdge)
+                {
+                    SeekRequested?.Invoke(this, fxEdge);
+                }
+
+                return;
+
             case DragMode.DuckEdge:
                 if (_timeline.MoveDuckEdge(_dragTrack, _dragRange, _dragStart, t, recordUndo: false) is { } duckEdge)
                 {
@@ -1302,6 +1332,15 @@ public sealed partial class TimelineControl : FrameworkElement
                 ZoomAddRequested?.Invoke(this, TimeAt(point.X));
             }
 
+            e.Handled = true;
+            return;
+        }
+
+        // Rechtsklick auf einen Plugin-Bereich in einer Spur: Menü.
+        if (_timeline != null && _drag == DragMode.None && LaneAt(point.Y) is { } fxLane
+            && _timeline.EffectRangeAt(fxLane, TimeAt(point.X)) is { } fxHit)
+        {
+            EffectRangeMenuRequested?.Invoke(this, fxHit.Id);
             e.Handled = true;
             return;
         }
@@ -1401,6 +1440,18 @@ public sealed partial class TimelineControl : FrameworkElement
 
                 _dragSpeedIndex = -1;
                 break;
+            case DragMode.FxEdge:
+                if (!_moved)
+                {
+                    _timeline?.Undo();
+                    if (_dragFxId != null)
+                    {
+                        EffectRangeClicked?.Invoke(this, _dragFxId);
+                    }
+                }
+
+                _dragFxId = null;
+                break;
             case DragMode.SplitEdge:
             case DragMode.MutedEdge:
             case DragMode.DuckEdge:
@@ -1489,6 +1540,10 @@ public sealed partial class TimelineControl : FrameworkElement
                 {
                     DuckClicked?.Invoke(this, (track, t));
                 }
+                else if (_timeline?.EffectRangeAt(track, t) is { } fxRange)
+                {
+                    EffectRangeClicked?.Invoke(this, fxRange.Id);
+                }
                 else if (_timeline?.SegmentAt(t) is { Removed: true })
                 {
                     RemovedClicked?.Invoke(this, t);
@@ -1541,7 +1596,7 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var lane = LaneAt(point.Y);
-        if ((lane is { } track && (MutedEdgeAt(track, point.X) != null || DuckEdgeAt(track, point.X) != null)) || RemovedEdgeAt(point.X) != null)
+        if ((lane is { } track && (MutedEdgeAt(track, point.X) != null || DuckEdgeAt(track, point.X) != null || FxEdgeAt(track, point.X) != null)) || RemovedEdgeAt(point.X) != null)
         {
             return Cursors.SizeWE;
         }
@@ -1660,6 +1715,75 @@ public sealed partial class TimelineControl : FrameworkElement
             {
                 DrawEdgeGrip(dc, b, TempoTop, TempoHeight, grip);
             }
+        }
+    }
+
+    /// <summary>Rand eines Plugin-Bereichs in einer Spur unter x (Id, Anfang/Ende).</summary>
+    private (string Id, bool Start)? FxEdgeAt(int track, double x)
+    {
+        if (_timeline is not { } tl || track >= tl.Tracks.Count)
+        {
+            return null;
+        }
+
+        foreach (var range in tl.EffectRangesOf(track))
+        {
+            if (Math.Abs(x - X(TimeSpan.FromSeconds(range.Start))) <= EdgeGrab)
+            {
+                return (range.Id, true);
+            }
+
+            if (Math.Abs(x - X(TimeSpan.FromSeconds(range.End))) <= EdgeGrab)
+            {
+                return (range.Id, false);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Plugin-Bereich: grün getönt, Strich oben, Namen der Plugins, Griffe an den Rändern.</summary>
+    private void DrawEffectRange(DrawingContext dc, EditTimeline tl, EffectRange range, Rect lane, Rect strip)
+    {
+        var startX = X(TimeSpan.FromSeconds(range.Start));
+        var endX = X(TimeSpan.FromSeconds(range.End));
+        var left = Math.Max(startX, strip.Left);
+        var right = Math.Min(endX, strip.Right);
+        if (right <= left)
+        {
+            return;
+        }
+
+        dc.DrawRectangle(FxRangeBrush, null, new Rect(left, lane.Top, right - left, lane.Height));
+        dc.DrawRectangle(FxRangeLineBrush, null, new Rect(left, lane.Top, right - left, 3));
+
+        if (right - left > 30)
+        {
+            var names = tl.EffectsFor(range.Track, range.Id).Select(e => e.Enabled ? e.Name : e.Name + " (aus)").ToList();
+            var text = new FormattedText(
+                "FX" + (names.Count > 0 ? " · " + string.Join(", ", names) : string.Empty),
+                CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight,
+                Font,
+                10,
+                FxRangeTextBrush,
+                VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            {
+                MaxTextWidth = Math.Max(1, right - left - 10),
+                MaxLineCount = 1,
+                Trimming = TextTrimming.CharacterEllipsis,
+            };
+            dc.DrawText(text, new Point(left + 6, lane.Top + 5));
+        }
+
+        if (startX >= strip.Left)
+        {
+            DrawEdgeGrip(dc, startX, lane.Top, lane.Height, FxRangeLineBrush);
+        }
+
+        if (endX <= strip.Right)
+        {
+            DrawEdgeGrip(dc, endX, lane.Top, lane.Height, FxRangeLineBrush);
         }
     }
 
@@ -1924,6 +2048,11 @@ public sealed partial class TimelineControl : FrameworkElement
                 dc.DrawGeometry(track.Enabled ? WaveBrushFor(i) : WaveOffBrush, null, wave);
                 dc.Pop();
                 dc.Pop();
+            }
+
+            foreach (var fxRange in tl.EffectRangesOf(i))
+            {
+                DrawEffectRange(dc, tl, fxRange, lane, strip);
             }
 
             if (track.Enabled)

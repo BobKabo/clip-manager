@@ -15,6 +15,7 @@ public sealed class EffectRack : IDisposable
     private readonly Dictionary<string, EffectSlot> _slots = new();
     private readonly Dictionary<string, string> _errors = new();
     private readonly Dictionary<string, VstEditorWindow> _windows = new();
+    private readonly Dictionary<string, RangeChain> _ranges = new();
     private TrackPlayer? _player;
     private bool _disposed;
 
@@ -144,16 +145,40 @@ public sealed class EffectRack : IDisposable
         }
     }
 
-    private void Push() => _player?.SetEffects(
-        track => Chain(track),
-        Chain(AudioEffect.AllTracks));
+    private void Push()
+    {
+        // Ketten der Effekt-Bereiche bleiben über Änderungen erhalten (sie halten die Verzögerung für den Ton daneben).
+        foreach (var id in _ranges.Keys.Where(id => _timeline.FindEffectRange(id) == null).ToList())
+        {
+            _ranges.Remove(id);
+        }
 
-    private IReadOnlyList<EffectSlot> Chain(int track) =>
-        _timeline.EffectsFor(track)
+        _player?.SetEffects(
+            track => new TrackFx(
+                Chain(track),
+                _timeline.EffectRangesOf(track)
+                    .Select(r => (RangeOf(r.Id), Chain(track, r.Id)))
+                    .ToList()),
+            Chain(AudioEffect.AllTracks));
+    }
+
+    private RangeChain RangeOf(string id)
+    {
+        if (!_ranges.TryGetValue(id, out var chain))
+        {
+            chain = new RangeChain(id);
+            _ranges[id] = chain;
+        }
+
+        return chain;
+    }
+
+    private EffectSlot[] Chain(int track, string? rangeId = null) =>
+        _timeline.EffectsFor(track, rangeId)
             .Select(e => _slots.TryGetValue(e.Id, out var s) ? s : null)
             .Where(s => s != null)
             .Cast<EffectSlot>()
-            .ToList();
+            .ToArray();
 
     private void CloseWindow(string id)
     {
@@ -199,7 +224,7 @@ public sealed class EffectRack : IDisposable
             CloseWindow(id);
         }
 
-        _player?.SetEffects(_ => Array.Empty<EffectSlot>(), Array.Empty<EffectSlot>());
+        _player?.SetEffects(_ => TrackFx.None, Array.Empty<EffectSlot>());
         _player = null;
         foreach (var slot in _slots.Values)
         {

@@ -39,6 +39,9 @@ public sealed class ClipEditState
 
     /// <summary>VST3-Plugins auf den Tonspuren (Reihenfolge = Reihenfolge je Spur). Null, wenn keine.</summary>
     public List<AudioEffect>? Effects { get; set; }
+
+    /// <summary>Bereiche mit eigenen Plugins (Plugins hängen per <see cref="AudioEffect.RangeId"/> dran). Null, wenn keine.</summary>
+    public List<EffectRange>? EffectRanges { get; set; }
 }
 
 /// <summary>
@@ -60,6 +63,7 @@ public sealed class EditTimeline
     private List<ZoomKey> _zooms = new();
     private List<SpeedRange> _speeds = new();
     private List<AudioEffect> _effects = new();
+    private List<EffectRange> _effectRanges = new();
 
     public EditTimeline(TimeSpan duration)
     {
@@ -83,7 +87,7 @@ public sealed class EditTimeline
     public bool CanUndo => _undo.Count > 0;
 
     /// <summary>True, wenn überhaupt etwas geändert wurde.</summary>
-    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0 || _speeds.Count > 0 || _effects.Count > 0;
+    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0 || _speeds.Count > 0 || _effects.Count > 0 || _effectRanges.Count > 0;
 
     /// <summary>Objekte im Video, hinten zuerst (aufsteigendes Z).</summary>
     public IReadOnlyList<OverlayItem> Overlays => _overlays;
@@ -263,12 +267,114 @@ public sealed class EditTimeline
     /// <summary>Alle VST3-Plugins, je Spur in Abspiel-Reihenfolge.</summary>
     public IReadOnlyList<AudioEffect> Effects => _effects;
 
-    /// <summary>Plugins einer Spur (oder <see cref="AudioEffect.AllTracks"/>) in Abspiel-Reihenfolge.</summary>
-    public IReadOnlyList<AudioEffect> EffectsFor(int track) => _effects.Where(e => e.Track == track).ToList();
+    /// <summary>
+    /// Plugins einer Spur (oder <see cref="AudioEffect.AllTracks"/>) in Abspiel-Reihenfolge. Ohne <paramref name="rangeId"/>
+    /// die der ganzen Spur, sonst die eines Effekt-Bereichs.
+    /// </summary>
+    public IReadOnlyList<AudioEffect> EffectsFor(int track, string? rangeId = null) =>
+        _effects.Where(e => e.Track == track && e.RangeId == rangeId).ToList();
 
     /// <summary>Gibt es Plugins, die man hört? (Dann rechnet der Export den Ton vorher selbst.)</summary>
     public bool HasActiveEffects => _effects.Any(e => e.Enabled
-        && (e.Track == AudioEffect.AllTracks || (TrackAt(e.Track) is { } t && t.Enabled && t.Volume > 0)));
+        && (e.Track == AudioEffect.AllTracks || (TrackAt(e.Track) is { } t && t.Enabled && t.Volume > 0))
+        && (e.RangeId == null || FindEffectRange(e.RangeId) != null));
+
+    /// <summary>Alle Effekt-Bereiche (Plugins nur in einem Zeitraum einer Spur).</summary>
+    public IReadOnlyList<EffectRange> EffectRanges => _effectRanges;
+
+    /// <summary>Effekt-Bereiche einer Spur, nach Anfang sortiert.</summary>
+    public IReadOnlyList<EffectRange> EffectRangesOf(int track) =>
+        _effectRanges.Where(r => r.Track == track).OrderBy(r => r.Start).ToList();
+
+    public EffectRange? FindEffectRange(string id)
+    {
+        var ranges = _effectRanges;
+        for (var i = 0; i < ranges.Count; i++)
+        {
+            if (ranges[i].Id == id)
+            {
+                return ranges[i];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Effekt-Bereich einer Spur bei t (der zuletzt angelegte liegt oben), sonst null.</summary>
+    public EffectRange? EffectRangeAt(int track, TimeSpan t)
+    {
+        var s = t.TotalSeconds;
+        for (var i = _effectRanges.Count - 1; i >= 0; i--)
+        {
+            var r = _effectRanges[i];
+            if (r.Track == track && s >= r.Start && s < r.End)
+            {
+                return r;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Neuer Effekt-Bereich (noch ohne Plugins).</summary>
+    public EffectRange? AddEffectRange(int track, TimeSpan start, TimeSpan end)
+    {
+        var range = Ordered(Clamp(start), Clamp(end));
+        if (TrackAt(track) == null || range.Duration < MinSegment)
+        {
+            return null;
+        }
+
+        var item = new EffectRange { Track = track, Start = range.Start.TotalSeconds, End = range.End.TotalSeconds };
+        Mutate(() => _effectRanges = _effectRanges.Append(item).ToList());
+        return item;
+    }
+
+    /// <summary>Effekt-Bereich samt seiner Plugins entfernen.</summary>
+    public bool RemoveEffectRange(string id)
+    {
+        if (FindEffectRange(id) == null)
+        {
+            return false;
+        }
+
+        Mutate(() =>
+        {
+            _effectRanges = _effectRanges.Where(r => r.Id != id).ToList();
+            _effects = _effects.Where(e => e.RangeId != id).ToList();
+        });
+        return true;
+    }
+
+    /// <summary>Anfang oder Ende eines Effekt-Bereichs verschieben. Gibt die neue Stelle zurück.</summary>
+    public TimeSpan? MoveEffectRangeEdge(string id, bool start, TimeSpan to, bool recordUndo = true)
+    {
+        var index = _effectRanges.FindIndex(r => r.Id == id);
+        if (index < 0)
+        {
+            return null;
+        }
+
+        var copy = _effectRanges[index].Clone();
+        var min = MinSegment.TotalSeconds;
+        var t = Clamp(to).TotalSeconds;
+        if (start)
+        {
+            copy.Start = Math.Min(t, copy.End - min);
+        }
+        else
+        {
+            copy.End = Math.Max(t, copy.Start + min);
+        }
+
+        Apply(() =>
+        {
+            var list = _effectRanges.ToList();
+            list[index] = copy;
+            _effectRanges = list;
+        }, recordUndo);
+        return TimeSpan.FromSeconds(start ? copy.Start : copy.End);
+    }
 
     public AudioEffect? FindEffect(string id) => _effects.FirstOrDefault(e => e.Id == id);
 
@@ -323,7 +429,7 @@ public sealed class EditTimeline
             return false;
         }
 
-        var chain = _effects.Where(e => e.Track == effect.Track).ToList();
+        var chain = _effects.Where(e => e.Track == effect.Track && e.RangeId == effect.RangeId).ToList();
         var from = chain.IndexOf(effect);
         var to = Math.Clamp(from + dir, 0, chain.Count - 1);
         if (to == from)
@@ -337,7 +443,7 @@ public sealed class EditTimeline
             chain.Insert(to, effect);
             // Neue Reihenfolge an den alten Plätzen dieser Spur einsetzen, andere Spuren bleiben, wo sie sind.
             var k = 0;
-            _effects = _effects.Select(e => e.Track == effect.Track ? chain[k++] : e).ToList();
+            _effects = _effects.Select(e => e.Track == effect.Track && e.RangeId == effect.RangeId ? chain[k++] : e).ToList();
         });
         return true;
     }
@@ -372,7 +478,8 @@ public sealed class EditTimeline
 
         Mutate(() =>
         {
-            var result = _effects.Where(e => e.Track == AudioEffect.AllTracks || e.Track == track).ToList();
+            // Plugins der Effekt-Bereiche bleiben, wo sie sind; ersetzt werden nur die Ketten der ganzen Spuren.
+            var result = _effects.Where(e => e.Track == AudioEffect.AllTracks || e.Track == track || e.RangeId != null).ToList();
             foreach (var t in _tracks.Where(t => t.Index != track))
             {
                 result.AddRange(source.Select(e =>
@@ -1038,7 +1145,7 @@ public sealed class EditTimeline
 
     public void Reset()
     {
-        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0 && _speeds.Count == 0 && _effects.Count == 0)
+        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0 && _speeds.Count == 0 && _effects.Count == 0 && _effectRanges.Count == 0)
         {
             return;
         }
@@ -1054,6 +1161,7 @@ public sealed class EditTimeline
             _zooms = new List<ZoomKey>();
             _speeds = new List<SpeedRange>();
             _effects = new List<AudioEffect>();
+            _effectRanges = new List<EffectRange>();
         });
     }
 
@@ -1161,6 +1269,7 @@ public sealed class EditTimeline
             ? _speeds.Select(s => new[] { s.Range.Start.TotalSeconds, s.Range.End.TotalSeconds, s.Speed, s.RampIn, s.RampOut, s.Smooth ? 1 : 0 }).ToList()
             : null,
         Effects = _effects.Count > 0 ? _effects.Select(e => e.Clone()).ToList() : null,
+        EffectRanges = _effectRanges.Count > 0 ? _effectRanges.Select(r => r.Clone()).ToList() : null,
     };
 
     private void Restore(ClipEditState state)
@@ -1232,8 +1341,25 @@ public sealed class EditTimeline
 
         _speeds = speeds.OrderBy(s => s.Range.Start).ToList();
 
+        var end = Duration.TotalSeconds;
+        _effectRanges = (state.EffectRanges ?? new List<EffectRange>())
+            .Where(r => r != null && r.Track >= 0 && !string.IsNullOrEmpty(r.Id) && double.IsFinite(r.Start) && double.IsFinite(r.End))
+            .Select(r =>
+            {
+                var copy = r.Clone();
+                copy.Start = Math.Clamp(Math.Min(r.Start, r.End), 0, end);
+                copy.End = Math.Clamp(Math.Max(r.Start, r.End), 0, end);
+                return copy;
+            })
+            .Where(r => r.End - r.Start >= MinSegment.TotalSeconds - 1e-6)
+            .GroupBy(r => r.Id)
+            .Select(g => g.First())
+            .ToList();
+
+        var rangeIds = _effectRanges.Select(r => r.Id).ToHashSet();
         _effects = (state.Effects ?? new List<AudioEffect>())
             .Where(e => e != null && !string.IsNullOrWhiteSpace(e.Path) && e.Track >= AudioEffect.AllTracks)
+            .Where(e => e.RangeId == null || rangeIds.Contains(e.RangeId))
             .Select(e => e.Clone())
             .GroupBy(e => e.Id)
             .Select(g => g.First())

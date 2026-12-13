@@ -18,7 +18,7 @@ public sealed class TrackPlayer : IDisposable
     private readonly object _lock = new();
     private readonly List<WaveFileReader> _readers = new();
     private readonly List<TrackSampleProvider> _tracks = new();
-    private readonly List<Audio.EffectChain> _trackEffects = new();
+    private readonly List<Audio.TrackEffects> _trackEffects = new();
     private readonly Audio.EffectChain _masterEffects;
     private readonly VolumeSampleProvider _master;
     private readonly WaveOut _output;
@@ -36,12 +36,15 @@ public sealed class TrackPlayer : IDisposable
         {
             var reader = new WaveFileReader(wavFiles[i]);
             _readers.Add(reader);
-            // VST-Plugins der Spur vor Lautstärke und stummen Stellen (wie ein Insert im DAW).
-            var effects = new Audio.EffectChain(reader.ToSampleProvider());
+            // Stumme/leisere Stellen → VST-Plugins der Spur → Lautstärke/An-Aus. Stellen vor den Plugins, damit z.B.
+            // Hall nach dem Stummschalten ausklingt statt abzubrechen (Kev 13.12.2026).
+            var ranges = new TrackSampleProvider(reader.ToSampleProvider(), timeline, i, TrackStage.Ranges);
+            var effects = new Audio.TrackEffects(ranges, timeline);
+            var level = new TrackSampleProvider(effects, timeline, i, TrackStage.Level);
+            _tracks.Add(ranges);
+            _tracks.Add(level);
             _trackEffects.Add(effects);
-            var track = new TrackSampleProvider(effects, timeline, i);
-            _tracks.Add(track);
-            mixer.AddMixerInput(track);
+            mixer.AddMixerInput(level);
         }
 
         // Plugins für „Alle Spuren“ auf dem fertigen Mix
@@ -86,13 +89,13 @@ public sealed class TrackPlayer : IDisposable
     /// Setzt die Plugins je Spur (Index = Spur) und für alle Spuren. Wird unter der Sperre getauscht, nach der
     /// Rückkehr rechnet keins der alten Plugins mehr (dann dürfen sie weg).
     /// </summary>
-    public void SetEffects(Func<int, IReadOnlyList<Audio.EffectSlot>> perTrack, IReadOnlyList<Audio.EffectSlot> master)
+    public void SetEffects(Func<int, Audio.TrackFx> perTrack, IReadOnlyList<Audio.EffectSlot> master)
     {
         lock (_lock)
         {
             for (var i = 0; i < _trackEffects.Count; i++)
             {
-                _trackEffects[i].Slots = perTrack(i);
+                _trackEffects[i].Set(perTrack(i));
             }
 
             _masterEffects.Slots = master;
@@ -135,6 +138,11 @@ public sealed class TrackPlayer : IDisposable
             foreach (var track in _tracks)
             {
                 track.Position = t;
+            }
+
+            foreach (var effects in _trackEffects)
+            {
+                effects.Position = t;
             }
 
             _tempo.Reset(t.TotalSeconds);
@@ -239,20 +247,32 @@ public sealed class TrackPlayer : IDisposable
         }
     }
 
-    /// <summary>Eine Spur: an/aus, Lautstärke und stumme Stellen, Sample für Sample.</summary>
+    /// <summary>Was ein <see cref="TrackSampleProvider"/> anwendet.</summary>
+    internal enum TrackStage
+    {
+        /// <summary>Stumme und leisere/lautere Stellen (vor den Plugins).</summary>
+        Ranges,
+
+        /// <summary>An/Aus und Lautstärke der Spur (nach den Plugins).</summary>
+        Level,
+    }
+
+    /// <summary>Eine Spur: an/aus und Lautstärke oder stumme/leisere Stellen (je nach <see cref="TrackStage"/>), Sample für Sample.</summary>
     internal sealed class TrackSampleProvider : ISampleProvider
     {
         private readonly ISampleProvider _source;
         private readonly EditTimeline _timeline;
         private readonly int _index;
+        private readonly TrackStage _stage;
         private long _frames;
         private TimeSpan _start;
 
-        public TrackSampleProvider(ISampleProvider source, EditTimeline timeline, int index)
+        public TrackSampleProvider(ISampleProvider source, EditTimeline timeline, int index, TrackStage stage)
         {
             _source = source;
             _timeline = timeline;
             _index = index;
+            _stage = stage;
         }
 
         public WaveFormat WaveFormat => _source.WaveFormat;
@@ -275,13 +295,13 @@ public sealed class TrackPlayer : IDisposable
             var channels = WaveFormat.Channels;
             var rate = (double)WaveFormat.SampleRate;
 
-            if (track == null || !track.Enabled || track.Volume <= 0)
+            if (_stage == TrackStage.Level)
             {
-                buffer[..read].Clear();
-            }
-            else if (track.Muted.Count == 0 && track.Ducked.Count == 0)
-            {
-                if (Math.Abs(track.Volume - 1) > 0.001)
+                if (track == null || !track.Enabled || track.Volume <= 0)
+                {
+                    buffer[..read].Clear();
+                }
+                else if (Math.Abs(track.Volume - 1) > 0.001)
                 {
                     var v = (float)track.Volume;
                     for (var i = 0; i < read; i++)
@@ -290,15 +310,14 @@ public sealed class TrackPlayer : IDisposable
                     }
                 }
             }
-            else
+            else if (track != null && (track.Muted.Count > 0 || track.Ducked.Count > 0))
             {
-                var v = (float)track.Volume;
                 var startSec = _start.TotalSeconds + _frames / rate;
                 var muted = track.Muted;
                 for (var i = 0; i < read; i += channels)
                 {
                     var t = startSec + (i / channels) / rate;
-                    var gain = v;
+                    var gain = 1f;
                     for (var r = 0; r < muted.Count; r++)
                     {
                         if (t >= muted[r].Start.TotalSeconds && t < muted[r].End.TotalSeconds)

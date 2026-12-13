@@ -61,6 +61,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.RangeSelected += (_, e) => ShowRangeMenu(e.Track, e.Start, e.End);
         TimelineView.MutedClicked += (_, e) => ShowMenu(("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
         TimelineView.DuckClicked += (_, e) => _ = EditVolumeAsync(e.Track, e.Time);
+        TimelineView.EffectRangeClicked += (_, id) => OpenEffectRange(id);
+        TimelineView.EffectRangeMenuRequested += (_, id) => ShowEffectRangeMenu(id);
         TimelineView.SpeedClicked += (_, t) => ShowSpeedMenu(t);
         TimelineView.RemovedClicked += (_, t) => ShowMenu(("Wieder reinnehmen", Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
         InitOverlays();
@@ -1329,6 +1331,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         ShowMenu(
             ($"Nur in \"{name}\" stumm schalten ({length})", Wpf.Ui.Controls.SymbolRegular.SpeakerMute24, () => _timeline?.MuteTrackRange(track, start, end)),
             ($"Lautstärke in \"{name}\" ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
+            ($"Plugin nur hier in \"{name}\" …", Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end)),
             ($"Aus dem ganzen Clip rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             SpeedMenuItem(start, end),
             ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
@@ -1345,6 +1348,10 @@ public partial class EditorView : System.Windows.Controls.UserControl
         if (choice == VolumeChoice.Apply)
         {
             _timeline?.DuckTrackRange(track, start, end, db, fadeIn, fadeOut);
+        }
+        else if (choice == VolumeChoice.Mute)
+        {
+            _timeline?.MuteTrackRange(track, start, end);
         }
     }
 
@@ -1365,6 +1372,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         else if (choice == VolumeChoice.Reset)
         {
             _timeline?.RemoveDuckAt(track, time);
+        }
+        else if (choice == VolumeChoice.Mute)
+        {
+            _timeline?.RemoveDuckAt(track, time);
+            _timeline?.MuteTrackRange(track, duck.Range.Start, duck.Range.End);
         }
     }
 

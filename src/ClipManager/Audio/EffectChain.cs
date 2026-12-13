@@ -1,4 +1,5 @@
 using ClipManager.Core;
+using ClipManager.Core.Editing;
 using NAudio.Vst3;
 using NAudio.Wave;
 
@@ -138,5 +139,184 @@ public sealed class EffectChain : ISampleProvider
                 slots[s].Process(block, n);
             }
         }
+    }
+}
+
+/// <summary>
+/// Plugins eines Effekt-Bereichs (<see cref="EffectRange"/>). Die Plugins bekommen nur den Ton innerhalb des Bereichs
+/// (mit kurzer Rampe), rechnen aber immer weiter, damit Hall/Echo nach dem Ende ausklingen. Der Ton außerhalb läuft
+/// unverändert daneben her (um die Verzögerung der Plugins verschoben, damit beides zusammenpasst).
+/// </summary>
+public sealed class RangeChain
+{
+    private float[] _wet = Array.Empty<float>();
+    private float[] _delay = Array.Empty<float>();
+    private int _delayPos;
+
+    public RangeChain(string rangeId)
+    {
+        RangeId = rangeId;
+    }
+
+    public string RangeId { get; }
+
+    /// <summary>Plugins in Abspiel-Reihenfolge. Nur tauschen, wenn gerade nicht gerechnet wird.</summary>
+    public EffectSlot[] Slots { get; set; } = Array.Empty<EffectSlot>();
+
+    /// <summary>Verzögerung der eingeschalteten Plugins in Bildern (Samples je Kanal).</summary>
+    public long Latency
+    {
+        get
+        {
+            long sum = 0;
+            foreach (var slot in Slots)
+            {
+                if (slot.Enabled && !slot.Failed)
+                {
+                    sum += slot.Plugin.LatencySamples;
+                }
+            }
+
+            return sum;
+        }
+    }
+
+    /// <summary>Einen Stereo-Block (frames ≤ BlockSize) ab Zeit t0 (s) an Ort und Stelle rechnen.</summary>
+    public void Process(Span<float> stereo, int frames, double t0, EffectRange? range, double rate)
+    {
+        var slots = Slots;
+        if (range == null || slots.Length == 0 || !slots.Any(s => s.Enabled && !s.Failed))
+        {
+            return;
+        }
+
+        if (_wet.Length < frames * 2)
+        {
+            _wet = new float[VstHost.BlockSize * 2];
+        }
+
+        var latency = (int)Math.Min(Latency, rate * 2);
+        if (_delay.Length != latency * 2)
+        {
+            _delay = new float[latency * 2];
+            _delayPos = 0;
+        }
+
+        var wet = _wet.AsSpan(0, frames * 2);
+        for (var f = 0; f < frames; f++)
+        {
+            var g = (float)range.GainAt(t0 + f / rate);
+            var l = stereo[f * 2];
+            var r = stereo[f * 2 + 1];
+            wet[f * 2] = l * g;
+            wet[f * 2 + 1] = r * g;
+            // Was übrig bleibt (außerhalb des Bereichs) läuft ohne Plugins weiter.
+            stereo[f * 2] = l * (1 - g);
+            stereo[f * 2 + 1] = r * (1 - g);
+        }
+
+        foreach (var slot in slots)
+        {
+            slot.Process(wet, frames);
+        }
+
+        if (_delay.Length > 0)
+        {
+            for (var i = 0; i < frames * 2; i++)
+            {
+                var old = _delay[_delayPos];
+                _delay[_delayPos] = stereo[i];
+                stereo[i] = old;
+                _delayPos = (_delayPos + 1) % _delay.Length;
+            }
+        }
+
+        for (var i = 0; i < frames * 2; i++)
+        {
+            stereo[i] += wet[i];
+        }
+    }
+}
+
+/// <summary>Was eine Spur an Plugins hat: Effekt-Bereiche (mit ihren Plugins) und die Kette der ganzen Spur.</summary>
+public sealed record TrackFx(IReadOnlyList<EffectSlot> Whole, IReadOnlyList<(RangeChain Chain, EffectSlot[] Slots)> Ranges)
+{
+    public static readonly TrackFx None = new(Array.Empty<EffectSlot>(), Array.Empty<(RangeChain, EffectSlot[])>());
+}
+
+/// <summary>
+/// Plugins einer Spur mit Zeitbezug: erst die Effekt-Bereiche, dann die Kette der ganzen Spur. Kommt hinter die
+/// stummen/leiseren Stellen (damit z.B. Hall nach dem Stummschalten ausklingt) und vor Lautstärke/An-Aus der Spur.
+/// </summary>
+public sealed class TrackEffects : ISampleProvider
+{
+    private readonly ISampleProvider _source;
+    private readonly EditTimeline _timeline;
+    private EffectSlot[] _slots = Array.Empty<EffectSlot>();
+    private RangeChain[] _ranges = Array.Empty<RangeChain>();
+    private double _start;
+    private long _frames;
+
+    public TrackEffects(ISampleProvider source, EditTimeline timeline)
+    {
+        _source = source;
+        _timeline = timeline;
+    }
+
+    public WaveFormat WaveFormat => _source.WaveFormat;
+
+    /// <summary>Zeit im Original, ab der jetzt gelesen wird.</summary>
+    public TimeSpan Position
+    {
+        set
+        {
+            _start = value.TotalSeconds;
+            _frames = 0;
+        }
+    }
+
+    /// <summary>Gesamte Verzögerung der Plugins (für den Export).</summary>
+    public long Latency => _ranges.Sum(r => r.Latency) + _slots.Where(s => s.Enabled && !s.Failed).Sum(s => (long)s.Plugin.LatencySamples);
+
+    /// <summary>Plugins setzen. Nur aufrufen, wenn gerade nicht gerechnet wird (Player-Sperre).</summary>
+    public void Set(TrackFx fx)
+    {
+        foreach (var (chain, slots) in fx.Ranges)
+        {
+            chain.Slots = slots;
+        }
+
+        _ranges = fx.Ranges.Select(r => r.Chain).ToArray();
+        _slots = fx.Whole.ToArray();
+    }
+
+    public int Read(Span<float> buffer)
+    {
+        var read = _source.Read(buffer);
+        var slots = _slots;
+        var ranges = _ranges;
+        var frames = Math.Max(0, read) / 2;
+        if (frames > 0 && (slots.Length > 0 || ranges.Length > 0))
+        {
+            var rate = (double)WaveFormat.SampleRate;
+            for (var start = 0; start < frames; start += VstHost.BlockSize)
+            {
+                var n = Math.Min(VstHost.BlockSize, frames - start);
+                var block = buffer.Slice(start * 2, n * 2);
+                var t0 = _start + (_frames + start) / rate;
+                foreach (var range in ranges)
+                {
+                    range.Process(block, n, t0, _timeline.FindEffectRange(range.RangeId), rate);
+                }
+
+                foreach (var slot in slots)
+                {
+                    slot.Process(block, n);
+                }
+            }
+        }
+
+        _frames += frames;
+        return read;
     }
 }

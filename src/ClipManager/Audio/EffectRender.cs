@@ -31,10 +31,10 @@ public static class EffectRender
         var created = new List<EffectSlot>();
         try
         {
-            IReadOnlyList<EffectSlot> Load(int track)
+            EffectSlot[] Load(int track, string? rangeId = null)
             {
                 var chain = new List<EffectSlot>();
-                foreach (var effect in timeline.EffectsFor(track).Where(e => e.Enabled))
+                foreach (var effect in timeline.EffectsFor(track, rangeId).Where(e => e.Enabled))
                 {
                     var plugin = VstHost.Instance.Create(effect, out var error)
                         ?? throw new InvalidOperationException($"Plugin „{effect.Name}“ ließ sich nicht laden: {error}");
@@ -43,11 +43,13 @@ public static class EffectRender
                     chain.Add(slot);
                 }
 
-                return chain;
+                return chain.ToArray();
             }
 
-            var perTrack = tracks.ToDictionary(t => t, Load);
-            var master = Load(AudioEffect.AllTracks);
+            var perTrack = tracks.ToDictionary(t => t, t => new TrackFx(
+                Load(t),
+                timeline.EffectRangesOf(t).Select(r => (new RangeChain(r.Id), Load(t, r.Id))).ToList()));
+            IReadOnlyList<EffectSlot> master = Load(AudioEffect.AllTracks);
             await Task.Run(() => Render(timeline, wavFiles, tracks, perTrack, master, from, to, output, progress, ct), ct);
         }
         finally
@@ -70,7 +72,7 @@ public static class EffectRender
         EditTimeline timeline,
         IReadOnlyList<string> wavFiles,
         IReadOnlyList<int> tracks,
-        IReadOnlyDictionary<int, IReadOnlyList<EffectSlot>> perTrack,
+        IReadOnlyDictionary<int, TrackFx> perTrack,
         IReadOnlyList<EffectSlot> master,
         TimeSpan from,
         TimeSpan to,
@@ -88,10 +90,12 @@ public static class EffectRender
                 var reader = new WaveFileReader(wavFiles[index]);
                 readers.Add(reader);
                 reader.CurrentTime = from < reader.TotalTime ? from : reader.TotalTime;
-                var chain = perTrack[index];
-                var effects = new EffectChain(reader.ToSampleProvider()) { Slots = chain };
-                var aligned = new LatencySkip(effects, chain.Where(s => s.Enabled).Sum(s => (long)s.Plugin.LatencySamples));
-                var track = new TrackPlayer.TrackSampleProvider(aligned, timeline, index) { Position = from };
+                // Gleiche Reihenfolge wie in der Vorschau: Stellen → Plugins → Lautstärke.
+                var ranges = new TrackPlayer.TrackSampleProvider(reader.ToSampleProvider(), timeline, index, TrackPlayer.TrackStage.Ranges) { Position = from };
+                var effects = new TrackEffects(ranges, timeline) { Position = from };
+                effects.Set(perTrack[index]);
+                var aligned = new LatencySkip(effects, effects.Latency);
+                var track = new TrackPlayer.TrackSampleProvider(aligned, timeline, index, TrackPlayer.TrackStage.Level) { Position = from };
                 mixer.AddMixerInput(track);
             }
 

@@ -161,4 +161,66 @@ public class AudioEffectTests
         Assert.Equal("Pro-Q 4", Assert.Single(VstLibrary.Search(list, "fab eq")).Name);
         Assert.Empty(VstLibrary.Search(list, "fab reverb"));
     }
+
+    [Fact]
+    public void EffectRange_OwnChain_EdgesUndoJson()
+    {
+        var timeline = Timeline();
+        var whole = timeline.AddEffect(Fx(1, "EQ"));
+        var range = timeline.AddEffectRange(1, S(8), S(4))!;
+        Assert.Equal(4, range.Start);
+        Assert.Equal(8, range.End);
+        var hall = Fx(1, "Hall");
+        hall.RangeId = range.Id;
+        var r1 = timeline.AddEffect(hall);
+        var echo = Fx(1, "Echo");
+        echo.RangeId = range.Id;
+        timeline.AddEffect(echo);
+
+        // Ganze Spur und Bereich sind getrennte Ketten
+        Assert.Equal(new[] { "EQ" }, timeline.EffectsFor(1).Select(e => e.Name));
+        Assert.Equal(new[] { "Hall", "Echo" }, timeline.EffectsFor(1, range.Id).Select(e => e.Name));
+        Assert.True(timeline.MoveEffect(r1.Id, 1));
+        Assert.Equal(new[] { "Echo", "Hall" }, timeline.EffectsFor(1, range.Id).Select(e => e.Name));
+        Assert.True(timeline.HasActiveEffects);
+
+        Assert.Same(timeline.FindEffectRange(range.Id), timeline.EffectRangeAt(1, S(5)));
+        Assert.Null(timeline.EffectRangeAt(1, S(9)));
+        Assert.Null(timeline.EffectRangeAt(2, S(5)));
+
+        Assert.Equal(S(10), timeline.MoveEffectRangeEdge(range.Id, start: false, S(10)));
+        Assert.Equal(S(4.1), timeline.MoveEffectRangeEdge(range.Id, start: false, S(1)));
+
+        var json = System.Text.Json.JsonSerializer.Serialize(timeline.ToState());
+        var copy = Timeline();
+        copy.Load(System.Text.Json.JsonSerializer.Deserialize<ClipEditState>(json)!);
+        var loaded = Assert.Single(copy.EffectRanges);
+        Assert.Equal(4.1, loaded.End, 6);
+        Assert.Equal(2, copy.EffectsFor(1, loaded.Id).Count);
+
+        // „Auf alle Spuren kopieren“ fasst die Bereiche nicht an
+        Assert.True(timeline.CopyEffectsToAllTracks(1));
+        Assert.Equal(2, timeline.EffectsFor(1, range.Id).Count);
+        Assert.Single(timeline.EffectsFor(2));
+
+        Assert.True(timeline.RemoveEffectRange(range.Id));
+        Assert.Empty(timeline.EffectRanges);
+        Assert.DoesNotContain(timeline.Effects, e => e.RangeId != null);
+        Assert.Contains(timeline.Effects, e => e.Id == whole.Id);
+        Assert.True(timeline.Undo());
+        Assert.Single(timeline.EffectRanges);
+        Assert.Equal(2, timeline.EffectsFor(1, range.Id).Count);
+    }
+
+    [Fact]
+    public void EffectRange_Gain_RampsInside()
+    {
+        var range = new EffectRange { Start = 2, End = 4 };
+        Assert.Equal(0, range.GainAt(1.9));
+        Assert.Equal(0, range.GainAt(2));
+        Assert.Equal(0.5, range.GainAt(2.005), 6);
+        Assert.Equal(1, range.GainAt(3));
+        Assert.Equal(0.5, range.GainAt(3.995), 6);
+        Assert.Equal(0, range.GainAt(4));
+    }
 }

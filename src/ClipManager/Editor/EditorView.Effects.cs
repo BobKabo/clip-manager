@@ -19,6 +19,8 @@ public partial class EditorView
 {
     private EffectRack? _effects;
     private int _fxTrack;
+    private string? _fxRange; // Effekt-Bereich, dessen Plugins die Karte zeigt (null = ganze Spur)
+    private string? _fxNewRange; // gerade neu angelegter Bereich (verschwindet wieder, wenn kein Plugin reinkommt)
 
     /// <summary>Nach dem Laden der Zeitleiste: Plugins des Clips laden.</summary>
     private void InitEffects()
@@ -103,28 +105,96 @@ public partial class EditorView
 
     private void MasterFx_Click(object sender, RoutedEventArgs e) => OpenFx(AudioEffect.AllTracks, MasterFxButton);
 
-    private void OpenFx(int track, UIElement anchor)
+    private void OpenFx(int track, UIElement anchor, string? rangeId = null)
     {
         if (_timeline == null)
         {
             return;
         }
 
-        if (FxPopup.IsOpen && _fxTrack == track)
+        if (FxPopup.IsOpen && _fxTrack == track && _fxRange == rangeId && rangeId == null)
         {
             FxPopup.IsOpen = false;
             return;
         }
 
-        _fxTrack = track;
         FxPopup.IsOpen = false;
+        _fxTrack = track;
+        _fxRange = rangeId;
         FxPopup.PlacementTarget = anchor;
+        FxPopup.Placement = rangeId != null
+            ? System.Windows.Controls.Primitives.PlacementMode.MousePoint
+            : System.Windows.Controls.Primitives.PlacementMode.Right;
         var all = track == AudioEffect.AllTracks;
-        FxTitle.Text = all ? "Effekte · Alle Spuren" : $"Effekte · {TrackNameOf(track)}";
+        UpdateFxTitle();
         FxColor.Background = all ? (Brush)FindResource("AccentFillColorDefaultBrush") : new SolidColorBrush(TrackColorOf(track));
-        FxCopyButton.Visibility = all || _timeline.Tracks.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
+        FxCopyButton.Visibility = all || rangeId != null || _timeline.Tracks.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
+        FxRemoveRangeButton.Visibility = rangeId != null ? Visibility.Visible : Visibility.Collapsed;
         ShowFxChain();
         FxPopup.IsOpen = true;
+    }
+
+    private void UpdateFxTitle()
+    {
+        var all = _fxTrack == AudioEffect.AllTracks;
+        FxTitle.Text = all
+            ? "Effekte · Alle Spuren"
+            : _fxRange != null && _timeline?.FindEffectRange(_fxRange) is { } range
+            ? $"Effekte · {TrackNameOf(_fxTrack)} · {TimeText.Format(TimeSpan.FromSeconds(range.Start))}–{TimeText.Format(TimeSpan.FromSeconds(range.End))}"
+            : $"Effekte · {TrackNameOf(_fxTrack)}";
+    }
+
+    /// <summary>Neuer Effekt-Bereich aus dem Menü der Spur-Auswahl: anlegen und gleich Plugin aussuchen.</summary>
+    private void NewEffectRange(int track, TimeSpan start, TimeSpan end)
+    {
+        if (_timeline?.AddEffectRange(track, start, end) is not { } range)
+        {
+            return;
+        }
+
+        OpenFx(track, TimelineView, range.Id);
+        _fxNewRange = range.Id;
+        FxAdd_Click(this, new RoutedEventArgs());
+    }
+
+    /// <summary>Klick auf einen Effekt-Bereich in der Spur: Karte mit seinen Plugins.</summary>
+    private void OpenEffectRange(string id)
+    {
+        if (_timeline?.FindEffectRange(id) is { } range)
+        {
+            OpenFx(range.Track, TimelineView, id);
+        }
+    }
+
+    /// <summary>Rechtsklick auf einen Effekt-Bereich: Menü.</summary>
+    private void ShowEffectRangeMenu(string id)
+    {
+        if (_timeline?.FindEffectRange(id) is not { } range)
+        {
+            return;
+        }
+
+        var chain = _timeline.EffectsFor(range.Track, id);
+        var items = new List<(string, Wpf.Ui.Controls.SymbolRegular, Action)>
+        {
+            ("Plugins bearbeiten …", Wpf.Ui.Controls.SymbolRegular.Settings24, () => OpenEffectRange(id)),
+        };
+        foreach (var effect in chain.Where(e => _effects?.IsLoaded(e.Id) == true))
+        {
+            items.Add(($"Fenster von „{effect.Name}“ öffnen", Wpf.Ui.Controls.SymbolRegular.WindowNew24, () => OpenFxWindow(effect.Id)));
+        }
+
+        items.Add(("Plugin-Bereich löschen", Wpf.Ui.Controls.SymbolRegular.Delete24, () => _timeline?.RemoveEffectRange(id)));
+        ShowMenu(items.ToArray());
+    }
+
+    private void FxRemoveRange_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fxRange is { } id)
+        {
+            FxPopup.IsOpen = false;
+            _timeline?.RemoveEffectRange(id);
+        }
     }
 
     private string TrackNameOf(int track) =>
@@ -145,7 +215,15 @@ public partial class EditorView
             return;
         }
 
-        var chain = _timeline.EffectsFor(_fxTrack);
+        if (_fxRange != null && _timeline.FindEffectRange(_fxRange) == null)
+        {
+            // Bereich ist weg (Rückgängig, gelöscht)
+            FxPopup.IsOpen = false;
+            return;
+        }
+
+        UpdateFxTitle();
+        var chain = _timeline.EffectsFor(_fxTrack, _fxRange);
         FxEmpty.Visibility = chain.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         for (var i = 0; i < chain.Count; i++)
         {
@@ -154,6 +232,8 @@ public partial class EditorView
 
         FxHint.Text = _fxTrack == AudioEffect.AllTracks
             ? "Wirkt auf den fertigen Mix aller Spuren. Reihenfolge: oben zuerst."
+            : _fxRange != null
+            ? "Wirkt nur im markierten Bereich. Hall und Echo klingen danach noch aus. Ränder in der Spur ziehen = Bereich ändern."
             : chain.Count > 1 ? "Reihenfolge: oben zuerst, dann Lautstärke und stumme Stellen der Spur." : string.Empty;
         FxHint.Visibility = FxHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -247,6 +327,11 @@ public partial class EditorView
         }
 
         var where = effect.Track == AudioEffect.AllTracks ? "Alle Spuren" : TrackNameOf(effect.Track);
+        if (effect.RangeId != null && _timeline.FindEffectRange(effect.RangeId) is { } range)
+        {
+            where += $" ({TimeText.Format(TimeSpan.FromSeconds(range.Start))}–{TimeText.Format(TimeSpan.FromSeconds(range.End))})";
+        }
+
         FxPopup.IsOpen = false;
         _effects.OpenWindow(id, $"{effect.Name} · {where}", Window.GetWindow(this));
     }
@@ -256,6 +341,19 @@ public partial class EditorView
     private void FxPopup_Closed(object? sender, EventArgs e)
     {
         FxSearch.Text = string.Empty;
+
+        // Bereich angelegt, aber kein Plugin ausgesucht: wieder weg (Anlegen war der letzte Schritt).
+        var fresh = _fxNewRange;
+        _fxNewRange = null;
+        if (fresh != null && _timeline is { } timeline && timeline.FindEffectRange(fresh) is { } range
+            && timeline.EffectsFor(range.Track, fresh).Count == 0)
+        {
+            timeline.Undo();
+            if (timeline.FindEffectRange(fresh) != null)
+            {
+                timeline.RemoveEffectRange(fresh);
+            }
+        }
     }
 
     private void FxCopy_Click(object sender, RoutedEventArgs e)
@@ -428,6 +526,7 @@ public partial class EditorView
         var added = _timeline.AddEffect(new AudioEffect
         {
             Track = _fxTrack,
+            RangeId = _fxRange,
             Path = plugin.Path,
             ClassId = plugin.ClassId,
             Name = plugin.Name,
