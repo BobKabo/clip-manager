@@ -19,8 +19,10 @@ public sealed class TrackPlayer : IDisposable
     private readonly object _lock = new();
     private readonly List<WaveFileReader> _readers = new();
     private readonly List<TrackSampleProvider> _tracks = new();
+    private readonly List<Audio.TrackEffects> _trackEffects = new();
+    private readonly Audio.EffectChain _masterEffects;
     private readonly VolumeSampleProvider _master;
-    private readonly WaveOutEvent _output;
+    private readonly WaveOut _output;
     private readonly GateProvider _gate;
     private readonly Core.Media.TempoStream _tempo;
     private readonly SoundObjectsProvider _sounds;
@@ -36,26 +38,34 @@ public sealed class TrackPlayer : IDisposable
         {
             var reader = new WaveFileReader(wavFiles[i]);
             _readers.Add(reader);
-            var track = new TrackSampleProvider(reader.ToSampleProvider(), timeline, i);
-            _tracks.Add(track);
-            mixer.AddMixerInput(track);
+            // Stumme/leisere Stellen → VST-Plugins der Spur → Lautstärke/An-Aus. Stellen vor den Plugins, damit z.B.
+            // Hall nach dem Stummschalten ausklingt statt abzubrechen (Kev 13.12.2026).
+            var ranges = new TrackSampleProvider(reader.ToSampleProvider(), timeline, i, TrackStage.Ranges);
+            var effects = new Audio.TrackEffects(ranges, timeline);
+            var level = new TrackSampleProvider(effects, timeline, i, TrackStage.Level);
+            _tracks.Add(ranges);
+            _tracks.Add(level);
+            _trackEffects.Add(effects);
+            mixer.AddMixerInput(level);
         }
 
-        // Eigene Sounds (Objekte) laufen wie eine weitere Spur mit.
+        // Eigene Sounds (Objekte) wie eine weitere Spur, laufen mit durch die Plugins für „Alle Spuren“.
         _sounds = new SoundObjectsProvider(timeline, format);
         mixer.AddMixerInput(_sounds);
 
-        _master = new VolumeSampleProvider(mixer);
+        // Plugins für „Alle Spuren“ auf dem fertigen Mix
+        _masterEffects = new Audio.EffectChain(mixer);
+        _master = new VolumeSampleProvider(_masterEffects);
 
         // Zeitlupe/Zeitraffer: Tempo ändern ohne Tonhöhe (wie atempo im Export). Bei Tempo 1 unverändert.
         _tempo = new Core.Media.TempoStream(
-            _master.Read,
+            (buffer, offset, count) => _master.Read(buffer.AsSpan(offset, count)),
             t => ApplyTempo ? timeline.SpeedAt(TimeSpan.FromSeconds(t)) : 1,
             format.SampleRate,
             format.Channels);
         _tempo.Reset(0);
         _gate = new GateProvider(this, _tempo, format);
-        _output = new WaveOutEvent { DesiredLatency = 100, NumberOfBuffers = 3 };
+        _output = new WaveOut { BufferMilliseconds = 34, NumberOfBuffers = 3 };
         _output.Init(_gate);
     }
 
@@ -80,6 +90,23 @@ public sealed class TrackPlayer : IDisposable
     }
 
     public bool IsPlaying => _playing;
+
+    /// <summary>
+    /// Setzt die Plugins je Spur (Index = Spur) und für alle Spuren. Wird unter der Sperre getauscht, nach der
+    /// Rückkehr rechnet keins der alten Plugins mehr (dann dürfen sie weg).
+    /// </summary>
+    public void SetEffects(Func<int, Audio.TrackFx> perTrack, IReadOnlyList<Audio.EffectSlot> master)
+    {
+        lock (_lock)
+        {
+            for (var i = 0; i < _trackEffects.Count; i++)
+            {
+                _trackEffects[i].Set(perTrack(i));
+            }
+
+            _masterEffects.Slots = master;
+        }
+    }
 
     /// <summary>Tempo-Stellen (Zeitlupe/Zeitraffer) mit abspielen. Aus = alles normal schnell.</summary>
     public volatile bool ApplyTempo = true;
@@ -117,6 +144,11 @@ public sealed class TrackPlayer : IDisposable
             foreach (var track in _tracks)
             {
                 track.Position = t;
+            }
+
+            foreach (var effects in _trackEffects)
+            {
+                effects.Position = t;
             }
 
             _sounds.Position = t;
@@ -181,6 +213,7 @@ public sealed class TrackPlayer : IDisposable
     {
         private readonly TrackPlayer _owner;
         private readonly Core.Media.TempoStream _source;
+        private float[] _scratch = Array.Empty<float>();
 
         public GateProvider(TrackPlayer owner, Core.Media.TempoStream source, WaveFormat format)
         {
@@ -193,21 +226,28 @@ public sealed class TrackPlayer : IDisposable
 
         public WaveFormat WaveFormat { get; }
 
-        public int Read(float[] buffer, int offset, int count)
+        public int Read(Span<float> buffer)
         {
+            var count = buffer.Length;
             lock (_owner._lock)
             {
                 if (_owner._playing)
                 {
-                    var read = _source.Read(buffer, offset, count);
+                    if (_scratch.Length < count)
+                    {
+                        _scratch = new float[count];
+                    }
+
+                    var read = _source.Read(_scratch, 0, count);
+                    _scratch.AsSpan(0, read).CopyTo(buffer);
                     if (read < count)
                     {
-                        Array.Clear(buffer, offset + read, count - read);
+                        buffer[read..].Clear();
                     }
                 }
                 else
                 {
-                    Array.Clear(buffer, offset, count);
+                    buffer.Clear();
                 }
 
                 // Immer volle Puffer liefern, sonst hört die Ausgabe auf.
@@ -217,20 +257,32 @@ public sealed class TrackPlayer : IDisposable
         }
     }
 
-    /// <summary>Eine Spur: an/aus, Lautstärke und stumme Stellen, Sample für Sample.</summary>
-    private sealed class TrackSampleProvider : ISampleProvider
+    /// <summary>Was ein <see cref="TrackSampleProvider"/> anwendet.</summary>
+    internal enum TrackStage
+    {
+        /// <summary>Stumme und leisere/lautere Stellen (vor den Plugins).</summary>
+        Ranges,
+
+        /// <summary>An/Aus und Lautstärke der Spur (nach den Plugins).</summary>
+        Level,
+    }
+
+    /// <summary>Eine Spur: an/aus und Lautstärke oder stumme/leisere Stellen (je nach <see cref="TrackStage"/>), Sample für Sample.</summary>
+    internal sealed class TrackSampleProvider : ISampleProvider
     {
         private readonly ISampleProvider _source;
         private readonly EditTimeline _timeline;
         private readonly int _index;
+        private readonly TrackStage _stage;
         private long _frames;
         private TimeSpan _start;
 
-        public TrackSampleProvider(ISampleProvider source, EditTimeline timeline, int index)
+        public TrackSampleProvider(ISampleProvider source, EditTimeline timeline, int index, TrackStage stage)
         {
             _source = source;
             _timeline = timeline;
             _index = index;
+            _stage = stage;
         }
 
         public WaveFormat WaveFormat => _source.WaveFormat;
@@ -244,22 +296,23 @@ public sealed class TrackPlayer : IDisposable
             }
         }
 
-        public int Read(float[] buffer, int offset, int count)
+        public int Read(Span<float> buffer)
         {
-            var read = _source.Read(buffer, offset, count);
+            var read = _source.Read(buffer);
+            const int offset = 0;
             var tracks = _timeline.Tracks;
             var track = _index < tracks.Count ? tracks[_index] : null;
             var channels = WaveFormat.Channels;
             var rate = (double)WaveFormat.SampleRate;
 
-            var soundDucks = SoundDucks(_timeline);
-            if (track == null || !track.Enabled || track.Volume <= 0)
+            List<DuckRange>? soundDucks = null;
+            if (_stage == TrackStage.Level)
             {
-                Array.Clear(buffer, offset, read);
-            }
-            else if (track.Muted.Count == 0 && track.Ducked.Count == 0 && soundDucks.Count == 0)
-            {
-                if (Math.Abs(track.Volume - 1) > 0.001)
+                if (track == null || !track.Enabled || track.Volume <= 0)
+                {
+                    buffer[..read].Clear();
+                }
+                else if (Math.Abs(track.Volume - 1) > 0.001)
                 {
                     var v = (float)track.Volume;
                     for (var i = 0; i < read; i++)
@@ -268,15 +321,15 @@ public sealed class TrackPlayer : IDisposable
                     }
                 }
             }
-            else
+            else if (track != null && (track.Muted.Count > 0 || track.Ducked.Count > 0 || (soundDucks = SoundDucks(_timeline)).Count > 0))
             {
-                var v = (float)track.Volume;
+                soundDucks ??= SoundDucks(_timeline);
                 var startSec = _start.TotalSeconds + _frames / rate;
                 var muted = track.Muted;
                 for (var i = 0; i < read; i += channels)
                 {
                     var t = startSec + (i / channels) / rate;
-                    var gain = v;
+                    var gain = 1f;
                     for (var r = 0; r < muted.Count; r++)
                     {
                         if (t >= muted[r].Start.TotalSeconds && t < muted[r].End.TotalSeconds)
@@ -310,7 +363,6 @@ public sealed class TrackPlayer : IDisposable
         }
     }
 
-    /// <summary>Stellen, an denen Sounds den Clip-Ton leiser machen (leer, wenn es keine gibt).</summary>
     private static List<DuckRange> SoundDucks(EditTimeline timeline)
     {
         if (!Features.Overlays)
@@ -345,7 +397,7 @@ public sealed class TrackPlayer : IDisposable
     /// Spielt die eigenen Sounds (Objekte) an ihrer Stelle ab: liest pro Puffer aus der WAV-Kopie genau das Stück,
     /// das gerade dran ist, mit Lautstärke und Ein-/Ausblenden (gleiche Kurve wie im Export).
     /// </summary>
-    private sealed class SoundObjectsProvider : ISampleProvider, IDisposable
+    internal sealed class SoundObjectsProvider : ISampleProvider, IDisposable
     {
         private readonly EditTimeline _timeline;
         private readonly Dictionary<string, WaveFileReader?> _readers = new(StringComparer.OrdinalIgnoreCase);
@@ -370,9 +422,10 @@ public sealed class TrackPlayer : IDisposable
             }
         }
 
-        public int Read(float[] buffer, int offset, int count)
+        public int Read(Span<float> buffer)
         {
-            Array.Clear(buffer, offset, count);
+            var count = buffer.Length;
+            buffer.Clear();
             var channels = WaveFormat.Channels;
             var rate = (double)WaveFormat.SampleRate;
             var frames = count / channels;
@@ -392,7 +445,7 @@ public sealed class TrackPlayer : IDisposable
                     var item = overlays[i];
                     if (item.IsSound && item.End > t0 && item.Start < t1 && item.Volume > 0)
                     {
-                        Mix(item, buffer, offset, frames, t0, rate, channels);
+                        Mix(item, buffer, frames, t0, rate, channels);
                     }
                 }
             }
@@ -404,7 +457,7 @@ public sealed class TrackPlayer : IDisposable
             return count;
         }
 
-        private void Mix(OverlayItem item, float[] buffer, int offset, int frames, double t0, double rate, int channels)
+        private void Mix(OverlayItem item, Span<float> buffer, int frames, double t0, double rate, int channels)
         {
             if (Reader(item.SoundPath) is not { } reader)
             {
@@ -449,11 +502,11 @@ public sealed class TrackPlayer : IDisposable
                 }
 
                 reader.Position = pos * block;
-                var got = reader.ToSampleProvider().Read(_temp, 0, run * channels) / channels;
+                var got = reader.ToSampleProvider().Read(_temp.AsSpan(0, run * channels)) / channels;
                 for (var f = 0; f < got; f++)
                 {
                     var gain = (float)item.SoundGainAt(t0 + (i + f) / rate);
-                    var o = offset + (i + f) * channels;
+                    var o = (i + f) * channels;
                     for (var c = 0; c < channels; c++)
                     {
                         buffer[o + c] += _temp[f * channels + c] * gain;

@@ -51,7 +51,8 @@ public static class ExportCommand
         IReadOnlyList<ZoomKey>? zooms = null,
         int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null,
-        IReadOnlyList<SoundLayer>? sounds = null)
+        IReadOnlyList<SoundLayer>? sounds = null,
+        string? premixedAudio = null)
     {
         if (ranges.Count == 0)
         {
@@ -78,6 +79,17 @@ public static class ExportCommand
             });
         }
 
+        // Ton mit VST-Plugins: Clippy hat ihn schon fertig gemischt (ab dem Sprungpunkt, eigene Sounds inklusive),
+        // dann ist das die einzige Tonquelle.
+        string? audioInput = null;
+        if (premixedAudio != null && audioTracks.Count > 0)
+        {
+            audioInput = $"[{1 + layers.Count}:a:0]";
+            audioTracks = new[] { new TrackEdit(0, true, 1, Array.Empty<TimeRange>()) };
+            args.AddRange(new[] { "-i", premixedAudio });
+            sounds = null;
+        }
+
         // Eigene Sounds als weitere Quellen (nach den Objekt-Bildern). Wiederholen = Datei endlos.
         var soundLayers = VisibleSounds(sounds, offset, end);
         foreach (var sound in soundLayers)
@@ -92,7 +104,7 @@ public static class ExportCommand
 
         args.AddRange(new[]
         {
-            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds, soundLayers),
+            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds, soundLayers, audioInput),
             "-map", "[v]",
         });
 
@@ -143,7 +155,8 @@ public static class ExportCommand
         IReadOnlyList<ZoomKey>? zooms = null,
         int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null,
-        IReadOnlyList<SoundLayer>? sounds = null)
+        IReadOnlyList<SoundLayer>? sounds = null,
+        string? audioInput = null)
     {
         var sb = new StringBuilder();
 
@@ -239,13 +252,15 @@ public static class ExportCommand
         {
             // Lautstärke und stumme Stellen zuerst, auf der ganzen Spur (Zeiten ab dem Sprungpunkt),
             // danach in Stücke schneiden.
-            sources.Add((edit.Index.ToString(CultureInfo.InvariantCulture), $"[0:a:{edit.Index}]{TrackGainFilter(edit, offset)}"));
+            // audioInput: fertig gemischter Ton (mit Plugins), Lautstärke steckt schon drin.
+            var raw = audioInput ?? $"[0:a:{edit.Index}]{TrackGainFilter(edit, offset)}";
+            sources.Add((edit.Index.ToString(CultureInfo.InvariantCulture), raw));
         }
 
         if (soundList.Count > 0)
         {
             sb.Append(';');
-            var firstInput = 1 + layers.Count;
+            var firstInput = 1 + layers.Count + (audioInput != null ? 1 : 0);
             for (var k = 0; k < soundList.Count; k++)
             {
                 sb.Append($"[{firstInput + k}:a:0]{SoundFilter(soundList[k], offset)}[sp{k}]");

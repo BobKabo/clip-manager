@@ -14,7 +14,7 @@ internal sealed record ClipSoundChoice(string? Path, string Name)
 /// <summary>Töne für den Clip-Ton: die mitgelieferten aus obs\toene, eine eigene Datei, und Anhören.</summary>
 internal static class ClipSounds
 {
-    private static WaveOutEvent? _output;
+    private static WaveOut? _output;
     private static AudioFileReader? _reader;
 
     /// <summary>Mitgelieferte Töne (Name ohne Nummer davor), dazu die aktuelle eigene Datei, falls es eine ist.</summary>
@@ -62,7 +62,7 @@ internal static class ClipSounds
         try
         {
             _reader = new AudioFileReader(path);
-            _output = new WaveOutEvent();
+            _output = new WaveOut();
             _output.Init(_reader);
             _output.Play();
         }

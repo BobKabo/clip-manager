@@ -87,6 +87,33 @@ public sealed class TrackRowViewModel : INotifyPropertyChanged
 
     public string VolumeText => $"{Math.Round(_volume * 100)} %";
 
+    private int _fxCount;
+
+    /// <summary>Anzahl VST-Plugins auf dieser Spur.</summary>
+    public int FxCount
+    {
+        get => _fxCount;
+        private set
+        {
+            if (_fxCount == value)
+            {
+                return;
+            }
+
+            _fxCount = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FxText));
+            OnPropertyChanged(nameof(HasFx));
+        }
+    }
+
+    public string FxText => _fxCount > 0 ? $"FX {_fxCount}" : "FX";
+
+    public bool HasFx => _fxCount > 0;
+
+    /// <summary>FX-Knopf nur, wenn VST-Plugins in den Einstellungen an sind.</summary>
+    public System.Windows.Visibility FxVisibility => App.Settings.VstPlugins ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+
     /// <summary>Werte aus der Zeitleiste übernehmen (z.B. nach Rückgängig), ohne neue Änderungen auszulösen.</summary>
     public void SyncFromTimeline()
     {
@@ -101,6 +128,7 @@ public sealed class TrackRowViewModel : INotifyPropertyChanged
             var track = _timeline.Tracks[Index];
             Enabled = track.Enabled;
             Volume = track.Volume;
+            FxCount = _timeline.EffectsFor(Index).Count;
         }
         finally
         {

@@ -117,6 +117,18 @@ public class SoundObjectTests
     }
 
     [Fact]
+    public void Command_WithPremixedAudio_SoundsAreAlreadyInTheMix()
+    {
+        var plan = new ExportPlan(2000, 128, 720, 60, 1, false);
+        var sounds = new[] { new SoundLayer("snd.wav", 0, 4, 0, 1, 0, 0, false) };
+        var args = ExportCommand.Build("in.mp4", "out.mp4", new[] { new TimeRange(S(0), S(10)) }, ExportPlanner.DefaultMix(2), plan, VideoEncoder.Cpu, 1080, 60, sounds: sounds, premixedAudio: "mix.wav").ToList();
+        Assert.DoesNotContain("snd.wav", args);
+        var filter = args[args.IndexOf("-filter_complex") + 1];
+        Assert.Contains("[1:a:0]atrim", filter);
+        Assert.DoesNotContain("sp0", filter);
+    }
+
+    [Fact]
     public void ClipDucking_AddsDuckToEveryTrack()
     {
         var item = Sound(2, 5);

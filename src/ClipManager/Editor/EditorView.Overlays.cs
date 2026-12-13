@@ -1396,6 +1396,8 @@ public partial class EditorView
             : _showObjects
             ? "Objekte · Liste: oben = ganz vorne, zum Umsortieren ziehen · Balken ziehen = Zeit ändern"
             : _audioHint.Length > 0 ? _audioHint : TracksHint.Text;
+        TracksHint.ToolTip = TracksHint.Text;
+        UpdateMasterFx();
     }
 
     private Brush LayerBorderBrush(string? id) =>

@@ -59,8 +59,12 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.SiblingClicked += TimelineView_SiblingClicked;
         TimelineView.ScrubbingChanged += Timeline_ScrubbingChanged;
         TimelineView.RangeSelected += (_, e) => ShowRangeMenu(e.Track, e.Start, e.End);
-        TimelineView.MutedClicked += (_, e) => ShowMenu(("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
+        TimelineView.MutedClicked += (_, e) => ShowMenu(
+            ("Lautstärke ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = EditMutedAsync(e.Track, e.Time)),
+            ("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
         TimelineView.DuckClicked += (_, e) => _ = EditVolumeAsync(e.Track, e.Time);
+        TimelineView.EffectRangeClicked += (_, id) => OpenEffectRange(id);
+        TimelineView.EffectRangeMenuRequested += (_, id) => ShowEffectRangeMenu(id);
         TimelineView.SpeedClicked += (_, t) => ShowSpeedMenu(t);
         TimelineView.RemovedClicked += (_, t) => ShowMenu(("Wieder reinnehmen", Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
         InitOverlays();
@@ -148,7 +152,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             target.BeginAnimation(property, animation);
         }
 
-        Animate(TrackHeaderPanel, WidthProperty, collapsed ? 0 : 258);
+        Animate(TrackHeaderPanel, WidthProperty, collapsed ? 0 : 290);
         Animate(TrackHeaderPanel, OpacityProperty, collapsed ? 0 : 1);
         Animate(CompactTracks, WidthProperty, collapsed ? 270 : 0);
         Animate(CompactTracks, OpacityProperty, collapsed ? 1 : 0);
@@ -453,6 +457,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         _timeline.Changed += Timeline_Changed;
         TimelineView.Timeline = _timeline;
+        InitEffects();
         UpdateVideoFrame();
         SyncOverlays(rebuild: true);
         BuildLayerList();
@@ -617,6 +622,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             audio.Volume = (float)VolumeSlider.Value;
             _audio = audio;
+            _effects?.Attach(audio);
 
             // Ab jetzt kommt der Ton aus den Spuren, der Windows-Player bleibt stumm.
             Player.IsMuted = true;
@@ -998,6 +1004,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         SyncOverlays();
         BuildLayerList();
         OnZoomsChanged();
+        OnEffectsChanged();
 
         // Speichern gebündelt (beim Ziehen kommen viele Änderungen pro Sekunde).
         _editsDirty = true;
@@ -1325,8 +1332,10 @@ public partial class EditorView : System.Windows.Controls.UserControl
         var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
         var length = TimeText.Format(end - start);
         ShowMenu(
-            ($"Nur in \"{name}\" stumm schalten ({length})", Wpf.Ui.Controls.SymbolRegular.SpeakerMute24, () => _timeline?.MuteTrackRange(track, start, end)),
             ($"Lautstärke in \"{name}\" ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
+            App.Settings.VstPlugins
+                ? ($"Plugin nur hier in \"{name}\" …", Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end))
+                : default,
             ($"Aus dem ganzen Clip rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             SpeedMenuItem(start, end),
             ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
@@ -1343,6 +1352,34 @@ public partial class EditorView : System.Windows.Controls.UserControl
         if (choice == VolumeChoice.Apply)
         {
             _timeline?.DuckTrackRange(track, start, end, db, fadeIn, fadeOut);
+        }
+        else if (choice == VolumeChoice.Mute)
+        {
+            _timeline?.MuteTrackRange(track, start, end);
+        }
+    }
+
+    /// <summary>Stumme Stelle im Lautstärke-Fenster bearbeiten (Haken „Ganz stumm“ ist gesetzt).</summary>
+    private async Task EditMutedAsync(int track, TimeSpan time)
+    {
+        if (_timeline is not { } timeline || track < 0 || track >= timeline.Tracks.Count
+            || timeline.MutedRangeIndexAt(track, time) is not (var index and >= 0))
+        {
+            return;
+        }
+
+        var range = timeline.Tracks[track].Muted[index];
+        var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
+        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync($"Lautstärke ändern – {name}", null, muted: true);
+        if (choice == VolumeChoice.Apply)
+        {
+            // Statt stumm: leiser/lauter mit Übergängen
+            _timeline?.UnmuteTrackAt(track, time);
+            _timeline?.DuckTrackRange(track, range.Start, range.End, db, fadeIn, fadeOut);
+        }
+        else if (choice == VolumeChoice.Reset)
+        {
+            _timeline?.UnmuteTrackAt(track, time);
         }
     }
 
@@ -1364,6 +1401,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         {
             _timeline?.RemoveDuckAt(track, time);
         }
+        else if (choice == VolumeChoice.Mute)
+        {
+            _timeline?.RemoveDuckAt(track, time);
+            _timeline?.MuteTrackRange(track, duck.Range.Start, duck.Range.End);
+        }
     }
 
     private static System.Windows.Media.Color TrackColorOf(int index) =>
@@ -1380,6 +1422,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         };
         foreach (var (text, icon, action) in items)
         {
+            if (text == null)
+            {
+                continue; // ausgeblendeter Eintrag
+            }
+
             var item = new System.Windows.Controls.MenuItem
             {
                 Header = text,
@@ -1537,7 +1584,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
     /// </summary>
     public void ReleaseClip()
     {
+        CaptureEffectStates();
         FlushEdits();
+        DisposeEffects();
         WatchMonitor(false);
         _timer.Stop();
         _timeline!.Changed -= Timeline_Changed;
@@ -1569,7 +1618,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
             Log.Error("Einstellungen konnten nicht gespeichert werden", ex);
         }
 
+        CaptureEffectStates();
         FlushEdits();
+        DisposeEffects();
         _closed = true;
         WatchMonitor(false);
         SetFullscreen(false);
