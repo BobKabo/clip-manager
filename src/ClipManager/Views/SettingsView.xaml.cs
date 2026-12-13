@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using ClipManager.Core;
 using ClipManager.Core.Media;
+using ClipManager.Core.Media.Ai;
 using ClipManager.Core.Obs;
 using ClipManager.ObsSetup;
 using ClipManager.Core.Settings;
@@ -91,6 +92,8 @@ public partial class SettingsView : UserControl
             SubfoldersSwitch.IsChecked = s.ScanSubfolders;
             BetaSwitch.IsChecked = s.BetaUpdates;
             VideoColorsSwitch.IsChecked = s.CorrectVideoColors;
+            Sam2Switch.IsChecked = s.Sam2Tracking && Sam2Models.IsInstalled(App.Sam2Folder);
+            ShowSam2State();
             AudioCacheLimitSlider.Value = Math.Clamp(s.AudioCacheMaxGb, 1, 50);
             AudioCacheLimitText.Text = $"{AudioCacheLimitSlider.Value:0} GB";
             ShowCacheFolder();
@@ -223,6 +226,145 @@ public partial class SettingsView : UserControl
 
         App.Settings.CorrectVideoColors = VideoColorsSwitch.IsChecked == true;
         App.SaveSettings();
+    }
+
+    // ---------- KI fürs Verfolgen (SAM 2) ----------
+
+    private CancellationTokenSource? _sam2Download;
+
+    private const string Sam2Explanation =
+        "SAM 2 ist eine KI von Meta, die Objekte in Videos sehr genau erkennt. Sie sieht das ganze Objekt als Form " +
+        "und findet es auch wieder, wenn es kurz verdeckt war, sich dreht oder schnell fliegt.\n\n" +
+        "Dafür lädt Clippy einmalig ca. 190 MB herunter (Lizenz: Apache 2.0, frei nutzbar). " +
+        "Mit einer Grafikkarte dauert das Verfolgen ein paar Sekunden, ohne starke Grafikkarte kann es bei langen Stellen mehrere Minuten dauern.\n\n" +
+        "Ausschalten geht jederzeit, dann nimmt Clippy wieder die kleine, schnelle KI. Die Dateien kannst du hier auch wieder löschen.";
+
+    private void ShowSam2State()
+    {
+        var installed = Sam2Models.IsInstalled(App.Sam2Folder);
+        Sam2RemoveButton.Visibility = installed && _sam2Download == null ? Visibility.Visible : Visibility.Collapsed;
+        if (_sam2Download != null)
+        {
+            return;
+        }
+
+        Sam2Progress.Visibility = Visibility.Collapsed;
+        Sam2StatusText.Visibility = Visibility.Visible;
+        Sam2StatusText.Text = App.Settings.Sam2Tracking && installed
+            ? "SAM 2 ist an. Beim Verfolgen nimmt Clippy jetzt SAM 2."
+            : installed
+                ? "SAM 2 ist heruntergeladen, aber aus. Verfolgt wird mit der kleinen KI."
+                : "Verfolgt wird mit der kleinen, schnellen KI.";
+    }
+
+    private async void Sam2Info_Click(object sender, RoutedEventArgs e) =>
+        await Dialogs.InfoAsync("Was ist SAM 2?", Sam2Explanation);
+
+    private async void Sam2Switch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        if (Sam2Switch.IsChecked != true)
+        {
+            _sam2Download?.Cancel();
+            App.Settings.Sam2Tracking = false;
+            App.SaveSettings();
+            ShowSam2State();
+            return;
+        }
+
+        if (!Sam2Models.IsInstalled(App.Sam2Folder))
+        {
+            // Erst erklären, dann laden (Kev 13.12.2026)
+            var ok = await Dialogs.ConfirmAsync("SAM 2 einschalten?", Sam2Explanation, "Herunterladen und einschalten");
+            if (!ok)
+            {
+                SetSam2Switch(false);
+                return;
+            }
+
+            if (!await DownloadSam2Async())
+            {
+                SetSam2Switch(false);
+                return;
+            }
+        }
+
+        App.Settings.Sam2Tracking = true;
+        App.SaveSettings();
+        ShowSam2State();
+    }
+
+    private void SetSam2Switch(bool on)
+    {
+        _loading = true;
+        Sam2Switch.IsChecked = on;
+        _loading = false;
+        ShowSam2State();
+    }
+
+    private async Task<bool> DownloadSam2Async()
+    {
+        using var cts = new CancellationTokenSource();
+        _sam2Download = cts;
+        Sam2RemoveButton.Visibility = Visibility.Collapsed;
+        Sam2Progress.Visibility = Visibility.Visible;
+        Sam2Progress.Value = 0;
+        Sam2StatusText.Visibility = Visibility.Visible;
+        var totalMb = Sam2Models.TotalBytes / 1024.0 / 1024;
+        Sam2StatusText.Text = "Lade SAM 2 …";
+        var progress = new Progress<double>(p =>
+        {
+            Sam2Progress.Value = p;
+            Sam2StatusText.Text = $"Lade SAM 2 … {p * totalMb:0} von {totalMb:0} MB (Schalter aus = abbrechen)";
+        });
+        try
+        {
+            await Task.Run(() => Sam2Models.DownloadAsync(App.Sam2Folder, AppUpdater.Http, progress, cts.Token));
+            Log.Info("SAM 2 heruntergeladen nach " + App.Sam2Folder);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("SAM 2 herunterladen fehlgeschlagen", ex);
+            await Dialogs.ErrorAsync("SAM 2 konnte nicht heruntergeladen werden: " + ex.Message);
+            return false;
+        }
+        finally
+        {
+            _sam2Download = null;
+            ShowSam2State();
+        }
+    }
+
+    private async void Sam2Remove_Click(object sender, RoutedEventArgs e)
+    {
+        if (!await Dialogs.ConfirmAsync("SAM 2 löschen?", "Die SAM-2-Dateien (~190 MB) werden gelöscht. Verfolgt wird dann wieder mit der kleinen KI. Du kannst SAM 2 jederzeit wieder einschalten.", "Löschen"))
+        {
+            return;
+        }
+
+        try
+        {
+            AiTracking.ReleaseSam2();
+            Sam2Models.Remove(App.Sam2Folder);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("SAM 2 löschen fehlgeschlagen", ex);
+            await Dialogs.ErrorAsync("SAM 2 konnte nicht ganz gelöscht werden: " + ex.Message);
+        }
+
+        App.Settings.Sam2Tracking = false;
+        App.SaveSettings();
+        SetSam2Switch(false);
     }
 
     // ---------- Zwischenspeicher ----------
