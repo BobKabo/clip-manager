@@ -23,6 +23,11 @@ jobs:
         run: |
           set -euo pipefail
           repo="${{ github.repository }}"
+          # Schon da (alle Dateien hochgeladen)? Dann nichts tun.
+          if [ "$(gh api "repos/$repo/releases/tags/$TAG" --jq '.assets | length' 2>/dev/null || echo 0)" -ge 10 ]; then
+            echo "Modelle liegen schon im Release $TAG."
+            exit 0
+          fi
           mkdir m && cd m
           vit=https://huggingface.co/opencv/object_tracking_vittrack/resolve/main
           sam=https://huggingface.co/square-zero-labs/sam2.1-tiny-video-onnx/resolve/main
