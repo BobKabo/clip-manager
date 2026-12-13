@@ -147,7 +147,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             target.BeginAnimation(property, animation);
         }
 
-        Animate(TrackHeaderPanel, WidthProperty, collapsed ? 0 : 258);
+        Animate(TrackHeaderPanel, WidthProperty, collapsed ? 0 : 290);
         Animate(TrackHeaderPanel, OpacityProperty, collapsed ? 0 : 1);
         Animate(CompactTracks, WidthProperty, collapsed ? 270 : 0);
         Animate(CompactTracks, OpacityProperty, collapsed ? 1 : 0);

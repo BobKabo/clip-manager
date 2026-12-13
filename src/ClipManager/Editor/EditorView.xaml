@@ -39,14 +39,14 @@
             </Setter>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasFx}" Value="True">
-                    <Setter Property="Foreground" Value="#E5CCFF" />
-                    <Setter Property="Background" Value="#2C2238" />
-                    <Setter Property="BorderBrush" Value="#B46BFF" />
+                    <Setter Property="Foreground" Value="#F2F2F4" />
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                 </DataTrigger>
                 <Trigger Property="Tag" Value="on">
-                    <Setter Property="Foreground" Value="#E5CCFF" />
-                    <Setter Property="Background" Value="#2C2238" />
-                    <Setter Property="BorderBrush" Value="#B46BFF" />
+                    <Setter Property="Foreground" Value="#F2F2F4" />
+                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -560,9 +560,9 @@
             <StackPanel
                 x:Name="TrackHeaderPanel"
                 Grid.Column="1"
-                Width="258"
+                Width="290"
                 ClipToBounds="True">
-                <DockPanel Width="250" Height="98" HorizontalAlignment="Left">
+                <DockPanel Width="282" Height="98" HorizontalAlignment="Left">
                     <DockPanel Margin="0,0,0,6" DockPanel.Dock="Bottom">
                         <ui:Button
                             Padding="6,3"
@@ -611,7 +611,7 @@
                         Height="26"
                         Margin="0,0,0,4"
                         Padding="6,0"
-                        Background="#1F1A26"
+                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                         CornerRadius="4"
                         DockPanel.Dock="Bottom">
                         <DockPanel VerticalAlignment="Center">
@@ -619,7 +619,7 @@
                                 Width="4"
                                 Height="16"
                                 Margin="0,0,8,0"
-                                Background="#B46BFF"
+                                Background="{DynamicResource AccentFillColorDefaultBrush}"
                                 CornerRadius="2"
                                 DockPanel.Dock="Left" />
                             <Button
@@ -632,8 +632,6 @@
                             <TextBlock
                                 VerticalAlignment="Center"
                                 FontSize="12"
-                                FontWeight="SemiBold"
-                                Foreground="#E5CCFF"
                                 Text="Alle Spuren" />
                         </DockPanel>
                     </Border>
@@ -661,14 +659,14 @@
                 <!-- Ebenen-Liste: oben = ganz vorne, Einträge ziehen zum Umsortieren -->
                 <ScrollViewer
                     x:Name="LayerArea"
-                    Width="250"
+                    Width="282"
                     HorizontalAlignment="Left"
                     VerticalScrollBarVisibility="Auto"
                     Visibility="Collapsed">
                     <StackPanel x:Name="LayerList" />
                 </ScrollViewer>
                 <!-- Zoom: Keyframe setzen und einstellen -->
-                <StackPanel x:Name="ZoomPanel" Width="250" HorizontalAlignment="Left" Visibility="Collapsed">
+                <StackPanel x:Name="ZoomPanel" Width="282" HorizontalAlignment="Left" Visibility="Collapsed">
                     <ui:Button
                         HorizontalAlignment="Stretch"
                         Appearance="Primary"
@@ -686,7 +684,7 @@
                         Text="Rechtsklick in die Zoom-Spur = Zoom an der Stelle. Raute anklicken = einstellen."
                         TextWrapping="Wrap" />
                 </StackPanel>
-                <ItemsControl x:Name="TrackHeaders" Width="250" HorizontalAlignment="Left">
+                <ItemsControl x:Name="TrackHeaders" Width="282" HorizontalAlignment="Left">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type editor:TrackRowViewModel}">
                             <Border
@@ -780,7 +778,7 @@
                                     Width="4"
                                     Height="18"
                                     Margin="0,0,8,0"
-                                    Background="#B46BFF"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
                                     CornerRadius="2"
                                     DockPanel.Dock="Left" />
                                 <ui:Button

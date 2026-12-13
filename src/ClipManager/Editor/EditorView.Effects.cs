@@ -121,7 +121,7 @@ public partial class EditorView
         FxPopup.PlacementTarget = anchor;
         var all = track == AudioEffect.AllTracks;
         FxTitle.Text = all ? "Effekte · Alle Spuren" : $"Effekte · {TrackNameOf(track)}";
-        FxColor.Background = all ? new SolidColorBrush(Color.FromRgb(0xB4, 0x6B, 0xFF)) : new SolidColorBrush(TrackColorOf(track));
+        FxColor.Background = all ? (Brush)FindResource("AccentFillColorDefaultBrush") : new SolidColorBrush(TrackColorOf(track));
         FxCopyButton.Visibility = all || _timeline.Tracks.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
         ShowFxChain();
         FxPopup.IsOpen = true;
@@ -364,7 +364,7 @@ public partial class EditorView
                 Text = group.Key,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x6B, 0xFF)),
+                Foreground = (Brush)FindResource("AccentFillColorDefaultBrush"),
                 Margin = new Thickness(2, 8, 0, 2),
             });
             foreach (var plugin in group)
