@@ -62,6 +62,10 @@ public sealed class LibraryDb
             CREATE TABLE IF NOT EXISTS hidden (
                 path TEXT PRIMARY KEY COLLATE NOCASE
             );
+            CREATE TABLE IF NOT EXISTS clip_games (
+                path TEXT PRIMARY KEY COLLATE NOCASE,
+                game TEXT NOT NULL
+            );
             """);
     }
 
@@ -93,6 +97,50 @@ public sealed class LibraryDb
             command.CommandText = hidden
                 ? "INSERT OR IGNORE INTO hidden (path) VALUES ($path)"
                 : "DELETE FROM hidden WHERE path = $path";
+            command.Parameters.AddWithValue("$path", path);
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    /// <summary>Von Hand zugeordnete Spiele (Pfad → Spiel, leer = bewusst kein Spiel). Datei bleibt, wie sie ist.</summary>
+    public Dictionary<string, string> GetGames()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT path, game FROM clip_games";
+        using var reader = command.ExecuteReader();
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read())
+        {
+            result[reader.GetString(0)] = reader.GetString(1);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Ordnet Clips einem Spiel zu. null = wieder automatisch (aus dem Dateinamen), leer = „Nicht erkannt“.
+    /// </summary>
+    public void SetGame(IEnumerable<string> paths, string? game)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var path in paths)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            if (game == null)
+            {
+                command.CommandText = "DELETE FROM clip_games WHERE path = $path";
+            }
+            else
+            {
+                command.CommandText = "INSERT INTO clip_games (path, game) VALUES ($path, $game) ON CONFLICT(path) DO UPDATE SET game = $game";
+                command.Parameters.AddWithValue("$game", game.Trim());
+            }
+
             command.Parameters.AddWithValue("$path", path);
             command.ExecuteNonQuery();
         }
@@ -452,6 +500,8 @@ public sealed class LibraryDb
             DELETE FROM clip_categories WHERE path = $new;
             DELETE FROM hidden WHERE path = $new;
             UPDATE hidden SET path = $new WHERE path = $old;
+            DELETE FROM clip_games WHERE path = $new;
+            UPDATE clip_games SET path = $new WHERE path = $old;
             DELETE FROM seen WHERE path = $old;
             INSERT OR IGNORE INTO seen (path) VALUES ($new);
             UPDATE clip_categories SET path = $new WHERE path = $old;
@@ -466,7 +516,7 @@ public sealed class LibraryDb
     /// <summary>Nach dem Löschen: Einträge entfernen.</summary>
     public void RemovePath(string path) =>
         Execute(
-            "DELETE FROM favorites WHERE path = $path; DELETE FROM media_info WHERE path = $path; DELETE FROM edits WHERE path = $path; DELETE FROM display_names WHERE path = $path; DELETE FROM clip_categories WHERE path = $path; DELETE FROM seen WHERE path = $path; DELETE FROM hidden WHERE path = $path;",
+            "DELETE FROM favorites WHERE path = $path; DELETE FROM media_info WHERE path = $path; DELETE FROM edits WHERE path = $path; DELETE FROM display_names WHERE path = $path; DELETE FROM clip_categories WHERE path = $path; DELETE FROM seen WHERE path = $path; DELETE FROM hidden WHERE path = $path; DELETE FROM clip_games WHERE path = $path;",
             ("$path", path));
 
     private SqliteConnection Open()

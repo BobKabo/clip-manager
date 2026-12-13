@@ -26,7 +26,15 @@ public static partial class ClipDates
     private static partial Regex CompactPattern();
 
     /// <summary>Aufnahmezeit aus dem Dateinamen (Ortszeit), oder null wenn keine gültige drinsteht.</summary>
-    public static DateTime? FromName(string name, DateTime? nowLocal = null)
+    public static DateTime? FromName(string name, DateTime? nowLocal = null) => Find(name, nowLocal)?.Time;
+
+    /// <summary>
+    /// Wo im Dateinamen Datum/Uhrzeit anfangen (-1 = keine gültige Zeit im Namen).
+    /// Was davor steht, ist meist der Spielname („Valorant 2026-12-11 20-15-03“).
+    /// </summary>
+    public static int StampStart(string name, DateTime? nowLocal = null) => Find(name, nowLocal)?.Index ?? -1;
+
+    private static (DateTime Time, int Index)? Find(string name, DateTime? nowLocal)
     {
         var latest = (nowLocal ?? DateTime.Now).AddDays(2);
 
@@ -35,7 +43,7 @@ public static partial class ClipDates
             if (Build(m.Groups[1].Value, m.Groups[3].Value, m.Groups[4].Value,
                     m.Groups[5].Value, m.Groups[7].Value, m.Groups[8].Success ? m.Groups[8].Value : "0", latest) is { } t)
             {
-                return t;
+                return (t, m.Index);
             }
         }
 
@@ -44,7 +52,7 @@ public static partial class ClipDates
             if (Build(m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value,
                     m.Groups[4].Value, m.Groups[5].Value, m.Groups[6].Value, latest) is { } t)
             {
-                return t;
+                return (t, m.Index);
             }
         }
 

@@ -25,7 +25,8 @@ public sealed record LibraryFilter(
     ClipSort Sort = ClipSort.Newest,
     EditedFilter Edited = EditedFilter.All,
     IReadOnlySet<string>? OnlyPaths = null,
-    bool HiddenOnly = false);
+    bool HiddenOnly = false,
+    string? Game = null);
 
 /// <summary>Zahlen für die Reiter der Bibliothek (Alle, Favoriten, Geschnitten, Ungeschnitten, Versteckt).</summary>
 public sealed record LibraryCounts(int All, int Favorites, int Edited, int Unedited, int Hidden, long AllBytes);
@@ -76,7 +77,8 @@ public static class LibraryQuery
         IReadOnlyDictionary<string, TimeSpan> durations,
         IReadOnlySet<string>? edited = null,
         IReadOnlyDictionary<string, string>? displayNames = null,
-        IReadOnlySet<string>? hidden = null)
+        IReadOnlySet<string>? hidden = null,
+        IReadOnlyDictionary<string, string>? games = null)
     {
         var query = clips;
 
@@ -114,6 +116,12 @@ public static class LibraryQuery
         if (!string.IsNullOrWhiteSpace(filter.Folder))
         {
             query = query.Where(c => string.Equals(c.RootFolder, filter.Folder, StringComparison.OrdinalIgnoreCase));
+        }
+
+        // Spiel (Schlüssel aus ClipGames.Key, oder ClipGames.UnknownKey für „Nicht erkannt“).
+        if (!string.IsNullOrEmpty(filter.Game))
+        {
+            query = query.Where(c => ClipGames.KeyOf(c, games) == filter.Game);
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))

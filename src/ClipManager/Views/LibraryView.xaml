@@ -49,6 +49,13 @@
                     <ui:SymbolIcon Symbol="FolderOpen24" />
                 </MenuItem.Icon>
             </MenuItem>
+            <MenuItem Header="Spiel zuordnen" SubmenuOpened="MenuGame_SubmenuOpened">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Games24" />
+                </MenuItem.Icon>
+                <!-- Wird beim Aufklappen im Code gefüllt; der Platzhalter sorgt für den Pfeil -->
+                <MenuItem Header="…" IsEnabled="False" />
+            </MenuItem>
             <Separator />
             <MenuItem
                 Click="MenuHide_Click"
@@ -72,6 +79,41 @@
                 </MenuItem.Icon>
             </MenuItem>
         </ContextMenu>
+
+        <!-- Eintrag der Spiel-Auswahl: Name links, Anzahl rechts; Überschriften (SPIELE, ORDNER) klein und blass -->
+        <DataTemplate x:Key="GameChoiceTemplate" DataType="{x:Type local:GameChoice}">
+            <DockPanel MinWidth="150">
+                <!-- Trennlinie über Abschnitts-Überschriften -->
+                <Border
+                    x:Name="Line"
+                    Height="1"
+                    Margin="-6,0,-6,8"
+                    Background="#24FFFFFF"
+                    DockPanel.Dock="Top"
+                    Visibility="Collapsed" />
+                <TextBlock
+                    x:Name="Count"
+                    Margin="16,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Right"
+                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                    Text="{Binding CountText}" />
+                <TextBlock
+                    x:Name="Label"
+                    VerticalAlignment="Center"
+                    Text="{Binding Label}"
+                    TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                    <Setter TargetName="Label" Property="FontSize" Value="10.5" />
+                    <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
+                    <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                    <Setter TargetName="Count" Property="FontSize" Value="10.5" />
+                    <Setter TargetName="Line" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
 
         <!-- Glas-Pinsel und Knopf-Stile kommen aus Views/GlassStyles.xaml (App-weit) -->
 
@@ -569,12 +611,142 @@
                 VerticalAlignment="Center"
                 DockPanel.Dock="Right"
                 Orientation="Horizontal">
-                <ComboBox
-                    x:Name="FolderCombo"
-                    MinWidth="150"
-                    Margin="8,0,0,0"
-                    FontSize="12"
-                    SelectionChanged="Filter_Changed" />
+                <!-- Spiel-Auswahl (ersetzt „Alle Ordner“): Knopf wie ein Dropdown, klappt eine Liste mit Suche auf -->
+                <Grid Margin="8,0,0,0">
+                    <Button
+                        x:Name="GameButton"
+                        MinWidth="190"
+                        MaxWidth="280"
+                        Padding="12,5,10,5"
+                        HorizontalContentAlignment="Stretch"
+                        Click="GameButton_Click"
+                        FontSize="12"
+                        ToolTip="Clips nach Spiel (oder Ordner) anzeigen">
+                        <DockPanel>
+                            <ui:SymbolIcon
+                                Margin="10,0,0,0"
+                                DockPanel.Dock="Right"
+                                FontSize="12"
+                                Symbol="ChevronDown24" />
+                            <TextBlock
+                                x:Name="GameButtonCount"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                DockPanel.Dock="Right"
+                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                            <ui:SymbolIcon
+                                Margin="0,0,8,0"
+                                DockPanel.Dock="Left"
+                                FontSize="14"
+                                Symbol="Games24" />
+                            <TextBlock
+                                x:Name="GameButtonText"
+                                VerticalAlignment="Center"
+                                Text="Alle Spiele"
+                                TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                    </Button>
+                    <Popup
+                        x:Name="GamePopup"
+                        AllowsTransparency="True"
+                        Closed="GamePopup_Closed"
+                        Opened="GamePopup_Opened"
+                        Placement="Bottom"
+                        PlacementTarget="{Binding ElementName=GameButton}"
+                        PopupAnimation="Fade"
+                        StaysOpen="False"
+                        VerticalOffset="6">
+                        <Border
+                            Width="320"
+                            Margin="0,0,14,14"
+                            Padding="8"
+                            Background="#F516121A"
+                            BorderBrush="{DynamicResource AccentLineBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="22" Opacity="0.55" ShadowDepth="6" />
+                            </Border.Effect>
+                            <DockPanel>
+                                <ui:TextBox
+                                    x:Name="GameSearch"
+                                    Margin="0,0,0,6"
+                                    DockPanel.Dock="Top"
+                                    FontSize="13"
+                                    Icon="{ui:SymbolIcon Search24}"
+                                    PlaceholderText="Spiel suchen …"
+                                    PreviewKeyDown="GameSearch_PreviewKeyDown"
+                                    TextChanged="GameSearch_TextChanged" />
+                                <TextBlock
+                                    x:Name="GameNoHits"
+                                    Margin="10,10,10,12"
+                                    DockPanel.Dock="Top"
+                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                    Text="Kein Spiel gefunden"
+                                    Visibility="Collapsed" />
+                                <ListBox
+                                    x:Name="GameList"
+                                    MaxHeight="460"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    ItemTemplate="{StaticResource GameChoiceTemplate}"
+                                    KeyDown="GameList_KeyDown"
+                                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                    VirtualizingPanel.IsVirtualizing="True">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Padding" Value="10,6" />
+                                            <!-- Rechts Platz für die Bildlaufleiste, damit sie nicht über den Zahlen liegt -->
+                                            <Setter Property="Margin" Value="0,1,14,1" />
+                                            <Setter Property="Cursor" Value="Hand" />
+                                            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                            <EventSetter Event="PreviewMouseLeftButtonUp" Handler="GameItem_Click" />
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem">
+                                                        <Grid>
+                                                            <Border x:Name="Bg" Background="Transparent" CornerRadius="8" />
+                                                            <Border
+                                                                x:Name="Bar"
+                                                                Width="3"
+                                                                Height="16"
+                                                                Margin="1,0,0,0"
+                                                                HorizontalAlignment="Left"
+                                                                Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                                CornerRadius="2"
+                                                                Visibility="Collapsed" />
+                                                            <ContentPresenter Margin="{TemplateBinding Padding}" />
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource GlassHoverBrush}" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource GlassHoverBrush}" />
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsHeader}" Value="True">
+                                                                <Setter Property="IsEnabled" Value="False" />
+                                                                <Setter Property="Focusable" Value="False" />
+                                                                <Setter Property="Cursor" Value="Arrow" />
+                                                                <Setter Property="Padding" Value="10,10,10,4" />
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
                 <ComboBox
                     x:Name="SortCombo"
                     MinWidth="170"
@@ -641,6 +813,13 @@
                         Content="Aus Kategorie entfernen"
                         Icon="{ui:SymbolIcon TagDismiss24}"
                         Visibility="Collapsed" />
+                    <ui:Button
+                        x:Name="GameSelectedButton"
+                        Margin="0,0,8,0"
+                        Click="GameSelected_Click"
+                        Content="Spiel zuordnen"
+                        Icon="{ui:SymbolIcon Games24}"
+                        ToolTip="Ausgewählte Clips einem Spiel zuordnen (nur in Clippy gemerkt, Datei bleibt)" />
                     <ui:Button
                         x:Name="HideSelectedButton"
                         Margin="0,0,8,0"
