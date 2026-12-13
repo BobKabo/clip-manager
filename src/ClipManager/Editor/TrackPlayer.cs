@@ -1,3 +1,4 @@
+using System.IO;
 using ClipManager.Core.Editing;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
