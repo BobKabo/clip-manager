@@ -696,7 +696,8 @@
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Padding" Value="10,6" />
-                                            <Setter Property="Margin" Value="0,1" />
+                                            <!-- Rechts Platz für die Bildlaufleiste, damit sie nicht über den Zahlen liegt -->
+                                            <Setter Property="Margin" Value="0,1,14,1" />
                                             <Setter Property="Cursor" Value="Hand" />
                                             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
