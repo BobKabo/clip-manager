@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -22,10 +22,12 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="WPF-UI" Version="3.0.5" />
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio" Version="3.3.0" />
+    <!-- VST3-Plugins auf Tonspuren (MIT, braucht .NET 9+) -->
+    <PackageReference Include="NAudio.Vst3" Version="3.3.0" />
     <!-- KI-Verfolgen auf der Grafikkarte (NVIDIA, AMD, Intel) per DirectML, sonst Prozessor -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\clippy.png" />

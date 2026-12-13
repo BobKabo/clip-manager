@@ -6,6 +6,50 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
+        <!-- FX-Knopf an jeder Spur (VST-Plugins): grau, mit Plugins violett wie in der Vorschau -->
+        <Style x:Key="FxButton" TargetType="Button">
+            <Setter Property="Height" Value="22" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="#A5A5AD" />
+            <Setter Property="Background" Value="#2F2F35" />
+            <Setter Property="BorderBrush" Value="#3A3A42" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border
+                            x:Name="Bd"
+                            Padding="6,0"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#6A6A74" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasFx}" Value="True">
+                    <Setter Property="Foreground" Value="#E5CCFF" />
+                    <Setter Property="Background" Value="#2C2238" />
+                    <Setter Property="BorderBrush" Value="#B46BFF" />
+                </DataTrigger>
+                <Trigger Property="Tag" Value="on">
+                    <Setter Property="Foreground" Value="#E5CCFF" />
+                    <Setter Property="Background" Value="#2C2238" />
+                    <Setter Property="BorderBrush" Value="#B46BFF" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <!-- Pfeil-Knöpfe im Video (Clip wechseln): Viereck mit stark runden Ecken in den Design-Farben -->
         <Style x:Key="VideoNavButton" TargetType="Button">
             <Setter Property="Width" Value="52" />
@@ -561,6 +605,38 @@
                                 ToolTip="Zoom-Spur: ins Bild reinzoomen, von Stelle zu Stelle fahren" />
                         </StackPanel>
                     </DockPanel>
+                    <!-- „Alle Spuren“: VST-Plugins auf dem fertigen Mix (z.B. ein Limiter für alles) -->
+                    <Border
+                        x:Name="MasterFxRow"
+                        Height="26"
+                        Margin="0,0,0,4"
+                        Padding="6,0"
+                        Background="#1F1A26"
+                        CornerRadius="4"
+                        DockPanel.Dock="Bottom">
+                        <DockPanel VerticalAlignment="Center">
+                            <Border
+                                Width="4"
+                                Height="16"
+                                Margin="0,0,8,0"
+                                Background="#B46BFF"
+                                CornerRadius="2"
+                                DockPanel.Dock="Left" />
+                            <Button
+                                x:Name="MasterFxButton"
+                                Click="MasterFx_Click"
+                                Content="FX"
+                                DockPanel.Dock="Right"
+                                Style="{StaticResource FxButton}"
+                                ToolTip="VST-Plugins für alle Spuren zusammen" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="#E5CCFF"
+                                Text="Alle Spuren" />
+                        </DockPanel>
+                    </Border>
                     <TextBlock
                         x:Name="TracksHint"
                         Padding="0,6,0,0"
@@ -637,6 +713,15 @@
                                         Focusable="False"
                                         IsChecked="{Binding Enabled}"
                                         ToolTip="Spur an/aus" />
+                                    <!-- VST-Plugins dieser Spur -->
+                                    <Button
+                                        Margin="4,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Click="TrackFx_Click"
+                                        Content="{Binding FxText}"
+                                        DockPanel.Dock="Right"
+                                        Style="{StaticResource FxButton}"
+                                        ToolTip="VST-Plugins für diese Spur" />
                                     <TextBlock
                                         Width="36"
                                         VerticalAlignment="Center"
@@ -647,7 +732,7 @@
                                         TextAlignment="Right" />
                                     <Slider
                 IsMoveToPointEnabled="True"
-                                        Width="70"
+                                        Width="52"
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Right"
                                         Focusable="False"
@@ -667,6 +752,134 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <!-- VST-Plugins einer Spur (oder aller Spuren): Karte neben dem FX-Knopf (Vorschau Variante A) -->
+                <Popup
+                    x:Name="FxPopup"
+                    AllowsTransparency="True"
+                    Closed="FxPopup_Closed"
+                    Placement="Right"
+                    PopupAnimation="Fade"
+                    StaysOpen="False">
+                    <Border
+                        Width="420"
+                        Margin="8"
+                        Padding="14,10,14,12"
+                        Background="#F526262B"
+                        BorderBrush="#3A3A42"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        TextElement.FontSize="13"
+                        TextElement.Foreground="#F2F2F4">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="24" Opacity="0.55" ShadowDepth="4" />
+                        </Border.Effect>
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Border
+                                    x:Name="FxColor"
+                                    Width="4"
+                                    Height="18"
+                                    Margin="0,0,8,0"
+                                    Background="#B46BFF"
+                                    CornerRadius="2"
+                                    DockPanel.Dock="Left" />
+                                <ui:Button
+                                    Padding="6,4"
+                                    Appearance="Secondary"
+                                    Click="FxClose_Click"
+                                    DockPanel.Dock="Right"
+                                    Focusable="False"
+                                    Icon="{ui:SymbolIcon Dismiss16}"
+                                    ToolTip="Schließen" />
+                                <TextBlock
+                                    x:Name="FxTitle"
+                                    VerticalAlignment="Center"
+                                    FontWeight="SemiBold"
+                                    Text="Effekte"
+                                    TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+
+                            <!-- Kette: Plugins von oben nach unten -->
+                            <StackPanel x:Name="FxChainPanel">
+                                <StackPanel x:Name="FxList" />
+                                <Border
+                                    x:Name="FxEmpty"
+                                    Margin="0,6,0,0"
+                                    Padding="10"
+                                    BorderBrush="#3A3A42"
+                                    BorderThickness="1"
+                                    CornerRadius="8">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        Foreground="#A5A5AD"
+                                        Text="Noch keine Plugins auf dieser Spur." />
+                                </Border>
+                                <WrapPanel Margin="0,10,0,0">
+                                    <ui:Button
+                                        Appearance="Primary"
+                                        Click="FxAdd_Click"
+                                        Content="+ Plugin"
+                                        Focusable="False" />
+                                    <ui:Button
+                                        x:Name="FxCopyButton"
+                                        Margin="8,0,0,0"
+                                        Appearance="Secondary"
+                                        Click="FxCopy_Click"
+                                        Content="Auf alle Spuren kopieren"
+                                        Focusable="False"
+                                        ToolTip="Gleiche Plugins mit gleichen Einstellungen auf alle anderen Spuren (deren Plugins werden ersetzt)" />
+                                </WrapPanel>
+                                <TextBlock
+                                    x:Name="FxHint"
+                                    Margin="0,8,0,0"
+                                    FontSize="12"
+                                    Foreground="#A5A5AD"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <!-- Auswahl: installierte Plugins mit Suche -->
+                            <StackPanel x:Name="FxPickPanel" Visibility="Collapsed">
+                                <ui:TextBox
+                                    x:Name="FxSearch"
+                                    PlaceholderText="Suchen, z.B. Hall, OTT, EQ …"
+                                    TextChanged="FxSearch_TextChanged" />
+                                <ScrollViewer
+                                    MaxHeight="280"
+                                    Margin="0,8,0,0"
+                                    VerticalScrollBarVisibility="Auto">
+                                    <StackPanel x:Name="FxPickList" />
+                                </ScrollViewer>
+                                <TextBlock
+                                    x:Name="FxPickStatus"
+                                    Margin="0,8,0,0"
+                                    FontSize="12"
+                                    Foreground="#A5A5AD"
+                                    TextWrapping="Wrap" />
+                                <WrapPanel Margin="0,8,0,0">
+                                    <ui:Button
+                                        Appearance="Secondary"
+                                        Click="FxBack_Click"
+                                        Content="Zurück"
+                                        Focusable="False"
+                                        Icon="{ui:SymbolIcon ArrowLeft16}" />
+                                    <ui:Button
+                                        Margin="8,0,0,0"
+                                        Appearance="Secondary"
+                                        Click="FxFolder_Click"
+                                        Content="Ordner hinzufügen …"
+                                        Focusable="False"
+                                        ToolTip="Weiterer Ordner, in dem VST3-Plugins liegen" />
+                                    <ui:Button
+                                        Margin="8,0,0,0"
+                                        Appearance="Secondary"
+                                        Click="FxRescan_Click"
+                                        Content="Neu suchen"
+                                        Focusable="False" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Popup>
             </StackPanel>
 
             <Border

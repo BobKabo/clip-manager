@@ -36,6 +36,9 @@ public sealed class ClipEditState
     public List<ZoomKey>? Zooms { get; set; }
     /// <summary>Stellen mit anderem Tempo: [Start, Ende, Tempo, Übergang rein, Übergang raus, flüssig 0/1]. Null, wenn keine.</summary>
     public List<double[]>? Speeds { get; set; }
+
+    /// <summary>VST3-Plugins auf den Tonspuren (Reihenfolge = Reihenfolge je Spur). Null, wenn keine.</summary>
+    public List<AudioEffect>? Effects { get; set; }
 }
 
 /// <summary>
@@ -56,6 +59,7 @@ public sealed class EditTimeline
     private List<OverlayItem> _overlays = new();
     private List<ZoomKey> _zooms = new();
     private List<SpeedRange> _speeds = new();
+    private List<AudioEffect> _effects = new();
 
     public EditTimeline(TimeSpan duration)
     {
@@ -79,7 +83,7 @@ public sealed class EditTimeline
     public bool CanUndo => _undo.Count > 0;
 
     /// <summary>True, wenn überhaupt etwas geändert wurde.</summary>
-    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0 || _speeds.Count > 0;
+    public bool IsEdited => In > TimeSpan.Zero || Out < Duration || _removed.Count > 0 || TracksEdited || _overlays.Count > 0 || _zooms.Count > 0 || _speeds.Count > 0 || _effects.Count > 0;
 
     /// <summary>Objekte im Video, hinten zuerst (aufsteigendes Z).</summary>
     public IReadOnlyList<OverlayItem> Overlays => _overlays;
@@ -254,6 +258,135 @@ public sealed class EditTimeline
         {
             _overlays[i].Z = i;
         }
+    }
+
+    /// <summary>Alle VST3-Plugins, je Spur in Abspiel-Reihenfolge.</summary>
+    public IReadOnlyList<AudioEffect> Effects => _effects;
+
+    /// <summary>Plugins einer Spur (oder <see cref="AudioEffect.AllTracks"/>) in Abspiel-Reihenfolge.</summary>
+    public IReadOnlyList<AudioEffect> EffectsFor(int track) => _effects.Where(e => e.Track == track).ToList();
+
+    /// <summary>Gibt es Plugins, die man hört? (Dann rechnet der Export den Ton vorher selbst.)</summary>
+    public bool HasActiveEffects => _effects.Any(e => e.Enabled
+        && (e.Track == AudioEffect.AllTracks || (TrackAt(e.Track) is { } t && t.Enabled && t.Volume > 0)));
+
+    public AudioEffect? FindEffect(string id) => _effects.FirstOrDefault(e => e.Id == id);
+
+    /// <summary>Hängt ein Plugin hinten an die Kette seiner Spur.</summary>
+    public AudioEffect AddEffect(AudioEffect effect)
+    {
+        var copy = effect.Clone();
+        if (string.IsNullOrEmpty(copy.Id) || _effects.Any(e => e.Id == copy.Id))
+        {
+            copy.Id = Guid.NewGuid().ToString("N");
+        }
+
+        Mutate(() => _effects.Add(copy));
+        return copy;
+    }
+
+    public bool RemoveEffect(string id)
+    {
+        var index = _effects.FindIndex(e => e.Id == id);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Mutate(() => _effects.RemoveAt(index));
+        return true;
+    }
+
+    public bool SetEffectEnabled(string id, bool enabled)
+    {
+        var index = _effects.FindIndex(e => e.Id == id);
+        if (index < 0 || _effects[index].Enabled == enabled)
+        {
+            return false;
+        }
+
+        Mutate(() =>
+        {
+            var copy = _effects[index].Clone();
+            copy.Enabled = enabled;
+            _effects[index] = copy;
+        });
+        return true;
+    }
+
+    /// <summary>Plugin in seiner Spur um dir Plätze nach vorne (−) oder hinten (+) schieben.</summary>
+    public bool MoveEffect(string id, int dir)
+    {
+        var effect = FindEffect(id);
+        if (effect == null || dir == 0)
+        {
+            return false;
+        }
+
+        var chain = _effects.Where(e => e.Track == effect.Track).ToList();
+        var from = chain.IndexOf(effect);
+        var to = Math.Clamp(from + dir, 0, chain.Count - 1);
+        if (to == from)
+        {
+            return false;
+        }
+
+        Mutate(() =>
+        {
+            chain.RemoveAt(from);
+            chain.Insert(to, effect);
+            // Neue Reihenfolge an den alten Plätzen dieser Spur einsetzen, andere Spuren bleiben, wo sie sind.
+            var k = 0;
+            _effects = _effects.Select(e => e.Track == effect.Track ? chain[k++] : e).ToList();
+        });
+        return true;
+    }
+
+    /// <summary>
+    /// Merkt die Einstellungen eines Plugins (aus dem Plugin-Fenster). Kein Rückgängig-Schritt:
+    /// Drehen am Plugin ist kein Schnitt.
+    /// </summary>
+    public bool SetEffectState(string id, string? state)
+    {
+        var index = _effects.FindIndex(e => e.Id == id);
+        if (index < 0 || _effects[index].State == state)
+        {
+            return false;
+        }
+
+        var copy = _effects[index].Clone();
+        copy.State = state;
+        _effects[index] = copy;
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    /// <summary>Kopiert die Plugins einer Spur auf alle anderen Spuren (deren bisherige Plugins fliegen raus).</summary>
+    public bool CopyEffectsToAllTracks(int track)
+    {
+        var source = EffectsFor(track);
+        if (track == AudioEffect.AllTracks || _tracks.Count < 2)
+        {
+            return false;
+        }
+
+        Mutate(() =>
+        {
+            var result = _effects.Where(e => e.Track == AudioEffect.AllTracks || e.Track == track).ToList();
+            foreach (var t in _tracks.Where(t => t.Index != track))
+            {
+                result.AddRange(source.Select(e =>
+                {
+                    var copy = e.Clone();
+                    copy.Id = Guid.NewGuid().ToString("N");
+                    copy.Track = t.Index;
+                    return copy;
+                }));
+            }
+
+            _effects = result;
+        });
+        return true;
     }
 
     /// <summary>Alle Tonspuren mit ihrer Bearbeitung.</summary>
@@ -905,7 +1038,7 @@ public sealed class EditTimeline
 
     public void Reset()
     {
-        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0 && _speeds.Count == 0)
+        if (!IsEdited && _splits.Count == 0 && !TracksEdited && _overlays.Count == 0 && _zooms.Count == 0 && _speeds.Count == 0 && _effects.Count == 0)
         {
             return;
         }
@@ -920,6 +1053,7 @@ public sealed class EditTimeline
             _overlays = new List<OverlayItem>();
             _zooms = new List<ZoomKey>();
             _speeds = new List<SpeedRange>();
+            _effects = new List<AudioEffect>();
         });
     }
 
@@ -1026,6 +1160,7 @@ public sealed class EditTimeline
         Speeds = _speeds.Count > 0
             ? _speeds.Select(s => new[] { s.Range.Start.TotalSeconds, s.Range.End.TotalSeconds, s.Speed, s.RampIn, s.RampOut, s.Smooth ? 1 : 0 }).ToList()
             : null,
+        Effects = _effects.Count > 0 ? _effects.Select(e => e.Clone()).ToList() : null,
     };
 
     private void Restore(ClipEditState state)
@@ -1096,6 +1231,13 @@ public sealed class EditTimeline
         }
 
         _speeds = speeds.OrderBy(s => s.Range.Start).ToList();
+
+        _effects = (state.Effects ?? new List<AudioEffect>())
+            .Where(e => e != null && !string.IsNullOrWhiteSpace(e.Path) && e.Track >= AudioEffect.AllTracks)
+            .Select(e => e.Clone())
+            .GroupBy(e => e.Id)
+            .Select(g => g.First())
+            .ToList();
 
         _tracks = _defaultTracks.ToList();
         foreach (var saved in state.Tracks ?? new List<TrackEditState>())

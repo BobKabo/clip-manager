@@ -183,6 +183,9 @@ public sealed class AppSettings
     /// </summary>
     public bool Sam2Tracking { get; set; }
 
+    /// <summary>Weitere Ordner mit VST3-Plugins (zusätzlich zu den Standard-Ordnern von Windows).</summary>
+    public List<string> VstFolders { get; set; } = new();
+
     /// <summary>Tonspuren im Editor eingeklappt (nur Filmstreifen + kleine An/Aus-Knöpfe). Gilt für alle Clips.</summary>
     public bool TracksCollapsed { get; set; }
 

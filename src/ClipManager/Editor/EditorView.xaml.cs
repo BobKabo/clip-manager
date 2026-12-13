@@ -452,6 +452,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         _timeline.Changed += Timeline_Changed;
         TimelineView.Timeline = _timeline;
+        InitEffects();
         UpdateVideoFrame();
         SyncOverlays(rebuild: true);
         BuildLayerList();
@@ -616,6 +617,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             audio.Volume = (float)VolumeSlider.Value;
             _audio = audio;
+            _effects?.Attach(audio);
 
             // Ab jetzt kommt der Ton aus den Spuren, der Windows-Player bleibt stumm.
             Player.IsMuted = true;
@@ -997,6 +999,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         SyncOverlays();
         BuildLayerList();
         OnZoomsChanged();
+        OnEffectsChanged();
 
         // Speichern gebündelt (beim Ziehen kommen viele Änderungen pro Sekunde).
         _editsDirty = true;
@@ -1536,7 +1539,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
     /// </summary>
     public void ReleaseClip()
     {
+        CaptureEffectStates();
         FlushEdits();
+        DisposeEffects();
         WatchMonitor(false);
         _timer.Stop();
         _timeline!.Changed -= Timeline_Changed;
@@ -1568,7 +1573,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
             Log.Error("Einstellungen konnten nicht gespeichert werden", ex);
         }
 
+        CaptureEffectStates();
         FlushEdits();
+        DisposeEffects();
         _closed = true;
         WatchMonitor(false);
         SetFullscreen(false);

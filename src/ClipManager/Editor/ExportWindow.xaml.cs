@@ -157,6 +157,11 @@ public partial class ExportWindow : FluentWindow
         var trackText = _audio.Count == 0
             ? "ohne Ton"
             : "Ton: " + string.Join(", ", _audio.Select(t => App.Settings.TrackName(t.Index, _info?.AudioTracks.ElementAtOrDefault(t.Index)?.Title, _timeline.Tracks.Count)));
+        if (_timeline.HasActiveEffects && _audio.Count > 0)
+        {
+            trackText += " · mit VST-Plugins";
+        }
+
         PlanDetailText.Text = $"{plan.Describe()} · {trackText} · Kodiert mit {encoder}";
 
         WarningText.Visibility = plan.TooLongWarning ? Visibility.Visible : Visibility.Collapsed;
@@ -226,6 +231,40 @@ public partial class ExportWindow : FluentWindow
             }
         }
 
+        // VST-Plugins: Ton erst selbst mit den Plugins mischen (wie in der Vorschau), FFmpeg nimmt dann diese WAV.
+        string? premix = null;
+        if (_timeline.HasActiveEffects && _audio.Count > 0)
+        {
+            try
+            {
+                ProgressText.Text = "Plugins rechnen den Ton …";
+                var mixProgress = new Progress<double>(f =>
+                {
+                    ProgressBarControl.Value = f;
+                    ProgressText.Text = $"Plugins rechnen den Ton … {Math.Round(f * 100)} %";
+                });
+                premix = await _editor.RenderEffectsMixAsync(_ranges[0].Start, _ranges[^1].End, mixProgress, _cts.Token);
+                if (premix == null)
+                {
+                    throw new InvalidOperationException("Die Tonspuren konnten nicht geholt werden.");
+                }
+            }
+            catch (Exception ex)
+            {
+                DeleteLayerFolder(layerFolder);
+                _cts = null;
+                ProgressPanel.Visibility = Visibility.Collapsed;
+                SetupPanel.Visibility = Visibility.Visible;
+                if (ex is not OperationCanceledException)
+                {
+                    Log.Error("Ton mit Plugins konnte nicht gerechnet werden", ex);
+                    await Dialogs.ErrorAsync($"Der Ton mit den VST-Plugins konnte nicht gerechnet werden.\n\n{Shorten(ex.Message)}");
+                }
+
+                return;
+            }
+        }
+
         var request = new ExportRequest(
             ffmpeg.Ffmpeg,
             _clip.Path,
@@ -239,7 +278,8 @@ public partial class ExportWindow : FluentWindow
             layers,
             _timeline.Zooms.Select(z => z.Clone()).ToList(),
             _info?.Width ?? 0,
-            _speeds);
+            _speeds,
+            premix);
 
         ExportResult result;
         try
@@ -257,6 +297,7 @@ public partial class ExportWindow : FluentWindow
         catch (OperationCanceledException)
         {
             DeleteLayerFolder(layerFolder);
+            DeleteFile(premix);
             _cts = null;
             ProgressPanel.Visibility = Visibility.Collapsed;
             SetupPanel.Visibility = Visibility.Visible;
@@ -270,6 +311,7 @@ public partial class ExportWindow : FluentWindow
 
         _cts = null;
         DeleteLayerFolder(layerFolder);
+        DeleteFile(premix);
         ProgressPanel.Visibility = Visibility.Collapsed;
         if (result.OutputPath == null)
         {
@@ -546,6 +588,23 @@ public partial class ExportWindow : FluentWindow
     }
 
     private sealed record TargetItem(DiscordTier? Tier, string Label);
+
+    private static void DeleteFile(string? path)
+    {
+        if (path == null)
+        {
+            return;
+        }
+
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Zwischendatei \"{path}\" konnte nicht gelöscht werden", ex);
+        }
+    }
 
     private static void DeleteLayerFolder(string? folder)
     {
