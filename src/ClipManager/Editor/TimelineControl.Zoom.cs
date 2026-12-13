@@ -47,6 +47,38 @@ public sealed partial class TimelineControl
     private static readonly Color TrackColor = Color.FromRgb(0xFF, 0x9B, 0x6A);
     private static readonly Brush TrackFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x2C, 0xFF, 0x9B, 0x6A)));
     private static readonly Brush TrackHandleBrush = Frozen(new SolidColorBrush(TrackColor));
+
+    // Schon verfolgter Teil: schräge Streifen (wie ein Ladebalken)
+    private static readonly Brush TrackDoneBrush = Frozen(new LinearGradientBrush
+    {
+        StartPoint = new Point(0, 0),
+        EndPoint = new Point(10, 10),
+        MappingMode = BrushMappingMode.Absolute,
+        SpreadMethod = GradientSpreadMethod.Repeat,
+        GradientStops =
+        {
+            new GradientStop(Color.FromArgb(0xD0, 0xF7, 0xA2, 0x7D), 0),
+            new GradientStop(Color.FromArgb(0xD0, 0xF7, 0xA2, 0x7D), 0.5),
+            new GradientStop(Color.FromArgb(0xD0, 0xFF, 0xC0, 0x9E), 0.5),
+            new GradientStop(Color.FromArgb(0xD0, 0xFF, 0xC0, 0x9E), 1),
+        },
+    });
+
+    private double? _trackDone;
+
+    /// <summary>Beim Verfolgen: bis hierhin ist schon verfolgt (Sekunden im Original), null = nichts zeigen.</summary>
+    public double? TrackDone
+    {
+        get => _trackDone;
+        set
+        {
+            if (_trackDone != value)
+            {
+                _trackDone = value;
+                InvalidateVisual();
+            }
+        }
+    }
     private static readonly Pen TrackEdgePen = Frozen(new Pen(new SolidColorBrush(TrackColor), 1.5));
     private static readonly Brush TrackLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x1C, 0x18, 0x24)));
     private const double TrackLabelTop = 12;
@@ -112,6 +144,12 @@ public sealed partial class TimelineControl
         }
 
         dc.DrawRectangle(TrackFillBrush, null, new Rect(xs, band.Top, Math.Max(1, xe - xs), band.Height));
+        if (_trackDone is { } done && done > r.From)
+        {
+            var xd = Math.Min(xe, X(TimeSpan.FromSeconds(done)));
+            dc.DrawRectangle(TrackDoneBrush, null, new Rect(xs, band.Top, Math.Max(1, xd - xs), band.Height));
+        }
+
         dc.DrawLine(TrackEdgePen, new Point(xs, band.Top), new Point(xs, band.Bottom));
         dc.DrawLine(TrackEdgePen, new Point(xe, band.Top), new Point(xe, band.Bottom));
         foreach (var x in new[] { xs, xe })
