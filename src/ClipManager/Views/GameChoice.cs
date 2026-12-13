@@ -4,7 +4,7 @@ namespace ClipManager.Views;
 /// Eintrag in der Spiel-Auswahl der Bibliothek (ersetzt „Alle Ordner“): Alle Spiele, ein Spiel, „Nicht erkannt“,
 /// darunter (bei mehreren Clip-Ordnern) die Ordner. Überschriften sind nicht wählbar.
 /// </summary>
-public sealed record GameChoice(string Label, string? Game = null, string? Folder = null, int? Count = null, bool IsHeader = false)
+public sealed record GameChoice(string Label, string? Game = null, string? Folder = null, int? Count = null, bool IsHeader = false, bool IsCurrent = false)
 {
     public string CountText => Count is { } n ? n.ToString() : string.Empty;
 

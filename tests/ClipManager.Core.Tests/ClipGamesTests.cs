@@ -15,6 +15,9 @@ public class ClipGamesTests
     [InlineData("Lethal Company__2026-01-29__20-50-58", "Lethal Company")]
     [InlineData("Valorant 2026.01.29 - 20.50.58.03.DVR", "Valorant")]
     [InlineData("Minecraft_20260129_205058", "Minecraft")]
+    [InlineData("Lethal-Company__2026-01-29__20-50-58", "Lethal Company")]
+    [InlineData("Rocket-League®__2026-01-29__20-50-58", "Rocket League")]
+    [InlineData("Tom-Clancys-Rainbow-Six-Siege__2026-01-29__20-50-58", "Tom Clancys Rainbow Six Siege")]
     [InlineData("Replay 2026-11-29 21-36-09", null)]
     [InlineData("Replay_2026.01.29-20.50.58", null)]
     [InlineData("Desktop Capture 2026-11-29 21-36-09", null)]
@@ -24,6 +27,16 @@ public class ClipGamesTests
     [InlineData("1234 2026-11-29 21-36-09", null)]
     public void FromName_ErkenntSpielVorDemDatum(string name, string? game) =>
         Assert.Equal(game, ClipGames.FromName(name));
+
+    [Theory]
+    [InlineData("Counter-Strike 2", "counter", true)]
+    [InlineData("Counter-Strike 2", "strike 2", true)]
+    [InlineData("Counter-Strike 2", "counterstrike", true)]
+    [InlineData("R.E.P.O", "repo", true)]
+    [InlineData("Valorant", "", true)]
+    [InlineData("Valorant", "mine", false)]
+    public void Matches_Suche(string game, string search, bool hit) =>
+        Assert.Equal(hit, ClipGames.Matches(game, search));
 
     [Fact]
     public void Key_IgnoriertSchreibweise() =>

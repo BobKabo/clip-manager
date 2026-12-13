@@ -34,8 +34,8 @@ public static class ClipGames
             return null;
         }
 
-        var game = name[..stamp].Trim(' ', '_', '-', '.', '–', '(', '[');
         // „R.E.P.O.“ endet nach dem Kürzen ohne Punkt, wie im OBS-Skript.
+        var game = Pretty(name[..stamp]);
         if (game.Length == 0 || game.Length > 60)
         {
             return null;
@@ -48,6 +48,33 @@ public static class ClipGames
         }
 
         return game;
+    }
+
+    /// <summary>
+    /// Schöner Anzeigename: ohne ®/™/©, und wenn der Name keine Leerzeichen hat, werden - und _ zu Leerzeichen
+    /// (SteelSeries schreibt „Counter-Strike-2“, „Rocket-League®“).
+    /// </summary>
+    public static string Pretty(string game)
+    {
+        var s = new string(game.Where(c => c is not ('®' or '™' or '©')).ToArray()).Trim(' ', '_', '-', '.', '–', '(', '[');
+        if (!s.Contains(' ') && (s.Contains('-') || s.Contains('_')))
+        {
+            s = s.Replace('-', ' ').Replace('_', ' ');
+        }
+
+        return string.Join(' ', s.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>Passt das Spiel zur Suche? Ohne Groß/klein, Leerzeichen und Satzzeichen („cs 2“ findet „Counter-Strike 2“ nicht, „counter“ schon).</summary>
+    public static bool Matches(string game, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search))
+        {
+            return true;
+        }
+
+        var key = Key(game);
+        return search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => Key(w) is var k && (k.Length == 0 || key.Contains(k, StringComparison.Ordinal)));
     }
 
     /// <summary>Vergleichs-Schlüssel: nur Buchstaben und Ziffern, klein („R.E.P.O.“ = „R.E.P.O“ = „repo“).</summary>

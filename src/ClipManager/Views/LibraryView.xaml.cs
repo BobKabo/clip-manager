@@ -106,7 +106,7 @@ public partial class LibraryView : UserControl
             _allClips = Array.Empty<ClipFile>();
             _signature = string.Empty;
             SummaryText.Text = string.Empty;
-            UpdateGameCombo();
+            UpdateGameChoices();
             ApplyFilter(resetPage: true);
             return;
         }
@@ -133,7 +133,7 @@ public partial class LibraryView : UserControl
         var signature = string.Join('\n', clips.Select(c => $"{c.Path}|{c.SizeBytes}|{c.ModifiedUtc.Ticks}"));
         if (onlyIfChanged && signature == _signature)
         {
-            UpdateGameCombo();
+            UpdateGameChoices();
             return;
         }
 
@@ -145,7 +145,7 @@ public partial class LibraryView : UserControl
         _edits = edits;
         _names = names;
         _seen = seen;
-        UpdateGameCombo();
+        UpdateGameChoices();
         UpdateSummary(analyzed: null);
         ApplyFilter(resetPage: false);
         _ = AnalyzeAllAsync(clips);
@@ -174,8 +174,8 @@ public partial class LibraryView : UserControl
             _ => EditedFilter.All,
         },
         OnlyPaths: ShowTag is long id ? _members.GetValueOrDefault(id) ?? new HashSet<string>() : null,
-        Folder: (GameCombo.SelectedItem as GameChoice)?.Folder,
-        Game: (GameCombo.SelectedItem as GameChoice)?.Game,
+        Folder: _gameChoice.Folder,
+        Game: _gameChoice.Game,
         Search: SearchBox.Text,
         Sort: SortCombo.SelectedIndex switch
         {
@@ -502,58 +502,181 @@ public partial class LibraryView : UserControl
         SummaryText.Text = text;
     }
 
+    // ---------- Spiel-Auswahl (Knopf + aufklappende Liste mit Suche) ----------
+
+    private GameChoice _gameChoice = new("Alle Spiele");
+    private List<GameChoice> _gameChoices = new();
+    private DateTime _gamePopupClosedAt;
+
     /// <summary>
-    /// Füllt die Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, erkannte Spiele (meiste Clips zuerst),
-    /// Nicht erkannt und bei mehreren Clip-Ordnern darunter die Ordner. Gezählt werden die nicht versteckten Clips.
+    /// Baut die Einträge der Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, Nicht erkannt, dann alle erkannten
+    /// Spiele (meiste Clips zuerst) und bei mehreren Clip-Ordnern die Ordner. Gezählt werden die nicht versteckten Clips.
     /// Die bisherige Auswahl bleibt, solange es sie noch gibt.
     /// </summary>
-    private void UpdateGameCombo()
+    private void UpdateGameChoices()
     {
-        var selected = GameCombo.SelectedItem as GameChoice;
         var visible = _allClips.Where(c => !_hidden.Contains(c.Path)).ToList();
         var (games, unknown) = ClipGames.Group(visible, _games);
 
-        var items = new List<GameChoice> { new("Alle Spiele", Count: visible.Count) };
-        if (games.Count > 0)
+        var items = new List<GameChoice>
         {
-            items.Add(new GameChoice("SPIELE", IsHeader: true));
-            items.AddRange(games.Select(g => new GameChoice(g.Name, Game: g.Key, Count: g.Count)));
-        }
-
-        items.Add(new GameChoice("Nicht erkannt", Game: ClipGames.UnknownKey, Count: unknown));
+            new("Alle Spiele", Count: visible.Count),
+            new("Nicht erkannt", Game: ClipGames.UnknownKey, Count: unknown),
+        };
+        items.AddRange(games.Select(g => new GameChoice(g.Name, Game: g.Key, Count: g.Count)));
 
         var folders = App.Settings.ClipFolders;
         if (folders.Count > 1)
         {
-            items.Add(new GameChoice("ORDNER", IsHeader: true));
             items.AddRange(folders.Select(f => new GameChoice(
                 Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : f,
                 Folder: f,
                 Count: visible.Count(c => AppSettingsPathEquals(f, c.RootFolder)))));
         }
 
-        _updatingFilters = true;
-        try
+        _gameChoices = items;
+        _gameChoice = items.FirstOrDefault(i => i.SameAs(_gameChoice)) ?? items[0];
+        GameButtonText.Text = _gameChoice.Label;
+        GameButtonCount.Text = _gameChoice.CountText;
+        if (GamePopup.IsOpen)
         {
-            GameCombo.ItemsSource = items;
-            GameCombo.SelectedItem = items.FirstOrDefault(i => i.SameAs(selected)) ?? items[0];
-        }
-        finally
-        {
-            _updatingFilters = false;
+            FillGameList();
         }
     }
 
-    private void GameCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>
+    /// Liste im aufgeklappten Feld, passend zur Suche: oben „Alle Spiele“ und „Nicht erkannt“, dann Abschnitt SPIELE
+    /// (mit Anzahl), dann ORDNER. Abschnitte nur, wenn sie Treffer haben.
+    /// </summary>
+    private void FillGameList()
     {
-        if (GameCombo.SelectedItem is GameChoice { IsHeader: true })
+        var search = GameSearch.Text?.Trim();
+        var searching = !string.IsNullOrEmpty(search);
+        GameChoice Mark(GameChoice c) => c with { IsCurrent = c.SameAs(_gameChoice) };
+
+        var top = _gameChoices.Where(c => c.Game is null or ClipGames.UnknownKey && c.Folder == null)
+            .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+        var games = _gameChoices.Where(c => c.Game is { } g && g != ClipGames.UnknownKey)
+            .Where(c => ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+        var folders = _gameChoices.Where(c => c.Folder != null)
+            .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+
+        var list = new List<GameChoice>(top);
+        if (games.Count > 0)
         {
-            // Überschriften sind nicht wählbar (z.B. per Tastatur): zurück auf die vorige Auswahl.
-            GameCombo.SelectedItem = e.RemovedItems.OfType<GameChoice>().FirstOrDefault() ?? (GameCombo.ItemsSource as IList<GameChoice>)?[0];
+            var total = _gameChoices.Count(c => c.Game is { } g && g != ClipGames.UnknownKey);
+            list.Add(new GameChoice("SPIELE", Count: searching ? null : total, IsHeader: true));
+            list.AddRange(games);
+        }
+
+        if (folders.Count > 0)
+        {
+            list.Add(new GameChoice("ORDNER", IsHeader: true));
+            list.AddRange(folders);
+        }
+
+        GameList.ItemsSource = list;
+        GameNoHits.Visibility = list.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        GameList.Visibility = list.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void GameButton_Click(object sender, RoutedEventArgs e)
+    {
+        // Klick auf den Knopf bei offener Liste: Popup hat sich beim Mausdrücken schon geschlossen, nicht gleich wieder öffnen.
+        if ((DateTime.UtcNow - _gamePopupClosedAt).TotalMilliseconds < 250)
+        {
             return;
         }
 
-        Filter_Changed(sender, e);
+        GameSearch.Text = string.Empty;
+        FillGameList();
+        GamePopup.IsOpen = true;
+    }
+
+    private void GamePopup_Opened(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            GameSearch.Focus();
+            Keyboard.Focus(GameSearch);
+            if (GameList.Items.OfType<GameChoice>().FirstOrDefault(c => c.IsCurrent) is { } current)
+            {
+                GameList.ScrollIntoView(current);
+            }
+        }));
+    }
+
+    private void GamePopup_Closed(object? sender, EventArgs e) => _gamePopupClosedAt = DateTime.UtcNow;
+
+    private void GameSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (GamePopup.IsOpen)
+        {
+            FillGameList();
+        }
+    }
+
+    /// <summary>Enter = ersten Treffer nehmen, Pfeil runter = in die Liste, Esc = zu.</summary>
+    private void GameSearch_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var items = GameList.Items.OfType<GameChoice>().Where(c => !c.IsHeader).ToList();
+        switch (e.Key)
+        {
+            case Key.Enter:
+                // Bei einer Suche das erste Spiel, nicht „Alle Spiele“.
+                var hit = string.IsNullOrWhiteSpace(GameSearch.Text)
+                    ? items.FirstOrDefault()
+                    : items.FirstOrDefault(c => c.Game is { } g && g != ClipGames.UnknownKey) ?? items.FirstOrDefault();
+                if (hit != null)
+                {
+                    PickGame(hit);
+                }
+
+                e.Handled = true;
+                break;
+            case Key.Down when items.Count > 0:
+                GameList.SelectedItem = items[0];
+                GameList.UpdateLayout();
+                (GameList.ItemContainerGenerator.ContainerFromItem(items[0]) as ListBoxItem)?.Focus();
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                GamePopup.IsOpen = false;
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private void GameList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && GameList.SelectedItem is GameChoice { IsHeader: false } choice)
+        {
+            PickGame(choice);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            GamePopup.IsOpen = false;
+            e.Handled = true;
+        }
+    }
+
+    private void GameItem_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is ListBoxItem { DataContext: GameChoice { IsHeader: false } choice })
+        {
+            PickGame(choice);
+            e.Handled = true;
+        }
+    }
+
+    private void PickGame(GameChoice choice)
+    {
+        GamePopup.IsOpen = false;
+        _gameChoice = _gameChoices.FirstOrDefault(c => c.SameAs(choice)) ?? choice;
+        GameButtonText.Text = _gameChoice.Label;
+        GameButtonCount.Text = _gameChoice.CountText;
+        ApplyFilter(resetPage: true);
     }
 
     private static bool AppSettingsPathEquals(string a, string? b) =>
@@ -1239,7 +1362,7 @@ public partial class LibraryView : UserControl
         }
 
         FillShowBar(ShowTag);
-        UpdateGameCombo();
+        UpdateGameChoices();
         ApplyFilter(resetPage: false);
     }
 
@@ -1994,7 +2117,7 @@ public partial class LibraryView : UserControl
         }
 
         StopPreviews();
-        UpdateGameCombo();
+        UpdateGameChoices();
         ApplyFilter(resetPage: false);
         var count = paths.Count == 1 ? "1 Clip" : $"{paths.Count} Clips";
         SummaryText.Text = game switch
