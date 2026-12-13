@@ -145,6 +145,7 @@ public sealed partial class TimelineControl : FrameworkElement
     private string? _dragOverlay;
     private double _dragOverlayStart;
     private double _dragOverlayEnd;
+    private double _dragOverlayOffset;
     private TimeSpan _dragDownTime;
     private double? _snapLine;
 
@@ -989,6 +990,7 @@ public sealed partial class TimelineControl : FrameworkElement
                     _dragOverlay = item.Id;
                     _dragOverlayStart = item.Start;
                     _dragOverlayEnd = item.End;
+                    _dragOverlayOffset = item.SoundOffset;
                     _dragDownTime = TimeAt(x);
                     _timeline.BeginChange();
                     CaptureMouse();
@@ -2247,6 +2249,21 @@ public sealed partial class TimelineControl : FrameworkElement
         var tolerance = snap ? SnapPixels / pxPerSecond : 0;
         var targets = snap ? OverlaySnap.Targets(tl.Overlays, id, duration, _position.TotalSeconds) : new List<double>();
         double? line = null;
+
+        // Sound: linker Rand schneidet den Anfang weg (nicht vor den Anfang der Datei), rechter Rand nicht über ihr Ende
+        // (außer mit Wiederholen).
+        var sound = tl.FindOverlay(id) is { IsSound: true } snd ? snd : null;
+        var minStart = 0.0;
+        var maxEnd = duration;
+        if (sound != null)
+        {
+            minStart = Math.Max(0, _dragOverlayStart - _dragOverlayOffset);
+            if (!sound.Loop && sound.SoundLength > 0)
+            {
+                maxEnd = Math.Min(duration, _dragOverlayStart + sound.SoundLength - _dragOverlayOffset);
+            }
+        }
+
         switch (_drag)
         {
             case DragMode.OverlayMove:
@@ -2255,18 +2272,18 @@ public sealed partial class TimelineControl : FrameworkElement
                 (start, end, line) = snap ? OverlaySnap.Move(start, start + length, targets, tolerance, duration) : (start, start + length, null);
                 break;
             case DragMode.OverlayStart:
-                start = Math.Clamp(start + delta, 0, end - min);
+                start = Math.Clamp(start + delta, minStart, end - min);
                 if (snap)
                 {
-                    (start, line) = OverlaySnap.Edge(start, targets, tolerance, 0, end - min);
+                    (start, line) = OverlaySnap.Edge(start, targets, tolerance, minStart, end - min);
                 }
 
                 break;
             default:
-                end = Math.Clamp(end + delta, start + min, duration);
+                end = Math.Clamp(end + delta, start + min, Math.Max(start + min, maxEnd));
                 if (snap)
                 {
-                    (end, line) = OverlaySnap.Edge(end, targets, tolerance, start + min, duration);
+                    (end, line) = OverlaySnap.Edge(end, targets, tolerance, start + min, Math.Max(start + min, maxEnd));
                 }
 
                 break;
@@ -2274,10 +2291,17 @@ public sealed partial class TimelineControl : FrameworkElement
 
         _snapLine = line;
 
+        var offset = sound != null && _drag == DragMode.OverlayStart
+            ? Math.Max(0, _dragOverlayOffset + (start - _dragOverlayStart))
+            : (double?)null;
         tl.UpdateOverlay(id, o =>
         {
             o.Start = start;
             o.End = end;
+            if (offset is { } off)
+            {
+                o.SoundOffset = off;
+            }
         }, recordUndo: false);
         // Kein Springen: der Abspielkopf bleibt stehen, während der Balken verschoben wird.
     }
@@ -2318,6 +2342,71 @@ public sealed partial class TimelineControl : FrameworkElement
         return null;
     }
 
+    /// <summary>Grün der Sound-Balken (wie in der Vorschau).</summary>
+    public static readonly Color SoundColor = Color.FromRgb(0x26, 0xB0, 0x7A);
+
+    /// <summary>Wellenformen der Sounds (Spitzen, <see cref="SoundPeakRate"/> pro Sekunde), nach Pfad der WAV-Kopie.</summary>
+    public static readonly Dictionary<string, float[]> SoundPeaks = new(StringComparer.OrdinalIgnoreCase);
+
+    public const int SoundPeakRate = 50;
+
+    /// <summary>Balken eines Objekts in Koordinaten dieser Zeitleiste (null, wenn die Objekt-Spur nicht zu sehen ist).</summary>
+    public Rect? OverlayBarBounds(string id) =>
+        _showObjects && !_showZoom && _timeline?.FindOverlay(id) is { } item ? OverlayBarRect(item) : null;
+
+    /// <summary>Wellenform in einen Sound-Balken (lauter = höher, Ein-/Ausblenden und Lautstärke sieht man mit).</summary>
+    private void DrawSoundWave(DrawingContext dc, OverlayItem item, Rect rect)
+    {
+        if (item.SoundPath == null || !SoundPeaks.TryGetValue(item.SoundPath, out var peaks) || peaks.Length == 0)
+        {
+            return;
+        }
+
+        var geometry = new StreamGeometry();
+        var mid = rect.Top + rect.Height / 2;
+        var half = rect.Height / 2 - 3;
+        var left = Math.Max(rect.Left + 1, 0);
+        var right = Math.Min(rect.Right - 1, ActualWidth);
+        using (var g = geometry.Open())
+        {
+            for (var x = left; x < right; x += 2)
+            {
+                var t = TimeAt(x).TotalSeconds;
+                if (item.SoundTimeAt(t) is not { } at)
+                {
+                    continue;
+                }
+
+                var index = (int)(at * SoundPeakRate);
+                if (index < 0 || index >= peaks.Length)
+                {
+                    continue;
+                }
+
+                var h = Waveform.DisplayHeight(peaks[index]) * Math.Min(1, item.SoundGainAt(t)) * half;
+                if (h < 0.5)
+                {
+                    continue;
+                }
+
+                g.BeginFigure(new Point(x, mid - h), false, false);
+                g.LineTo(new Point(x, mid + h), true, false);
+            }
+        }
+
+        geometry.Freeze();
+        dc.DrawGeometry(null, SoundWavePen, geometry);
+    }
+
+    private static readonly Pen SoundWavePen = CreateSoundWavePen();
+
+    private static Pen CreateSoundWavePen()
+    {
+        var pen = new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xFF, 0xFF)), 1.2);
+        pen.Freeze();
+        return pen;
+    }
+
     /// <summary>Farbe des Balkens: Objektfarbe, zu dunkle/helle etwas angepasst, damit man sie sieht.</summary>
     public static Color BarColor(OverlayItem item)
     {
@@ -2329,6 +2418,11 @@ public sealed partial class TimelineControl : FrameworkElement
         if (item.Kind == OverlayKind.Image)
         {
             return Color.FromRgb(0x4F, 0x8A, 0x8B);
+        }
+
+        if (item.Kind == OverlayKind.Sound)
+        {
+            return SoundColor;
         }
 
         var c = (Color)ColorConverter.ConvertFromString(item.Color);
@@ -2364,11 +2458,17 @@ public sealed partial class TimelineControl : FrameworkElement
             var hovered = item.Id == _hoverOverlay;
             var pen = selected ? new Pen(Brushes.White, 2) : hovered ? new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)), 1.5) : new Pen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), 1);
             dc.DrawRoundedRectangle(brush, pen, rect, 4, 4);
+            if (item.IsSound)
+            {
+                dc.PushClip(new RectangleGeometry(rect, 4, 4));
+                DrawSoundWave(dc, item, rect);
+                dc.Pop();
+            }
 
             var lum = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255;
-            var textBrush = lum > 0.6 ? Brushes.Black : Brushes.White;
+            var textBrush = lum > 0.6 && !item.IsSound ? Brushes.Black : Brushes.White;
             var text = new FormattedText(
-                $"{count - i}  {item.Label}",
+                item.IsSound ? $"♪  {item.Label}" : $"{count - i}  {item.Label}",
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
                 new Typeface(Font.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),

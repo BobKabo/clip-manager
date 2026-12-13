@@ -69,6 +69,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.RemovedClicked += (_, t) => ShowMenu(("Wieder reinnehmen", Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
         InitOverlays();
         InitZoom();
+        InitSounds();
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _saveTimer.Tick += (_, _) => FlushEdits();
 

@@ -18,6 +18,19 @@ public sealed record OverlayLayer(string ImagePath, PixelRect Area, double Start
     public bool IsAnimated => FrameRate > 0 && !IsBlur;
 }
 
+/// <summary>
+/// Ein eigener Sound zum Dazumischen: WAV-Datei, liegt im Clip von Start bis End (Sekunden im Original),
+/// beginnt in der Datei bei Offset. Fades = tatsächliche Ein-/Ausblendzeiten.
+/// </summary>
+public sealed record SoundLayer(string Path, double Start, double End, double Offset, double Volume, double FadeIn, double FadeOut, bool Loop)
+{
+    public static SoundLayer From(OverlayItem item)
+    {
+        var (fadeIn, fadeOut) = item.SoundFades;
+        return new SoundLayer(item.SoundPath ?? "", item.Start, item.End, item.SoundOffset, item.Volume, fadeIn, fadeOut, item.Loop);
+    }
+}
+
 /// <summary>Baut die FFmpeg-Befehlszeile für einen Export.</summary>
 public static class ExportCommand
 {
@@ -38,6 +51,7 @@ public static class ExportCommand
         IReadOnlyList<ZoomKey>? zooms = null,
         int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null,
+        IReadOnlyList<SoundLayer>? sounds = null,
         string? premixedAudio = null)
     {
         if (ranges.Count == 0)
@@ -65,22 +79,36 @@ public static class ExportCommand
             });
         }
 
-        // Ton mit VST-Plugins: Clippy hat ihn schon fertig gemischt (ab dem Sprungpunkt), dann ist das die einzige Spur.
+        // Ton mit VST-Plugins: Clippy hat ihn schon fertig gemischt (ab dem Sprungpunkt, eigene Sounds inklusive),
+        // dann ist das die einzige Tonquelle.
         string? audioInput = null;
         if (premixedAudio != null && audioTracks.Count > 0)
         {
             audioInput = $"[{1 + layers.Count}:a:0]";
             audioTracks = new[] { new TrackEdit(0, true, 1, Array.Empty<TimeRange>()) };
             args.AddRange(new[] { "-i", premixedAudio });
+            sounds = null;
+        }
+
+        // Eigene Sounds als weitere Quellen (nach den Objekt-Bildern). Wiederholen = Datei endlos.
+        var soundLayers = VisibleSounds(sounds, offset, end);
+        foreach (var sound in soundLayers)
+        {
+            if (sound.Loop)
+            {
+                args.AddRange(new[] { "-stream_loop", "-1" });
+            }
+
+            args.AddRange(new[] { "-i", sound.Path });
         }
 
         args.AddRange(new[]
         {
-            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds, audioInput),
+            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds, soundLayers, audioInput),
             "-map", "[v]",
         });
 
-        if (audioTracks.Count > 0)
+        if (audioTracks.Count + soundLayers.Count > 0)
         {
             args.AddRange(new[] { "-map", "[a]", "-c:a", "aac", "-b:a", $"{plan.AudioKbps}k", "-ac", "2" });
         }
@@ -127,6 +155,7 @@ public static class ExportCommand
         IReadOnlyList<ZoomKey>? zooms = null,
         int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null,
+        IReadOnlyList<SoundLayer>? sounds = null,
         string? audioInput = null)
     {
         var sb = new StringBuilder();
@@ -216,25 +245,45 @@ public static class ExportCommand
 
         sb.Append($"[{videoOut}]{(post.Count > 0 ? string.Join(',', post) : "null")}[v]");
 
-        // Ton: pro Spur die Bereiche aneinanderhängen, dann alle Spuren mischen
-        if (audioTracks.Count > 0)
+        // Ton: pro Spur (und pro eigenem Sound) die Bereiche aneinanderhängen, dann alles mischen
+        var soundList = sounds ?? Array.Empty<SoundLayer>();
+        var sources = new List<(string Key, string Raw)>();
+        foreach (var edit in audioTracks)
+        {
+            // Lautstärke und stumme Stellen zuerst, auf der ganzen Spur (Zeiten ab dem Sprungpunkt),
+            // danach in Stücke schneiden.
+            // audioInput: fertig gemischter Ton (mit Plugins), Lautstärke steckt schon drin.
+            var raw = audioInput ?? $"[0:a:{edit.Index}]{TrackGainFilter(edit, offset)}";
+            sources.Add((edit.Index.ToString(CultureInfo.InvariantCulture), raw));
+        }
+
+        if (soundList.Count > 0)
         {
             sb.Append(';');
-            foreach (var edit in audioTracks)
+            var firstInput = 1 + layers.Count + (audioInput != null ? 1 : 0);
+            for (var k = 0; k < soundList.Count; k++)
             {
-                var track = edit.Index;
+                sb.Append($"[{firstInput + k}:a:0]{SoundFilter(soundList[k], offset)}[sp{k}]");
+                if (k < soundList.Count - 1)
+                {
+                    sb.Append(';');
+                }
 
-                // Lautstärke und stumme Stellen zuerst, auf der ganzen Spur (Zeiten ab dem Sprungpunkt),
-                // danach in Stücke schneiden.
-                // audioInput: fertig gemischter Ton (mit Plugins), Lautstärke steckt schon drin.
-                var input = audioInput ?? $"[0:a:{track}]";
-                var gain = audioInput != null ? string.Empty : TrackGainFilter(edit, offset);
+                sources.Add(($"x{k}", $"[sp{k}]"));
+            }
+        }
+
+        if (sources.Count > 0)
+        {
+            sb.Append(';');
+            foreach (var (key, raw) in sources)
+            {
                 if (n > 1)
                 {
-                    sb.Append($"{input}{gain}asplit={n}");
+                    sb.Append($"{raw}asplit={n}");
                     for (var i = 0; i < n; i++)
                     {
-                        sb.Append($"[s{track}_{i}]");
+                        sb.Append($"[s{key}_{i}]");
                     }
 
                     sb.Append(';');
@@ -243,38 +292,38 @@ public static class ExportCommand
                 for (var i = 0; i < n; i++)
                 {
                     var (s, e) = (pieces[i].Range.Start - offset, pieces[i].Range.End - offset);
-                    var source = n > 1 ? $"[s{track}_{i}]" : $"{input}{gain}";
-                    sb.Append($"{source}atrim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},asetpts=PTS-STARTPTS{AudioSpeedFilter(pieces[i])}[a{track}_{i}];");
+                    var source = n > 1 ? $"[s{key}_{i}]" : raw;
+                    sb.Append($"{source}atrim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},asetpts=PTS-STARTPTS{AudioSpeedFilter(pieces[i])}[a{key}_{i}];");
                 }
 
                 if (n > 1)
                 {
                     for (var i = 0; i < n; i++)
                     {
-                        sb.Append($"[a{track}_{i}]");
+                        sb.Append($"[a{key}_{i}]");
                     }
 
-                    sb.Append($"concat=n={n}:v=0:a=1[t{track}];");
+                    sb.Append($"concat=n={n}:v=0:a=1[t{key}];");
                 }
                 else
                 {
-                    sb.Append($"[a{track}_0]anull[t{track}];");
+                    sb.Append($"[a{key}_0]anull[t{key}];");
                 }
             }
 
-            if (audioTracks.Count == 1)
+            if (sources.Count == 1)
             {
-                sb.Append($"[t{audioTracks[0].Index}]anull[a]");
+                sb.Append($"[t{sources[0].Key}]anull[a]");
             }
             else
             {
-                foreach (var edit in audioTracks)
+                foreach (var (key, _) in sources)
                 {
-                    sb.Append($"[t{edit.Index}]");
+                    sb.Append($"[t{key}]");
                 }
 
                 // normalize=0: Spuren nicht leiser machen, nur zusammenlegen (wie OBS-Spur 1)
-                sb.Append($"amix=inputs={audioTracks.Count}:duration=longest:normalize=0[a]");
+                sb.Append($"amix=inputs={sources.Count}:duration=longest:normalize=0[a]");
             }
         }
 
@@ -395,6 +444,59 @@ public static class ExportCommand
         }
 
         return current;
+    }
+
+    /// <summary>Sounds, die (zum Teil) im exportierten Bereich liegen und deren Datei da ist.</summary>
+    public static List<SoundLayer> VisibleSounds(IReadOnlyList<SoundLayer>? sounds, TimeSpan offset, TimeSpan end) =>
+        (sounds ?? Array.Empty<SoundLayer>())
+            .Where(s => !string.IsNullOrEmpty(s.Path) && s.End > offset.TotalSeconds && s.Start < end.TotalSeconds && s.End - s.Start > 0.01)
+            .ToList();
+
+    /// <summary>
+    /// Bereitet einen Sound so vor, dass er wie eine Tonspur des Clips aussieht: richtiges Stück aus der Datei,
+    /// Ein-/Ausblenden, Lautstärke, dann an seine Stelle geschoben (Zeiten ab dem Sprungpunkt) und mit Stille
+    /// endlos verlängert. Danach wird er genau wie die Spuren geschnitten (Schnitte, Zeitlupe).
+    /// </summary>
+    public static string SoundFilter(SoundLayer sound, TimeSpan offset)
+    {
+        var length = sound.End - sound.Start;
+        var parts = new List<string>
+        {
+            $"atrim=start={F4(sound.Offset)}:duration={F4(length)}",
+            "asetpts=PTS-STARTPTS",
+            $"aformat=sample_rates={Media.AudioTrackCache.SampleRate}:channel_layouts=stereo",
+        };
+        if (sound.FadeIn > 0)
+        {
+            parts.Add($"afade=t=in:st=0:d={F4(sound.FadeIn)}");
+        }
+
+        if (sound.FadeOut > 0)
+        {
+            parts.Add($"afade=t=out:st={F4(Math.Max(0, length - sound.FadeOut))}:d={F4(sound.FadeOut)}");
+        }
+
+        if (Math.Abs(sound.Volume - 1) > 0.001)
+        {
+            parts.Add($"volume={F(sound.Volume)}");
+        }
+
+        // Fängt der Sound vor dem ersten behaltenen Bereich an: den Teil davor weglassen.
+        var cut = offset.TotalSeconds - sound.Start;
+        if (cut > 0.0005)
+        {
+            parts.Add($"atrim=start={F4(cut)}");
+            parts.Add("asetpts=PTS-STARTPTS");
+        }
+
+        var delayMs = (int)Math.Round((sound.Start - offset.TotalSeconds) * 1000);
+        if (delayMs > 0)
+        {
+            parts.Add($"adelay=delays={delayMs}:all=1");
+        }
+
+        parts.Add("apad");
+        return string.Join(',', parts);
     }
 
     /// <summary>

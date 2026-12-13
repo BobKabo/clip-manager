@@ -82,6 +82,7 @@ public static class EffectRender
     {
         var format = WaveFormat.CreateIeeeFloatWaveFormat(VstHost.SampleRate, 2);
         var readers = new List<WaveFileReader>();
+        TrackPlayer.SoundObjectsProvider? sounds = null;
         try
         {
             var mixer = new MixingSampleProvider(format) { ReadFully = true };
@@ -98,6 +99,10 @@ public static class EffectRender
                 var track = new TrackPlayer.TrackSampleProvider(aligned, timeline, index, TrackPlayer.TrackStage.Level) { Position = from };
                 mixer.AddMixerInput(track);
             }
+
+            // Eigene Sounds (Objekte) mit in den Mix, wie in der Vorschau vor den Plugins für „Alle Spuren“.
+            sounds = new TrackPlayer.SoundObjectsProvider(timeline, format) { Position = from };
+            mixer.AddMixerInput(sounds);
 
             ISampleProvider mixed = new LatencySkip(new EffectChain(mixer) { Slots = master }, master.Sum(s => (long)s.Plugin.LatencySamples));
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
@@ -127,6 +132,8 @@ public static class EffectRender
             {
                 reader.Dispose();
             }
+
+            sounds?.Dispose();
         }
     }
 

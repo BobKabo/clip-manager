@@ -157,6 +157,12 @@ public partial class ExportWindow : FluentWindow
         var trackText = _audio.Count == 0
             ? "ohne Ton"
             : "Ton: " + string.Join(", ", _audio.Select(t => App.Settings.TrackName(t.Index, _info?.AudioTracks.ElementAtOrDefault(t.Index)?.Title, _timeline.Tracks.Count)));
+        var soundCount = SoundLayers().Count;
+        if (soundCount > 0)
+        {
+            trackText += soundCount == 1 ? " + 1 Sound" : $" + {soundCount} Sounds";
+        }
+
         if (_editor.UsesEffects && _audio.Count > 0)
         {
             trackText += " · mit VST-Plugins";
@@ -212,14 +218,14 @@ public partial class ExportWindow : FluentWindow
         IReadOnlyList<OverlayLayer>? layers = null;
         string? layerFolder = null;
         // Zeichen-Werkzeuge vorerst aus: gespeicherte Objekte nicht mit exportieren.
-        if (Features.Overlays && _timeline.Overlays.Count > 0)
+        if (Features.Overlays && _timeline.Overlays.Any(o => o.IsVisual))
         {
             try
             {
                 var width = _info is { Width: > 0 } ? _info.Width : 1920;
                 var height = _info is { Height: > 0 } ? _info.Height : 1080;
                 layerFolder = Path.Combine(App.ExportTempFolder, "objekte-" + Guid.NewGuid().ToString("N")[..8]);
-                layers = OverlayVisuals.RenderLayers(_timeline.Overlays, width, height, layerFolder);
+                layers = OverlayVisuals.RenderLayers(_timeline.Overlays.Where(o => o.IsVisual), width, height, layerFolder);
             }
             catch (Exception ex)
             {
@@ -270,7 +276,7 @@ public partial class ExportWindow : FluentWindow
             _clip.Path,
             output,
             _ranges,
-            _audio,
+            Features.Overlays ? OverlaySounds.WithClipDucking(_audio, _timeline.Overlays) : _audio,
             _info?.Height ?? 1080,
             _info?.Fps ?? 60,
             _encoder,
@@ -279,6 +285,7 @@ public partial class ExportWindow : FluentWindow
             _timeline.Zooms.Select(z => z.Clone()).ToList(),
             _info?.Width ?? 0,
             _speeds,
+            premix == null ? SoundLayers() : null, // mit Plugins stecken die Sounds schon im fertigen Mix
             premix);
 
         ExportResult result;
@@ -622,4 +629,13 @@ public partial class ExportWindow : FluentWindow
             // Bleibt liegen, der Export-Ordner wird ohnehin regelmäßig aufgeräumt.
         }
     }
+
+    /// <summary>Eigene Sounds (Objekte) zum Dazumischen, nur solche, deren WAV-Kopie noch da ist.</summary>
+    private List<SoundLayer> SoundLayers() =>
+        Features.Overlays
+            ? _timeline.Overlays
+                .Where(o => o.IsSound && o.SoundPath != null && File.Exists(o.SoundPath) && o.Volume > 0)
+                .Select(SoundLayer.From)
+                .ToList()
+            : new List<SoundLayer>();
 }
