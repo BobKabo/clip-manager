@@ -48,7 +48,6 @@ public partial class EditorView
     private bool _zoomAutoStep;
     private double _zoomStep = 0.25;
     private bool _zoomNewPoint;
-    private bool _zoomPointsOpen;
     private string? _zoomPointsSignature;
     private string? _zoomTrackRangeFor;
     private double _zoomTrackFrom;
@@ -216,7 +215,7 @@ public partial class EditorView
         try
         {
             var index = _timeline.Zooms.ToList().FindIndex(z => z.Id == key.Id) + 1;
-            ZoomKeyTitle.Text = $"Zoom {index} von {_timeline.Zooms.Count} · {ZoomTimeLabel(key.Time)}";
+            ZoomKeyTitle.Text = $"Zoom {index} · {ZoomTimeLabel(key.Time)}";
             var current = key.HasPath ? CurrentZoomPoint(key) : null;
             ZoomStrengthSlider.Value = current?.Zoom ?? key.Zoom;
             ZoomStrengthLabel.Text = current != null
@@ -229,9 +228,9 @@ public partial class EditorView
             ZoomTransitionSlider.Value = key.Transition;
             ZoomTransitionSlider.IsEnabled = key.Motion != ZoomMotion.Cut;
             ZoomTransitionText.Text = key.Motion == ZoomMotion.Cut ? "sofort" : key.Transition.ToString("0.0", German) + " s";
-            ZoomSmoothButton.Appearance = Look(key.Motion == ZoomMotion.Smooth);
-            ZoomLinearButton.Appearance = Look(key.Motion == ZoomMotion.Linear);
-            ZoomCutButton.Appearance = Look(key.Motion == ZoomMotion.Cut);
+            ZoomSmoothButton.IsChecked = key.Motion == ZoomMotion.Smooth;
+            ZoomLinearButton.IsChecked = key.Motion == ZoomMotion.Linear;
+            ZoomCutButton.IsChecked = key.Motion == ZoomMotion.Cut;
             ZoomEditButton.Content = _zoomEditing ? "Ergebnis ansehen" : key.Advanced ? "Punkte setzen" : "Ausschnitt ändern";
             ZoomEditButton.ToolTip = _zoomEditing
                 ? "Rahmen ausblenden und zeigen, wie es im Export aussieht"
@@ -241,21 +240,28 @@ public partial class EditorView
 
             // Erweitert: welche Kachel (Fest / Punkte / Automatisch)
             var mode = ZoomModeOf(key);
-            ZoomModeFixedButton.Appearance = Look(mode == "Fixed");
-            ZoomModePointsButton.Appearance = Look(mode == "Points");
-            ZoomModeAutoButton.Appearance = Look(mode == "Auto");
+            ZoomModeFixedButton.IsChecked = mode == "Fixed";
+            ZoomModePointsButton.IsChecked = mode == "Points";
+            ZoomModeAutoButton.IsChecked = mode == "Auto";
+            ZoomFixedSection.Visibility = mode == "Fixed" ? Visibility.Visible : Visibility.Collapsed;
+            ZoomFullButton.Visibility = mode == "Fixed" ? Visibility.Visible : Visibility.Collapsed;
+            ZoomPathSection.Visibility = key.Advanced ? Visibility.Visible : Visibility.Collapsed;
             ZoomAdvancedCheck.IsChecked = key.Advanced;
             ZoomAdvancedPanel.Visibility = key.Advanced ? Visibility.Visible : Visibility.Collapsed;
             ZoomHandSection.Visibility = mode == "Points" ? Visibility.Visible : Visibility.Collapsed;
             ZoomTrackSection.Visibility = mode == "Auto" ? Visibility.Visible : Visibility.Collapsed;
             ZoomAdvancedHint.Text = mode == "Fixed"
                 ? _zoomEditing
-                    ? "Im Video den Rahmen an die Stelle schieben, auf die gezoomt wird. Ecke ziehen = Größe."
-                    : "„Ausschnitt ändern“ zeigt den Rahmen im Video. Soll der Zoom etwas folgen? Oben „Punkte“ oder „Automatisch“ wählen."
+                    ? "Den Rahmen im Video an die Stelle ziehen, auf die gezoomt werden soll. Ecke ziehen = Größe."
+                    : "„Ausschnitt ändern“ zeigt den Rahmen im Video."
                 : string.Empty;
             if (key.Advanced)
             {
-                ZoomKeyTitle.Text += $" · {key.Points.Count} Punkte";
+                ZoomPointsChip.Text = key.Points.Count == 1 ? "1 Punkt" : $"{key.Points.Count} Punkte";
+                ZoomEngineChip.Text = App.Settings.Sam2Tracking ? "SAM 2" : "Kleine KI";
+                ZoomPointsHint.Text = _zoomAutoStep
+                    ? $"Ins Video klicken = Punkt hier. Danach springt das Video {StepLabel(_zoomStep)} weiter."
+                    : "Ins Video klicken = Punkt hier. Dann „Weiter ▶“ und wieder klicken.";
                 ZoomSmoothSlider.Value = key.Smooth;
                 ZoomSmoothText.Text = key.Smooth < 0.01 ? "aus" : $"{key.Smooth * 100:0} %";
                 ZoomRampOutSlider.Value = key.RampOut;
@@ -271,10 +277,7 @@ public partial class EditorView
                 var busy = _zoomTrackCts != null;
                 ZoomTrackFromButton.IsEnabled = !busy;
                 ZoomTrackToButton.IsEnabled = !busy;
-                ZoomTrackButton.Content = busy ? "Abbrechen" : _zoomPickBox ? "Abbrechen" : "Verfolgen starten";
-                ZoomTrackButton.Appearance = _zoomPickBox || busy
-                    ? Wpf.Ui.Controls.ControlAppearance.Primary
-                    : Wpf.Ui.Controls.ControlAppearance.Secondary;
+                ZoomTrackButton.Content = busy || _zoomPickBox ? "Abbrechen" : "Rahmen um das Objekt ziehen";
                 ZoomAutoStepCheck.IsChecked = _zoomAutoStep;
                 foreach (var b in ZoomStepButtons.Children.OfType<Wpf.Ui.Controls.Button>())
                 {
@@ -282,21 +285,20 @@ public partial class EditorView
                 }
 
                 ZoomStepNextButton.Content = $"Weiter ▶  +{StepLabel(_zoomStep)}";
-                ZoomPointsToggle.Content = $"Punkte ({key.Points.Count}) {(_zoomPointsOpen ? "▴" : "▾")}";
-                ZoomPointsBox.Visibility = _zoomPointsOpen ? Visibility.Visible : Visibility.Collapsed;
-                if (_zoomPointsOpen)
+                // Liste: bei „Punkte“ immer, bei „Automatisch“ sobald verfolgt wurde (rote Punkte prüfen)
+                var showList = mode == "Points" || key.Points.Count > 1;
+                ZoomPointsBox.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
+                if (showList)
                 {
                     FillZoomPointsList(key);
                 }
 
-                var engine = App.Settings.Sam2Tracking ? "SAM 2" : "der kleinen KI (genauer: SAM 2 in Einstellungen → Allgemein)";
                 ZoomAdvancedHint.Text = _zoomTrackStatus
                     ?? (_zoomPickBox
                         ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
                         : mode == "Auto"
-                        ? $"Den orangen Balken „Verfolgen“ in der Zoom-Spur auf die Stelle ziehen, dann „Verfolgen starten“ und einen Rahmen um das Objekt ziehen. Verfolgt wird mit {engine}. Rote Punkte danach kurz prüfen."
-                        : "Abspielkopf an eine Stelle, ins Video aufs Objekt klicken. "
-                          + (_zoomAutoStep ? $"Danach springt das Video {StepLabel(_zoomStep)} weiter, wieder klicken usw." : $"Dann „Weiter ▶“ (+{StepLabel(_zoomStep)}) und wieder klicken."));
+                        ? "Den orangen Balken „Verfolgen“ in der Zoom-Spur auf die Stelle ziehen. Danach kannst du rote Punkte per Hand korrigieren."
+                        : string.Empty);
             }
         }
         finally
@@ -304,6 +306,7 @@ public partial class EditorView
             _zoomPanelUpdating = false;
         }
 
+        ZoomAdvancedHint.Visibility = string.IsNullOrEmpty(ZoomAdvancedHint.Text) ? Visibility.Collapsed : Visibility.Visible;
         PositionZoomCard();
 
         static Wpf.Ui.Controls.ControlAppearance Look(bool on) =>
@@ -1253,13 +1256,6 @@ public partial class EditorView
         }
     }
 
-    private void ZoomPointsToggle_Click(object sender, RoutedEventArgs e)
-    {
-        _zoomPointsOpen = !_zoomPointsOpen;
-        _zoomPointsSignature = null;
-        UpdateZoomPanel();
-    }
-
     /// <summary>Liste aller Punkte: Nummer, Zeit, Zoom, unsicher; Klick = hinspringen, ✕ = löschen.</summary>
     private void FillZoomPointsList(ZoomKey key)
     {
@@ -1274,63 +1270,86 @@ public partial class EditorView
         _zoomPointsSignature = signature;
         ZoomPointsList.Children.Clear();
         var canDelete = key.Points.Count > 1;
+        var dim = new SolidColorBrush(Color.FromRgb(0xA5, 0xA5, 0xAD));
+        var red = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B));
+        var rowBack = new SolidColorBrush(Color.FromRgb(0x1D, 0x1D, 0x22));
+        var rowHover = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x31));
+        var rowCurrent = new SolidColorBrush(Color.FromArgb(0x66, 0xB4, 0x6B, 0xFF));
         for (var i = 0; i < key.Points.Count; i++)
         {
             var q = key.Points[i];
             var current = Math.Abs(q.Time - now) < ZoomPath.SamePointTime;
-            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), LastChildFill = true };
-            var delete = new Wpf.Ui.Controls.Button
+            var time = q.Time;
+
+            // Zeile wie in der Vorschau: Punkt (rot = unsicher), „P1 · 1:13,9“, Zoom, ✕
+            var line = new DockPanel { LastChildFill = true };
+            var delete = new Button
             {
                 Content = "✕",
-                Padding = new Thickness(6, 0, 6, 0),
+                Width = 24,
+                Height = 24,
+                Margin = new Thickness(8, 0, 0, 0),
                 FontSize = 11,
                 Focusable = false,
-                Appearance = Wpf.Ui.Controls.ControlAppearance.Transparent,
+                Cursor = Cursors.Hand,
                 IsEnabled = canDelete,
-                ToolTip = canDelete ? "Punkt löschen" : "Der letzte Punkt bleibt (Haken „Erweitert“ aus = normaler Zoom)",
+                ToolTip = canDelete ? "Punkt löschen" : "Der letzte Punkt bleibt (oben „Fest“ = normaler Zoom)",
+                Template = MiniButtonTemplate(),
             };
-            var time = q.Time;
             delete.Click += (_, _) => DeleteZoomPoint(time);
             DockPanel.SetDock(delete, Dock.Right);
-            row.Children.Add(delete);
+            line.Children.Add(delete);
 
-            // Eigene Zoom-Stufe pro Punkt
-            var zoomOfPoint = q.Zoom;
-            foreach (var (text, delta) in new[] { ("+", 0.1), ("−", -0.1) })
+            var zoomText = new TextBlock
             {
-                var b = new Wpf.Ui.Controls.Button
-                {
-                    Content = text,
-                    Padding = new Thickness(7, 0, 7, 0),
-                    Margin = new Thickness(2, 0, 0, 0),
-                    FontSize = 12,
-                    Focusable = false,
-                    ToolTip = delta > 0 ? "Mehr reinzoomen (nur dieser Punkt)" : "Weniger reinzoomen (nur dieser Punkt)",
-                };
-                b.Click += (_, _) => SetPointZoom(time, zoomOfPoint + delta);
-                DockPanel.SetDock(b, Dock.Right);
-                row.Children.Add(b);
-            }
-            var label = new TextBlock
-            {
-                Text = $"{i + 1}.   {ZoomTimeLabel(q.Time)}   {q.Zoom.ToString("0.0", German)}×" + (q.Unsure ? "   unsicher" : string.Empty),
-                FontSize = 12,
+                Text = q.Zoom.ToString("0.#", German) + "×",
+                FontSize = 12.5,
+                Foreground = dim,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = q.Unsure ? new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x7A)) : Brushes.White,
-                FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal,
             };
-            var cell = new Border
+            DockPanel.SetDock(zoomText, Dock.Right);
+            line.Children.Add(zoomText);
+
+            var dot = new Ellipse
             {
-                Padding = new Thickness(6, 2, 6, 2),
-                CornerRadius = new CornerRadius(4),
-                Background = current ? new SolidColorBrush(Color.FromArgb(0x55, 0xB4, 0x6B, 0xFF)) : Brushes.Transparent,
+                Width = 8,
+                Height = 8,
+                Margin = new Thickness(0, 0, 8, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            if (q.Unsure)
+            {
+                dot.Fill = red;
+            }
+            else
+            {
+                dot.SetResourceReference(Shape.FillProperty, "AccentButtonBackground");
+            }
+
+            DockPanel.SetDock(dot, Dock.Left);
+            line.Children.Add(dot);
+            line.Children.Add(new TextBlock
+            {
+                Text = $"P{i + 1} · {ZoomTimeLabel(q.Time)}" + (q.Unsure ? " · unsicher" : string.Empty),
+                FontSize = 12.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = q.Unsure ? red : Brushes.White,
+                FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal,
+            });
+
+            var row = new Border
+            {
+                Margin = new Thickness(0, 0, 4, 4),
+                Padding = new Thickness(8, 3, 4, 3),
+                CornerRadius = new CornerRadius(6),
+                Background = current ? rowCurrent : rowBack,
                 Cursor = Cursors.Hand,
                 ToolTip = "Hinspringen",
-                Child = label,
+                Child = line,
             };
-            cell.MouseEnter += (_, _) => { if (!current) cell.Background = new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)); };
-            cell.MouseLeave += (_, _) => { if (!current) cell.Background = Brushes.Transparent; };
-            cell.MouseLeftButtonUp += (_, ev) =>
+            row.MouseEnter += (_, _) => { if (!current) row.Background = rowHover; };
+            row.MouseLeave += (_, _) => { if (!current) row.Background = rowBack; };
+            row.MouseLeftButtonUp += (_, ev) =>
             {
                 ev.Handled = true;
                 _zoomEditing = true;
@@ -1339,9 +1358,28 @@ public partial class EditorView
                 UpdateZoomPanel();
                 UpdateZoomVisuals();
             };
-            row.Children.Add(cell);
             ZoomPointsList.Children.Add(row);
         }
+    }
+
+    /// <summary>Kleiner dunkler Knopf (✕ in der Punkte-Liste).</summary>
+    private static ControlTemplate MiniButtonTemplate()
+    {
+        var border = new FrameworkElementFactory(typeof(Border), "Bd");
+        border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x35)));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
+        var content = new FrameworkElementFactory(typeof(ContentPresenter));
+        content.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        content.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(content);
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
+        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
+        hover.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x45, 0x45, 0x4E)), "Bd"));
+        template.Triggers.Add(hover);
+        var off = new Trigger { Property = IsEnabledProperty, Value = false };
+        off.Setters.Add(new Setter(OpacityProperty, 0.35));
+        template.Triggers.Add(off);
+        return template;
     }
 
     private void DeleteZoomPoint(double time)
