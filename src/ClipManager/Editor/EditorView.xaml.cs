@@ -1329,7 +1329,6 @@ public partial class EditorView : System.Windows.Controls.UserControl
         var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
         var length = TimeText.Format(end - start);
         ShowMenu(
-            ($"Nur in \"{name}\" stumm schalten ({length})", Wpf.Ui.Controls.SymbolRegular.SpeakerMute24, () => _timeline?.MuteTrackRange(track, start, end)),
             ($"Lautstärke in \"{name}\" ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
             ($"Plugin nur hier in \"{name}\" …", Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end)),
             ($"Aus dem ganzen Clip rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
