@@ -36,7 +36,8 @@ public static class AiTracking
 
     /// <summary>
     /// Verfolgt das Objekt im Rahmen box (Anteile) ab start. kind = gewünscht; fehlt das Modell oder geht die KI nicht,
-    /// wird automatisch die nächst einfachere Art genommen. progress = verfolgte Sekunden.
+    /// wird automatisch die nächst einfachere Art genommen. progress = verfolgte Sekunden,
+    /// live = jeder Treffer sofort (für die Live-Anzeige im Video).
     /// </summary>
     public static async Task<TrackRun> TrackAsync(
         string ffmpeg,
@@ -51,7 +52,8 @@ public static class AiTracking
         string? sam2Folder,
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default,
-        Action<string>? log = null)
+        Action<string>? log = null,
+        IProgress<TrackSample>? live = null)
     {
         if (kind == TrackerKind.Sam2)
         {
@@ -60,7 +62,7 @@ public static class AiTracking
                 try
                 {
                     var sessions = SamSessions(sam2Folder);
-                    var samples = await TrackSam2Async(sessions, ffmpeg, file, start, maxSeconds, box, progress, cancellationToken).ConfigureAwait(false);
+                    var samples = await TrackSam2Async(sessions, ffmpeg, file, start, maxSeconds, box, progress, cancellationToken, live).ConfigureAwait(false);
                     return new TrackRun(samples, TrackerKind.Sam2, sessions.Device);
                 }
                 catch (Exception ex) when (ex is OnnxRuntimeException or InvalidOperationException or IOException or ArgumentException)
@@ -77,7 +79,7 @@ public static class AiTracking
             try
             {
                 var session = VitSession(vitModel, out var device);
-                var samples = await TrackVitAsync(session, ffmpeg, file, start, maxSeconds, sourceWidth, sourceHeight, box, progress, cancellationToken).ConfigureAwait(false);
+                var samples = await TrackVitAsync(session, ffmpeg, file, start, maxSeconds, sourceWidth, sourceHeight, box, progress, cancellationToken, live).ConfigureAwait(false);
                 return new TrackRun(samples, TrackerKind.Vit, device);
             }
             catch (Exception ex) when (ex is OnnxRuntimeException or InvalidOperationException or IOException or DllNotFoundException or TypeInitializationException)
@@ -145,7 +147,8 @@ public static class AiTracking
         int sourceHeight,
         (double X, double Y, double W, double H) box,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<TrackSample>? live = null)
     {
         var samples = new List<TrackSample>();
         var width = GrayFrameReader.WidthFor(sourceWidth, sourceHeight, box.W, box.H);
@@ -168,6 +171,7 @@ public static class AiTracking
                         (int)Math.Round(box.W * width),
                         (int)Math.Round(box.H * height)));
                     samples.Add(new TrackSample(time, box.X + box.W / 2, box.Y + box.H / 2, 1));
+                    live?.Report(samples[^1]);
                     continue;
                 }
 
@@ -179,6 +183,7 @@ public static class AiTracking
                 }
 
                 samples.Add(sample);
+                live?.Report(sample);
                 progress?.Report(time - start);
             }
         }
@@ -199,7 +204,8 @@ public static class AiTracking
         double maxSeconds,
         (double X, double Y, double W, double H) box,
         IProgress<double>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProgress<TrackSample>? live = null)
     {
         var samples = new List<TrackSample>();
         var size = Sam2Tracker.ImageSize;
@@ -228,10 +234,12 @@ public static class AiTracking
                 {
                     // Erster Punkt genau in der Rahmenmitte (so wie gezogen)
                     samples.Add(new TrackSample(time, box.X + box.W / 2, box.Y + box.H / 2, 1));
+                    live?.Report(samples[^1]);
                 }
                 else if (result.Visible)
                 {
                     samples.Add(new TrackSample(time, result.X, result.Y, result.Score));
+                    live?.Report(samples[^1]);
                     lastSeen = time;
                 }
                 else if (time - lastSeen > Sam2GoneSeconds)

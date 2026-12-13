@@ -1149,13 +1149,45 @@
                                     Click="ZoomTrackTo_Click"
                                     Focusable="False"
                                     ToolTip="Klick = aktuelle Stelle (Abspielkopf) als Ende nehmen" />
+                                <!-- KI-Abzeichen (Variante A, Kev 13.12.): eckiger Chip mit Prozessor-Symbol, rechts GPU/CPU -->
                                 <Border
+                                    Height="30"
                                     Margin="10,0,0,0"
-                                    Style="{StaticResource ZoomChipStyle}"
-                                    ToolTip="Welche KI verfolgt. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen">
-                                    <StackPanel Orientation="Horizontal">
-                                        <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center" Fill="{DynamicResource AccentButtonBackground}" />
-                                        <TextBlock x:Name="ZoomEngineChip" FontSize="12.5" Foreground="#A5A5AD" />
+                                    Padding="8,0,10,0"
+                                    VerticalAlignment="Center"
+                                    BorderBrush="#5B3D86"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    ToolTip="Welche KI verfolgt und ob die Grafikkarte (GPU) oder der Prozessor (CPU) rechnet. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                            <GradientStop Offset="0" Color="#2B2433" />
+                                            <GradientStop Offset="1" Color="#221D29" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                                        <Canvas Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Center">
+                                            <Rectangle Canvas.Left="3.5" Canvas.Top="3.5" Width="11" Height="11" RadiusX="2" RadiusY="2" Stroke="#C9A2FF" StrokeThickness="1.4" />
+                                            <Rectangle Canvas.Left="6.5" Canvas.Top="6.5" Width="5" Height="5" RadiusX="1" RadiusY="1" Fill="{DynamicResource AccentButtonBackground}" />
+                                            <Path
+                                                Data="M6,1 L6,3.5 M9,1 L9,3.5 M12,1 L12,3.5 M6,14.5 L6,17 M9,14.5 L9,17 M12,14.5 L12,17 M1,6 L3.5,6 M1,9 L3.5,9 M1,12 L3.5,12 M14.5,6 L17,6 M14.5,9 L17,9 M14.5,12 L17,12"
+                                                Stroke="#C9A2FF"
+                                                StrokeEndLineCap="Round"
+                                                StrokeStartLineCap="Round"
+                                                StrokeThickness="1.2" />
+                                        </Canvas>
+                                        <TextBlock
+                                            x:Name="ZoomEngineChip"
+                                            VerticalAlignment="Center"
+                                            FontSize="13"
+                                            FontWeight="SemiBold"
+                                            Foreground="#E9DCFF" />
+                                        <TextBlock
+                                            x:Name="ZoomEngineDevice"
+                                            Margin="6,0,0,0"
+                                            VerticalAlignment="Center"
+                                            FontSize="11.5"
+                                            Foreground="#B9A6D6" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -1168,6 +1200,32 @@
                                 Click="ZoomTrack_Click"
                                 Focusable="False"
                                 ToolTip="Springt zu „Von“, dann Rahmen um das Objekt ziehen" />
+                            <!-- Während die KI rechnet: Prozent, Balken, Restzeit, welches Bild (Variante A „Live mitschauen“) -->
+                            <StackPanel x:Name="ZoomTrackProgressPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                <DockPanel>
+                                    <TextBlock
+                                        x:Name="ZoomTrackPercent"
+                                        MinWidth="44"
+                                        VerticalAlignment="Center"
+                                        FontWeight="SemiBold" />
+                                    <TextBlock
+                                        x:Name="ZoomTrackEta"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Center"
+                                        DockPanel.Dock="Right"
+                                        Foreground="#A5A5AD" />
+                                    <ProgressBar
+                                        x:Name="ZoomTrackBar"
+                                        Height="6"
+                                        VerticalAlignment="Center"
+                                        Maximum="100" />
+                                </DockPanel>
+                                <TextBlock
+                                    x:Name="ZoomTrackWhat"
+                                    Margin="0,4,0,0"
+                                    FontSize="12.5"
+                                    Foreground="#A5A5AD" />
+                            </StackPanel>
                         </StackPanel>
 
                         <!-- Punkte-Liste: Klick = hinspringen, ✕ = löschen; rot = unsicher -->

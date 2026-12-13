@@ -44,6 +44,21 @@ public partial class EditorView
     private bool _zoomPickBox;
     private Point? _zoomBoxStart;
     private CancellationTokenSource? _zoomTrackCts;
+
+    // Live-Anzeige beim Verfolgen (Kev 13.12., Vorschau https://claude.ai/artifact/3XarFrKrFRxLmmdmAcvgWB, Variante A)
+    private List<ClipManager.Core.Media.TrackSample>? _zoomLive;
+    private (double W, double H) _zoomLiveSize;
+    private double _zoomLiveSeconds;
+    private double _zoomLiveTotal;
+    private double _zoomLiveFps;
+    private string _zoomLiveEngine = string.Empty;
+    private System.Diagnostics.Stopwatch? _zoomLiveClock;
+    private (double Wall, double Secs)? _zoomLiveFirst;
+    private double? _zoomLiveEta;
+
+    // Womit zuletzt gerechnet wurde (Grafikkarte/Prozessor), fürs Abzeichen
+    private static string? _lastVitDevice;
+    private static string? _lastSam2Device;
     private string? _zoomTrackStatus;
     private bool _zoomAutoStep;
     private double _zoomStep = 0.25;
@@ -259,6 +274,20 @@ public partial class EditorView
             {
                 ZoomPointsChip.Text = key.Points.Count == 1 ? "1 Punkt" : $"{key.Points.Count} Punkte";
                 ZoomEngineChip.Text = App.Settings.Sam2Tracking ? "SAM 2" : "Kleine KI";
+                ZoomEngineDevice.Text = DeviceShort(App.Settings.Sam2Tracking ? _lastSam2Device : _lastVitDevice);
+                ZoomEngineDevice.Visibility = ZoomEngineDevice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                var tracking = _zoomTrackCts != null;
+                ZoomTrackProgressPanel.Visibility = tracking ? Visibility.Visible : Visibility.Collapsed;
+                if (tracking)
+                {
+                    var pct = TrackPercent();
+                    ZoomTrackPercent.Text = $"{pct} %";
+                    ZoomTrackBar.Value = pct;
+                    ZoomTrackEta.Text = TrackEtaText() ?? string.Empty;
+                    var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
+                    var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
+                    ZoomTrackWhat.Text = $"{_zoomLiveEngine} · Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}";
+                }
                 ZoomPointsHint.Text = _zoomAutoStep
                     ? $"Ins Video klicken = Punkt hier. Danach springt das Video {StepLabel(_zoomStep)} weiter."
                     : "Ins Video klicken = Punkt hier. Dann „Weiter ▶“ und wieder klicken.";
@@ -294,7 +323,9 @@ public partial class EditorView
                 }
 
                 ZoomAdvancedHint.Text = _zoomTrackStatus
-                    ?? (_zoomPickBox
+                    ?? (_zoomTrackCts != null
+                        ? string.Empty
+                        : _zoomPickBox
                         ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
                         : mode == "Auto"
                         ? "Den orangen Balken „Verfolgen“ in der Zoom-Spur auf die Stelle ziehen. Danach kannst du rote Punkte per Hand korrigieren."
@@ -961,8 +992,9 @@ public partial class EditorView
         }
 
         // Anleitung oben im Video, damit klar ist, was ein Klick gerade macht (Kev 12.12.: schwer zu verstehen)
+        DrawZoomLive(fw, fh);
         var text = _zoomTrackCts != null
-            ? _zoomTrackStatus ?? "Verfolge …"
+            ? $"{_zoomLiveEngine} verfolgt … {TrackPercent()} %" + (TrackEtaText() is { } etaText ? " · " + etaText : string.Empty) + " · Esc = abbrechen"
             : _zoomPickBox
             ? $"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)} · Esc = abbrechen"
             : $"Klick ins Bild = Punkt bei {ZoomTimeLabel(now)}"
@@ -982,6 +1014,82 @@ public partial class EditorView
         });
         ZoomPathCanvas.Children.Add(banner);
     }
+
+    /// <summary>Live beim Verfolgen: Spur der bisherigen Treffer und Rahmen auf dem Objekt.</summary>
+    private void DrawZoomLive(double fw, double fh)
+    {
+        if (_zoomLive is not { Count: > 0 } live)
+        {
+            return;
+        }
+
+        var orange = Color.FromRgb(0xF7, 0xA2, 0x7D);
+        var trail = new Polyline
+        {
+            Stroke = new SolidColorBrush(orange),
+            StrokeThickness = 2,
+            StrokeDashArray = new DoubleCollection { 3, 2 },
+            StrokeLineJoin = PenLineJoin.Round,
+            Opacity = 0.9,
+            IsHitTestVisible = false,
+        };
+        foreach (var q in live)
+        {
+            trail.Points.Add(new Point(q.X * fw, q.Y * fh));
+        }
+
+        ZoomPathCanvas.Children.Add(trail);
+        var last = live[^1];
+        var w = Math.Max(16, _zoomLiveSize.W * fw);
+        var h = Math.Max(16, _zoomLiveSize.H * fh);
+        var box = new Border
+        {
+            Width = w,
+            Height = h,
+            BorderBrush = new SolidColorBrush(last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? Color.FromRgb(0xFF, 0x6B, 0x6B) : orange),
+            BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(3),
+            IsHitTestVisible = false,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = orange, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.7 },
+        };
+        Canvas.SetLeft(box, last.X * fw - w / 2);
+        Canvas.SetTop(box, last.Y * fh - h / 2);
+        ZoomPathCanvas.Children.Add(box);
+        var halo = new Rectangle
+        {
+            Width = w + 12,
+            Height = h + 12,
+            RadiusX = 5,
+            RadiusY = 5,
+            Stroke = new SolidColorBrush(Color.FromArgb(0x88, orange.R, orange.G, orange.B)),
+            StrokeDashArray = new DoubleCollection { 3, 3 },
+            IsHitTestVisible = false,
+        };
+        Canvas.SetLeft(halo, last.X * fw - w / 2 - 6);
+        Canvas.SetTop(halo, last.Y * fh - h / 2 - 6);
+        ZoomPathCanvas.Children.Add(halo);
+    }
+
+    private int TrackPercent() =>
+        _zoomLiveTotal <= 0 ? 0 : (int)Math.Clamp(Math.Round(_zoomLiveSeconds / _zoomLiveTotal * 100), 0, 100);
+
+    private string? TrackEtaText()
+    {
+        if (_zoomLiveEta is not { } e)
+        {
+            return _zoomLiveFirst == null ? "KI startet …" : null;
+        }
+
+        return e < 1.5 ? "gleich fertig" : e < 60 ? $"noch ~{Math.Ceiling(e):0} s" : $"noch ~{Math.Ceiling(e / 60):0} min";
+    }
+
+    /// <summary>„GPU“ / „CPU“ fürs Abzeichen, wenn schon einmal gerechnet wurde.</summary>
+    private static string DeviceShort(string? device) => device switch
+    {
+        null => string.Empty,
+        _ when device.Contains("Grafik", StringComparison.OrdinalIgnoreCase) => "GPU",
+        _ => "CPU",
+    };
 
     /// <summary>Kachel der Karte: „Fixed“ (kein Erweitert), sonst „Points“ oder „Auto“.</summary>
     private string ZoomModeOf(ZoomKey key) =>
@@ -1420,25 +1528,71 @@ public partial class EditorView
         var frac = (box.X / FrameW, box.Y / FrameH, box.Width / FrameW, box.Height / FrameH);
         using var cts = new CancellationTokenSource();
         _zoomTrackCts = cts;
-        _zoomTrackStatus = App.Settings.Sam2Tracking ? "Verfolge mit SAM 2 … (erstes Mal lädt kurz)" : "Verfolge …";
+        _zoomTrackStatus = null;
+        _zoomEditing = true;
+        _zoomLive = new List<ClipManager.Core.Media.TrackSample>();
+        _zoomLiveSize = (frac.Item3, frac.Item4);
+        _zoomLiveSeconds = 0;
+        _zoomLiveTotal = max;
+        _zoomLiveFps = App.Settings.Sam2Tracking ? AiTracking.Sam2Fps : ClipManager.Core.Media.GrayFrameReader.Fps;
+        _zoomLiveEngine = App.Settings.Sam2Tracking ? "SAM 2" : "KI";
+        _zoomLiveClock = System.Diagnostics.Stopwatch.StartNew();
+        _zoomLiveFirst = null;
+        _zoomLiveEta = null;
+        TimelineView.TrackDone = start;
         UpdateZoomPanel();
         UpdateZoomVisuals();
         try
         {
             var progress = new Progress<double>(s =>
             {
-                if (_zoomTrackCts == cts)
+                if (_zoomTrackCts != cts || _zoomLiveClock == null)
                 {
-                    _zoomTrackStatus = $"Verfolge … {s.ToString("0.0", German)} s von {(_zoomTrackTo - _zoomTrackFrom).ToString("0.0", German)} s";
-                    UpdateZoomPanel();
-                    UpdateZoomVisuals();
+                    return;
                 }
+
+                // Restzeit aus dem bisherigen Tempo; Zählung erst ab dem ersten Bild (vorher lädt die KI)
+                var wall = _zoomLiveClock.Elapsed.TotalSeconds;
+                _zoomLiveSeconds = s;
+                if (_zoomLiveFirst is not { } first)
+                {
+                    _zoomLiveFirst = (wall, s);
+                }
+                else if (s > first.Secs + 0.05 && wall > first.Wall + 0.3)
+                {
+                    var rate = (s - first.Secs) / (wall - first.Wall);
+                    var eta = Math.Max(0, (_zoomLiveTotal - s) / rate);
+                    _zoomLiveEta = _zoomLiveEta is { } old ? old * 0.7 + eta * 0.3 : eta;
+                }
+
+                TimelineView.TrackDone = start + s;
+                UpdateZoomPanel();
+            });
+            var live = new Progress<ClipManager.Core.Media.TrackSample>(sample =>
+            {
+                if (_zoomTrackCts != cts || _zoomLive == null)
+                {
+                    return;
+                }
+
+                _zoomLive.Add(sample);
+                var at = TimeSpan.FromSeconds(sample.Time);
+                ScrubTo(at);
+                UpdateZoomVisuals(at);
             });
             var kind = App.Settings.Sam2Tracking ? TrackerKind.Sam2 : TrackerKind.Vit;
             var run = await AiTracking.TrackAsync(
                 ffmpeg.Ffmpeg, _clip.Path, start, max, _info?.Width ?? 0, _info?.Height ?? 0, frac, kind,
-                App.VitModelPath, App.Sam2Folder, progress, cts.Token, m => Log.Info(m));
+                App.VitModelPath, App.Sam2Folder, progress, cts.Token, m => Log.Info(m), live);
             var samples = run.Samples;
+            if (run.Kind == TrackerKind.Sam2)
+            {
+                _lastSam2Device = run.Device;
+            }
+            else if (run.Kind == TrackerKind.Vit)
+            {
+                _lastVitDevice = run.Device;
+            }
             Log.Info($"Verfolgt mit {run.Kind} auf {run.Device}: {samples.Count} Treffer");
             var zoom = _timeline.FindZoom(id)?.Zoom ?? 2;
             var points = ClipManager.Core.Media.ObjectTracker.ToPoints(samples, zoom);
@@ -1477,6 +1631,9 @@ public partial class EditorView
             if (_zoomTrackCts == cts)
             {
                 _zoomTrackCts = null;
+                _zoomLive = null;
+                _zoomLiveClock = null;
+                TimelineView.TrackDone = null;
             }
 
             UpdateZoomPanel();
