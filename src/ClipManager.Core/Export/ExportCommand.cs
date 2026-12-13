@@ -37,7 +37,8 @@ public static class ExportCommand
         IReadOnlyList<OverlayLayer>? overlays = null,
         IReadOnlyList<ZoomKey>? zooms = null,
         int sourceWidth = 0,
-        IReadOnlyList<SpeedRange>? speeds = null)
+        IReadOnlyList<SpeedRange>? speeds = null,
+        string? premixedAudio = null)
     {
         if (ranges.Count == 0)
         {
@@ -64,9 +65,18 @@ public static class ExportCommand
             });
         }
 
+        // Ton mit VST-Plugins: Clippy hat ihn schon fertig gemischt (ab dem Sprungpunkt), dann ist das die einzige Spur.
+        string? audioInput = null;
+        if (premixedAudio != null && audioTracks.Count > 0)
+        {
+            audioInput = $"[{1 + layers.Count}:a:0]";
+            audioTracks = new[] { new TrackEdit(0, true, 1, Array.Empty<TimeRange>()) };
+            args.AddRange(new[] { "-i", premixedAudio });
+        }
+
         args.AddRange(new[]
         {
-            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds),
+            "-filter_complex", BuildFilter(ranges, offset, audioTracks, plan, sourceHeight, sourceFps, layers, zooms, sourceWidth, speeds, audioInput),
             "-map", "[v]",
         });
 
@@ -116,7 +126,8 @@ public static class ExportCommand
         IReadOnlyList<OverlayLayer>? overlays = null,
         IReadOnlyList<ZoomKey>? zooms = null,
         int sourceWidth = 0,
-        IReadOnlyList<SpeedRange>? speeds = null)
+        IReadOnlyList<SpeedRange>? speeds = null,
+        string? audioInput = null)
     {
         var sb = new StringBuilder();
 
@@ -215,10 +226,12 @@ public static class ExportCommand
 
                 // Lautstärke und stumme Stellen zuerst, auf der ganzen Spur (Zeiten ab dem Sprungpunkt),
                 // danach in Stücke schneiden.
-                var gain = TrackGainFilter(edit, offset);
+                // audioInput: fertig gemischter Ton (mit Plugins), Lautstärke steckt schon drin.
+                var input = audioInput ?? $"[0:a:{track}]";
+                var gain = audioInput != null ? string.Empty : TrackGainFilter(edit, offset);
                 if (n > 1)
                 {
-                    sb.Append($"[0:a:{track}]{gain}asplit={n}");
+                    sb.Append($"{input}{gain}asplit={n}");
                     for (var i = 0; i < n; i++)
                     {
                         sb.Append($"[s{track}_{i}]");
@@ -230,7 +243,7 @@ public static class ExportCommand
                 for (var i = 0; i < n; i++)
                 {
                     var (s, e) = (pieces[i].Range.Start - offset, pieces[i].Range.End - offset);
-                    var source = n > 1 ? $"[s{track}_{i}]" : $"[0:a:{track}]{gain}";
+                    var source = n > 1 ? $"[s{track}_{i}]" : $"{input}{gain}";
                     sb.Append($"{source}atrim=start={F(s.TotalSeconds)}:end={F(e.TotalSeconds)},asetpts=PTS-STARTPTS{AudioSpeedFilter(pieces[i])}[a{track}_{i}];");
                 }
 

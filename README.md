@@ -59,7 +59,7 @@ Credits to Yippie for the Logo and the Name.
 
 Ausführliche Übergabe für Agents und Entwickler: [CLAUDE.md](CLAUDE.md).
 
-- C# / .NET 8, WPF mit [WPF-UI](https://github.com/lepoco/wpfui), FFmpeg als externes Programm.
+- C# / .NET 10, WPF mit [WPF-UI](https://github.com/lepoco/wpfui), FFmpeg als externes Programm.
 - `src/ClipManager.Core`: Logik ohne Oberfläche (läuft auch unter Linux, hat Tests).
 - `src/ClipManager`: WPF-Oberfläche (nur Windows).
 - Tests: `dotnet test tests/ClipManager.Core.Tests`
