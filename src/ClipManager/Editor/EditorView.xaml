@@ -1041,6 +1041,37 @@
 
         <!-- Zoom: Einstellungs-Karte der gewählten Raute, sitzt unter der Raute in der Zoom-Spur (sonst über dem Filmstreifen) -->
         <Canvas x:Name="ZoomCardLayer" Grid.RowSpan="5" Panel.ZIndex="40">
+            <!-- Automatisch, Zeitraum fehlt noch: oranger Balken in der Zoom-Spur leuchtet + Sprechblase darüber (Kev 14.12.) -->
+            <Border
+                x:Name="ZoomRangeGlow"
+                BorderBrush="#FF9B6A"
+                BorderThickness="2.5"
+                CornerRadius="6"
+                IsHitTestVisible="False"
+                Visibility="Collapsed">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" Opacity="0.9" ShadowDepth="0" Color="#FF9B6A" />
+                </Border.Effect>
+            </Border>
+            <StackPanel x:Name="ZoomRangeBubble" IsHitTestVisible="False" Visibility="Collapsed">
+                <StackPanel.RenderTransform>
+                    <TranslateTransform />
+                </StackPanel.RenderTransform>
+                <Border
+                    Padding="12,7"
+                    Background="#FF9B6A"
+                    CornerRadius="9">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="14" Opacity="0.5" ShadowDepth="2" />
+                    </Border.Effect>
+                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#1B1B1F" Text="① Erst hier den Zeitraum festlegen: Griffe ziehen" />
+                </Border>
+                <Path
+                    x:Name="ZoomRangeBubbleArrow"
+                    HorizontalAlignment="Left"
+                    Data="M0,0 L16,0 L8,9 Z"
+                    Fill="#FF9B6A" />
+            </StackPanel>
             <Border
                 x:Name="ZoomCard"
                 Width="460"
@@ -1357,14 +1388,32 @@
                         <!-- Automatisch mit KI: Bereich = oranger Balken in der Zoom-Spur, dann Rahmen ziehen -->
                         <!-- Ablauf (Kev 14.12.): 1. Zeitraum festlegen (Rest ausgegraut), 2. erst dann Rahmen ziehen -->
                         <StackPanel x:Name="ZoomTrackSection">
+                            <!-- Schritt 1: solange der Zeitraum fehlt, orange umrandet und mit Erklärung (Kev 14.12.: muss auffallen) -->
+                            <Border
+                                x:Name="ZoomStep1Box"
+                                Margin="0,4,0,8"
+                                Padding="0"
+                                BorderBrush="Transparent"
+                                BorderThickness="1.5"
+                                CornerRadius="10">
+                            <StackPanel>
                             <TextBlock
                                 x:Name="ZoomTrackStep1Title"
-                                Margin="0,4,0,0"
                                 FontSize="12"
                                 FontWeight="SemiBold"
                                 Foreground="#F7A27D"
                                 Text="1 · ZEITRAUM FESTLEGEN" />
-                            <StackPanel Margin="0,6,0,8" Orientation="Horizontal">
+                            <TextBlock
+                                x:Name="ZoomStep1Text"
+                                Margin="0,6,0,0"
+                                FontSize="13"
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed">
+                                <Run Text="Von wann bis wann soll die KI das Objekt verfolgen?" FontWeight="SemiBold" />
+                                <LineBreak />
+                                <Run Foreground="#C9C9D0" Text="Zieh unten in der Zoom-Spur die orangen Griffe des Balkens „Verfolgen“ auf Anfang und Ende, oder spul hin und nimm die Stelle per Knopf." />
+                            </TextBlock>
+                            <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
                                 <TextBlock VerticalAlignment="Center" Text="Von" />
                                 <ui:Button
                                     x:Name="ZoomTrackFromButton"
@@ -1383,6 +1432,7 @@
                                     ToolTip="Klick = aktuelle Stelle (Abspielkopf) als Ende nehmen" />
                                 <!-- KI-Abzeichen (Variante A, Kev 13.12.): eckiger Chip mit Prozessor-Symbol, rechts GPU/CPU -->
                                 <Border
+                                    x:Name="ZoomEngineBadge"
                                     Height="30"
                                     Margin="10,0,0,0"
                                     Padding="8,0,10,0"
@@ -1423,6 +1473,8 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
+                            </StackPanel>
+                            </Border>
                             <ui:Button
                                 x:Name="ZoomRangeOkButton"
                                 Margin="0,0,0,2"

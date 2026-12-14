@@ -106,6 +106,12 @@ public sealed partial class TimelineControl
         }
     }
 
+    /// <summary>Wo der orange Balken gerade liegt (in Koordinaten der Zeitleiste), null = nicht da.</summary>
+    public Rect? TrackRangeRect =>
+        _trackRange is { } r && _showZoom
+            ? new Rect(new Point(X(TimeSpan.FromSeconds(r.From)), LanesTop), new Point(X(TimeSpan.FromSeconds(r.To)), ZoomBandBottom))
+            : null;
+
     /// <summary>Rand (−1/1) oder Schild (0) des Verfolgen-Bereichs unter der Maus, sonst null.</summary>
     private int? TrackPartAt(Point p)
     {

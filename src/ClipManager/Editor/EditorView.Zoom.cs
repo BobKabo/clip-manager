@@ -84,7 +84,14 @@ public partial class EditorView
         TimelineView.ZoomPressed += (_, id) => SelectZoom(id, seek: id != null);
         TimelineView.ZoomMenuRequested += (_, id) => ShowZoomMenu(id);
         TimelineView.ZoomAddRequested += (_, at) => ShowZoomAddMenu(at);
-        TimelineView.Rendered += (_, _) => QueuePositionZoomCard();
+        TimelineView.Rendered += (_, _) =>
+        {
+            QueuePositionZoomCard();
+            if (_zoomAttention)
+            {
+                PositionRangeAttention();
+            }
+        };
         TimelineView.TrackRangeChanged += (_, r) =>
         {
             _zoomTrackFrom = r.From;
@@ -224,6 +231,7 @@ public partial class EditorView
     private void UpdateZoomPanel()
     {
         var key = _showZoom ? SelectedZoomKey : null;
+        SetRangeAttention(key != null && !_zoomPickBox && _timeline != null && AutoWaitsForRange(key));
         // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.)
         ZoomCard.Visibility = key != null && !_zoomPickBox ? Visibility.Visible : Visibility.Collapsed;
         if (key == null || _timeline == null || ZoomModeOf(key) != "Auto")
@@ -278,7 +286,7 @@ public partial class EditorView
             ZoomAdvancedPanel.Visibility = key.Advanced ? Visibility.Visible : Visibility.Collapsed;
             ZoomHandSection.Visibility = mode == "Points" ? Visibility.Visible : Visibility.Collapsed;
             ZoomTrackSection.Visibility = mode == "Auto" ? Visibility.Visible : Visibility.Collapsed;
-            SetZoomDimmed(false);
+            SetZoomStepOnly(false);
             ZoomAdvancedHint.Text = mode == "Fixed"
                 ? _zoomEditing
                     ? "Den Rahmen im Video an die Stelle ziehen, auf die gezoomt werden soll. Ecke ziehen = Größe."
@@ -353,7 +361,12 @@ public partial class EditorView
                         : mode == "Auto"
                         ? "Fertig verfolgt. Rote Punkte kannst du per Hand korrigieren."
                         : string.Empty);
-                SetZoomDimmed(AutoWaitsForRange(key));
+                SetZoomStepOnly(waiting);
+                if (waiting)
+                {
+                    ZoomRangeOkButton.Content = $"Zeitraum {ZoomTimeLabel(_zoomTrackFrom)} – {ZoomTimeLabel(_zoomTrackTo)} übernehmen ✓";
+                    ZoomAdvancedHint.Text = string.Empty;
+                }
             }
         }
         finally
@@ -374,14 +387,114 @@ public partial class EditorView
     /// <summary>„Automatisch“ und der Zeitraum ist noch nicht festgelegt: alles andere ausgegraut.</summary>
     private bool AutoWaitsForRange(ZoomKey key) => AutoNotTracked(key) && !_zoomRangeSet.Contains(key.Id);
 
-    /// <summary>Alles außer Kacheln und Zeitraum ausgrauen, solange der Zeitraum fehlt.</summary>
-    private void SetZoomDimmed(bool dim)
+    /// <summary>
+    /// Solange der Zeitraum fehlt, zeigt die Karte nur Schritt 1 (orange umrandet, mit Erklärung).
+    /// Stärke, Glätten, Am Ende raus und das KI-Abzeichen kommen erst danach (Kev 14.12.: sonst drückt man zuerst die Knöpfe).
+    /// </summary>
+    private void SetZoomStepOnly(bool on)
     {
-        foreach (var element in new UIElement[] { ZoomStrengthRow, ZoomPathSection })
+        var rest = on ? Visibility.Collapsed : Visibility.Visible;
+        ZoomStrengthRow.Visibility = rest;
+        ZoomEngineBadge.Visibility = rest;
+        if (on)
         {
-            element.IsEnabled = !dim;
-            element.Opacity = dim ? 0.4 : 1;
+            ZoomPathSection.Visibility = Visibility.Collapsed;
         }
+
+        ZoomStep1Text.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ZoomStep1Box.Padding = on ? new Thickness(12, 10, 12, 12) : new Thickness(0);
+        ZoomStep1Box.BorderBrush = on ? new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x6A)) : Brushes.Transparent;
+        ZoomStep1Box.Background = on ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0x9B, 0x6A)) : Brushes.Transparent;
+    }
+
+    private bool _zoomAttention;
+    private System.Windows.Media.Animation.Storyboard? _zoomAttentionPulse;
+
+    /// <summary>Oranger Balken in der Zoom-Spur leuchtet und pulsiert, Sprechblase darüber zeigt hin.</summary>
+    private void SetRangeAttention(bool on)
+    {
+        if (_zoomAttention == on)
+        {
+            if (on)
+            {
+                PositionRangeAttention();
+            }
+
+            return;
+        }
+
+        _zoomAttention = on;
+        ZoomRangeGlow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ZoomRangeBubble.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        _zoomAttentionPulse?.Stop();
+        _zoomAttentionPulse = null;
+        if (!on)
+        {
+            return;
+        }
+
+        PositionRangeAttention();
+        if (ClipManager.Views.Motion.Enabled)
+        {
+            var ease = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut };
+            var glow = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse = true,
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+                EasingFunction = ease,
+            };
+            System.Windows.Media.Animation.Storyboard.SetTarget(glow, ZoomRangeGlow);
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(glow, new PropertyPath(UIElement.OpacityProperty));
+            var bob = new System.Windows.Media.Animation.DoubleAnimation(0, -5, TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse = true,
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+                EasingFunction = ease,
+            };
+            System.Windows.Media.Animation.Storyboard.SetTarget(bob, ZoomRangeBubble);
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(bob, new PropertyPath("RenderTransform.Y"));
+            _zoomAttentionPulse = new System.Windows.Media.Animation.Storyboard();
+            _zoomAttentionPulse.Children.Add(glow);
+            _zoomAttentionPulse.Children.Add(bob);
+            _zoomAttentionPulse.Begin();
+        }
+    }
+
+    /// <summary>Leuchtrahmen genau auf den orangen Balken legen, Sprechblase darüber (über dem Filmstreifen).</summary>
+    private void PositionRangeAttention()
+    {
+        if (!_zoomAttention || !TimelineView.IsVisible || TimelineView.TrackRangeRect is not { } bar)
+        {
+            ZoomRangeGlow.Visibility = Visibility.Collapsed;
+            ZoomRangeBubble.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Rect r;
+        try
+        {
+            r = TimelineView.TransformToVisual(ZoomCardLayer).TransformBounds(bar);
+        }
+        catch (InvalidOperationException)
+        {
+            return; // gerade umgehängt (Vollbild)
+        }
+
+        r.Inflate(3, 2);
+        Canvas.SetLeft(ZoomRangeGlow, Math.Round(r.Left));
+        Canvas.SetTop(ZoomRangeGlow, Math.Round(r.Top));
+        ZoomRangeGlow.Width = Math.Max(10, r.Width);
+        ZoomRangeGlow.Height = Math.Max(10, r.Height);
+        ZoomRangeGlow.Visibility = Visibility.Visible;
+
+        ZoomRangeBubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = ZoomRangeBubble.DesiredSize;
+        var center = r.Left + r.Width / 2;
+        var left = Math.Clamp(center - size.Width / 2, 8, Math.Max(8, ZoomCardLayer.ActualWidth - size.Width - 8));
+        Canvas.SetLeft(ZoomRangeBubble, Math.Round(left));
+        Canvas.SetTop(ZoomRangeBubble, Math.Round(r.Top - size.Height - 4));
+        ZoomRangeBubbleArrow.Margin = new Thickness(Math.Clamp(center - left - 8, 10, Math.Max(10, size.Width - 26)), -1, 0, 0);
+        ZoomRangeBubble.Visibility = Visibility.Visible;
     }
 
     private void ZoomRangeOk_Click(object sender, RoutedEventArgs e)
