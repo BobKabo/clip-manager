@@ -541,6 +541,9 @@
                         Height="32"
                         VerticalAlignment="Center"
                         DockPanel.Dock="Left"
+                        LostMouseCapture="Logo_LostMouseCapture"
+                        MouseLeftButtonDown="Logo_MouseLeftButtonDown"
+                        MouseLeftButtonUp="Logo_MouseLeftButtonUp"
                         RenderOptions.BitmapScalingMode="HighQuality"
                         Source="pack://application:,,,/Assets/clippy.png" />
                     <TextBlock
@@ -1019,6 +1022,52 @@
                     </StackPanel>
                 </Border>
             </Grid>
+        </Grid>
+
+        <!-- Kleines Geheimnis: Logo 5 s gedrückt halten -->
+        <Grid
+            x:Name="SecretLayer"
+            Grid.Row="0"
+            Grid.RowSpan="4"
+            Panel.ZIndex="100"
+            ClipToBounds="True"
+            Visibility="Collapsed">
+            <Border
+                x:Name="SecretCard"
+                Margin="40,20,40,40"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="#E0101018"
+                BorderBrush="{DynamicResource AccentLineBrush}"
+                BorderThickness="2"
+                CornerRadius="18">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="SecretShift" />
+                </Border.RenderTransform>
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" Opacity="0.7" ShadowDepth="0" />
+                </Border.Effect>
+                <Grid Margin="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border CornerRadius="12" ClipToBounds="True">
+                        <Image
+                            RenderOptions.BitmapScalingMode="HighQuality"
+                            Source="pack://application:,,,/Assets/soggy.jpg"
+                            Stretch="Uniform" />
+                    </Border>
+                    <ui:Button
+                        Grid.Row="1"
+                        Margin="0,10,0,0"
+                        Padding="18,8"
+                        HorizontalAlignment="Center"
+                        Click="SecretAway_Click"
+                        Icon="{ui:SymbolIcon ArrowUp24}"
+                        ToolTip="Wieder weg damit" />
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

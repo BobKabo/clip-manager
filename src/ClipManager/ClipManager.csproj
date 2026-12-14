@@ -34,6 +34,7 @@
     <Resource Include="Assets\clippy.ico" />
     <Resource Include="Assets\clippy-silhouette.png" />
     <Resource Include="Assets\clippy-large.png" />
+    <Resource Include="Assets\soggy.jpg" />
     <!-- Wird im GitHub-Build aus Editor\Shaders\VideoLevels.fx übersetzt (fxc gibt es nur unter Windows). -->
     <Resource Include="Editor\Shaders\VideoLevels.ps" Condition="Exists('Editor\Shaders\VideoLevels.ps')" />
   </ItemGroup>
