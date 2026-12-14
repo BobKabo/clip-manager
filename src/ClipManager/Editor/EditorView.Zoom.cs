@@ -72,6 +72,9 @@ public partial class EditorView
     private Point? _zoomCardGrab;
     private double _zoomCardLeft;
 
+    /// <summary>Zooms (Id), bei denen der Zeitraum fürs Verfolgen schon festgelegt ist (Kev 14.12.: erst Zeitraum, dann Rest).</summary>
+    private readonly HashSet<string> _zoomRangeSet = new();
+
 
     /// <summary>Längster Bereich, der am Stück verfolgt wird.</summary>
     private const double ZoomTrackMaxSeconds = 30;
@@ -81,13 +84,27 @@ public partial class EditorView
         TimelineView.ZoomPressed += (_, id) => SelectZoom(id, seek: id != null);
         TimelineView.ZoomMenuRequested += (_, id) => ShowZoomMenu(id);
         TimelineView.ZoomAddRequested += (_, at) => ShowZoomAddMenu(at);
-        TimelineView.Rendered += (_, _) => QueuePositionZoomCard();
+        TimelineView.Rendered += (_, _) =>
+        {
+            QueuePositionZoomCard();
+            if (_zoomAttention)
+            {
+                PositionRangeAttention();
+            }
+        };
         TimelineView.TrackRangeChanged += (_, r) =>
         {
             _zoomTrackFrom = r.From;
             _zoomTrackTo = r.To;
             _zoomTrackStatus = null;
+            // Balken gezogen = Zeitraum festgelegt
+            if (_selectedZoom != null)
+            {
+                _zoomRangeSet.Add(_selectedZoom);
+            }
+
             UpdateZoomPanel();
+            UpdateZoomVisuals();
         };
         ZoomCardLayer.SizeChanged += (_, _) => QueuePositionZoomCard();
         ZoomCard.SizeChanged += (_, _) => QueuePositionZoomCard();
@@ -214,8 +231,11 @@ public partial class EditorView
     private void UpdateZoomPanel()
     {
         var key = _showZoom ? SelectedZoomKey : null;
-        // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.)
-        ZoomCard.Visibility = key != null && !_zoomPickBox ? Visibility.Visible : Visibility.Collapsed;
+        SetRangeAttention(key != null && !_zoomPickBox && _timeline != null && AutoWaitsForRange(key));
+        // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.),
+        // ebenso während die KI rechnet: dann zeigt nur der Ladekreis unten rechts im Video den Stand (Kev 14.12.)
+        ZoomCard.Visibility = key != null && !_zoomPickBox && _zoomTrackCts == null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateTrackHud();
         if (key == null || _timeline == null || ZoomModeOf(key) != "Auto")
         {
             TimelineView.TrackRange = null;
@@ -253,6 +273,9 @@ public partial class EditorView
                 ? "Ganzes Bild mit Pfad zeigen: Klick ins Bild = Punkt zur aktuellen Zeit"
                 : "Ganzes Bild mit Rahmen zeigen: Rahmen ziehen = verschieben, Ecke = Größe";
 
+            // Automatisch vor dem Verfolgen: kein „Punkte setzen“ (Kev 14.12.: erst Zeitraum, dann Rahmen)
+            ZoomEditButton.Visibility = AutoNotTracked(key) ? Visibility.Collapsed : Visibility.Visible;
+
             // Erweitert: welche Kachel (Fest / Punkte / Automatisch)
             var mode = ZoomModeOf(key);
             ZoomModeFixedButton.IsChecked = mode == "Fixed";
@@ -265,6 +288,7 @@ public partial class EditorView
             ZoomAdvancedPanel.Visibility = key.Advanced ? Visibility.Visible : Visibility.Collapsed;
             ZoomHandSection.Visibility = mode == "Points" ? Visibility.Visible : Visibility.Collapsed;
             ZoomTrackSection.Visibility = mode == "Auto" ? Visibility.Visible : Visibility.Collapsed;
+            SetZoomStepOnly(false);
             ZoomAdvancedHint.Text = mode == "Fixed"
                 ? _zoomEditing
                     ? "Den Rahmen im Video an die Stelle ziehen, auf die gezoomt werden soll. Ecke ziehen = Größe."
@@ -307,6 +331,11 @@ public partial class EditorView
                 ZoomTrackFromButton.IsEnabled = !busy;
                 ZoomTrackToButton.IsEnabled = !busy;
                 ZoomTrackButton.Content = busy || _zoomPickBox ? "Abbrechen" : "Rahmen um das Objekt ziehen";
+                // Erst Zeitraum, dann Rahmen-Knopf (Kev 14.12.)
+                var waiting = AutoWaitsForRange(key);
+                ZoomRangeOkButton.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
+                ZoomTrackStep2Title.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
+                ZoomTrackButton.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
                 ZoomAutoStepCheck.IsChecked = _zoomAutoStep;
                 foreach (var b in ZoomStepButtons.Children.OfType<Wpf.Ui.Controls.Button>())
                 {
@@ -327,9 +356,19 @@ public partial class EditorView
                         ? string.Empty
                         : _zoomPickBox
                         ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
+                        : AutoWaitsForRange(key)
+                        ? "Zieh den orangen Balken „Verfolgen“ unten in der Zoom-Spur über die Stelle (Ränder = Anfang/Ende) oder nimm Von/bis vom Abspielkopf."
+                        : mode == "Auto" && key.Points.Count <= 1
+                        ? "Jetzt auf „Rahmen um das Objekt ziehen“ klicken und im Video einen Rahmen um das Objekt ziehen."
                         : mode == "Auto"
-                        ? "Den orangen Balken „Verfolgen“ in der Zoom-Spur auf die Stelle ziehen. Danach kannst du rote Punkte per Hand korrigieren."
+                        ? "Fertig verfolgt. Rote Punkte kannst du per Hand korrigieren."
                         : string.Empty);
+                SetZoomStepOnly(waiting);
+                if (waiting)
+                {
+                    ZoomRangeOkButton.Content = $"Zeitraum {ZoomTimeLabel(_zoomTrackFrom)} – {ZoomTimeLabel(_zoomTrackTo)} übernehmen ✓";
+                    ZoomAdvancedHint.Text = string.Empty;
+                }
             }
         }
         finally
@@ -342,6 +381,186 @@ public partial class EditorView
 
         static Wpf.Ui.Controls.ControlAppearance Look(bool on) =>
             on ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
+    }
+
+    /// <summary>„Automatisch“, aber noch nichts verfolgt (nur der Startpunkt): im Video keine Box/Punkte zeigen.</summary>
+    private bool AutoNotTracked(ZoomKey key) => ZoomModeOf(key) == "Auto" && key.Points.Count <= 1;
+
+    /// <summary>„Automatisch“ und der Zeitraum ist noch nicht festgelegt: alles andere ausgegraut.</summary>
+    private bool AutoWaitsForRange(ZoomKey key) => AutoNotTracked(key) && !_zoomRangeSet.Contains(key.Id);
+
+    /// <summary>
+    /// Solange der Zeitraum fehlt, zeigt die Karte nur Schritt 1 (orange umrandet, mit Erklärung).
+    /// Stärke, Glätten, Am Ende raus und das KI-Abzeichen kommen erst danach (Kev 14.12.: sonst drückt man zuerst die Knöpfe).
+    /// </summary>
+    private void SetZoomStepOnly(bool on)
+    {
+        var rest = on ? Visibility.Collapsed : Visibility.Visible;
+        ZoomStrengthRow.Visibility = rest;
+        ZoomEngineBadge.Visibility = rest;
+        if (on)
+        {
+            ZoomPathSection.Visibility = Visibility.Collapsed;
+        }
+
+        ZoomStep1Text.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ZoomStep1Box.Padding = on ? new Thickness(12, 10, 12, 12) : new Thickness(0);
+        ZoomStep1Box.BorderBrush = on ? new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x6A)) : Brushes.Transparent;
+        ZoomStep1Box.Background = on ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0x9B, 0x6A)) : Brushes.Transparent;
+    }
+
+    private bool _zoomAttention;
+    private System.Windows.Media.Animation.Storyboard? _zoomAttentionPulse;
+
+    /// <summary>Oranger Balken in der Zoom-Spur leuchtet und pulsiert, Sprechblase darüber zeigt hin.</summary>
+    private void SetRangeAttention(bool on)
+    {
+        if (_zoomAttention == on)
+        {
+            if (on)
+            {
+                PositionRangeAttention();
+            }
+
+            return;
+        }
+
+        _zoomAttention = on;
+        TimelineView.TrackRangeAttention = on;
+        ZoomRangeGlow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ZoomRangeBubble.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        _zoomAttentionPulse?.Stop();
+        _zoomAttentionPulse = null;
+        if (!on)
+        {
+            return;
+        }
+
+        PositionRangeAttention();
+        if (ClipManager.Views.Motion.Enabled)
+        {
+            var ease = new System.Windows.Media.Animation.SineEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut };
+            var glow = new System.Windows.Media.Animation.DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse = true,
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+                EasingFunction = ease,
+            };
+            System.Windows.Media.Animation.Storyboard.SetTarget(glow, ZoomRangeGlow);
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(glow, new PropertyPath(UIElement.OpacityProperty));
+            var bob = new System.Windows.Media.Animation.DoubleAnimation(0, -5, TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse = true,
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever,
+                EasingFunction = ease,
+            };
+            System.Windows.Media.Animation.Storyboard.SetTarget(bob, ZoomRangeBubble);
+            System.Windows.Media.Animation.Storyboard.SetTargetProperty(bob, new PropertyPath("RenderTransform.Y"));
+            _zoomAttentionPulse = new System.Windows.Media.Animation.Storyboard();
+            _zoomAttentionPulse.Children.Add(glow);
+            _zoomAttentionPulse.Children.Add(bob);
+            _zoomAttentionPulse.Begin();
+        }
+    }
+
+    /// <summary>Leuchtrahmen genau auf den orangen Balken legen, Sprechblase darüber (über dem Filmstreifen).</summary>
+    private void PositionRangeAttention()
+    {
+        if (!_zoomAttention || !TimelineView.IsVisible || TimelineView.TrackRangeRect is not { } bar)
+        {
+            ZoomRangeGlow.Visibility = Visibility.Collapsed;
+            ZoomRangeBubble.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        Rect r;
+        try
+        {
+            r = TimelineView.TransformToVisual(ZoomCardLayer).TransformBounds(bar);
+        }
+        catch (InvalidOperationException)
+        {
+            return; // gerade umgehängt (Vollbild)
+        }
+
+        // Leuchtrahmen mit Abstand außen herum, damit er die Griffe nicht verdeckt (Kev 14.12.)
+        r.Inflate(12, 5);
+        Canvas.SetLeft(ZoomRangeGlow, Math.Round(r.Left));
+        Canvas.SetTop(ZoomRangeGlow, Math.Round(r.Top));
+        ZoomRangeGlow.Width = Math.Max(10, r.Width);
+        ZoomRangeGlow.Height = Math.Max(10, r.Height);
+        ZoomRangeGlow.Visibility = Visibility.Visible;
+
+        ZoomRangeBubble.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = ZoomRangeBubble.DesiredSize;
+        var center = r.Left + r.Width / 2;
+        var left = Math.Clamp(center - size.Width / 2, 8, Math.Max(8, ZoomCardLayer.ActualWidth - size.Width - 8));
+        Canvas.SetLeft(ZoomRangeBubble, Math.Round(left));
+        Canvas.SetTop(ZoomRangeBubble, Math.Round(r.Top - size.Height - 4));
+        ZoomRangeBubbleArrow.Margin = new Thickness(Math.Clamp(center - left - 8, 10, Math.Max(10, size.Width - 26)), -1, 0, 0);
+        ZoomRangeBubble.Visibility = Visibility.Visible;
+    }
+
+    private void ZoomRangeOk_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedZoomKey is not { } key)
+        {
+            return;
+        }
+
+        EnsureTrackRange(key);
+        _zoomRangeSet.Add(key.Id);
+        _zoomTrackStatus = null;
+        UpdateZoomPanel();
+        UpdateZoomVisuals();
+    }
+
+    /// <summary>Ladekreis unten rechts im Video, solange die KI verfolgt: Prozent, KI + GPU/CPU, Bild N von M, Restzeit.</summary>
+    private void UpdateTrackHud()
+    {
+        if (_zoomTrackCts == null)
+        {
+            ZoomTrackHud.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ZoomTrackHud.Visibility = Visibility.Visible;
+        var pct = TrackPercent();
+        ZoomTrackHudPercent.Text = $"{pct} %";
+        ZoomTrackRing.Data = RingArc(pct / 100.0, 56, 5);
+        var device = DeviceShort(App.Settings.Sam2Tracking ? _lastSam2Device : _lastVitDevice);
+        ZoomTrackHudTitle.Text = $"{_zoomLiveEngine} verfolgt …" + (device.Length > 0 ? $" · {device}" : string.Empty);
+        var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
+        var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
+        ZoomTrackHudWhat.Text = $"Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}";
+        ZoomTrackHudEta.Text = TrackEtaText() ?? string.Empty;
+    }
+
+    /// <summary>Bogen für den Ladekreis (oben los, im Uhrzeigersinn), Anteil 0..1.</summary>
+    private static Geometry RingArc(double part, double size, double stroke)
+    {
+        var r = (size - stroke) / 2;
+        var c = size / 2;
+        part = Math.Clamp(part, 0, 1);
+        if (part >= 0.999)
+        {
+            return new EllipseGeometry(new Point(c, c), r, r);
+        }
+
+        if (part <= 0.001)
+        {
+            return Geometry.Empty;
+        }
+
+        var angle = part * 2 * Math.PI;
+        var start = new Point(c, c - r);
+        var end = new Point(c + r * Math.Sin(angle), c - r * Math.Cos(angle));
+        var figure = new PathFigure { StartPoint = start, IsClosed = false };
+        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, part > 0.5, SweepDirection.Clockwise, true));
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        return geometry;
     }
 
     private static string ZoomTimeLabel(double seconds)
@@ -831,6 +1050,12 @@ public partial class EditorView
             return;
         }
 
+        if (AutoNotTracked(key))
+        {
+            // Automatisch: hier werden keine Punkte geklickt, erst Zeitraum und Rahmen (Kev 14.12.)
+            return;
+        }
+
         _timeline.BeginChange();
         _zoomMoved = false;
         var hit = HitZoomPoint(key, p);
@@ -872,7 +1097,7 @@ public partial class EditorView
         }
 
         e.Handled = true;
-        if (HitZoomPoint(key, e.GetPosition(VideoFrame)) is { } point && key.Points.Count > 1)
+        if (!AutoNotTracked(key) && HitZoomPoint(key, e.GetPosition(VideoFrame)) is { } point && key.Points.Count > 1)
         {
             _timeline.UpdateZoom(_selectedZoom, k => k.Points.RemoveAll(q => Math.Abs(q.Time - point.Time) < 1e-6));
         }
@@ -881,7 +1106,7 @@ public partial class EditorView
     private void ZoomEditCanvas_MouseWheel(object sender, MouseWheelEventArgs e)
     {
         if (SelectedZoomKey is not { Advanced: true } key || _selectedZoom == null || _timeline == null
-            || HitZoomPoint(key, e.GetPosition(VideoFrame)) is not { } point)
+            || AutoNotTracked(key) || HitZoomPoint(key, e.GetPosition(VideoFrame)) is not { } point)
         {
             return;
         }
@@ -925,7 +1150,9 @@ public partial class EditorView
         ZoomPathCanvas.Children.Clear();
         ZoomPathCanvas.Children.Add(new Rectangle { Width = fw, Height = fh, Fill = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)) });
         var violet = Color.FromRgb(0xB4, 0x6B, 0xFF);
-        var pts = key.Points;
+        // Automatisch, noch nicht verfolgt: keine vorgegebene Box und kein Punkt 1 (Kev 14.12.: verwirrend)
+        var autoEmpty = AutoNotTracked(key);
+        var pts = autoEmpty ? new List<ZoomPoint>() : key.Points;
         if (pts.Count > 1)
         {
             var line = new Polyline { Stroke = new SolidColorBrush(violet), StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
@@ -971,7 +1198,7 @@ public partial class EditorView
         }
 
         // Was zur aktuellen Zeit zu sehen ist (orange, gestrichelt)
-        if (_timeline != null)
+        if (_timeline != null && !autoEmpty)
         {
             var view = _timeline.ZoomAt(TimeSpan.FromSeconds(now));
             if (!view.IsFull)
@@ -997,6 +1224,10 @@ public partial class EditorView
             ? $"{_zoomLiveEngine} verfolgt … {TrackPercent()} %" + (TrackEtaText() is { } etaText ? " · " + etaText : string.Empty) + " · Esc = abbrechen"
             : _zoomPickBox
             ? $"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)} · Esc = abbrechen"
+            : autoEmpty && AutoWaitsForRange(key)
+            ? "Schritt 1: Zeitraum festlegen · orangen Balken unten in der Zoom-Spur ziehen"
+            : autoEmpty
+            ? "Schritt 2: in der Karte „Rahmen um das Objekt ziehen“ klicken"
             : $"Klick ins Bild = Punkt bei {ZoomTimeLabel(now)}"
               + (_zoomAutoStep ? $" · danach geht's {StepLabel(_zoomStep)} weiter" : $" · dann „Weiter ▶“ in der Karte (+{StepLabel(_zoomStep)})")
               + " · Punkt ziehen = verschieben · Rechtsklick = löschen";
@@ -1012,7 +1243,11 @@ public partial class EditorView
             BorderThickness = new Thickness(1),
             Child = new TextBlock { Text = text, FontSize = 12.5, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
         });
-        ZoomPathCanvas.Children.Add(banner);
+        // Während die KI rechnet, steht der Stand im Ladekreis unten rechts, oben bleibt das Bild frei
+        if (_zoomTrackCts == null)
+        {
+            ZoomPathCanvas.Children.Add(banner);
+        }
     }
 
     /// <summary>Live beim Verfolgen: Spur der bisherigen Treffer und Rahmen auf dem Objekt.</summary>
@@ -1243,7 +1478,9 @@ public partial class EditorView
 
         _zoomTrackTo = Math.Min(_zoomTrackTo, _zoomTrackFrom + ZoomTrackMaxSeconds);
         _zoomTrackStatus = null;
+        _zoomRangeSet.Add(key.Id);
         UpdateZoomPanel();
+        UpdateZoomVisuals();
     }
 
     private void ZoomTrackTo_Click(object sender, RoutedEventArgs e)
@@ -1270,7 +1507,13 @@ public partial class EditorView
             _zoomTrackTo = t;
         }
 
+        if (t > _zoomTrackFrom + 0.3)
+        {
+            _zoomRangeSet.Add(key.Id);
+        }
+
         UpdateZoomPanel();
+        UpdateZoomVisuals();
     }
 
     // ---------- Punkte per Hand ----------

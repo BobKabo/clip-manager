@@ -80,6 +80,24 @@ public sealed partial class TimelineControl
         }
     }
     private static readonly Pen TrackEdgePen = Frozen(new Pen(new SolidColorBrush(TrackColor), 1.5));
+    private static readonly Pen AttentionHandlePen = Frozen(new Pen(new SolidColorBrush(TrackColor), 2));
+    private static readonly Pen AttentionGripPen = Frozen(new Pen(new SolidColorBrush(TrackColor), 1.2));
+    private bool _trackAttention;
+
+    /// <summary>Griffe des Verfolgen-Balkens hervorheben (Zeitraum noch nicht festgelegt).</summary>
+    public bool TrackRangeAttention
+    {
+        get => _trackAttention;
+        set
+        {
+            if (_trackAttention != value)
+            {
+                _trackAttention = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
     private static readonly Brush TrackLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x1C, 0x18, 0x24)));
     private const double TrackLabelTop = 12;
     private const double TrackLabelHeight = 15;
@@ -105,6 +123,12 @@ public sealed partial class TimelineControl
             }
         }
     }
+
+    /// <summary>Wo der orange Balken gerade liegt (in Koordinaten der Zeitleiste), null = nicht da.</summary>
+    public Rect? TrackRangeRect =>
+        _trackRange is { } r && _showZoom
+            ? new Rect(new Point(X(TimeSpan.FromSeconds(r.From)), LanesTop), new Point(X(TimeSpan.FromSeconds(r.To)), ZoomBandBottom))
+            : null;
 
     /// <summary>Rand (−1/1) oder Schild (0) des Verfolgen-Bereichs unter der Maus, sonst null.</summary>
     private int? TrackPartAt(Point p)
@@ -154,7 +178,22 @@ public sealed partial class TimelineControl
         dc.DrawLine(TrackEdgePen, new Point(xe, band.Top), new Point(xe, band.Bottom));
         foreach (var x in new[] { xs, xe })
         {
-            dc.DrawRoundedRectangle(TrackHandleBrush, null, new Rect(x - 3.5, band.Top + TrackHandleTop, 7, Math.Max(8, band.Height - TrackHandleTop - 2)), 3, 3);
+            var handle = new Rect(x - 3.5, band.Top + TrackHandleTop, 7, Math.Max(8, band.Height - TrackHandleTop - 2));
+            if (_trackAttention)
+            {
+                // Zeitraum fehlt noch: Griffe weiß, breiter, mit Rillen, damit sie im Leuchten auffallen (Kev 14.12.)
+                handle = new Rect(x - 5.5, band.Top + TrackHandleTop - 6, 11, Math.Max(14, band.Height - TrackHandleTop + 4));
+                dc.DrawRoundedRectangle(Brushes.White, AttentionHandlePen, handle, 4, 4);
+                var mid = handle.Top + handle.Height / 2;
+                for (var i = -1; i <= 1; i++)
+                {
+                    dc.DrawLine(AttentionGripPen, new Point(x - 2.5, mid + i * 3), new Point(x + 2.5, mid + i * 3));
+                }
+            }
+            else
+            {
+                dc.DrawRoundedRectangle(TrackHandleBrush, null, handle, 3, 3);
+            }
         }
 
         var label = new FormattedText(
