@@ -1253,7 +1253,7 @@
                     </UniformGrid>
 
                     <!-- Stärke (alle Arten) -->
-                    <DockPanel Margin="0,2,0,4">
+                    <DockPanel x:Name="ZoomStrengthRow" Margin="0,2,0,4">
                         <TextBlock x:Name="ZoomStrengthLabel" Style="{StaticResource ZoomLabelStyle}" Text="Stärke" />
                         <ui:Button
                             x:Name="ZoomFullButton"
@@ -1355,8 +1355,16 @@
                         </StackPanel>
 
                         <!-- Automatisch mit KI: Bereich = oranger Balken in der Zoom-Spur, dann Rahmen ziehen -->
+                        <!-- Ablauf (Kev 14.12.): 1. Zeitraum festlegen (Rest ausgegraut), 2. erst dann Rahmen ziehen -->
                         <StackPanel x:Name="ZoomTrackSection">
-                            <StackPanel Margin="0,4,0,8" Orientation="Horizontal">
+                            <TextBlock
+                                x:Name="ZoomTrackStep1Title"
+                                Margin="0,4,0,0"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="#F7A27D"
+                                Text="1 · ZEITRAUM FESTLEGEN" />
+                            <StackPanel Margin="0,6,0,8" Orientation="Horizontal">
                                 <TextBlock VerticalAlignment="Center" Text="Von" />
                                 <ui:Button
                                     x:Name="ZoomTrackFromButton"
@@ -1415,6 +1423,23 @@
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
+                            <ui:Button
+                                x:Name="ZoomRangeOkButton"
+                                Margin="0,0,0,2"
+                                Padding="11,6"
+                                HorizontalAlignment="Stretch"
+                                Appearance="Primary"
+                                Click="ZoomRangeOk_Click"
+                                Content="Zeitraum passt so ✓"
+                                Focusable="False"
+                                ToolTip="Den orangen Bereich so übernehmen, wie er ist" />
+                            <TextBlock
+                                x:Name="ZoomTrackStep2Title"
+                                Margin="0,2,0,6"
+                                FontSize="12"
+                                FontWeight="SemiBold"
+                                Foreground="#B46BFF"
+                                Text="2 · OBJEKT MARKIEREN" />
                             <ui:Button
                                 x:Name="ZoomTrackButton"
                                 Margin="0,0,0,2"
