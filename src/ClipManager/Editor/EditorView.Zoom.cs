@@ -424,6 +424,7 @@ public partial class EditorView
         }
 
         _zoomAttention = on;
+        TimelineView.TrackRangeAttention = on;
         ZoomRangeGlow.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         ZoomRangeBubble.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         _zoomAttentionPulse?.Stop();
@@ -480,7 +481,8 @@ public partial class EditorView
             return; // gerade umgehängt (Vollbild)
         }
 
-        r.Inflate(3, 2);
+        // Leuchtrahmen mit Abstand außen herum, damit er die Griffe nicht verdeckt (Kev 14.12.)
+        r.Inflate(12, 5);
         Canvas.SetLeft(ZoomRangeGlow, Math.Round(r.Left));
         Canvas.SetTop(ZoomRangeGlow, Math.Round(r.Top));
         ZoomRangeGlow.Width = Math.Max(10, r.Width);

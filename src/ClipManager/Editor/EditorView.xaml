@@ -1044,9 +1044,9 @@
             <!-- Automatisch, Zeitraum fehlt noch: oranger Balken in der Zoom-Spur leuchtet + Sprechblase darüber (Kev 14.12.) -->
             <Border
                 x:Name="ZoomRangeGlow"
-                BorderBrush="#FF9B6A"
-                BorderThickness="2.5"
-                CornerRadius="6"
+                BorderBrush="#CCFF9B6A"
+                BorderThickness="2"
+                CornerRadius="9"
                 IsHitTestVisible="False"
                 Visibility="Collapsed">
                 <Border.Effect>
