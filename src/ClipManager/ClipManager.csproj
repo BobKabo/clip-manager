@@ -34,6 +34,7 @@
     <Resource Include="Assets\clippy.ico" />
     <Resource Include="Assets\clippy-silhouette.png" />
     <Resource Include="Assets\clippy-large.png" />
+    <Resource Include="Assets\soggy.jpg" />
     <!-- Wird im GitHub-Build aus Editor\Shaders\VideoLevels.fx übersetzt (fxc gibt es nur unter Windows). -->
     <Resource Include="Editor\Shaders\VideoLevels.ps" Condition="Exists('Editor\Shaders\VideoLevels.ps')" />
   </ItemGroup>
@@ -42,6 +43,7 @@
     <None Include="..\..\obs\**\*" Link="obs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Leichte KI fürs Verfolgen (VitTrack, OpenCV Zoo, Apache 2.0). SAM 2 wird erst bei Bedarf geladen. -->
     <None Update="Ki\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Assets\snitch.mp3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ClipManager.Core\ClipManager.Core.csproj" />
