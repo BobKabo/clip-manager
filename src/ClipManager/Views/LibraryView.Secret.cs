@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Animation;
@@ -10,6 +11,7 @@ namespace ClipManager.Views;
 public partial class LibraryView
 {
     private DispatcherTimer? _secretTimer;
+    private System.Windows.Media.MediaPlayer? _secretSong;
 
     private void Logo_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -41,6 +43,7 @@ public partial class LibraryView
     private void ShowSecret()
     {
         SecretLayer.Visibility = Visibility.Visible;
+        PlaySecretSong();
         SecretLayer.UpdateLayout();
         // Von ganz oben (außerhalb des Fensters) mit kleinem Nachfedern rein
         var from = -(SecretCard.ActualHeight + SecretCard.TranslatePoint(new Point(), SecretLayer).Y + 20);
@@ -53,6 +56,7 @@ public partial class LibraryView
 
     private void SecretAway_Click(object sender, RoutedEventArgs e)
     {
+        StopSecretSong();
         var to = -(SecretCard.ActualHeight + SecretCard.TranslatePoint(new Point(), SecretLayer).Y - SecretShift.Y + 20);
         var anim = new DoubleAnimation(to, TimeSpan.FromMilliseconds(400))
         {
@@ -66,4 +70,32 @@ public partial class LibraryView
         };
         SecretShift.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, anim);
     }
+
+    // Song läuft in Schleife, solange das Bild da ist
+    private void PlaySecretSong()
+    {
+        try
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, "Assets", "snitch.mp3");
+            if (!File.Exists(path)) return;
+            if (_secretSong == null)
+            {
+                _secretSong = new System.Windows.Media.MediaPlayer { Volume = 0.5 };
+                _secretSong.MediaEnded += (_, _) =>
+                {
+                    _secretSong.Position = TimeSpan.Zero;
+                    _secretSong.Play();
+                };
+                _secretSong.Open(new Uri(path));
+            }
+            _secretSong.Position = TimeSpan.Zero;
+            _secretSong.Play();
+        }
+        catch
+        {
+            // Ohne Ton ist es auch lustig
+        }
+    }
+
+    private void StopSecretSong() => _secretSong?.Stop();
 }

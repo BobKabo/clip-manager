@@ -55,6 +55,8 @@ Neue Versionen installierst du danach direkt im Programm: unten erscheint **Upda
 
 Credits to Yippie for the Logo and the Name.
 
+"Sneaky Snitch" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
+
 ## Für Entwickler
 
 Ausführliche Übergabe für Agents und Entwickler: [CLAUDE.md](CLAUDE.md).
