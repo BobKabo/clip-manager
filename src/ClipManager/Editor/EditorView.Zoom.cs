@@ -232,8 +232,10 @@ public partial class EditorView
     {
         var key = _showZoom ? SelectedZoomKey : null;
         SetRangeAttention(key != null && !_zoomPickBox && _timeline != null && AutoWaitsForRange(key));
-        // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.)
-        ZoomCard.Visibility = key != null && !_zoomPickBox ? Visibility.Visible : Visibility.Collapsed;
+        // Beim Rahmen-Ziehen fürs Verfolgen ist die Karte weg, damit sie nichts vom Bild verdeckt (Kev 13.12.),
+        // ebenso während die KI rechnet: dann zeigt nur der Ladekreis unten rechts im Video den Stand (Kev 14.12.)
+        ZoomCard.Visibility = key != null && !_zoomPickBox && _zoomTrackCts == null ? Visibility.Visible : Visibility.Collapsed;
+        UpdateTrackHud();
         if (key == null || _timeline == null || ZoomModeOf(key) != "Auto")
         {
             TimelineView.TrackRange = null;
@@ -511,6 +513,54 @@ public partial class EditorView
         _zoomTrackStatus = null;
         UpdateZoomPanel();
         UpdateZoomVisuals();
+    }
+
+    /// <summary>Ladekreis unten rechts im Video, solange die KI verfolgt: Prozent, KI + GPU/CPU, Bild N von M, Restzeit.</summary>
+    private void UpdateTrackHud()
+    {
+        if (_zoomTrackCts == null)
+        {
+            ZoomTrackHud.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        ZoomTrackHud.Visibility = Visibility.Visible;
+        var pct = TrackPercent();
+        ZoomTrackHudPercent.Text = $"{pct} %";
+        ZoomTrackRing.Data = RingArc(pct / 100.0, 56, 5);
+        var device = DeviceShort(App.Settings.Sam2Tracking ? _lastSam2Device : _lastVitDevice);
+        ZoomTrackHudTitle.Text = $"{_zoomLiveEngine} verfolgt …" + (device.Length > 0 ? $" · {device}" : string.Empty);
+        var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
+        var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
+        ZoomTrackHudWhat.Text = $"Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}";
+        ZoomTrackHudEta.Text = TrackEtaText() ?? string.Empty;
+    }
+
+    /// <summary>Bogen für den Ladekreis (oben los, im Uhrzeigersinn), Anteil 0..1.</summary>
+    private static Geometry RingArc(double part, double size, double stroke)
+    {
+        var r = (size - stroke) / 2;
+        var c = size / 2;
+        part = Math.Clamp(part, 0, 1);
+        if (part >= 0.999)
+        {
+            return new EllipseGeometry(new Point(c, c), r, r);
+        }
+
+        if (part <= 0.001)
+        {
+            return Geometry.Empty;
+        }
+
+        var angle = part * 2 * Math.PI;
+        var start = new Point(c, c - r);
+        var end = new Point(c + r * Math.Sin(angle), c - r * Math.Cos(angle));
+        var figure = new PathFigure { StartPoint = start, IsClosed = false };
+        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, part > 0.5, SweepDirection.Clockwise, true));
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        return geometry;
     }
 
     private static string ZoomTimeLabel(double seconds)
@@ -1193,7 +1243,11 @@ public partial class EditorView
             BorderThickness = new Thickness(1),
             Child = new TextBlock { Text = text, FontSize = 12.5, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
         });
-        ZoomPathCanvas.Children.Add(banner);
+        // Während die KI rechnet, steht der Stand im Ladekreis unten rechts, oben bleibt das Bild frei
+        if (_zoomTrackCts == null)
+        {
+            ZoomPathCanvas.Children.Add(banner);
+        }
     }
 
     /// <summary>Live beim Verfolgen: Spur der bisherigen Treffer und Rahmen auf dem Objekt.</summary>

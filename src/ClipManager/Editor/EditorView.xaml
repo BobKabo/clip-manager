@@ -278,6 +278,68 @@
                             MouseLeftButtonDown="ZoomGrip_MouseLeftButtonDown" />
                     </Canvas>
                 </Grid>
+                <!-- KI verfolgt: statt der Karte unten rechts im Video ein Ladekreis mit Prozent und kurzen Infos (Kev 14.12.) -->
+                <Border
+                    x:Name="ZoomTrackHud"
+                    Margin="0,0,16,16"
+                    Padding="12,10,14,10"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom"
+                    Background="#E61C1A22"
+                    BorderBrush="#5B3D86"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Visibility="Collapsed">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="18" Opacity="0.5" ShadowDepth="2" />
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal">
+                        <Grid Width="56" Height="56" VerticalAlignment="Center">
+                            <Ellipse Stroke="#33FFFFFF" StrokeThickness="5" />
+                            <Path
+                                x:Name="ZoomTrackRing"
+                                Stroke="#FF9B6A"
+                                StrokeEndLineCap="Round"
+                                StrokeStartLineCap="Round"
+                                StrokeThickness="5" />
+                            <TextBlock
+                                x:Name="ZoomTrackHudPercent"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Foreground="White" />
+                        </Grid>
+                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock
+                                x:Name="ZoomTrackHudTitle"
+                                FontSize="13.5"
+                                FontWeight="SemiBold"
+                                Foreground="White" />
+                            <TextBlock
+                                x:Name="ZoomTrackHudWhat"
+                                Margin="0,2,0,0"
+                                FontSize="12"
+                                Foreground="#B9B9C2" />
+                            <DockPanel Margin="0,4,0,0">
+                                <ui:Button
+                                    Margin="12,0,0,0"
+                                    Padding="8,2"
+                                    Click="ZoomTrack_Click"
+                                    Content="Abbrechen"
+                                    DockPanel.Dock="Right"
+                                    FontSize="11.5"
+                                    Focusable="False"
+                                    ToolTip="Verfolgen abbrechen (Esc)" />
+                                <TextBlock
+                                    x:Name="ZoomTrackHudEta"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="#F7A27D" />
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
                 <TextBlock
                     x:Name="LoadingText"
                     HorizontalAlignment="Center"
