@@ -9,9 +9,10 @@ namespace ClipManager.Core.Export;
 /// Liegt bei <paramref name="Area"/> im Bild (Originalauflösung), sichtbar von Start bis End (Sekunden im Original).
 /// Unschärfe: Das PNG ist eine Maske (weiß = verwischen, schwarz = nicht) und BlurRadius &gt; 0.
 /// Bewegtes Bild (GIF): FrameRate &gt; 0 und ImagePath ist ein Muster wie "objekt3_%04d.png" (Bilder ab 1),
-/// das in Schleife läuft und beim Start des Objekts mit dem ersten Bild beginnt.
+/// das in Schleife läuft und beim Start des Objekts mit dem ersten Bild beginnt. FrameCount = Anzahl der Bilder
+/// (0 = unbekannt), damit ein Export, der erst mitten im GIF anfängt, nicht unnötig viele Bilder überspringen muss.
 /// </summary>
-public sealed record OverlayLayer(string ImagePath, PixelRect Area, double Start, double End, int BlurRadius = 0, double FrameRate = 0)
+public sealed record OverlayLayer(string ImagePath, PixelRect Area, double Start, double End, int BlurRadius = 0, double FrameRate = 0, int FrameCount = 0)
 {
     public bool IsBlur => BlurRadius > 0;
 
@@ -70,14 +71,7 @@ public static class ExportCommand
         };
 
         // Jedes Objekt-Bild als eigene Quelle, wiederholt über die ganze Länge (GIF: Bildfolge in Schleife).
-        foreach (var layer in layers)
-        {
-            var rate = layer.IsAnimated ? layer.FrameRate : sourceFps > 1 ? sourceFps : 60;
-            args.AddRange(new[]
-            {
-                "-framerate", F(rate), "-loop", "1", "-t", F((end - offset).TotalSeconds + 1), "-i", layer.ImagePath,
-            });
-        }
+        args.AddRange(OverlayInputArgs(layers, offset, (end - offset).TotalSeconds, sourceFps));
 
         // Ton mit VST-Plugins: Clippy hat ihn schon fertig gemischt (ab dem Sprungpunkt, eigene Sounds inklusive),
         // dann ist das die einzige Tonquelle.
@@ -156,7 +150,8 @@ public static class ExportCommand
         int sourceWidth = 0,
         IReadOnlyList<SpeedRange>? speeds = null,
         IReadOnlyList<SoundLayer>? sounds = null,
-        string? audioInput = null)
+        string? audioInput = null,
+        string? afterEffects = null)
     {
         var sb = new StringBuilder();
 
@@ -186,6 +181,13 @@ public static class ExportCommand
         {
             sb.Append($"{videoSource}{zoom}[zm];");
             videoSource = "[zm]";
+        }
+
+        // Noch vor dem Schneiden (z.B. GIF: gleich klein rechnen, dann laufen Schnitte und Zeitlupe auf wenigen Pixeln).
+        if (!string.IsNullOrEmpty(afterEffects))
+        {
+            sb.Append($"{videoSource}{afterEffects}[fx];");
+            videoSource = "[fx]";
         }
 
         var processed = videoSource != "[0:v]";
@@ -399,6 +401,8 @@ public static class ExportCommand
 
     private static string F4(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
 
+    internal static string F6(double value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+
     /// <summary>Nur Objekte, die im exportierten Bereich überhaupt vorkommen.</summary>
     public static IReadOnlyList<OverlayLayer> VisibleLayers(IReadOnlyList<OverlayLayer>? overlays, TimeSpan offset, TimeSpan end) =>
         (overlays ?? Array.Empty<OverlayLayer>())
@@ -406,13 +410,55 @@ public static class ExportCommand
             .ToList();
 
     /// <summary>
-    /// Legt die Objekte der Reihe nach (hinten zuerst) übers Video. Eingang k+1 ist das Bild von Objekt k.
-    /// Unschärfe: Bereich ausschneiden, verwischen, mit der Maske (gedrehte Form) zurücklegen.
-    /// Gibt das Etikett des Ergebnisses zurück.
+    /// Quellen für die Objekt-Bilder (je ein "-i", Reihenfolge wie <paramref name="layers"/>), jede so lang wie der Export
+    /// (<paramref name="length"/> Sekunden ab dem Sprungpunkt) plus Reserve. Ein GIF, das schon vor dem Sprungpunkt
+    /// läuft, wird um die Bilder verlängert, die <see cref="AppendOverlays"/> vorne wegwirft.
     /// </summary>
-    private static string AppendOverlays(StringBuilder sb, IReadOnlyList<OverlayLayer> layers, TimeSpan offset)
+    public static IEnumerable<string> OverlayInputArgs(IReadOnlyList<OverlayLayer> layers, TimeSpan offset, double length, double sourceFps)
     {
-        var current = "[0:v]";
+        foreach (var layer in layers)
+        {
+            var rate = layer.IsAnimated ? layer.FrameRate : sourceFps > 1 ? sourceFps : 60;
+            var skipped = layer.IsAnimated ? GifSkip(layer, offset).Frames / rate : 0;
+            foreach (var arg in new[] { "-framerate", F(rate), "-loop", "1", "-t", F(length + 1 + skipped), "-i", layer.ImagePath })
+            {
+                yield return arg;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Läuft ein GIF schon vor dem Sprungpunkt: so viele Bilder vorne weglassen (Frames, bei bekannter Länge nur
+    /// innerhalb einer Runde) und den Rest so verschieben (Shift, Sekunden), dass beim Sprungpunkt dasselbe Bild zu sehen
+    /// ist wie in der Vorschau (<see cref="Media.GifAnimation.FrameAt"/>). Sonst (0, 0).
+    /// </summary>
+    internal static (long Frames, double Shift) GifSkip(OverlayLayer layer, TimeSpan offset)
+    {
+        var late = offset.TotalSeconds - layer.Start;
+        if (!layer.IsAnimated || late <= 0)
+        {
+            return (0, 0);
+        }
+
+        var exact = late * layer.FrameRate;
+        var frames = (long)Math.Floor(exact + 1e-6);
+        var shift = Math.Max(0, exact - frames) / layer.FrameRate;
+        if (layer.FrameCount > 0)
+        {
+            frames %= layer.FrameCount;
+        }
+
+        return (frames, shift);
+    }
+
+    /// <summary>
+    /// Legt die Objekte der Reihe nach (hinten zuerst) übers Video. Eingang <paramref name="firstInput"/>+k ist das Bild
+    /// von Objekt k. Unschärfe: Bereich ausschneiden, verwischen, mit der Maske (gedrehte Form) zurücklegen.
+    /// Zeiten zählen ab <paramref name="offset"/> (dem Sprungpunkt im Original). Gibt das Etikett des Ergebnisses zurück.
+    /// </summary>
+    internal static string AppendOverlays(StringBuilder sb, IReadOnlyList<OverlayLayer> layers, TimeSpan offset, string source = "[0:v]", int firstInput = 1)
+    {
+        var current = source;
         for (var k = 0; k < layers.Count; k++)
         {
             var layer = layers[k];
@@ -420,7 +466,7 @@ public static class ExportCommand
             var start = Math.Max(0, layer.Start - offset.TotalSeconds);
             var end = layer.End - offset.TotalSeconds;
             var enable = $"enable='between(t,{F(start)},{F(end)})'";
-            var input = $"[{k + 1}:v]";
+            var input = $"[{k + firstInput}:v]";
             if (layer.IsBlur)
             {
                 sb.Append($"{current}split[o{k}a][o{k}b];");
@@ -431,8 +477,18 @@ public static class ExportCommand
             }
             else if (layer.IsAnimated)
             {
-                // GIF beginnt beim Start des Objekts mit dem ersten Bild (wie in der Vorschau).
-                sb.Append($"{input}setpts=PTS-STARTPTS+{F(start)}/TB[g{k}];");
+                // GIF beginnt beim Start des Objekts mit dem ersten Bild (wie in der Vorschau). Lief es vor dem
+                // Sprungpunkt schon: vorne Bilder weglassen, sonst finge es hier wieder beim ersten Bild an.
+                var (skip, shift) = GifSkip(layer, offset);
+                if (skip > 0 || shift > 0)
+                {
+                    sb.Append($"{input}trim=start_frame={skip},setpts='max(0,PTS-STARTPTS-{F6(shift)}/TB)'[g{k}];");
+                }
+                else
+                {
+                    sb.Append($"{input}setpts=PTS-STARTPTS+{F(start)}/TB[g{k}];");
+                }
+
                 sb.Append($"{current}[g{k}]overlay={a.X}:{a.Y}:{enable}[ol{k}];");
             }
             else
@@ -575,14 +631,17 @@ public static class ExportCommand
         return TimeSpan.FromTicks(us * 10);
     }
 
-    /// <summary>Freier Dateiname im Export-Ordner, z.B. "Replay … (Discord).mp4", "(Discord 2)".</summary>
-    public static string OutputPath(string exportFolder, string clipPath, string suffix)
+    /// <summary>
+    /// Freier Dateiname im Export-Ordner, z.B. "Replay … (Discord).mp4", "(Discord 2)".
+    /// <paramref name="extension"/> mit Punkt, z.B. ".gif" oder ".png".
+    /// </summary>
+    public static string OutputPath(string exportFolder, string clipPath, string suffix, string extension = ".mp4")
     {
         var name = Path.GetFileNameWithoutExtension(clipPath);
-        var candidate = Path.Combine(exportFolder, $"{name} ({suffix}).mp4");
+        var candidate = Path.Combine(exportFolder, $"{name} ({suffix}){extension}");
         for (var i = 2; File.Exists(candidate); i++)
         {
-            candidate = Path.Combine(exportFolder, $"{name} ({suffix} {i}).mp4");
+            candidate = Path.Combine(exportFolder, $"{name} ({suffix} {i}){extension}");
         }
 
         return candidate;

@@ -102,6 +102,9 @@ public sealed class AppSettings
     /// <summary>Merkt sich das Ziel für den nächsten Export (null = volle Qualität).</summary>
     public void RememberExportTarget(DiscordTier? tier) => LastExportTarget = tier?.ToString() ?? "Full";
 
+    /// <summary>Zuletzt gewählte Einstellungen für GIFs und Standbilder.</summary>
+    public SnapshotSettings Snapshots { get; set; } = new();
+
     /// <summary>Lautstärke der Vorschau im Editor (0–1), gilt für alle Clips.</summary>
     public double PreviewVolume { get; set; } = 0.8;
 

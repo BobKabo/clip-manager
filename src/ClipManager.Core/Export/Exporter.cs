@@ -116,12 +116,27 @@ public sealed class Exporter
         return new ExportPlan(ExportPlanner.MaxUsefulKbps(height), 192, height, sourceFps > 1 ? sourceFps : 60, long.MaxValue, false);
     }
 
-    private static async Task<(int ExitCode, string StdErr)> RunFfmpegAsync(
+    private static Task<(int ExitCode, string StdErr)> RunFfmpegAsync(
         string ffmpeg,
         IReadOnlyList<string> args,
         TimeSpan duration,
         string label,
         IProgress<ExportProgress>? progress,
+        CancellationToken ct)
+    {
+        progress?.Report(new ExportProgress(0, $"{label} … 0 %"));
+        return RunFfmpegAsync(ffmpeg, args, duration, f => progress?.Report(new ExportProgress(f, $"{label} … {f * 100:0} %")), ct);
+    }
+
+    /// <summary>
+    /// Startet FFmpeg und meldet den Anteil 0..1 (aus "-progress pipe:1", gemessen an <paramref name="duration"/>).
+    /// Abbrechen beendet FFmpeg samt Unterprozessen.
+    /// </summary>
+    internal static async Task<(int ExitCode, string StdErr)> RunFfmpegAsync(
+        string ffmpeg,
+        IReadOnlyList<string> args,
+        TimeSpan duration,
+        Action<double>? fraction,
         CancellationToken ct)
     {
         var startInfo = new ProcessStartInfo(ffmpeg)
@@ -141,7 +156,6 @@ public sealed class Exporter
         using var process = new Process { StartInfo = startInfo };
         process.Start();
         var stderrTask = process.StandardError.ReadToEndAsync(ct);
-        progress?.Report(new ExportProgress(0, $"{label} … 0 %"));
 
         try
         {
@@ -149,8 +163,7 @@ public sealed class Exporter
             {
                 if (ExportCommand.ParseProgress(line) is { } t && duration > TimeSpan.Zero)
                 {
-                    var fraction = Math.Clamp(t.TotalSeconds / duration.TotalSeconds, 0, 1);
-                    progress?.Report(new ExportProgress(fraction, $"{label} … {fraction * 100:0} %"));
+                    fraction?.Invoke(Math.Clamp(t.TotalSeconds / duration.TotalSeconds, 0, 1));
                 }
             }
 
@@ -171,7 +184,7 @@ public sealed class Exporter
         }
     }
 
-    private static void TryDelete(string path)
+    internal static void TryDelete(string path)
     {
         try
         {

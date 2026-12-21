@@ -341,7 +341,7 @@ internal static class OverlayVisuals
                         System.IO.Path.Combine(folder, $"{name}_{f + 1:0000}.png"));
                 }
 
-                layers.Add(new OverlayLayer(System.IO.Path.Combine(folder, name + "_%04d.png"), bounds, item.Start, item.End, 0, gif.Fps));
+                layers.Add(new OverlayLayer(System.IO.Path.Combine(folder, name + "_%04d.png"), bounds, item.Start, item.End, 0, gif.Fps, gif.Count));
                 continue;
             }
 
