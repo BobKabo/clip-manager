@@ -242,3 +242,24 @@ Auflösung automatisch anpassen (Startwerte, mit echten Clips nachjustieren):
 - Vor dem Push: `dotnet test tests/ClipManager.Core.Tests`. Danach den Windows-Build im PR abwarten und Fehler selbst beheben.
 - Keine Tests abschalten, um grün zu werden.
 - Plan-Dokument mit allen Hintergründen: https://claude.ai/artifact/1vdhpZmk1wUYrr7aWvDRom (nur für Kev sichtbar).
+
+## Agenten (seit 21.12.2026)
+
+Für feste Jobs gibt es eigene Agenten in `.claude/agents/` (Rolle und erlaubte Werkzeuge stehen in der Datei):
+
+| Agent | Rolle | Darf Code ändern? |
+| --- | --- | --- |
+| `dotnet-architect` | Architektur analysieren und planen | Nein |
+| `bug-hunter` | Bugs und Fehlerursachen finden | Nein |
+| `performance-engineer` | Performance analysieren und optimieren | Ja, erst nach Kevs Freigabe |
+| `security-auditor` | Security-Audit | Nein |
+| `ui-ux-specialist` | Oberfläche und Bedienung verbessern | Ja, aber erst Vorschau, einbauen nach Kevs OK |
+| `qa-engineer` | Tests schreiben und ausführen | Nur Tests (`tests/`) |
+
+Ablauf für neue Aufgaben:
+1. `dotnet-architect` plant (bei Design-Sachen macht `ui-ux-specialist` zuerst die Vorschau für Kev).
+2. Ein Thread baut die Sache auf seinem Branch und öffnet den PR.
+3. `qa-engineer` und `bug-hunter` prüfen den PR, Funde behebt der bauende Thread.
+4. Kev testet die Beta, dann Merge.
+
+`security-auditor` nicht bei jedem PR: einmal am Anfang und dann vor größeren Releases (neue Downloads, Rechte, Update-Weg, Installer). „Freigabe“ oder „OK“ heißt immer: Kev hat es selbst gesagt, nicht ein anderer Agent.
