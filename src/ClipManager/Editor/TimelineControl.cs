@@ -189,6 +189,7 @@ public sealed partial class TimelineControl : FrameworkElement
         SpeedEdge,
         SpeedMove,
         TrackRange,
+        GifRange,
     }
 
     // Tempo-Stellen (Zeitlupe/Zeitraffer) als Band in der Zeitskala unter dem Filmstreifen.
@@ -620,6 +621,7 @@ public sealed partial class TimelineControl : FrameworkElement
             dc.DrawRectangle(SelectionBrush, null, new Rect(a, StripTop, Math.Max(1, b - a), StripHeight));
         }
 
+        DrawGifRange(dc, strip);
         DrawSiblings(dc);
         DrawZoomBar(dc, width);
     }
@@ -1005,6 +1007,14 @@ public sealed partial class TimelineControl : FrameworkElement
             }
         }
 
+        if (GifMouseDown(point))
+        {
+            CaptureMouse();
+            ScrubbingChanged?.Invoke(this, true);
+            e.Handled = true;
+            return;
+        }
+
         if (InTempoBand(point.Y) && SpeedEdgeAt(x) is { } speedEdge)
         {
             // Rand einer Tempo-Stelle ziehen
@@ -1218,6 +1228,10 @@ public sealed partial class TimelineControl : FrameworkElement
 
             case DragMode.TrackRange:
                 TrackDragTo(t);
+                return;
+
+            case DragMode.GifRange:
+                GifDragTo(t);
                 return;
 
             case DragMode.LaneSelect:
@@ -1551,6 +1565,16 @@ public sealed partial class TimelineControl : FrameworkElement
                 InvalidateVisual();
                 break;
 
+            case DragMode.GifRange:
+                if (_moved)
+                {
+                    break;
+                }
+
+                // Nur geklickt: wie sonst im Filmstreifen (hinspringen, auf Rausgeschnittenem das Menü)
+                SeekRequested?.Invoke(this, t);
+                goto case DragMode.Playhead;
+
             case DragMode.Playhead:
                 if (!_moved && up != null && _timeline?.SegmentAt(t) is { Removed: true })
                 {
@@ -1628,6 +1652,11 @@ public sealed partial class TimelineControl : FrameworkElement
         if (_showObjects && point.Y >= LanesTop)
         {
             return OverlayBarAt(point) is { } bar ? (bar.Edge != 0 ? Cursors.SizeWE : Cursors.SizeAll) : Cursors.Hand;
+        }
+
+        if (GifPartAt(point) is { } gifPart)
+        {
+            return gifPart == 0 ? Cursors.SizeAll : Cursors.SizeWE;
         }
 
         if (InTempoBand(point.Y) && _timeline != null)
