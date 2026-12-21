@@ -16,13 +16,17 @@ public enum StillMethod
     /// <summary>Wie <see cref="LastFrame"/>, aber eine halbe Sekunde davor lesen (falls die Zeitstempel krumm sind).</summary>
     WideWindow,
 
-    /// <summary>Erstes Bild ab der Stelle (kann das nächste Bild sein).</summary>
-    FirstAfter,
+    /// <summary>
+    /// Mehrere Sekunden davor lesen und das letzte Bild stehen lassen: am Clip-Ende, wenn der Ton länger geht als das
+    /// Bild, oder wenn das Video dort lange kein neues Bild hat.
+    /// </summary>
+    Tail,
 }
 
 /// <summary>
 /// Ein Standbild aus dem Clip: das Bild bei <paramref name="Position"/> (Original-Zeit) in Originalgröße,
-/// mit Objekten und Zoom wie in der Vorschau. Output endet auf .png oder .jpg.
+/// mit Objekten und Zoom wie in der Vorschau. Output ist immer ein PNG (<see cref="StillExporter.SaveAsync"/> macht
+/// bei Bedarf ein JPG daraus). ColorSpace = Farbraum aus <see cref="VideoColor.ReadAsync"/>.
 /// </summary>
 public sealed record StillRequest(
     string FfmpegPath,
@@ -33,7 +37,8 @@ public sealed record StillRequest(
     int SourceWidth,
     int SourceHeight,
     IReadOnlyList<OverlayLayer>? Overlays = null,
-    IReadOnlyList<ZoomKey>? Zooms = null);
+    IReadOnlyList<ZoomKey>? Zooms = null,
+    string? ColorSpace = null);
 
 public sealed record StillResult(bool Success, string? OutputPath, string? Error, StillMethod Method);
 
@@ -46,6 +51,9 @@ public static class StillCommand
     /// </summary>
     public const double Tolerance = 0.0002;
 
+    /// <summary>So lange hält <see cref="StillMethod.Tail"/> das letzte Bild an.</summary>
+    private const double TailSeconds = 5;
+
     /// <summary>
     /// So viel vor der Stelle wird gelesen. Ein paar Bilder reichen; "-ss" genau auf die Stelle nähme das nächste Bild,
     /// weil der Editor beim Bild-für-Bild-Springen etwas hinter dem Bildanfang landet (<see cref="FrameStep"/>).
@@ -53,14 +61,19 @@ public static class StillCommand
     public static double WindowSeconds(double fps, StillMethod method) => method switch
     {
         StillMethod.WideWindow => 0.5,
-        StillMethod.FirstAfter => 0,
+        StillMethod.Tail => TailSeconds,
         _ => Math.Max(3 / (fps > 1 ? fps : 30), 0.05),
     };
 
-    /// <summary>Objekte, die bei der Stelle zu sehen sind.</summary>
+    /// <summary>
+    /// Objekte, die bei der Stelle zu sehen sind (Start und Ende zählen mit, wie in der Vorschau).
+    /// Unbewegte gelten fürs ganze Stück: FFmpeg bekommt die Zeiten auf Tausendstel gerundet, genau am Start des Objekts
+    /// (dahin springt "Zum Anfang") würde es sonst fehlen.
+    /// </summary>
     public static List<OverlayLayer> VisibleAt(IReadOnlyList<OverlayLayer>? overlays, double seconds) =>
         (overlays ?? Array.Empty<OverlayLayer>())
-            .Where(o => o.Start <= seconds && o.End > seconds && o.Area.Width >= 2 && o.Area.Height >= 2)
+            .Where(o => OverlayItem.IsWithin(seconds, o.Start, o.End) && o.Area.Width >= 2 && o.Area.Height >= 2)
+            .Select(o => o.IsAnimated ? o : o with { Start = 0, End = seconds + 60 })
             .ToList();
 
     public static IReadOnlyList<string> Build(StillRequest request, StillMethod method, string output)
@@ -81,27 +94,50 @@ public static class StillCommand
         args.AddRange(ExportCommand.OverlayInputArgs(layers, offset, read, fps));
 
         // Bild wählen und auf seine Stelle setzen (Zeit ab dem Sprungpunkt), damit Objekte und Zoom wie in der
-        // Vorschau ausgewertet werden: vom Stück vor der Stelle nur das letzte Bild behalten.
-        var sb = new StringBuilder();
-        sb.Append(method == StillMethod.FirstAfter
-            ? "[0:v]trim=end_frame=1,setpts=0[f];"
-            : $"[0:v]trim=end={ExportCommand.F6(rel + Tolerance)},reverse,trim=end_frame=1,setpts={ExportCommand.F6(rel)}/TB[f];");
-        var label = layers.Count > 0 ? ExportCommand.AppendOverlays(sb, layers, offset, "[f]") : "[f]";
+        // Vorschau ausgewertet werden: vom Stück vor der Stelle nur das letzte Bild behalten. Beim letzten Ausweg
+        // steht das letzte Bild einfach weiter ("reverse" müsste dort mehrere Sekunden Video im Speicher halten).
+        var sb = new StringBuilder("[0:v]");
+        sb.Append(method == StillMethod.Tail
+            ? $"tpad=stop_mode=clone:stop_duration={ExportCommand.F6(TailSeconds + 1)},trim=start={ExportCommand.F6(rel)},trim=end_frame=1"
+            : $"trim=end={ExportCommand.F6(rel + Tolerance)},reverse,trim=end_frame=1");
+        sb.Append($",setpts={ExportCommand.F6(rel)}/TB");
+        var color = VideoColor.Filter(request.ColorSpace);
+        if (color != null)
+        {
+            sb.Append($",{color}");
+        }
+
+        // Volle Farbauflösung (4:4:4), damit bunte Schrift und Rahmen im Bild scharf sind wie in der Vorschau.
+        sb.Append(",format=yuv444p[f];");
+        var label = layers.Count > 0 ? ExportCommand.AppendOverlays(sb, layers, offset, "[f]", fullColor: true, colorSpace: request.ColorSpace) : "[f]";
 
         var width = request.SourceWidth > 0 ? request.SourceWidth : (int)Math.Round(request.SourceHeight * 16 / 9.0);
         if (ZoomPath.Filter(request.Zooms, start, width, request.SourceHeight, fps) is { } zoom)
         {
-            sb.Append($"{label}{zoom}[z];");
+            // Manche FFmpeg-Versionen vergessen beim Zoomen den Farbraum: danach nochmal sagen.
+            sb.Append($"{label}{zoom}{(color != null ? "," + color : "")}[z];");
             label = "[z]";
         }
 
         // RGB: die Umrechnung aus dem Video (Farbraum laut Datei) passiert hier, nicht erst im Bildprogramm.
-        sb.Append($"{label}format=rgb24[still]");
-        args.AddRange(new[] { "-filter_complex", sb.ToString(), "-map", "[still]", "-frames:v", "1", "-update", "1" });
-        args.AddRange(IsJpg(output) ? new[] { "-c:v", "mjpeg", "-q:v", "2" } : new[] { "-c:v", "png" });
-        args.AddRange(new[] { "-map_metadata", "-1", "-f", "image2", "-y", output });
+        // Als sRGB kennzeichnen, sonst schreibt FFmpeg die Video-Kurve ins PNG und Discord/Browser zeigen es blasser.
+        // Schwächer gepackt (Stufe 3): halb so lange Wartezeit bei 1440p, die Datei wird nur ein paar Prozent größer.
+        sb.Append($"{label}format=rgb24,setparams=color_primaries=bt709:color_trc=iec61966-2-1[still]");
+        args.AddRange(new[]
+        {
+            "-filter_complex", sb.ToString(), "-map", "[still]", "-frames:v", "1", "-update", "1",
+            "-c:v", "png", "-compression_level", "3", "-pred", "mixed", "-map_metadata", "-1", "-f", "image2", "-y", output,
+        });
         return args;
     }
+
+    /// <summary>PNG → JPG in bester Qualität (JPG rechnet immer mit BT.601, das muss FFmpeg ausdrücklich wissen).</summary>
+    public static IReadOnlyList<string> ToJpg(string png, string output) => new[]
+    {
+        "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-i", png,
+        "-vf", "scale=out_color_matrix=bt601:out_range=pc,format=yuvj444p", "-frames:v", "1", "-update", "1",
+        "-c:v", "mjpeg", "-q:v", "2", "-map_metadata", "-1", "-f", "image2", "-y", output,
+    };
 
     public static bool IsJpg(string path) =>
         path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase);
@@ -119,24 +155,15 @@ public sealed class StillExporter
         _runner = runner;
     }
 
+    /// <summary>Holt das Bild als PNG nach <see cref="StillRequest.Output"/>.</summary>
     public async Task<StillResult> RunAsync(StillRequest request, CancellationToken ct)
     {
-        var folder = Path.GetDirectoryName(request.Output);
-        if (!string.IsNullOrEmpty(folder))
-        {
-            Directory.CreateDirectory(folder);
-        }
-
-        // Erst fertig, dann umbenennen: ein halbes Bild soll nie in der Zwischenablage landen.
-        var partial = Path.Combine(folder ?? "", Path.GetFileNameWithoutExtension(request.Output) + ".part" + Path.GetExtension(request.Output));
         string? lastError = null;
         foreach (var method in Enum.GetValues<StillMethod>())
         {
-            Exporter.TryDelete(partial);
-            var result = await _runner.RunAsync(request.FfmpegPath, StillCommand.Build(request, method, partial), Timeout, ct).ConfigureAwait(false);
-            if (result.ExitCode == 0 && File.Exists(partial) && new FileInfo(partial).Length > 0)
+            var (ok, error) = await WriteAsync(request.FfmpegPath, request.Output, target => StillCommand.Build(request, method, target), ct).ConfigureAwait(false);
+            if (ok)
             {
-                File.Move(partial, request.Output, overwrite: true);
                 if (method != StillMethod.LastFrame)
                 {
                     Log.Info($"Standbild über Ausweg {method} geholt ({request.Position.TotalSeconds:0.###} s)");
@@ -145,11 +172,78 @@ public sealed class StillExporter
                 return new StillResult(true, request.Output, null, method);
             }
 
-            lastError = string.IsNullOrWhiteSpace(result.StdErr) ? $"FFmpeg-Fehler {result.ExitCode}" : result.StdErr.Trim();
+            lastError = error;
             Log.Error($"Standbild ({method}) fehlgeschlagen bei {request.Position.TotalSeconds:0.###} s: {lastError}");
         }
 
-        Exporter.TryDelete(partial);
-        return new StillResult(false, null, lastError, StillMethod.FirstAfter);
+        return new StillResult(false, null, lastError, StillMethod.Tail);
+    }
+
+    /// <summary>
+    /// Speichert ein fertiges Standbild (PNG) unter <paramref name="target"/>: .jpg wird umgerechnet, sonst kopiert.
+    /// Gibt null zurück, wenn es geklappt hat, sonst die Fehlermeldung.
+    /// </summary>
+    public async Task<string?> SaveAsync(string ffmpeg, string png, string target, CancellationToken ct)
+    {
+        if (StillCommand.IsJpg(target))
+        {
+            var (ok, error) = await WriteAsync(ffmpeg, target, part => StillCommand.ToJpg(png, part), ct).ConfigureAwait(false);
+            return ok ? null : error;
+        }
+
+        try
+        {
+            CreateFolder(target);
+            await Task.Run(() => File.Copy(png, target, overwrite: true), ct).ConfigureAwait(false);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"Standbild konnte nicht nach \"{target}\" kopiert werden", ex);
+            return ex.Message;
+        }
+    }
+
+    /// <summary>Erst in eine Zwischendatei, dann umbenennen: ein halbes Bild soll nie irgendwo landen.</summary>
+    private async Task<(bool Ok, string? Error)> WriteAsync(string ffmpeg, string output, Func<string, IReadOnlyList<string>> args, CancellationToken ct)
+    {
+        var partial = Path.Combine(
+            Path.GetDirectoryName(output) ?? "",
+            Path.GetFileNameWithoutExtension(output) + ".part" + Path.GetExtension(output));
+        try
+        {
+            CreateFolder(output);
+            Exporter.TryDelete(partial);
+            var result = await _runner.RunAsync(ffmpeg, args(partial), Timeout, ct).ConfigureAwait(false);
+            if (result.ExitCode == 0 && File.Exists(partial) && new FileInfo(partial).Length > 0)
+            {
+                File.Move(partial, output, overwrite: true);
+                return (true, null);
+            }
+
+            return (false, !string.IsNullOrWhiteSpace(result.StdErr) ? result.StdErr.Trim()
+                : result.ExitCode != 0 ? $"FFmpeg-Fehler {result.ExitCode}"
+                : "An dieser Stelle ist kein Bild im Video.");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (false, "FFmpeg hat zu lange gebraucht.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return (false, ex.Message);
+        }
+        finally
+        {
+            Exporter.TryDelete(partial);
+        }
+    }
+
+    private static void CreateFolder(string file)
+    {
+        if (Path.GetDirectoryName(file) is { Length: > 0 } folder)
+        {
+            Directory.CreateDirectory(folder);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Media;
 
 namespace ClipManager.Core.Export;
 
@@ -172,14 +173,7 @@ public sealed class Exporter
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-            }
-
+            await ProcessRunner.StopAsync(process).ConfigureAwait(false);
             throw;
         }
     }

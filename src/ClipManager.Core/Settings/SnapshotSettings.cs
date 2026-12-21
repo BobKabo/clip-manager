@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ClipManager.Core.Export;
 
 namespace ClipManager.Core.Settings;
@@ -33,6 +34,7 @@ public sealed class SnapshotSettings
     /// <summary>"png" oder "jpg" für „Bild speichern“ (Kopieren ist immer PNG).</summary>
     public string StillFormat { get; set; } = Png;
 
+    [JsonIgnore]
     public AnimationFormat Format => string.Equals(GifFormat, WebP, StringComparison.OrdinalIgnoreCase) ? AnimationFormat.WebP : AnimationFormat.Gif;
 
     /// <summary>Die Einstellungen als <see cref="GifOptions"/>, unsinnige Werte auf den Standard zurück.</summary>
@@ -43,8 +45,10 @@ public sealed class SnapshotSettings
         GifBoomerang);
 
     /// <summary>Endung für gespeicherte Standbilder (".png" oder ".jpg").</summary>
+    [JsonIgnore]
     public string StillExtension => string.Equals(StillFormat, Jpg, StringComparison.OrdinalIgnoreCase) ? ".jpg" : ".png";
 
     /// <summary>Endung fürs GIF (".gif" oder ".webp").</summary>
+    [JsonIgnore]
     public string GifExtension => Format == AnimationFormat.WebP ? ".webp" : ".gif";
 }

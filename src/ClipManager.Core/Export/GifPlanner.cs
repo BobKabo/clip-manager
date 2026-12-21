@@ -51,9 +51,12 @@ public static class GifPlanner
 
     public const int MaxAttempts = 5;
 
-    /// <summary>Grobe Erfahrungswerte: Bytes pro Pixel und Bild bei Spielaufnahmen.</summary>
-    public const double GifBytesPerPixel = 0.6;
+    /// <summary>
+    /// Bytes pro Pixel und Bild bei Spielaufnahmen, nachgemessen an vier Clips (Valorant, Minecraft, Deadlock): 0,55 bis 0,83.
+    /// </summary>
+    public const double GifBytesPerPixel = 0.7;
 
+    /// <summary>Grober Wert für WebP mit Qualität 75.</summary>
     public const double WebpBytesPerPixel = 0.15;
 
     /// <summary>Zielgröße in Bytes, damit es in Discord als Bild erscheint: Limit der Stufe, höchstens 20 MB, mit 5 % Reserve.</summary>

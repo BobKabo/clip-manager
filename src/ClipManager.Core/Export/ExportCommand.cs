@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Media;
 
 namespace ClipManager.Core.Export;
 
@@ -151,7 +152,8 @@ public static class ExportCommand
         IReadOnlyList<SpeedRange>? speeds = null,
         IReadOnlyList<SoundLayer>? sounds = null,
         string? audioInput = null,
-        string? afterEffects = null)
+        string? afterEffects = null,
+        string? colorSpace = null)
     {
         var sb = new StringBuilder();
 
@@ -169,17 +171,28 @@ public static class ExportCommand
 
         // Objekte zuerst ins ganze Video (Zeiten ab dem Sprungpunkt), danach schneiden.
         var videoSource = "[0:v]";
+        if (VideoColor.Filter(colorSpace) is { } color)
+        {
+            sb.Append($"{videoSource}{color}[src];");
+            videoSource = "[src]";
+        }
+
         var layers = overlays ?? Array.Empty<OverlayLayer>();
         if (layers.Count > 0)
         {
-            videoSource = AppendOverlays(sb, layers, offset);
+            videoSource = AppendOverlays(sb, layers, offset, videoSource, colorSpace: colorSpace);
         }
 
         // Zoom nach den Objekten (sie zoomen mit, wie in der Vorschau), vor dem Schneiden.
         var width = sourceWidth > 0 ? sourceWidth : (int)Math.Round(sourceHeight * 16 / 9.0);
         if (ZoomPath.Filter(zooms, offset.TotalSeconds, width, sourceHeight, sourceFps) is { } zoom)
         {
-            sb.Append($"{videoSource}{zoom}[zm];");
+            // Vorher auf gleichmäßige Bilder bringen. "zoompan" zählt nur Bilder (bei schwankender Bildrate liefe das Bild
+            // dem Ton davon) und meldet das Ende des Videos sonst in der falschen Zeiteinheit: Kam danach noch ein "fps="
+            // (Discord mit weniger Bildern, Zeitlupe, GIF), wurde das letzte Bild stundenlang wiederholt und der Export
+            // wurde nie fertig. Danach wieder feine Zeiten ("settb"): "zoompan" rechnet nur in ganzen Bildern, die
+            // Übergänge einer Zeitlupe würden dadurch zu kurz und das Bild liefe dem Ton davon.
+            sb.Append($"{videoSource}fps={F(sourceFps > 1 ? sourceFps : 60)},{zoom},settb=AVTB[zm];");
             videoSource = "[zm]";
         }
 
@@ -455,10 +468,24 @@ public static class ExportCommand
     /// Legt die Objekte der Reihe nach (hinten zuerst) übers Video. Eingang <paramref name="firstInput"/>+k ist das Bild
     /// von Objekt k. Unschärfe: Bereich ausschneiden, verwischen, mit der Maske (gedrehte Form) zurücklegen.
     /// Zeiten zählen ab <paramref name="offset"/> (dem Sprungpunkt im Original). Gibt das Etikett des Ergebnisses zurück.
+    /// <paramref name="fullColor"/>: mit voller Farbauflösung (4:4:4) drüberlegen, dann sind bunte Kanten scharf
+    /// (Standbild). Videos haben sowieso nur die halbe. <paramref name="colorSpace"/>: Farbraum des Videos, dann werden
+    /// die Objekt-Farben ausdrücklich damit umgerechnet (ältere FFmpeg-Versionen nehmen sonst immer BT.601).
     /// </summary>
-    internal static string AppendOverlays(StringBuilder sb, IReadOnlyList<OverlayLayer> layers, TimeSpan offset, string source = "[0:v]", int firstInput = 1)
+    internal static string AppendOverlays(
+        StringBuilder sb,
+        IReadOnlyList<OverlayLayer> layers,
+        TimeSpan offset,
+        string source = "[0:v]",
+        int firstInput = 1,
+        bool fullColor = false,
+        string? colorSpace = null)
     {
         var current = source;
+        var pixels = fullColor ? ":format=yuv444" : "";
+        var convert = VideoColor.ScaleMatrix(colorSpace) is { } matrix
+            ? $"scale=out_color_matrix={matrix}:out_range=tv,format={(fullColor ? "yuva444p" : "yuva420p")}"
+            : null;
         for (var k = 0; k < layers.Count; k++)
         {
             var layer = layers[k];
@@ -473,27 +500,34 @@ public static class ExportCommand
                 sb.Append($"[o{k}b]crop={a.Width}:{a.Height}:{a.X}:{a.Y},boxblur=luma_radius={layer.BlurRadius}:luma_power=2:{enable}[o{k}c];");
                 sb.Append($"{input}format=gray[o{k}m];");
                 sb.Append($"[o{k}c][o{k}m]alphamerge[o{k}d];");
-                sb.Append($"[o{k}a][o{k}d]overlay={a.X}:{a.Y}:{enable}[ol{k}];");
+                sb.Append($"[o{k}a][o{k}d]overlay={a.X}:{a.Y}{pixels}:{enable}[ol{k}];");
             }
             else if (layer.IsAnimated)
             {
                 // GIF beginnt beim Start des Objekts mit dem ersten Bild (wie in der Vorschau). Lief es vor dem
                 // Sprungpunkt schon: vorne Bilder weglassen, sonst finge es hier wieder beim ersten Bild an.
                 var (skip, shift) = GifSkip(layer, offset);
+                var after = convert != null ? "," + convert : "";
                 if (skip > 0 || shift > 0)
                 {
-                    sb.Append($"{input}trim=start_frame={skip},setpts='max(0,PTS-STARTPTS-{F6(shift)}/TB)'[g{k}];");
+                    sb.Append($"{input}trim=start_frame={skip},setpts='max(0,PTS-STARTPTS-{F6(shift)}/TB)'{after}[g{k}];");
                 }
                 else
                 {
-                    sb.Append($"{input}setpts=PTS-STARTPTS+{F(start)}/TB[g{k}];");
+                    sb.Append($"{input}setpts=PTS-STARTPTS+{F(start)}/TB{after}[g{k}];");
                 }
 
-                sb.Append($"{current}[g{k}]overlay={a.X}:{a.Y}:{enable}[ol{k}];");
+                sb.Append($"{current}[g{k}]overlay={a.X}:{a.Y}{pixels}:{enable}[ol{k}];");
             }
             else
             {
-                sb.Append($"{current}{input}overlay={a.X}:{a.Y}:{enable}[ol{k}];");
+                if (convert != null)
+                {
+                    sb.Append($"{input}{convert}[p{k}];");
+                    input = $"[p{k}]";
+                }
+
+                sb.Append($"{current}{input}overlay={a.X}:{a.Y}{pixels}:{enable}[ol{k}];");
             }
 
             current = $"[ol{k}]";
@@ -642,6 +676,18 @@ public static class ExportCommand
         for (var i = 2; File.Exists(candidate); i++)
         {
             candidate = Path.Combine(exportFolder, $"{name} ({suffix} {i}){extension}");
+        }
+
+        return candidate;
+    }
+
+    /// <summary>Freier Dateiname ohne Zusatz, z.B. "Replay ….gif", dann "Replay … (2).gif".</summary>
+    public static string FreePath(string folder, string name, string extension)
+    {
+        var candidate = Path.Combine(folder, name + extension);
+        for (var i = 2; File.Exists(candidate); i++)
+        {
+            candidate = Path.Combine(folder, $"{name} ({i}){extension}");
         }
 
         return candidate;

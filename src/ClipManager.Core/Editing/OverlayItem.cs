@@ -172,7 +172,14 @@ public sealed class OverlayItem
 
     public TimeRange Range => new(TimeSpan.FromSeconds(Start), TimeSpan.FromSeconds(End));
 
-    public bool IsVisibleAt(TimeSpan t) => t.TotalSeconds >= Start && t.TotalSeconds <= End;
+    /// <summary>
+    /// Zu dieser Zeit zu sehen? Start und Ende zählen mit, auch wenn die Zeit beim Umrechnen in <see cref="TimeSpan"/>
+    /// um einen Hauch abgerundet wurde (sonst fehlte das Objekt nach "Zum Anfang springen").
+    /// </summary>
+    public bool IsVisibleAt(TimeSpan t) => IsWithin(t.TotalSeconds, Start, End);
+
+    /// <inheritdoc cref="IsVisibleAt"/>
+    public static bool IsWithin(double seconds, double start, double end) => seconds >= start - 1e-6 && seconds <= end + 1e-6;
 
     /// <summary>Kann gedreht werden (Stift-Zeichnungen nicht, die liegen übers ganze Bild).</summary>
     public bool CanRotate => Kind is not (OverlayKind.Pen or OverlayKind.Sound);
