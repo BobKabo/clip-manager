@@ -400,7 +400,7 @@ internal static unsafe class Program
             _symbolLook = config.Serialize();
             var symbol = config.ForMic(ToastDesigns.MicSymbolId);
             var (a, b) = symbol.Colors();
-            foreach (var monitor in Monitors.Pick(config.Monitor, _micTitle))
+            foreach (var monitor in Monitors.Pick(symbol.Monitor, _micTitle))
             {
                 var popup = new Popup(symbol, monitor, new ToastScene(a, b, "", "", null, null, "", 0, 0));
                 Symbol.Add(popup);

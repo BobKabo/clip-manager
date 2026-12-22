@@ -692,7 +692,7 @@
                 <!-- Clip-Einblendung (eigene Datei: ToastSettings) -->
                 <StackPanel x:Name="SecToast" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Einblendung" />
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, sobald OBS einen Clip gespeichert hat." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, sobald OBS einen Clip gespeichert hat oder dein Mikro nichts aufnimmt." />
                     <views:ToastSettings x:Name="ToastSettings" />
                 </StackPanel>
 

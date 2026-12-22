@@ -23,14 +23,42 @@ public partial class ToastEdgeTests
     }
 
     [Fact]
-    public void Mic_UsesPlaceOfClip_ButOwnLook()
+    public void Mic_HasOwnSettings_IndependentOfClip()
     {
-        var clip = new ToastConfig { X = 0.2, Y = 1, Size = 150, Color = "#00FF00", Duration = 1, Tempo = 2, Design = "lade" };
-        var mic = clip.ForMic("mikroklammer");
-        Assert.Equal((0.2, 1.0, 150.0), (mic.X, mic.Y, mic.Size));
-        Assert.Equal((0xFFFFB020, 3.6, 1.0), (mic.Colors().A, mic.Duration, mic.Tempo));
-        Assert.Equal("mikroklammer", ToastDesigns.Find(mic.Design).Id);
-        Assert.Equal("lade", clip.Design);
+        var c = new ToastConfig { X = 0.2, Size = 150, Color = "#00FF00", Duration = 1, Design = "lade", Monitor = "DISPLAY1" };
+        var look = c.MicLook();
+        Assert.Equal((1.0, 100.0, 3.6, 0xFFFFB020), (look.X, look.Size, look.Duration, look.Colors().A));
+
+        (look.Design, look.X, look.Y, look.Margin, look.Monitor) = ("mikroklammer", 0.5, 1, 10, "DISPLAY2");
+        (look.Duration, look.Size, look.Tempo, look.Opacity, look.Color) = (6, 200, 1.5, 70, "#112233");
+        c.SetMicLook(look);
+        c = ToastConfig.Parse(c.Serialize());
+
+        Assert.Equal((0.2, 150.0, 1.0, "lade", "#00FF00", "DISPLAY1"), (c.X, c.Size, c.Duration, c.Design, c.Color, c.Monitor));
+        var mic = c.ForMic(c.MicDesign);
+        Assert.Equal(("mikroklammer", 0.5, 1.0, 10.0, "DISPLAY2"), (mic.Design, mic.X, mic.Y, mic.Margin, mic.Monitor));
+        Assert.Equal((6.0, 200.0, 1.5, 70.0, 0xFF112233), (mic.Duration, mic.Size, mic.Tempo, mic.Opacity, mic.Colors().A));
+
+        // Symbol und „geht wieder“ sitzen genauso, laufen aber immer gleich
+        var back = c.ForMic(ToastDesigns.MicBackId);
+        Assert.Equal((0.5, 200.0, 1.7, 1.0, 0xFF112233), (back.X, back.Size, back.Duration, back.Tempo, back.Colors().A));
+    }
+
+    [Fact]
+    public void Mic_NeverSet_StartsWhereClipIs()
+    {
+        var c = ToastConfig.Parse("x=0\ny=1\ngroesse=150\nrand=10\nmonitor=alle\nfarbe=#00FF00\ndauer=1\ntempo=2");
+        Assert.Equal((0.0, 1.0, 150.0, 10.0, "alle"), (c.MicX, c.MicY, c.MicSize, c.MicMargin, c.MicMonitor));
+        Assert.Equal(("auto", 3.6, 1.0), (c.MicColor, c.MicDuration, c.MicTempo));
+    }
+
+    /// <summary>Kurz und langsam zugleich: Der Strich durchs Mikro kommt trotzdem noch.</summary>
+    [Fact]
+    public void Mic_ShortAndSlow_StillShowsStrike()
+    {
+        var c = ToastConfig.Parse("mikrodauer=0.1\nmikrotempo=0.5");
+        Assert.Equal(2, c.MicDuration);
+        Assert.Equal(4, c.ForMic("mikro").Duration);
     }
 
     [Fact]
@@ -222,22 +250,22 @@ public partial class ToastEdgeTests
     public void Mic_Id_IsNoClipDesign(string id) =>
         Assert.Contains(ToastConfig.Parse("design=" + id).Design, ToastDesigns.All.Select(d => d.Id));
 
-    /// <summary>Nur das Aussehen ist eigen. Pause, Monitor, Verstecken und Deckkraft gelten weiter, die Dauer übersteht das Aufräumen.</summary>
+    /// <summary>Nur das Aussehen ist eigen. Verstecken gilt weiter, die Dauer übersteht das Aufräumen.</summary>
     [Fact]
     public void Mic_ForMic_KeepsRest_AndIsValid()
     {
-        var clip = new ToastConfig { Monitor = "DISPLAY2", HideFromCapture = true, Opacity = 60, Margin = 0, Size = 9999, Design = "gif:weg", Duration = 8, Tempo = 0.5, Accent2 = "#0000FF" };
+        var clip = new ToastConfig { MicMonitor = "DISPLAY2", HideFromCapture = true, MicOpacity = 60, MicMargin = 0, MicSize = 9999, Design = "gif:weg", Duration = 8, Tempo = 0.5, Accent2 = "#0000FF" };
         foreach (var d in AllMicDesigns)
         {
             var mic = clip.ForMic(d.Id);
             Assert.Equal(("DISPLAY2", true, 60.0, 0.0, 250.0), (mic.Monitor, mic.HideFromCapture, mic.Opacity, mic.Margin, mic.Size));
             Assert.Equal(new ToastConfig().ForMic(d.Id).Colors(), mic.Colors());
-            Assert.Equal(ToastDesigns.MicSeconds(d.Id), d.Seconds(mic));
+            Assert.Equal(ToastDesigns.MicSeconds(d.Id) ?? 3.6, d.Seconds(mic));
             Assert.Equal(mic.Duration, mic.Clamped().Duration);
             Assert.Equal(d.Id, ToastDesigns.Find(mic.Design).Id);
         }
 
-        Assert.Equal(9999, clip.Size);
+        Assert.Equal(9999, clip.MicSize);
     }
 
     /// <summary>Wie beim Clip: nie über den Monitor hinaus, und Warnung, Symbol und „geht wieder“ sitzen in derselben Ecke.</summary>
@@ -251,7 +279,7 @@ public partial class ToastEdgeTests
         foreach (var (x, y) in new[] { (0.0, 0.0), (1, 0), (0, 1), (1, 1), (0.5, 0.5), (0.2, 0.6) })
         {
             // Die Clip-Einblendung klebt als Lasche am Rand, das darf die Mikro-Warnung nicht übernehmen
-            var c = new ToastConfig { X = x, Y = y, Size = size, Margin = margin, Design = "lade" }.ForMic(d.Id);
+            var c = new ToastConfig { MicX = x, MicY = y, MicSize = size, MicMargin = margin, Design = "lade" }.ForMic(d.Id);
             var l = ToastLayout.Compute(c, d, m);
             var where = $"{d.Id} {size} {margin} {x}/{y} {m}: {l}";
             Assert.True(l.Window.X >= m.X && l.Window.Y >= m.Y && l.Window.Right <= m.Right && l.Window.Bottom <= m.Bottom, where);
@@ -278,7 +306,7 @@ public partial class ToastEdgeTests
     {
         foreach (var d in AllMicDesigns)
         {
-            var duration = ToastDesigns.MicSeconds(d.Id);
+            var duration = ToastDesigns.MicSeconds(d.Id) ?? 3.6;
             var last = 0.0;
             for (var t = 0.0; t <= duration; t += 1 / 240.0)
             {

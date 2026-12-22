@@ -31,11 +31,15 @@ public static partial class ToastDesigns
         new(MicBackId, "", "", 52, 52, false, false, false, 0, 0, double.MaxValue, 0, 60, MicBack),
     ];
 
-    public static double MicSeconds(string design) => design switch
+    /// <summary>Kürzeste Warnung in Sekunden, so lange brauchen die Animationen.</summary>
+    public const double MicShortest = 2;
+
+    /// <summary>Feste Dauer für Symbol und „geht wieder“, null = einstellbar.</summary>
+    public static double? MicSeconds(string design) => design switch
     {
         MicSymbolId => 2,
         MicBackId => 1.7,
-        _ => 3.6,
+        _ => null,
     };
 
     /// <summary>Mikrofon, etwa 33×51 um die Mitte. <paramref name="struck"/> = wie weit der Strich schon durch ist (0…1).</summary>

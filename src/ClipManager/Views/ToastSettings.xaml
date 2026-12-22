@@ -126,8 +126,29 @@
     </UserControl.Resources>
 
     <StackPanel>
-        <!-- An/Aus + Stand -->
-        <Border Style="{StaticResource Card}">
+        <!-- Beide Einblendungen haben dieselben Einstellungen, der Reiter sagt, für welche sie gerade gelten -->
+        <Border
+            Margin="0,0,0,12"
+            Padding="3"
+            HorizontalAlignment="Left"
+            Background="{StaticResource GlassDarkBrush}"
+            CornerRadius="10">
+            <StackPanel Orientation="Horizontal">
+                <Button
+                    x:Name="ClipTab"
+                    Click="Tab_Click"
+                    Content="Clip gespeichert"
+                    Style="{StaticResource TabButtonActive}" />
+                <Button
+                    x:Name="MicTab"
+                    Click="Tab_Click"
+                    Content="Mikro-Warnung"
+                    Style="{StaticResource TabButton}" />
+            </StackPanel>
+        </Border>
+
+        <!-- An/Aus -->
+        <Border x:Name="ClipCard" Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Beim Clippen kurz einblenden" />
                 <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis OBS sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
@@ -136,86 +157,21 @@
                     Checked="Enabled_Changed"
                     Content="Einblendung an"
                     Unchecked="Enabled_Changed" />
-                <StackPanel x:Name="EnabledPanel" Margin="0,12,0,0" Visibility="Collapsed">
-                    <ui:ToggleSwitch
-                        x:Name="AutostartSwitch"
-                        Checked="Autostart_Changed"
-                        Content="Mit Windows starten"
-                        Unchecked="Autostart_Changed" />
-                    <Border
-                        Margin="0,14,0,0"
-                        Padding="14,10"
-                        Background="{StaticResource GlassBrush}"
-                        CornerRadius="10">
-                        <DockPanel>
-                            <ui:Button
-                                x:Name="ObsButton"
-                                Margin="12,0,0,0"
-                                VerticalAlignment="Center"
-                                Appearance="Primary"
-                                Click="ObsButton_Click"
-                                Content="In OBS eintragen"
-                                DockPanel.Dock="Right"
-                                Visibility="Collapsed" />
-                            <Ellipse
-                                x:Name="StatusDot"
-                                Width="10"
-                                Height="10"
-                                Margin="0,5,12,0"
-                                VerticalAlignment="Top"
-                                DockPanel.Dock="Left" />
-                            <TextBlock
-                                x:Name="StatusText"
-                                VerticalAlignment="Center"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                TextWrapping="Wrap" />
-                        </DockPanel>
-                    </Border>
-                </StackPanel>
             </StackPanel>
         </Border>
 
         <!-- Mikro-Warnung -->
-        <Border Style="{StaticResource Card}">
+        <Border x:Name="MicCard" Visibility="Collapsed" Style="{StaticResource Card}">
             <StackPanel>
-                <DockPanel>
-                    <ui:Button
-                        x:Name="MicTestButton"
-                        VerticalAlignment="Top"
-                        Click="MicTest_Click"
-                        Content="Testen"
-                        DockPanel.Dock="Right"
-                        Icon="{ui:SymbolIcon Play24}" />
-                    <StackPanel Margin="0,0,12,0">
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Warnen, wenn das Mikro nichts aufnimmt" />
-                        <TextBlock Style="{StaticResource Hint}" Text="Kommt, wenn OBS aufnimmt oder der Replaypuffer läuft und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen." />
-                    </StackPanel>
-                </DockPanel>
+                <TextBlock Style="{StaticResource CardTitle}" Text="Warnen, wenn das Mikro nichts aufnimmt" />
+                <TextBlock Style="{StaticResource Hint}" Text="Kommt, wenn OBS aufnimmt oder der Replaypuffer läuft und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen." />
                 <ui:ToggleSwitch
                     x:Name="MicSwitch"
                     Checked="Mic_Changed"
                     Content="Mikro-Warnung an"
                     Unchecked="Mic_Changed" />
                 <StackPanel x:Name="MicPanel" Margin="0,14,0,0" Visibility="Collapsed">
-                    <ListBox
-                        x:Name="MicDesignList"
-                        Margin="0,0,-10,0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        FocusVisualStyle="{x:Null}"
-                        ItemContainerStyle="{StaticResource DesignTile}"
-                        ItemTemplate="{StaticResource TilePicture}"
-                        PreviewMouseWheel="DesignList_PreviewMouseWheel"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                        SelectionChanged="MicDesign_Changed">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                    </ListBox>
-                    <DockPanel Margin="0,6,0,10" Style="{StaticResource Row}">
+                    <DockPanel Style="{StaticResource Row}">
                         <TextBlock Style="{StaticResource Label}" Text="Warnen nach" />
                         <TextBlock x:Name="MicMinutesText" Width="84" Style="{StaticResource ValueText}" />
                         <Slider
@@ -254,8 +210,49 @@
                                 TextWrapping="Wrap" />
                         </DockPanel>
                     </Border>
-                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="Platz, Monitor, Größe und Deckkraft sind dieselben wie bei der Clip-Einblendung. Filtert dein Headset oder OBS das Rauschen ganz weg (z.B. Noise Gate), ist es auch beim Schweigen komplett still: Stell die Zeit dann höher." />
+                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="Filtert dein Headset oder OBS das Rauschen ganz weg (z.B. Noise Gate), ist es auch beim Schweigen komplett still: Stell die Zeit dann höher." />
                 </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Mini-Programm: für beide Einblendungen gleich -->
+        <Border x:Name="EnabledPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Mini-Programm" />
+                <ui:ToggleSwitch
+                    x:Name="AutostartSwitch"
+                    Checked="Autostart_Changed"
+                    Content="Mit Windows starten"
+                    Unchecked="Autostart_Changed" />
+                <Border
+                    Margin="0,14,0,0"
+                    Padding="14,10"
+                    Background="{StaticResource GlassBrush}"
+                    CornerRadius="10">
+                    <DockPanel>
+                        <ui:Button
+                            x:Name="ObsButton"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center"
+                            Appearance="Primary"
+                            Click="ObsButton_Click"
+                            Content="In OBS eintragen"
+                            DockPanel.Dock="Right"
+                            Visibility="Collapsed" />
+                        <Ellipse
+                            x:Name="StatusDot"
+                            Width="10"
+                            Height="10"
+                            Margin="0,5,12,0"
+                            VerticalAlignment="Top"
+                            DockPanel.Dock="Left" />
+                        <TextBlock
+                            x:Name="StatusText"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                            TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </Border>
 
@@ -296,6 +293,30 @@
                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
                     PreviewMouseWheel="DesignList_PreviewMouseWheel"
                     SelectionChanged="DesignList_SelectionChanged">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="MicDesignCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Aussehen" />
+                <ListBox
+                    x:Name="MicDesignList"
+                    Margin="0,0,-10,-10"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FocusVisualStyle="{x:Null}"
+                    ItemContainerStyle="{StaticResource DesignTile}"
+                    ItemTemplate="{StaticResource TilePicture}"
+                    PreviewMouseWheel="DesignList_PreviewMouseWheel"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                    SelectionChanged="MicDesign_Changed">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
