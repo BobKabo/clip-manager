@@ -3,6 +3,10 @@ using System.Text;
 
 namespace ClipManager.Core.Toast;
 
+/// <summary>Aussehen und Platz einer Einblendung, die eigene Werte neben denen der Clip-Einblendung hat.</summary>
+public sealed record ToastLook(string Design, double X, double Y, double Margin, string Monitor,
+    double Duration, double Size, double Tempo, double Opacity, string Color);
+
 /// <summary>
 /// Einstellungen der Clip-Einblendung (kleine Animation auf dem Monitor, wenn OBS einen Clip gespeichert hat).
 /// Liegt als eigene kleine Textdatei <c>%AppData%\ClipManager\einblendung.txt</c> (Zeilen <c>schluessel=wert</c>), weil
@@ -13,6 +17,7 @@ public sealed class ToastConfig
 {
     public const string FileName = "einblendung.txt";
     public const string DefaultText = "Clip gespeichert";
+    public const string DefaultStartText = "Recording";
     public const string AutoColor = "auto";
 
     public const string MonitorGame = "spiel";
@@ -54,8 +59,32 @@ public sealed class ToastConfig
 
     public string MicMonitor { get; set; } = MonitorGame;
 
+    /// <summary>„Recording: Spiel“ zeigen, wenn OBS ein neu gestartetes Spiel aufnimmt.</summary>
+    public bool StartEnabled { get; set; }
+
+    /// <summary>Das Wort vor dem Spiel (leer = Standard).</summary>
+    public string StartText { get; set; } = DefaultStartText;
+
+    /// <summary>Farbe des Kastens: "auto" = wie im Design, sonst "#RRGGBB".</summary>
+    public string StartBoxColor { get; set; } = AutoColor;
+
+    /// <summary>Deckkraft des Kastens in Prozent, 0 = ohne Kasten, −1 = wie im Design.</summary>
+    public double StartBoxOpacity { get; set; } = -1;
+
+    /// <summary>"auto" = weiß oder dunkel, je nach Kasten.</summary>
+    public string StartTextColor { get; set; } = AutoColor;
+
+    /// <summary>Aufnahme-Punkt vor dem Text.</summary>
+    public bool StartDot { get; set; } = true;
+
+    public ToastBox StartBox() => new(
+        TryHex(StartBoxColor, out var box) ? box : null, StartBoxOpacity < 0 ? null : StartBoxOpacity / 100,
+        TryHex(StartTextColor, out var text) ? text : null, StartDot);
+
+    public ToastLook StartLook { get; set; } = new(ToastDesigns.Start[0].Id, 1, 0, 32, MonitorGame, 3.4, 100, 1, 100, AutoColor);
+
     /// <summary>Das Mini-Programm hat etwas zu tun.</summary>
-    public bool Active => Enabled || MicEnabled;
+    public bool Active => Enabled || MicEnabled || StartEnabled;
 
     /// <summary>Im Tray „Einblendung zeigen“ abgehakt: Mini-Programm läuft weiter, zeigt aber nichts.</summary>
     public bool Paused { get; set; }
@@ -165,6 +194,24 @@ public sealed class ToastConfig
         return c;
     }
 
+    /// <summary>
+    /// So wird „Recording: Spiel“ gezeigt: Kopie, in der Design, Platz, Dauer, Farbe und Text die eigenen Werte sind.
+    /// Zurück mit <see cref="SetStartLook"/>.
+    /// </summary>
+    public ToastConfig ForStart()
+    {
+        var c = Clamped();
+        var s = c.StartLook;
+        (c.Design, c.X, c.Y, c.Margin, c.Monitor) = (s.Design, s.X, s.Y, s.Margin, s.Monitor);
+        (c.Duration, c.Size, c.Tempo, c.Opacity) = (s.Duration, s.Size, s.Tempo, s.Opacity);
+        (c.Color, c.Accent, c.Accent2) = (s.Color, ToastDesigns.StartColor, ToastDesigns.StartColor2);
+        c.Text = c.StartText.Length > 0 ? c.StartText : DefaultStartText;
+        return c;
+    }
+
+    public void SetStartLook(ToastConfig c) =>
+        StartLook = new ToastLook(c.Design, c.X, c.Y, c.Margin, c.Monitor, c.Duration, c.Size, c.Tempo, c.Opacity, c.Color);
+
     /// <summary>Der Text der Einblendung (leer = Standard).</summary>
     public string DisplayText => string.IsNullOrWhiteSpace(Text) ? DefaultText : Text.Trim();
 
@@ -209,6 +256,17 @@ public sealed class ToastConfig
         c.MicMargin = Limit(MicMargin, 0, 200, 32);
         c.MicColor = TryHex(MicColor, out _) ? MicColor.ToUpperInvariant() : AutoColor;
         c.MicMonitor = string.IsNullOrWhiteSpace(MicMonitor) ? MonitorGame : OneLine(MicMonitor);
+        c.StartText = OneLine(StartText);
+        c.StartBoxColor = TryHex(StartBoxColor, out _) ? StartBoxColor.ToUpperInvariant() : AutoColor;
+        c.StartBoxOpacity = StartBoxOpacity < 0 ? -1 : Limit(StartBoxOpacity, 0, 100, -1);
+        c.StartTextColor = TryHex(StartTextColor, out _) ? StartTextColor.ToUpperInvariant() : AutoColor;
+        c.StartLook = new ToastLook(
+            (ToastDesigns.Start.FirstOrDefault(d => d.Id == StartLook.Design) ?? ToastDesigns.Start[0]).Id,
+            Limit(StartLook.X, 0, 1, 1), Limit(StartLook.Y, 0, 1, 0), Limit(StartLook.Margin, 0, 200, 32),
+            string.IsNullOrWhiteSpace(StartLook.Monitor) ? MonitorGame : OneLine(StartLook.Monitor),
+            Limit(StartLook.Duration, ToastDesigns.StartShortest, 8, 3.4), Limit(StartLook.Size, 50, 250, 100),
+            Limit(StartLook.Tempo, 0.5, 2, 1), Limit(StartLook.Opacity, 20, 100, 100),
+            TryHex(StartLook.Color, out _) ? StartLook.Color.ToUpperInvariant() : AutoColor);
         c.Text = OneLine(Text);
         c.Monitor = string.IsNullOrWhiteSpace(Monitor) ? MonitorGame : OneLine(Monitor);
         return c;
@@ -254,6 +312,22 @@ public sealed class ToastConfig
         Num("mikrorand", MicMargin);
         Add("mikrofarbe", MicColor);
         Add("mikromonitor", MicMonitor);
+        Flag("start", StartEnabled);
+        Add("starttext", StartText);
+        Add("startdesign", StartLook.Design);
+        Num("startx", StartLook.X);
+        Num("starty", StartLook.Y);
+        Num("startrand", StartLook.Margin);
+        Add("startmonitor", StartLook.Monitor);
+        Num("startdauer", StartLook.Duration);
+        Num("startgroesse", StartLook.Size);
+        Num("starttempo", StartLook.Tempo);
+        Num("startdeckkraft", StartLook.Opacity);
+        Add("startfarbe", StartLook.Color);
+        Add("startkasten", StartBoxColor);
+        Num("startkastendeckkraft", StartBoxOpacity);
+        Add("startschrift", StartTextColor);
+        Flag("startpunkt", StartDot);
         return sb.ToString();
     }
 
@@ -300,6 +374,16 @@ public sealed class ToastConfig
         c.MicMargin = Num("mikrorand", c.Margin);
         c.MicColor = Str("mikrofarbe", c.MicColor);
         c.MicMonitor = Str("mikromonitor", c.Monitor);
+        c.StartEnabled = Flag("start", c.StartEnabled);
+        c.StartText = Str("starttext", c.StartText);
+        c.StartBoxColor = Str("startkasten", c.StartBoxColor);
+        c.StartBoxOpacity = Num("startkastendeckkraft", c.StartBoxOpacity);
+        c.StartTextColor = Str("startschrift", c.StartTextColor);
+        c.StartDot = Flag("startpunkt", c.StartDot);
+        var s = c.StartLook;
+        c.StartLook = new ToastLook(Str("startdesign", s.Design), Num("startx", c.X), Num("starty", c.Y), Num("startrand", c.Margin),
+            Str("startmonitor", c.Monitor), Num("startdauer", s.Duration), Num("startgroesse", c.Size), Num("starttempo", s.Tempo),
+            Num("startdeckkraft", c.Opacity), Str("startfarbe", s.Color));
         return c.Clamped();
     }
 

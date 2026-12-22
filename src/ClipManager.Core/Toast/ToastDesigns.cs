@@ -1,5 +1,12 @@
 namespace ClipManager.Core.Toast;
 
+/// <summary>Kasten, Schrift und Punkt von „Recording: Spiel“. null = so, wie das Design es vorsieht.</summary>
+/// <param name="BoxOpacity">0 (kein Kasten) … 1.</param>
+public sealed record ToastBox(uint? Color, double? BoxOpacity, uint? TextColor, bool Dot)
+{
+    public static ToastBox Default { get; } = new(null, null, null, true);
+}
+
 /// <summary>Alles, was ein Design zum Zeichnen braucht.</summary>
 /// <param name="Shot">Bild aus dem neuen Clip (nur „Vorschaubild“), null = noch keins da.</param>
 /// <param name="ClipLength">Länge des Clips wie „0:30“, leer = unbekannt.</param>
@@ -9,6 +16,11 @@ public sealed record ToastScene(uint A, uint B, string Text, string Sub, ToastIm
 {
     /// <summary>Gerade sichtbares Bild eines eigenen GIFs.</summary>
     public ToastImage? Frame { get; init; }
+
+    /// <summary>Genaue Lage 0 (links) … 1 (rechts): Daran richten sich Kästen aus, die so breit sind wie ihr Text.</summary>
+    public double AlignX { get; init; } = 0.5;
+
+    public ToastBox Box { get; init; } = ToastBox.Default;
 }
 
 /// <summary>
@@ -68,7 +80,7 @@ public static partial class ToastDesigns
 
     /// <summary>Eingebautes Design oder eigenes GIF. Unbekannt (z.B. aus einer neueren Version, GIF gelöscht) = das erste.</summary>
     public static ToastDesign Find(string? id) =>
-        All.Concat(Mic).Concat(MicParts).FirstOrDefault(d => d.Id == id) ?? (ToastGifs.Load(id) is { } gif ? ToastGifs.Design(gif) : All[0]);
+        All.Concat(Mic).Concat(MicParts).Concat(Start).FirstOrDefault(d => d.Id == id) ?? (ToastGifs.Load(id) is { } gif ? ToastGifs.Design(gif) : All[0]);
 
     // ---------- Bewegung ----------
 

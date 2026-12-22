@@ -105,7 +105,8 @@ $w = 640; $h = 260
 $leerbild = Foto 'ohne' $w $h
 $designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'blendeclippy', 'glitch', 'klammer', 'miniwolf', 'gif:testgif'
 $mikros = 'mikro', 'mikrowolf', 'mikroklammer'
-$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * ($designs.Count + 2 * $mikros.Count))
+$starts = 'recneon', 'recpille', 'reclasche', 'recwolf', 'recglitch', 'recmodul'
+$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * ($designs.Count + 2 * $mikros.Count + $starts.Count))
 $zeichnen = [System.Drawing.Graphics]::FromImage($bogen)
 $reihe = 0
 foreach ($design in $designs) {
@@ -169,7 +170,34 @@ foreach ($design in $mikros) {
     }
 }
 
-# 4) Beenden wie vor einem Update
+# 4) „Recording: Spiel“ beim Spielstart: einmal je Spiel, nicht wenn es ausgeschaltet ist
+$nr = 0
+foreach ($design in $starts) {
+    $nr++
+    # Jedes zweite Design mit eigenem Kasten
+    $kasten = if ($nr % 2) { '' } else { "`nstartkasten=#000000`nstartkastendeckkraft=50`nstartschrift=#FFD257" }
+    Set-Content $datei "an=0`nstart=1`nstartdesign=$design`nstartdauer=2.4$kasten" -Encoding utf8NoBOM
+    $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalMilliseconds
+    [void] [Mini]::Melden("event=start`ngame=Testspiel $nr`ntitle=Testspiel`n")
+    Start-Sleep -Milliseconds 650
+    $a = Foto "$design-1" $w $h
+    Start-Sleep -Milliseconds 700
+    $b = Foto "$design-2" $w $h
+    Pruefe (Anders $b) "$design ist zu sehen"
+    Pruefe ([Mini]::GetForegroundWindow() -eq $vorne) "$design lässt das Spiel vorne"
+    $zeichnen.DrawImage($a, 0, $reihe * $h); $zeichnen.DrawImage($b, $w, $reihe * $h)
+    $reihe++
+    Start-Sleep -Milliseconds 1800
+    Pruefe (-not (Anders (Foto "$design-3" $w $h))) "$design ist danach wieder weg"
+    $p.Refresh()
+    Notiz ("       {0}: {1:0} ms Prozessor für 2,4 s" -f $design, ($p.TotalProcessorTime.TotalMilliseconds - $cpu))
+}
+Einstellen 'neon'
+[void] [Mini]::Melden("event=start`ngame=Anderes Spiel`ntitle=Testspiel`n")
+Start-Sleep -Milliseconds 900
+Pruefe (-not (Anders (Foto 'start-aus' $w $h))) 'Ausgeschaltet kommt beim Spielstart nichts'
+
+# 5) Beenden wie vor einem Update
 $ende = Start-Process $exe -ArgumentList '--beenden' -PassThru -Wait
 Pruefe ($ende.ExitCode -eq 0 -and $p.WaitForExit(3000)) '--beenden macht es zu'
 $protokoll = Join-Path $env:LOCALAPPDATA 'ClipManager\mini-log.txt'

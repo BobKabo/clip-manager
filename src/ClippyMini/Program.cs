@@ -8,7 +8,7 @@ using static ClippyMini.Win32;
 namespace ClippyMini;
 
 /// <summary>
-/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts („Clip gespeichert“, „Mikro ist still“) und
+/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts („Clip gespeichert“, „Spiel gestartet“, „Mikro ist still“) und
 /// zeigt dann kurz die Einblendung. Dazwischen schläft es komplett (kein Abfragen im Takt, 0 % CPU), alles fürs Zeichnen wird erst dann geladen
 /// und danach wieder weggeworfen.
 /// Aufruf: ohne alles = starten, <c>--beenden</c> = das laufende beenden (Update, Installer), <c>--einmal</c> = nur für einen
@@ -33,13 +33,14 @@ internal static unsafe class Program
     /// <summary>Kleines Symbol nach der Mikro-Warnung. Steht still, die Schleife unten hat damit nichts zu tun.</summary>
     private static readonly List<Popup> Symbol = [];
 
-    /// <summary>Was nach der laufenden Einblendung noch kommt (nur beim Testen der Mikro-Warnung).</summary>
-    private static readonly Queue<string> Next = new();
+    /// <summary>Was nach der laufenden Einblendung noch kommt (Spielstart, Testen der Mikro-Warnung).</summary>
+    private static readonly Queue<Action> Next = new();
     private static readonly Stopwatch Clock = new();
     private static IntPtr _window, _icon, _frameTimer;
     private static uint _taskbarCreated;
     private static int _trayTries;
-    private static long _lastClip;
+    private static long _lastClip, _lastStart;
+    private static string _lastGame = "";
     private static ToastGraphics? _graphics;
     private static ToastImage? _wolf, _shot;
     private static ClipPicture? _picture;
@@ -308,7 +309,40 @@ internal static unsafe class Program
         }
     }
 
+    // ---------- „Recording: Spiel“ ----------
+
+    private static void StartSignal(ToastSignal signal)
+    {
+        var config = ToastConfig.Load(ToastConfig.DefaultPath);
+        var test = signal.Event == ToastSignal.StartTest;
+        if (!test)
+        {
+            // Manche haben das Skript doppelt in OBS: nur einmal zeigen
+            var now = Environment.TickCount64;
+            var twice = _lastStart != 0 && now - _lastStart < 3000 && signal.Game == _lastGame;
+            (_lastStart, _lastGame) = (now, signal.Game);
+            if (twice || config.Paused || !config.StartEnabled || signal.Game.Length == 0)
+            {
+                return;
+            }
+        }
+
+        if (Popups.Count > 0 && !test)
+        {
+            // Läuft gerade etwas anderes, kommt es gleich danach
+            Next.Enqueue(() => PlayStart(signal.Game, signal.Title));
+            return;
+        }
+
+        Next.Clear();
+        PlayStart(signal.Game.Length > 0 ? signal.Game : "Dein Spiel", signal.Title);
+    }
+
+    private static void PlayStart(string game, string title) => Play(ToastConfig.Load(ToastConfig.DefaultPath).ForStart(), game, title);
+
     // ---------- Mikro-Warnung ----------
+
+    private static void PlayMic(string design) => Play(ToastConfig.Load(ToastConfig.DefaultPath).ForMic(design), "", "");
 
     private static bool IsWarning => Popups.Count > 0 && ToastDesigns.Mic.Contains(Popups[0].Renderer.Design);
 
@@ -321,10 +355,10 @@ internal static unsafe class Program
             Play(config.ForMic(config.MicDesign), "", "");
             if (config.MicSymbol)
             {
-                Next.Enqueue(ToastDesigns.MicSymbolId);
+                Next.Enqueue(() => PlayMic(ToastDesigns.MicSymbolId));
             }
 
-            Next.Enqueue(ToastDesigns.MicBackId);
+            Next.Enqueue(() => PlayMic(ToastDesigns.MicBackId));
             return;
         }
 
@@ -500,9 +534,9 @@ internal static unsafe class Program
         _graphics = null;
         if (trim)
         {
-            if (Next.TryDequeue(out var design))
+            if (Next.TryDequeue(out var play))
             {
-                Play(ToastConfig.Load(ToastConfig.DefaultPath).ForMic(design), "", "");
+                play();
                 return;
             }
 
@@ -666,6 +700,10 @@ internal static unsafe class Program
                     if (signal.Event is ToastSignal.Clip or ToastSignal.Test)
                     {
                         ShowToast(signal);
+                    }
+                    else if (signal.Event is ToastSignal.Start or ToastSignal.StartTest)
+                    {
+                        StartSignal(signal);
                     }
                     else
                     {

@@ -89,7 +89,7 @@ public static class ToastMini
         }
     }
 
-    /// <summary>Beim Start von Clippy: Ist die Einblendung oder die Mikro-Warnung an, muss das Mini-Programm laufen (z.B. nach einem Update).</summary>
+    /// <summary>Beim Start von Clippy: Ist eine der Einblendungen an, muss das Mini-Programm laufen (z.B. nach einem Update).</summary>
     public static void OnStartup()
     {
         try
@@ -166,6 +166,9 @@ public static class ToastMini
 
     /// <summary>Mikro-Warnung im Schnelldurchlauf: Warnung, Symbol, „geht wieder“.</summary>
     public static Task<bool> TestMicAsync() => TestAsync(new ToastSignal(ToastSignal.MicTest));
+
+    /// <summary>„Recording: Spiel“ einmal zeigen.</summary>
+    public static Task<bool> TestStartAsync(string game) => TestAsync(new ToastSignal(ToastSignal.StartTest, game));
 
     private static async Task<bool> TestAsync(ToastSignal signal)
     {

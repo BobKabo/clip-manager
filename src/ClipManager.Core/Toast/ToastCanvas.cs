@@ -552,6 +552,9 @@ public sealed unsafe class ToastCanvas : IDisposable
         WithBrush(paint, brush => Draw(_graphics, brush));
     }
 
+    /// <summary>So breit wird der Text.</summary>
+    public double TextWidth(string text, double size, int weight) => text.Length == 0 ? 0 : Measure(text, Font(weight, size).Font);
+
     private double Measure(string text, IntPtr font)
     {
         var layout = new RectF { W = 100000, H = 1000 };

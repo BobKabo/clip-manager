@@ -18,7 +18,7 @@ public sealed class ToastRenderer : IDisposable
         // Clippy-Kopf passend verkleinern (größter ist der Mini-Wolf mit 96, kurz etwas größer beim Aufploppen)
         var need = (int)Math.Ceiling(96 * 1.3 * layout.Scale);
         _wolf = scene.Wolf is { } wolf && wolf.Width > need * 1.2 ? wolf.Resized(need) : null;
-        Scene = scene with { Wolf = _wolf ?? scene.Wolf, SideX = layout.SideX, SideY = layout.SideY };
+        Scene = scene with { Wolf = _wolf ?? scene.Wolf, SideX = layout.SideX, SideY = layout.SideY, AlignX = config.X, Box = config.StartBox() };
         Canvas = new ToastCanvas((int)layout.Window.W, (int)layout.Window.H, pixels);
     }
 

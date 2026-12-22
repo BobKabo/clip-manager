@@ -34,7 +34,7 @@ public enum MicState
 /// Liest die kleine Datei, die das OBS-Skript <c>spiel-erfassung.lua</c> schreibt
 /// (<c>%AppData%\ClipManager\obs-spiel.txt</c>). Format: Zeilen <c>schluessel=wert</c>:
 /// <c>state</c> (capturing / idle / closed), <c>exe</c>, <c>title</c>, <c>time</c> (Unix-Sekunden, Herzschlag), <c>signal</c> (1 = kann die Clip-Einblendung auslösen),
-/// <c>mic</c> (idle / ok / silent / none / unknown).
+/// <c>start</c> (1 = kann „Recording: Spiel“ auslösen), <c>mic</c> (idle / ok / silent / none / unknown).
 /// </summary>
 public sealed record GameAudioStatus(GameAudioState State, string Executable = "", string Title = "")
 {
@@ -48,6 +48,9 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
     /// die OBS noch geladen hat, können das nicht: OBS einmal neu starten.
     /// </summary>
     public bool CanSignal { get; init; }
+
+    /// <summary>Kann auch „Recording: Spiel“ melden (Zeile <c>start=1</c>).</summary>
+    public bool CanSignalStart { get; init; }
 
     public MicState Mic { get; init; }
 
@@ -92,6 +95,7 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
         values.TryGetValue("exe", out var exe);
         values.TryGetValue("title", out var title);
         var signal = values.TryGetValue("signal", out var s) && s == "1";
+        var start = values.GetValueOrDefault("start") == "1";
         var mic = values.GetValueOrDefault("mic") switch
         {
             "idle" => MicState.Idle,
@@ -101,8 +105,8 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
             _ => MicState.Unknown,
         };
         return state.Equals("capturing", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(exe)
-            ? new GameAudioStatus(GameAudioState.Capturing, exe, title ?? "") { CanSignal = signal, Mic = mic }
-            : new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = signal, Mic = mic };
+            ? new GameAudioStatus(GameAudioState.Capturing, exe, title ?? "") { CanSignal = signal, CanSignalStart = start, Mic = mic }
+            : new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = signal, CanSignalStart = start, Mic = mic };
     }
 
     /// <summary>Datei lesen (fehlt sie → <see cref="Unknown"/>). Wirft nie.</summary>
