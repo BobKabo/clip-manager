@@ -59,12 +59,20 @@ public sealed class ProcessRunner : IProcessRunner
         try
         {
             process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or AggregateException or System.ComponentModel.Win32Exception)
+        {
+            // Schon beendet oder gerade dabei: trotzdem unten warten, bis er weg ist.
+        }
+
+        try
+        {
             using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(2));
             await process.WaitForExitAsync(wait.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception)
         {
-            // Schon beendet, oder er braucht länger: dann nicht darauf warten.
+            // Er braucht länger: dann nicht darauf warten.
         }
     }
 }

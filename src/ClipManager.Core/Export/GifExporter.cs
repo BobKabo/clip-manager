@@ -1,6 +1,7 @@
 using System.Globalization;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media;
+using ClipManager.Core.Storage;
 
 namespace ClipManager.Core.Export;
 
@@ -198,14 +199,7 @@ public sealed class GifExporter
         }
         finally
         {
-            try
-            {
-                Directory.Delete(work, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Log.Error("GIF-Zwischendateien konnten nicht gelöscht werden", ex);
-            }
+            await TempFiles.DeleteFolderAsync(work).ConfigureAwait(false);
         }
     }
 
@@ -256,7 +250,7 @@ public sealed class GifExporter
                 }
             }
 
-            Exporter.TryDelete(partial);
+            await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
             (exit, error) = await Exporter.RunFfmpegAsync(
                 request.FfmpegPath,
                 GifCommand.Encode(intermediate, palette, attempt, source, format, partial),

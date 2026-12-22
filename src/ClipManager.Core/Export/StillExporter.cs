@@ -1,6 +1,7 @@
 using System.Text;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media;
+using ClipManager.Core.Storage;
 
 namespace ClipManager.Core.Export;
 
@@ -229,7 +230,7 @@ public sealed class StillExporter
         try
         {
             CreateFolder(output);
-            Exporter.TryDelete(partial);
+            await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
             var result = await _runner.RunAsync(ffmpeg, args(partial), Timeout, ct).ConfigureAwait(false);
             if (result.ExitCode == 0 && File.Exists(partial) && new FileInfo(partial).Length > 0)
             {
@@ -251,7 +252,7 @@ public sealed class StillExporter
         }
         finally
         {
-            Exporter.TryDelete(partial);
+            await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
         }
     }
 
