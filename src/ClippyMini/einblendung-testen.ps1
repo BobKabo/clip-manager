@@ -104,7 +104,8 @@ $vorne = [Mini]::GetForegroundWindow()
 $w = 640; $h = 260
 $leerbild = Foto 'ohne' $w $h
 $designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'blendeclippy', 'glitch', 'klammer', 'miniwolf', 'gif:testgif'
-$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * $designs.Count)
+$mikros = 'mikro', 'mikrowolf', 'mikroklammer'
+$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * ($designs.Count + 2 * $mikros.Count))
 $zeichnen = [System.Drawing.Graphics]::FromImage($bogen)
 $reihe = 0
 foreach ($design in $designs) {
@@ -131,7 +132,44 @@ foreach ($design in $designs) {
 $weg = Foto 'danach' $w $h
 Pruefe ($weg.GetPixel(400, 80) -eq $leerbild.GetPixel(400, 80)) 'Einblendung ist danach wieder weg'
 
-# 3) Beenden wie vor einem Update
+# 3) Mikro-Warnung: erst nach der eingestellten Zeit, dann Symbol, dann „geht wieder“
+function Anders($bild) {
+    for ($y = 0; $y -lt $h; $y += 3) { for ($x = 0; $x -lt $w; $x += 3) { if ($bild.GetPixel($x, $y) -ne $leerbild.GetPixel($x, $y)) { return $true } } }
+    return $false
+}
+foreach ($design in $mikros) {
+    Set-Content $datei "an=0`nmikro=1`nmikrodesign=$design`nmikrominuten=5" -Encoding utf8NoBOM
+    [void] [Mini]::Melden("event=mic`nseconds=290`ntitle=Testspiel`n")
+    Start-Sleep -Milliseconds 600
+    Pruefe (-not (Anders (Foto "$design-0" $w $h))) "$design kommt nicht zu früh"
+    [void] [Mini]::Melden("event=mic`nseconds=300`ntitle=Testspiel`n")
+    Start-Sleep -Milliseconds 700
+    $a = Foto "$design-1" $w $h
+    Start-Sleep -Milliseconds 1700
+    $b = Foto "$design-2" $w $h
+    Pruefe (Anders $b) "$design ist zu sehen"
+    Start-Sleep -Milliseconds 2000
+    $c = Foto "$design-3" $w $h
+    Pruefe (Anders $c) "$design lässt das Symbol stehen"
+    $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalMilliseconds
+    [void] [Mini]::Melden("event=mic`nseconds=310`ntitle=Testspiel`n")
+    Start-Sleep -Seconds 3
+    $p.Refresh(); $steht = $p.TotalProcessorTime.TotalMilliseconds - $cpu
+    Notiz ("       Symbol steht: {0} ms Prozessor in 3 s, {1:0.0} MB im Speicher" -f $steht, ($p.WorkingSet64 / 1MB))
+    Pruefe ($steht -lt 50) "$design Symbol kostet praktisch nichts"
+    [void] [Mini]::Melden("event=micok`nseconds=313`ntitle=Testspiel`n")
+    Start-Sleep -Milliseconds 800
+    $e = Foto "$design-4" $w $h
+    Pruefe ([Mini]::GetForegroundWindow() -eq $vorne) "$design lässt das Spiel vorne"
+    Start-Sleep -Milliseconds 1700
+    Pruefe (-not (Anders (Foto "$design-5" $w $h))) "$design ist weg, sobald das Mikro wieder geht"
+    foreach ($paar in @(@($a, $b), @($c, $e))) {
+        $zeichnen.DrawImage($paar[0], 0, $reihe * $h); $zeichnen.DrawImage($paar[1], $w, $reihe * $h)
+        $reihe++
+    }
+}
+
+# 4) Beenden wie vor einem Update
 $ende = Start-Process $exe -ArgumentList '--beenden' -PassThru -Wait
 Pruefe ($ende.ExitCode -eq 0 -and $p.WaitForExit(3000)) '--beenden macht es zu'
 $protokoll = Join-Path $env:LOCALAPPDATA 'ClipManager\mini-log.txt'

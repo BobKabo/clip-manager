@@ -16,6 +16,8 @@
 --     Datum und Uhrzeit bleiben drin: Clippy liest daraus, wann der Clip gespeichert wurde.
 --   * Clip-Einblendung: sagt Clippys Mini-Programm im Tray (ClippyMini.exe) Bescheid, dass ein Clip
 --     gespeichert wurde. Läuft es nicht, passiert nichts.
+--   * Mikro-Warnung: hört nach, ob vom Mikro überhaupt noch etwas in der Aufnahme ankommt, und sagt dem
+--     Mini-Programm Bescheid, wenn es still ist. Wann gewarnt wird (und ob), entscheidet das Mini-Programm.
 
 local obs = obslua
 local ffi = require("ffi")
@@ -27,7 +29,10 @@ ffi.cdef [[ int PlaySoundW(const void* sound, void* module, unsigned int flags);
             typedef struct { uintptr_t id; unsigned long bytes; const void* data; } CLIPPY_COPYDATA;
             void* FindWindowW(const wchar_t* class_name, const wchar_t* title);
             intptr_t SendMessageTimeoutW(void* hwnd, unsigned int msg, uintptr_t w, intptr_t l,
-                                         unsigned int flags, unsigned int ms, uintptr_t* result); ]]
+                                         unsigned int flags, unsigned int ms, uintptr_t* result);
+            void* obs_get_source_by_name(const char* name);
+            void obs_source_release(void* source);
+            void obs_source_get_audio_mix(const void* source, void* mix); ]]
 local winmm = ffi.load("winmm")
 local user32 = ffi.load("user32")
 local SND_ASYNC, SND_NODEFAULT, SND_FILENAME = 0x0001, 0x0002, 0x00020000
@@ -190,9 +195,11 @@ local last_write_time = 0
 
 local function clean(v) return (v or ""):gsub("[\r\n]", " ") end
 
+local mic_state = "idle"      -- idle (keine Aufnahme) / ok / silent (seit 10 s kein Ton) / none (kein Mikro in OBS) / unknown
+
 local function write_status(state, exe, title)
     if status_file == nil then return end
-    local content = "state=" .. state .. "\nexe=" .. clean(exe) .. "\ntitle=" .. clean(title) .. "\nsignal=1\n"
+    local content = "state=" .. state .. "\nexe=" .. clean(exe) .. "\ntitle=" .. clean(title) .. "\nsignal=1\nmic=" .. mic_state .. "\n"
     local now = os.time()
     -- nur bei Änderung schreiben, sonst alle 5 s als Lebenszeichen
     if content == last_written and now - last_write_time < 5 then return end
@@ -308,17 +315,135 @@ local function signal_text(game, title, path)
 end
 
 -- Mini-Programm Bescheid geben. Wartet höchstens 0,2 s, damit OBS nie hängt.
-local function send_signal(game, title, path)
+local function send_text(text)
     pcall(function()
         local window = user32.FindWindowW(wide(MINI_CLASS), nil)
         if window == nil then return end
-        local text = signal_text(game, title, path)
         local data = ffi.new("CLIPPY_COPYDATA[1]")
         data[0].id = COPYDATA_ID
         data[0].bytes = #text
         data[0].data = ffi.cast("const void*", text)
         user32.SendMessageTimeoutW(window, WM_COPYDATA, 0, ffi.cast("intptr_t", data), SMTO_ABORTIFHUNG, 200, nil)
     end)
+end
+
+local function send_signal(game, title, path) send_text(signal_text(game, title, path)) end
+
+-- ---------------------------------------------------------------- Mikro-Warnung
+
+local MIC_KINDS = { wasapi_input_capture = true, asio_input_capture = true,
+                    pulse_input_capture = true, alsa_input_capture = true, coreaudio_input_capture = true }
+local MIC_FRAMES, MIC_CHANNELS, MIC_MIXES = 1024, 8, 6     -- feste Größen in OBS (AUDIO_OUTPUT_FRAMES usw.)
+local MIC_NOISE = 4e-5       -- leiser ist nur noch digitale Null (etwa 1 Stufe bei 16 Bit); echte Mikros rauschen lauter
+local MIC_REPORT = 10        -- ab so vielen Sekunden Stille Bescheid geben, dann im selben Abstand wieder
+
+local libobs = nil
+local mic_mix = nil          -- Zeiger auf den Ton, großzügig bemessen, falls OBS mal mehr Spuren bekommt
+local mic_quiet = 0          -- Sekunden ohne Ton
+local mic_reported = false   -- das Mini-Programm weiß, dass es still ist
+local mic_was_recording = false
+
+-- Ist im Ton dieser Quelle gerade etwas drin? Gelesen wird genau das, was OBS auf die Spuren mischt:
+-- nach Filtern, Lautstärkeregler und Stumm-Schalter. OBS erlaubt den Blick von hier aus, ohne dass etwas mithört.
+-- Wichtig: OBS füllt nur Spuren, die gerade aufgenommen werden. Ohne Aufnahme ist deshalb alles still, und beim
+-- Mikro müssen alle seine Spuren geprüft werden, nicht nur die erste.
+local function source_has_sound(src)
+    local mixers = obs.obs_source_get_audio_mixers(src)
+    local source = libobs.obs_get_source_by_name(obs.obs_source_get_name(src))
+    if source == nil then return false end
+    ffi.fill(mic_mix, ffi.sizeof(mic_mix))
+    libobs.obs_source_get_audio_mix(source, mic_mix)
+    local found = false
+    for track = 0, MIC_MIXES - 1 do
+        if math.floor(mixers / 2 ^ track) % 2 == 1 then
+            for ch = 0, MIC_CHANNELS - 1 do
+                local data = mic_mix[track * MIC_CHANNELS + ch]
+                if data ~= nil and not found then
+                    for i = 0, MIC_FRAMES - 1 do
+                        local v = data[i]
+                        if v > MIC_NOISE or v < -MIC_NOISE then
+                            found = true
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+    libobs.obs_source_release(source)
+    return found
+end
+
+-- true = mindestens ein Mikro liefert Ton, false = alle still, nil = kein Mikro in OBS
+local function hear_mic()
+    local result = nil
+    local sources = obs.obs_enum_sources()
+    if sources == nil then return nil end
+    local ok, problem = pcall(function()
+        for _, src in ipairs(sources) do
+            if result ~= true and MIC_KINDS[obs.obs_source_get_unversioned_id(src)] then
+                if obs.obs_source_push_to_talk_enabled(src) and not obs.obs_source_muted(src) then
+                    result = true              -- Sprechtaste: Stille ist hier normal
+                else
+                    -- nicht in der Szene, abgesteckt oder stumm: kommt nicht in die Aufnahme
+                    result = obs.obs_source_active(src) and not obs.obs_source_muted(src)
+                             and not obs.obs_source_audio_pending(src) and source_has_sound(src)
+                end
+            end
+        end
+    end)
+    obs.source_list_release(sources)
+    if not ok then error(problem) end
+    return result
+end
+
+local function is_recording()
+    return obs.obs_frontend_replay_buffer_active() or obs.obs_frontend_recording_active() or obs.obs_frontend_streaming_active()
+end
+
+local function mic_signal(event)
+    send_text("event=" .. event .. "\nseconds=" .. mic_quiet .. "\ntitle=" .. clean(last_game ~= nil and last_game.title or "") .. "\n")
+end
+
+local function mic_done(event)
+    if mic_reported then mic_signal(event) end
+    mic_reported = false
+    mic_quiet = 0
+end
+
+-- Einmal pro Sekunde. Gezählt werden Aufrufe statt Uhrzeit: Nach dem Energiesparen wäre es sonst gleich „seit Stunden still“.
+local function check_mic()
+    if mic_state == "unknown" then return end
+    local recording = is_recording()
+    if recording ~= mic_was_recording then
+        -- neue Aufnahme fängt bei null an, nach dem Ende gibt es nichts mehr zu warnen
+        mic_was_recording = recording
+        mic_done("micoff")
+    end
+    if not recording then
+        mic_state = "idle"
+        return
+    end
+    local ok, heard = pcall(hear_mic)
+    if not ok then
+        -- OBS hat sich hier geändert: lieber gar nicht warnen als falsch
+        obs.script_log(obs.LOG_WARNING, "Mikro-Warnung geht mit dieser OBS-Version nicht: " .. tostring(heard))
+        mic_done("micoff")
+        mic_state = "unknown"
+    elseif heard == nil then
+        mic_done("micoff")
+        mic_state = "none"
+    elseif heard then
+        mic_done("micok")
+        mic_state = "ok"
+    else
+        mic_quiet = mic_quiet + 1
+        if mic_quiet % MIC_REPORT == 0 then
+            mic_state = "silent"
+            mic_reported = true
+            mic_signal("mic")
+        end
+    end
 end
 
 -- ---------------------------------------------------------------- Clips umbenennen
@@ -522,12 +647,20 @@ function script_load(settings)
         -- Ordner legt Clippy selbst an (Einstellungen); gibt's ihn nicht, wird einfach nichts geschrieben
         status_file = appdata .. "\\ClipManager\\obs-spiel.txt"
     end
+    local ok = pcall(function()
+        libobs = ffi.load("obs")               -- schon geladen, das ist OBS selbst
+        mic_mix = ffi.new("const float*[256]")
+    end)
+    if not ok then mic_state = "unknown" end
     obs.timer_add(check, 1000)
+    obs.timer_add(check_mic, 1000)
     obs.obs_frontend_add_event_callback(on_event)
 end
 
 function script_unload()
     obs.timer_remove(check)
+    obs.timer_remove(check_mic)
+    mic_done("micoff")
     if rename_timer_on then obs.timer_remove(process_pending) end
     -- OBS geht zu: Clippy zeigt dann "OBS ist zu"
     last_written = nil

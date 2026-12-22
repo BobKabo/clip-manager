@@ -1,15 +1,27 @@
+using System.Globalization;
 using System.Text;
 
 namespace ClipManager.Core.Toast;
 
 /// <summary>
 /// Nachricht an das Mini-Programm (WM_COPYDATA, UTF-8, Zeilen <c>schluessel=wert</c>). Kommt vom OBS-Skript
-/// <c>spiel-erfassung.lua</c> (<c>event=clip</c>) oder von Clippy (<c>event=test</c>).
+/// <c>spiel-erfassung.lua</c> (<c>event=clip</c>, <c>mic…</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>).
 /// </summary>
-public sealed record ToastSignal(string Event, string Game = "", string Title = "", string Path = "")
+public sealed record ToastSignal(string Event, string Game = "", string Title = "", string Path = "", int Seconds = 0)
 {
     public const string Clip = "clip";
     public const string Test = "test";
+
+    /// <summary>Vom Mikro kommt seit <see cref="Seconds"/> nichts in OBS an. Kommt alle 10 s wieder, solange das so ist.</summary>
+    public const string MicSilent = "mic";
+
+    /// <summary>Das Mikro ist wieder zu hören.</summary>
+    public const string MicBack = "micok";
+
+    /// <summary>Aufnahme zu Ende oder OBS zu: nichts mehr zu warnen.</summary>
+    public const string MicOff = "micoff";
+
+    public const string MicTest = "mictest";
 
     /// <summary>Fensterklasse des Mini-Programms, darüber finden es OBS-Skript, Clippy und der Installer.</summary>
     public const string WindowClass = "ClippyMini";
@@ -23,17 +35,18 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     public static ToastSignal? Parse(string? content)
     {
         var v = ReadPairs(content);
-        if (!v.TryGetValue("event", out var name) || name is not (Clip or Test))
+        if (!v.TryGetValue("event", out var name) || name is not (Clip or Test or MicSilent or MicBack or MicOff or MicTest))
         {
             return null;
         }
 
         string Get(string key) => v.TryGetValue(key, out var s) ? s : "";
-        return new ToastSignal(name, Get("game"), Get("title"), Get("path"));
+        return new ToastSignal(name, Get("game"), Get("title"), Get("path"),
+            int.TryParse(Get("seconds"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ? seconds : 0);
     }
 
     public byte[] ToBytes() => Encoding.UTF8.GetBytes(
-        $"event={Event}\ngame={Flat(Game)}\ntitle={Flat(Title)}\npath={Flat(Path)}\n");
+        $"event={Event}\ngame={Flat(Game)}\ntitle={Flat(Title)}\npath={Flat(Path)}\nseconds={Seconds}\n");
 
     internal static Dictionary<string, string> ReadPairs(string? content)
     {

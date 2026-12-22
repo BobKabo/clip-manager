@@ -78,6 +78,51 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <DataTemplate x:Key="TilePicture">
+            <Grid
+                x:Name="Tile"
+                Width="226"
+                Background="Transparent"
+                MouseEnter="Tile_MouseEnter"
+                MouseLeave="Tile_MouseLeave">
+                <StackPanel>
+                    <Image
+                        Width="226"
+                        Height="86"
+                        Source="{Binding Picture}"
+                        Stretch="Fill" />
+                    <TextBlock
+                        Margin="10,2,10,8"
+                        HorizontalAlignment="Center"
+                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                        Text="{Binding Name}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <Button
+                    x:Name="Remove"
+                    Width="26"
+                    Height="26"
+                    Margin="6"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    AutomationProperties.Name="GIF entfernen"
+                    Click="GifRemove_Click"
+                    Style="{StaticResource GlassIconButton}"
+                    ToolTip="Aus Clippy entfernen (deine Datei bleibt)"
+                    Visibility="Collapsed">
+                    <ui:SymbolIcon FontSize="14" Symbol="Dismiss24" />
+                </Button>
+            </Grid>
+            <DataTemplate.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsOwn}" Value="True" />
+                        <Condition Binding="{Binding IsMouseOver, ElementName=Tile}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="Remove" Property="Visibility" Value="Visible" />
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
     </UserControl.Resources>
 
     <StackPanel>
@@ -85,7 +130,7 @@
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Beim Clippen kurz einblenden" />
-                <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis OBS einen Clip speichert. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
+                <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis OBS sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
                 <ui:ToggleSwitch
                     x:Name="EnabledSwitch"
                     Checked="Enabled_Changed"
@@ -130,6 +175,90 @@
             </StackPanel>
         </Border>
 
+        <!-- Mikro-Warnung -->
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <DockPanel>
+                    <ui:Button
+                        x:Name="MicTestButton"
+                        VerticalAlignment="Top"
+                        Click="MicTest_Click"
+                        Content="Testen"
+                        DockPanel.Dock="Right"
+                        Icon="{ui:SymbolIcon Play24}" />
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Warnen, wenn das Mikro nichts aufnimmt" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Kommt, wenn OBS aufnimmt oder der Replaypuffer läuft und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen." />
+                    </StackPanel>
+                </DockPanel>
+                <ui:ToggleSwitch
+                    x:Name="MicSwitch"
+                    Checked="Mic_Changed"
+                    Content="Mikro-Warnung an"
+                    Unchecked="Mic_Changed" />
+                <StackPanel x:Name="MicPanel" Margin="0,14,0,0" Visibility="Collapsed">
+                    <ListBox
+                        x:Name="MicDesignList"
+                        Margin="0,0,-10,0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        FocusVisualStyle="{x:Null}"
+                        ItemContainerStyle="{StaticResource DesignTile}"
+                        ItemTemplate="{StaticResource TilePicture}"
+                        PreviewMouseWheel="DesignList_PreviewMouseWheel"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                        SelectionChanged="MicDesign_Changed">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <DockPanel Margin="0,6,0,10" Style="{StaticResource Row}">
+                        <TextBlock Style="{StaticResource Label}" Text="Warnen nach" />
+                        <TextBlock x:Name="MicMinutesText" Width="84" Style="{StaticResource ValueText}" />
+                        <Slider
+                            x:Name="MicMinutesSlider"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Warnen nach so vielen Minuten"
+                            IsMoveToPointEnabled="True"
+                            IsSnapToTickEnabled="True"
+                            Maximum="30"
+                            Minimum="1"
+                            TickFrequency="1"
+                            ValueChanged="MicMinutes_Changed" />
+                    </DockPanel>
+                    <ui:ToggleSwitch
+                        x:Name="MicSymbolSwitch"
+                        Checked="MicSymbol_Changed"
+                        Content="Danach bleibt ein kleines Symbol, bis das Mikro wieder geht"
+                        Unchecked="MicSymbol_Changed" />
+                    <Border
+                        Margin="0,14,0,0"
+                        Padding="14,10"
+                        Background="{StaticResource GlassBrush}"
+                        CornerRadius="10">
+                        <DockPanel>
+                            <Ellipse
+                                x:Name="MicDot"
+                                Width="10"
+                                Height="10"
+                                Margin="0,5,12,0"
+                                VerticalAlignment="Top"
+                                DockPanel.Dock="Left" />
+                            <TextBlock
+                                x:Name="MicText"
+                                VerticalAlignment="Center"
+                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="Platz, Monitor, Größe und Deckkraft sind dieselben wie bei der Clip-Einblendung. Filtert dein Headset oder OBS das Rauschen ganz weg (z.B. Noise Gate), ist es auch beim Schweigen komplett still: Stell die Zeit dann höher." />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
         <!-- Design -->
         <Border
             x:Name="DesignCard"
@@ -162,6 +291,7 @@
                     BorderThickness="0"
                     FocusVisualStyle="{x:Null}"
                     ItemContainerStyle="{StaticResource DesignTile}"
+                    ItemTemplate="{StaticResource TilePicture}"
                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
                     PreviewMouseWheel="DesignList_PreviewMouseWheel"
@@ -171,53 +301,6 @@
                             <WrapPanel />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <Grid
-                                x:Name="Tile"
-                                Width="226"
-                                Background="Transparent"
-                                MouseEnter="Tile_MouseEnter"
-                                MouseLeave="Tile_MouseLeave">
-                                <StackPanel>
-                                    <Image
-                                        Width="226"
-                                        Height="86"
-                                        Source="{Binding Picture}"
-                                        Stretch="Fill" />
-                                    <TextBlock
-                                        Margin="10,2,10,8"
-                                        HorizontalAlignment="Center"
-                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                        Text="{Binding Name}"
-                                        TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <Button
-                                    x:Name="Remove"
-                                    Width="26"
-                                    Height="26"
-                                    Margin="6"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Top"
-                                    AutomationProperties.Name="GIF entfernen"
-                                    Click="GifRemove_Click"
-                                    Style="{StaticResource GlassIconButton}"
-                                    ToolTip="Aus Clippy entfernen (deine Datei bleibt)"
-                                    Visibility="Collapsed">
-                                    <ui:SymbolIcon FontSize="14" Symbol="Dismiss24" />
-                                </Button>
-                            </Grid>
-                            <DataTemplate.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsOwn}" Value="True" />
-                                        <Condition Binding="{Binding IsMouseOver, ElementName=Tile}" Value="True" />
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter TargetName="Remove" Property="Visibility" Value="Visible" />
-                                </MultiDataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
                 </ListBox>
             </StackPanel>
         </Border>

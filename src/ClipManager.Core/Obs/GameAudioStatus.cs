@@ -15,10 +15,26 @@ public enum GameAudioState
     Capturing,
 }
 
+/// <summary>Kommt vom Mikro Ton in OBS an?</summary>
+public enum MicState
+{
+    /// <summary>Das geladene Skript kann das (noch) nicht sagen.</summary>
+    Unknown,
+    /// <summary>OBS nimmt gerade nicht auf und der Replaypuffer ist aus, dann lässt es sich nicht sagen.</summary>
+    Idle,
+    /// <summary>In OBS ist gar kein Mikro eingerichtet.</summary>
+    None,
+    /// <summary>Es kommt Ton an.</summary>
+    Ok,
+    /// <summary>Seit mindestens 10 Sekunden kommt nichts an.</summary>
+    Silent,
+}
+
 /// <summary>
 /// Liest die kleine Datei, die das OBS-Skript <c>spiel-erfassung.lua</c> schreibt
 /// (<c>%AppData%\ClipManager\obs-spiel.txt</c>). Format: Zeilen <c>schluessel=wert</c>:
-/// <c>state</c> (capturing / idle / closed), <c>exe</c>, <c>title</c>, <c>time</c> (Unix-Sekunden, Herzschlag), <c>signal</c> (1 = kann die Clip-Einblendung auslösen).
+/// <c>state</c> (capturing / idle / closed), <c>exe</c>, <c>title</c>, <c>time</c> (Unix-Sekunden, Herzschlag), <c>signal</c> (1 = kann die Clip-Einblendung auslösen),
+/// <c>mic</c> (idle / ok / silent / none / unknown).
 /// </summary>
 public sealed record GameAudioStatus(GameAudioState State, string Executable = "", string Title = "")
 {
@@ -32,6 +48,8 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
     /// die OBS noch geladen hat, können das nicht: OBS einmal neu starten.
     /// </summary>
     public bool CanSignal { get; init; }
+
+    public MicState Mic { get; init; }
 
     public static GameAudioStatus Unknown { get; } = new(GameAudioState.Unknown);
 
@@ -74,9 +92,17 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
         values.TryGetValue("exe", out var exe);
         values.TryGetValue("title", out var title);
         var signal = values.TryGetValue("signal", out var s) && s == "1";
+        var mic = values.GetValueOrDefault("mic") switch
+        {
+            "idle" => MicState.Idle,
+            "ok" => MicState.Ok,
+            "silent" => MicState.Silent,
+            "none" => MicState.None,
+            _ => MicState.Unknown,
+        };
         return state.Equals("capturing", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(exe)
-            ? new GameAudioStatus(GameAudioState.Capturing, exe, title ?? "") { CanSignal = signal }
-            : new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = signal };
+            ? new GameAudioStatus(GameAudioState.Capturing, exe, title ?? "") { CanSignal = signal, Mic = mic }
+            : new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = signal, Mic = mic };
     }
 
     /// <summary>Datei lesen (fehlt sie → <see cref="Unknown"/>). Wirft nie.</summary>

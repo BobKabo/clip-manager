@@ -1,11 +1,13 @@
 -- Nachbau von OBS und den Windows-Funktionen, damit obs/spiel-erfassung.lua ohne beides läuft (ToastEdgeTests.cs).
 -- Aufruf: luajit obs-nachbau.lua <Skript> <Ablauf>
--- Der Ablauf darf benutzen: captures, files, locked, mini, now, settings, timers und save(pfad).
+-- Der Ablauf darf benutzen: captures, files, locked, mini, mics, recording, now, settings, timers, save(pfad) und seconds(n).
 -- Ausgabe: eine Zeile pro Ergebnis, Art + Inhalt als Hex (signal, move, file, status).
 
 local ffi = require("ffi")
 
 captures = {}          -- Spielaufnahme-Quellen: { hooked, audio, exe, title }
+mics = {}              -- Mikros: { name, level, on (Spur mit Ton, ab 0), mixers, muted, off, pending, ptt }
+recording = true       -- Replaypuffer läuft
 files = {}             -- vorhandene Dateien
 locked = false         -- Umbenennen schlägt fehl
 mini = true            -- ClippyMini.exe läuft
@@ -42,7 +44,25 @@ local user32 = {
         return 1
     end,
 }
-ffi.load = function(name) return name == "user32" and user32 or { PlaySoundW = function() end } end
+-- OBS füllt nur Spuren, die gerade aufgenommen werden (nachgesehen in OBS 30: process_audio_source_tick)
+local silence, sound = ffi.new("float[1024]"), ffi.new("float[1024]")
+local libobs = {
+    obs_get_source_by_name = function(name)
+        for i, m in ipairs(mics) do if m.name == name then return ffi.cast("void*", i) end end
+        return nil
+    end,
+    obs_source_release = function() end,
+    obs_source_get_audio_mix = function(source, mix)
+        local m = mics[tonumber(ffi.cast("intptr_t", source))]
+        if m.broken then error("gibt es nicht") end
+        ffi.fill(sound, ffi.sizeof(sound))
+        sound[1000] = -(m.level or 0)
+        for i = 0, 47 do mix[i] = math.floor(i / 8) == (m.on or 0) and i % 8 < 2 and sound or silence end
+    end,
+}
+ffi.load = function(name)
+    return name == "user32" and user32 or name == "obs" and libobs or { PlaySoundW = function() end }
+end
 ffi.C = {
     -- Bytes statt UTF-16: reicht, um den Text wieder herauszubekommen
     MultiByteToWideChar = function(_, _, str, _, buf)
@@ -77,9 +97,22 @@ end
 local function nothing() end
 obslua = setmetatable({
     OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED = 7,
-    obs_enum_sources = function() return captures end,
-    obs_source_get_unversioned_id = function() return "game_capture" end,
-    obs_source_get_name = function() return "Spiel" end,
+    obs_enum_sources = function()
+        local all = {}
+        for _, c in ipairs(captures) do all[#all + 1] = c end
+        for _, m in ipairs(mics) do all[#all + 1] = m end
+        return all
+    end,
+    obs_source_get_unversioned_id = function(src) return src.name and (src.id or "wasapi_input_capture") or "game_capture" end,
+    obs_source_get_name = function(src) return src.name or "Spiel" end,
+    obs_source_get_audio_mixers = function(src) return src.mixers or 255 end,
+    obs_source_muted = function(src) return src.muted == true end,
+    obs_source_active = function(src) return not src.off end,
+    obs_source_audio_pending = function(src) return src.pending == true end,
+    obs_source_push_to_talk_enabled = function(src) return src.ptt == true end,
+    obs_frontend_replay_buffer_active = function() return recording end,
+    obs_frontend_recording_active = function() return false end,
+    obs_frontend_streaming_active = function() return false end,
     obs_source_get_settings = function(src) return { capture_audio = src.audio } end,
     obs_source_get_proc_handler = function(src) return src end,
     calldata_create = function() return {} end,
@@ -109,6 +142,11 @@ function save(path)
     replay = path
     if path ~= nil then files[(path:gsub("/", "\\"))] = true end
     on_event(obslua.OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED)
+end
+
+-- n Sekunden Mikro-Prüfung
+function seconds(n)
+    for _ = 1, n do timers[2]() end
 end
 
 dofile(arg[1])

@@ -14,7 +14,7 @@ internal sealed unsafe class Popup : IDisposable
 
     private readonly ToastRenderer _renderer;
     private readonly IntPtr _hwnd, _dc, _bitmap, _oldBitmap;
-    private bool _shown;
+    private bool _shown, _freed;
 
     public Popup(ToastConfig config, ToastRect monitor, ToastScene scene)
     {
@@ -65,17 +65,31 @@ internal sealed unsafe class Popup : IDisposable
         {
             _shown = true;
             ShowWindow(_hwnd, 8);
-            // Über andere „immer oben“-Fenster, ohne aktiv zu werden
-            SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
+            BringToTop();
         }
+    }
+
+    /// <summary>Über andere „immer oben“-Fenster, ohne aktiv zu werden.</summary>
+    public void BringToTop() => SetWindowPos(_hwnd, -1, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
+
+    /// <summary>Fürs stehende Symbol: Windows hat sein eigenes Bild vom Fenster, alles zum Zeichnen kann weg.</summary>
+    public void FreeDrawing()
+    {
+        if (_freed)
+        {
+            return;
+        }
+
+        _freed = true;
+        _renderer.Dispose();
+        SelectObject(_dc, _oldBitmap);
+        DeleteObject(_bitmap);
+        DeleteDC(_dc);
     }
 
     public void Dispose()
     {
         DestroyWindow(_hwnd);
-        _renderer.Dispose();
-        SelectObject(_dc, _oldBitmap);
-        DeleteObject(_bitmap);
-        DeleteDC(_dc);
+        FreeDrawing();
     }
 }

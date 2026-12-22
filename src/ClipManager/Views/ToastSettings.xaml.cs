@@ -62,6 +62,7 @@ public partial class ToastSettings : UserControl
     private const double LoopPause = 0.9;
 
     private readonly ObservableCollection<ToastDesignTile> _tiles = new(ToastDesigns.All.Select(d => new ToastDesignTile(d)));
+    private readonly List<ToastDesignTile> _micTiles = ToastDesigns.Mic.Select(d => new ToastDesignTile(d)).ToList();
     private readonly Stopwatch _clock = new();
     private readonly Stopwatch _tileClock = new();
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -123,8 +124,14 @@ public partial class ToastSettings : UserControl
             _config = ToastMini.Load();
             ToastMini.FillFromClippy(_config);
             EnabledSwitch.IsChecked = _config.Enabled;
-            EnabledPanel.Visibility = _config.Enabled ? Visibility.Visible : Visibility.Collapsed;
+            EnabledPanel.Visibility = _config.Active ? Visibility.Visible : Visibility.Collapsed;
             AutostartSwitch.IsChecked = _config.Autostart;
+            MicSwitch.IsChecked = _config.MicEnabled;
+            MicPanel.Visibility = _config.MicEnabled ? Visibility.Visible : Visibility.Collapsed;
+            MicDesignList.ItemsSource ??= _micTiles;
+            MicDesignList.SelectedItem = _micTiles.First(t => t.Design.Id == _config.Clamped().MicDesign);
+            MicMinutesSlider.Value = _config.MicMinutes;
+            MicSymbolSwitch.IsChecked = _config.MicSymbol;
             if (DesignList.ItemsSource is null)
             {
                 DesignList.ItemsSource = _tiles;
@@ -185,7 +192,17 @@ public partial class ToastSettings : UserControl
         ToastMini.Save(_config);
     }
 
-    private async void Enabled_Changed(object sender, RoutedEventArgs e)
+    private void Enabled_Changed(object sender, RoutedEventArgs e) => SwitchMini(() => _config.Enabled = EnabledSwitch.IsChecked == true);
+
+    private void Mic_Changed(object sender, RoutedEventArgs e) => SwitchMini(() =>
+    {
+        _config.MicEnabled = MicSwitch.IsChecked == true;
+        MicPanel.Visibility = _config.MicEnabled ? Visibility.Visible : Visibility.Collapsed;
+        _tilesDirty = true;
+    });
+
+    /// <summary>Einblendung oder Mikro-Warnung an/aus: Das Mini-Programm läuft, solange eins davon an ist.</summary>
+    private async void SwitchMini(Action change)
     {
         if (_loading)
         {
@@ -193,16 +210,16 @@ public partial class ToastSettings : UserControl
         }
 
         Flush();
-        _config.Enabled = EnabledSwitch.IsChecked == true;
+        change();
         _config.Paused = false;
         ToastMini.Apply(_config);
         AutostartSwitch.IsChecked = _config.Autostart;
-        EnabledPanel.Visibility = _config.Enabled ? Visibility.Visible : Visibility.Collapsed;
+        EnabledPanel.Visibility = _config.Active ? Visibility.Visible : Visibility.Collapsed;
 
         // Das Mini-Programm braucht einen Moment, so lange nicht „läuft nicht“ melden
-        _miniStarting = _config.Enabled && ToastMini.IsAvailable;
+        _miniStarting = _config.Active && ToastMini.IsAvailable;
         ShowStatus();
-        for (var i = 0; i < 40 && _config.Enabled && !ToastMini.IsRunning; i++)
+        for (var i = 0; i < 40 && _config.Active && !ToastMini.IsRunning; i++)
         {
             await Task.Delay(75);
         }
@@ -221,6 +238,34 @@ public partial class ToastSettings : UserControl
         Flush();
         _config.Autostart = AutostartSwitch.IsChecked == true;
         ToastMini.Apply(_config);
+    }
+
+    private void MicDesign_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && MicDesignList.SelectedItem is ToastDesignTile tile)
+        {
+            _config.MicDesign = tile.Design.Id;
+            Changed();
+        }
+    }
+
+    private void MicMinutes_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading)
+        {
+            _config.MicMinutes = MicMinutesSlider.Value;
+            ShowTexts();
+            Changed();
+        }
+    }
+
+    private void MicSymbol_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            _config.MicSymbol = MicSymbolSwitch.IsChecked == true;
+            Changed();
+        }
     }
 
     private void Slider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -305,6 +350,7 @@ public partial class ToastSettings : UserControl
         SizeText.Text = $"{_config.Size:0} %";
         TempoText.Text = string.Create(de, $"{_config.Tempo:0.0}×");
         OpacityText.Text = $"{_config.Opacity:0} %";
+        MicMinutesText.Text = _config.MicMinutes < 1.5 ? "1 Minute" : $"{_config.MicMinutes:0} Minuten";
         ShowGifLength();
     }
 
@@ -551,7 +597,7 @@ public partial class ToastSettings : UserControl
     /// <summary>Klappt es beim nächsten Clip? Sonst sagen, was fehlt.</summary>
     private void ShowStatus()
     {
-        if (!_config.Enabled)
+        if (!_config.Active)
         {
             _statusTimer.Stop();
             return;
@@ -576,7 +622,7 @@ public partial class ToastSettings : UserControl
         }
         else if (!ToastMini.IsRunning)
         {
-            text = "Das Mini-Programm läuft gerade nicht. Schalte die Einblendung aus und wieder ein.";
+            text = "Das Mini-Programm läuft gerade nicht. Schalte es hier aus und wieder ein.";
         }
         else if (ToastMini.Load().Paused)
         {
@@ -584,7 +630,7 @@ public partial class ToastSettings : UserControl
         }
         else if (loaded && status.CanSignal)
         {
-            (good, text) = (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.");
+            (good, text) = (true, _config.Enabled ? "Alles bereit. Beim nächsten Clip siehst du die Einblendung." : "Alles bereit für die Mikro-Warnung.");
         }
         else
         {
@@ -608,6 +654,26 @@ public partial class ToastSettings : UserControl
         }
 
         ObsButton.Visibility = button ? Visibility.Visible : Visibility.Collapsed;
+        ShowMicStatus(loaded, status.Mic);
+    }
+
+    /// <summary>Hört OBS das Mikro gerade? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
+    private void ShowMicStatus(bool loaded, MicState mic)
+    {
+        var (good, text) = (loaded, mic) switch
+        {
+            (false, _) => (true, "Sobald OBS läuft, siehst du hier, ob dein Mikro ankommt."),
+            (_, MicState.Idle) => (true, "Sobald OBS aufnimmt oder der Replaypuffer läuft, siehst du hier, ob dein Mikro ankommt."),
+            (_, MicState.Ok) => (true, "OBS hört dein Mikro."),
+            (_, MicState.Silent) => (false, "Vom Mikro kommt gerade nichts in OBS an."),
+            (_, MicState.None) => (false, "In OBS ist kein Mikro eingerichtet, deshalb gibt es nichts zu warnen."),
+            _ => (false, "Das Skript in OBS kann das noch nicht. Starte OBS einmal neu. Bleibt das hier danach stehen, passt deine OBS-Version nicht."),
+        };
+        MicDot.Fill = new SolidColorBrush(good ? Color.FromRgb(0x3F, 0xD0, 0x7A) : Color.FromRgb(0xFF, 0xB4, 0x54));
+        if (MicText.Text != text)
+        {
+            MicText.Text = text;
+        }
     }
 
     private async void ObsButton_Click(object sender, RoutedEventArgs e)
@@ -633,7 +699,11 @@ public partial class ToastSettings : UserControl
         }
     }
 
-    private async void Test_Click(object sender, RoutedEventArgs e)
+    private void Test_Click(object sender, RoutedEventArgs e) => RunTest(TestButton, () => ToastMini.TestAsync(_clipGame, _clipPath));
+
+    private void MicTest_Click(object sender, RoutedEventArgs e) => RunTest(MicTestButton, ToastMini.TestMicAsync);
+
+    private async void RunTest(Button button, Func<Task<bool>> test)
     {
         if (!ToastMini.IsAvailable)
         {
@@ -641,18 +711,18 @@ public partial class ToastSettings : UserControl
             return;
         }
 
-        TestButton.IsEnabled = false;
+        button.IsEnabled = false;
         try
         {
             Flush();
-            if (!await ToastMini.TestAsync(_clipGame, _clipPath))
+            if (!await test())
             {
                 await Dialogs.ErrorAsync("Das Mini-Programm hat nicht geantwortet. Versuch es bitte noch einmal.");
             }
         }
         finally
         {
-            TestButton.IsEnabled = true;
+            button.IsEnabled = true;
         }
     }
 
@@ -705,7 +775,7 @@ public partial class ToastSettings : UserControl
         _running = false;
         CompositionTarget.Rendering -= OnRendering;
         _hovered = null;
-        foreach (var tile in _tiles)
+        foreach (var tile in _tiles.Concat(_micTiles))
         {
             tile.Renderer?.Dispose();
             tile.Renderer = null;
@@ -768,9 +838,9 @@ public partial class ToastSettings : UserControl
         }
     }
 
-    private ToastScene Scene()
+    private ToastScene Scene(ToastConfig? own = null)
     {
-        var (a, b) = _config.Colors();
+        var (a, b) = (own ?? _config).Colors();
         var game = _clipGame.Length > 0 ? _clipGame : "Dein Spiel";
         return new ToastScene(a, b, _config.DisplayText, _config.SubLine(game, DateTime.Now), _wolf, _shot, "0:30", 0, 0);
     }
@@ -879,17 +949,18 @@ public partial class ToastSettings : UserControl
 
         var dpi = Dpi;
         var monitor = new ToastRect(0, 0, Math.Round(TileWidth * dpi), Math.Round(TileHeight * dpi));
-        foreach (var tile in _tiles)
+        foreach (var tile in _tiles.Concat(_micTiles))
         {
             var d = tile.Design;
             var scale = Math.Min(Math.Min(monitor.W * 0.88 / d.Width, monitor.H * 0.84 / d.Height), 0.72 * dpi);
-            var config = _config.Clamped();
+            var mic = _micTiles.Contains(tile);
+            var config = mic ? _config.ForMic(d.Id) : _config.Clamped();
             config.Design = d.Id;
             (config.X, config.Y, config.Margin) = (d.Edge ? 1 : 0.5, 0.5, 0);
-            (config.Duration, config.Tempo, config.Opacity) = (Math.Clamp(d.Gif?.Length ?? 0, 2.8, 8), 1, 100);
+            (config.Duration, config.Tempo, config.Opacity) = (mic ? config.Duration : Math.Clamp(d.Gif?.Length ?? 0, 2.8, 8), 1, 100);
             config.Size = scale / Math.Min(monitor.W / 1920, monitor.H / 1080) * 100;
             tile.Renderer?.Dispose();
-            tile.Renderer = new ToastRenderer(config, ToastLayout.Compute(config, d, monitor) with { Window = monitor }, Scene());
+            tile.Renderer = new ToastRenderer(config, ToastLayout.Compute(config, d, monitor) with { Window = monitor }, Scene(config));
             tile.Picture ??= new WriteableBitmap((int)monitor.W, (int)monitor.H, 96, 96, PixelFormats.Pbgra32, null);
             if (tile.Picture.PixelWidth != (int)monitor.W)
             {

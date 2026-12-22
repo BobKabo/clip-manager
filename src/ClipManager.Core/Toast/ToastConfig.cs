@@ -22,6 +22,21 @@ public sealed class ToastConfig
     /// <summary>Einblendung zeigen (und Mini-Programm laufen lassen). Standard aus: startet sonst ungefragt ein Programm mit Windows.</summary>
     public bool Enabled { get; set; }
 
+    /// <summary>Warnen, wenn vom Mikro länger nichts in OBS ankommt. Unabhängig von der Clip-Einblendung.</summary>
+    public bool MicEnabled { get; set; }
+
+    /// <summary>Kennung aus <see cref="ToastDesigns.Mic"/>.</summary>
+    public string MicDesign { get; set; } = "mikro";
+
+    /// <summary>So viele Minuten muss es ganz still sein.</summary>
+    public double MicMinutes { get; set; } = 5;
+
+    /// <summary>Nach der Warnung bleibt ein kleines Symbol stehen, bis das Mikro wieder geht.</summary>
+    public bool MicSymbol { get; set; } = true;
+
+    /// <summary>Das Mini-Programm hat etwas zu tun.</summary>
+    public bool Active => Enabled || MicEnabled;
+
     /// <summary>Im Tray „Einblendung zeigen“ abgehakt: Mini-Programm läuft weiter, zeigt aber nichts.</summary>
     public bool Paused { get; set; }
 
@@ -96,6 +111,15 @@ public sealed class ToastConfig
         return (a, TryHex(Accent2, out var b) ? b : Lighter(a, 0.4));
     }
 
+    /// <summary>Für die Mikro-Warnung: gleicher Platz, Monitor und Größe wie beim Clip, aber eigenes Design, Warnfarbe und feste Dauer.</summary>
+    public ToastConfig ForMic(string design)
+    {
+        var c = Clamped();
+        c.Design = design;
+        (c.Duration, c.Tempo, c.Color) = (ToastDesigns.MicSeconds(design), 1, ToastDesigns.MicColor);
+        return c;
+    }
+
     /// <summary>Der Text der Einblendung (leer = Standard).</summary>
     public string DisplayText => string.IsNullOrWhiteSpace(Text) ? DefaultText : Text.Trim();
 
@@ -129,6 +153,8 @@ public sealed class ToastConfig
         c.Margin = Limit(Margin, 0, 200, 32);
         c.Design = ToastGifs.IsGifId(Design) ? Design : ToastDesigns.Find(Design).Id;
         c.Color = TryHex(Color, out _) ? Color.ToUpperInvariant() : AutoColor;
+        c.MicDesign = (ToastDesigns.Mic.FirstOrDefault(d => d.Id == MicDesign) ?? ToastDesigns.Mic[0]).Id;
+        c.MicMinutes = Math.Round(Limit(MicMinutes, 1, 30, 5));
         c.Text = OneLine(Text);
         c.Monitor = string.IsNullOrWhiteSpace(Monitor) ? MonitorGame : OneLine(Monitor);
         return c;
@@ -161,6 +187,10 @@ public sealed class ToastConfig
         Add("monitor", Monitor);
         Flag("versteckt", HideFromCapture);
         Add("ffmpeg", Ffmpeg);
+        Flag("mikro", MicEnabled);
+        Add("mikrodesign", MicDesign);
+        Num("mikrominuten", MicMinutes);
+        Flag("mikrosymbol", MicSymbol);
         return sb.ToString();
     }
 
@@ -193,6 +223,10 @@ public sealed class ToastConfig
         c.Monitor = Str("monitor", c.Monitor);
         c.HideFromCapture = Flag("versteckt", c.HideFromCapture);
         c.Ffmpeg = Str("ffmpeg", c.Ffmpeg);
+        c.MicEnabled = Flag("mikro", c.MicEnabled);
+        c.MicDesign = Str("mikrodesign", c.MicDesign);
+        c.MicMinutes = Num("mikrominuten", c.MicMinutes);
+        c.MicSymbol = Flag("mikrosymbol", c.MicSymbol);
         return c.Clamped();
     }
 

@@ -89,13 +89,13 @@ public static class ToastMini
         }
     }
 
-    /// <summary>Beim Start von Clippy: Ist die Einblendung an, muss das Mini-Programm laufen (z.B. nach einem Update).</summary>
+    /// <summary>Beim Start von Clippy: Ist die Einblendung oder die Mikro-Warnung an, muss das Mini-Programm laufen (z.B. nach einem Update).</summary>
     public static void OnStartup()
     {
         try
         {
             var config = Load();
-            if (!config.Enabled || !IsAvailable)
+            if (!config.Active || !IsAvailable)
             {
                 return;
             }
@@ -119,12 +119,12 @@ public static class ToastMini
             return;
         }
 
-        if (!ToastAutostart.Set(config.Enabled && config.Autostart, ExePath))
+        if (!ToastAutostart.Set(config.Active && config.Autostart, ExePath))
         {
             Log.Info("Einblendung: Autostart konnte nicht geändert werden");
         }
 
-        if (config.Enabled)
+        if (config.Active)
         {
             Start();
         }
@@ -162,7 +162,12 @@ public static class ToastMini
     }
 
     /// <summary>Einblendung einmal auf dem Bildschirm zeigen, auch wenn sie noch ausgeschaltet ist.</summary>
-    public static async Task<bool> TestAsync(string game, string clipPath)
+    public static Task<bool> TestAsync(string game, string clipPath) => TestAsync(new ToastSignal(ToastSignal.Test, game, "", clipPath));
+
+    /// <summary>Mikro-Warnung im Schnelldurchlauf: Warnung, Symbol, „geht wieder“.</summary>
+    public static Task<bool> TestMicAsync() => TestAsync(new ToastSignal(ToastSignal.MicTest));
+
+    private static async Task<bool> TestAsync(ToastSignal signal)
     {
         Start("--einmal");
         for (var i = 0; i < 40 && !IsRunning; i++)
@@ -170,7 +175,7 @@ public static class ToastMini
             await Task.Delay(75);
         }
 
-        return Send(new ToastSignal(ToastSignal.Test, game, "", clipPath));
+        return Send(signal);
     }
 
     private static bool Send(ToastSignal signal)
