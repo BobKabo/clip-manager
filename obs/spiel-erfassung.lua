@@ -342,6 +342,7 @@ local mic_mix = nil          -- Zeiger auf den Ton, großzügig bemessen, falls 
 local mic_quiet = 0          -- Sekunden ohne Ton
 local mic_reported = false   -- das Mini-Programm weiß, dass es still ist
 local mic_was_recording = false
+local mic_checked = nil      -- wann zuletzt geprüft (Sekunden)
 
 -- Ist im Ton dieser Quelle gerade etwas drin? Gelesen wird genau das, was OBS auf die Spuren mischt:
 -- nach Filtern, Lautstärkeregler und Stumm-Schalter. OBS erlaubt den Blick von hier aus, ohne dass etwas mithört.
@@ -382,13 +383,9 @@ local function hear_mic()
     local ok, problem = pcall(function()
         for _, src in ipairs(sources) do
             if result ~= true and MIC_KINDS[obs.obs_source_get_unversioned_id(src)] then
-                if obs.obs_source_push_to_talk_enabled(src) and not obs.obs_source_muted(src) then
-                    result = true              -- Sprechtaste: Stille ist hier normal
-                else
-                    -- nicht in der Szene, abgesteckt oder stumm: kommt nicht in die Aufnahme
-                    result = obs.obs_source_active(src) and not obs.obs_source_muted(src)
-                             and not obs.obs_source_audio_pending(src) and source_has_sound(src)
-                end
+                -- nicht in der Szene, abgesteckt oder stumm: kommt nicht in die Aufnahme. Mit Sprechtaste ist Stille normal.
+                result = obs.obs_source_active(src) and not obs.obs_source_muted(src) and not obs.obs_source_audio_pending(src)
+                         and (obs.obs_source_push_to_talk_enabled(src) or source_has_sound(src))
             end
         end
     end)
@@ -411,9 +408,14 @@ local function mic_done(event)
     mic_quiet = 0
 end
 
--- Einmal pro Sekunde. Gezählt werden Aufrufe statt Uhrzeit: Nach dem Energiesparen wäre es sonst gleich „seit Stunden still“.
+-- Einmal pro Sekunde. Nach dem Energiesparen holt OBS verpasste Aufrufe im Schnelldurchlauf nach: die zählen nicht,
+-- und nach so einer Lücke geht es bei null los, sonst wäre es gleich „seit Minuten still“.
 local function check_mic()
     if mic_state == "unknown" then return end
+    local now = obs.os_gettime_ns() / 1e9
+    if mic_checked ~= nil and now - mic_checked < 0.5 then return end
+    if mic_checked ~= nil and now - mic_checked > 5 then mic_quiet = 0 end
+    mic_checked = now
     local recording = is_recording()
     if recording ~= mic_was_recording then
         -- neue Aufnahme fängt bei null an, nach dem Ende gibt es nichts mehr zu warnen

@@ -151,7 +151,7 @@ public sealed class ToastConfig
         c.Tempo = Limit(Tempo, 0.5, 2, 1);
         c.Opacity = Limit(Opacity, 20, 100, 100);
         c.Margin = Limit(Margin, 0, 200, 32);
-        c.Design = ToastGifs.IsGifId(Design) ? Design : ToastDesigns.Find(Design).Id;
+        c.Design = ToastGifs.IsGifId(Design) ? Design : (ToastDesigns.All.FirstOrDefault(d => d.Id == Design) ?? ToastDesigns.All[0]).Id;
         c.Color = TryHex(Color, out _) ? Color.ToUpperInvariant() : AutoColor;
         c.MicDesign = (ToastDesigns.Mic.FirstOrDefault(d => d.Id == MicDesign) ?? ToastDesigns.Mic[0]).Id;
         c.MicMinutes = Math.Round(Limit(MicMinutes, 1, 30, 5));

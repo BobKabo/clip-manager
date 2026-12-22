@@ -37,7 +37,18 @@ internal sealed unsafe class Popup : IDisposable
         }
 
         _oldBitmap = SelectObject(_dc, _bitmap);
-        _renderer = new ToastRenderer(config, layout, scene, (IntPtr)bits);
+        try
+        {
+            _renderer = new ToastRenderer(config, layout, scene, (IntPtr)bits);
+        }
+        catch
+        {
+            SelectObject(_dc, _oldBitmap);
+            DeleteObject(_bitmap);
+            DeleteDC(_dc);
+            throw;
+        }
+
         _hwnd = CreateWindowExW(ExStyle, ClassName, null, 0x80000000, (int)layout.Window.X, (int)layout.Window.Y,
             (int)layout.Window.W, (int)layout.Window.H, IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
         if (config.HideFromCapture)

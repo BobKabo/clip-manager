@@ -12,6 +12,7 @@ files = {}             -- vorhandene Dateien
 locked = false         -- Umbenennen schlägt fehl
 mini = true            -- ClippyMini.exe läuft
 now = 1800000000
+clock = 1000           -- Sekunden seit dem Start von Windows
 timers = {}
 settings = { text_source = "", warn_list = "ClipManager.exe", warn_sound = false, rename_clips = true }
 
@@ -97,6 +98,7 @@ end
 local function nothing() end
 obslua = setmetatable({
     OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED = 7,
+    os_gettime_ns = function() return clock * 1e9 end,
     obs_enum_sources = function()
         local all = {}
         for _, c in ipairs(captures) do all[#all + 1] = c end
@@ -144,9 +146,12 @@ function save(path)
     on_event(obslua.OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED)
 end
 
--- n Sekunden Mikro-Prüfung
-function seconds(n)
-    for _ = 1, n do timers[2]() end
+-- n Sekunden Mikro-Prüfung (step: so viel Zeit vergeht zwischen zwei Aufrufen)
+function seconds(n, step)
+    for _ = 1, n do
+        clock = clock + (step or 1)
+        timers[2]()
+    end
 end
 
 dofile(arg[1])

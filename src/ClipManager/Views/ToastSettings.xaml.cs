@@ -630,7 +630,11 @@ public partial class ToastSettings : UserControl
         }
         else if (loaded && status.CanSignal)
         {
-            (good, text) = (true, _config.Enabled ? "Alles bereit. Beim nächsten Clip siehst du die Einblendung." : "Alles bereit für die Mikro-Warnung.");
+            // Mit nur der Mikro-Warnung kommt es darauf an, was unten beim Mikro steht
+            var mic = status.Mic is not (MicState.Unknown or MicState.None);
+            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
+                : mic ? (true, "Alles bereit für die Mikro-Warnung.")
+                : (false, "Die Mikro-Warnung geht so noch nicht, der Grund steht unten.");
         }
         else
         {

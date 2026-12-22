@@ -48,7 +48,7 @@ internal static unsafe class Program
     private static readonly Queue<ToastSignal> Waiting = new();
     private static double _duration;
     private static bool _waitingForPicture, _once, _micWarned;
-    private static string _micTitle = "";
+    private static string _micTitle = "", _symbolLook = "";
     private static int _pictureNumber;
 
     [STAThread]
@@ -265,6 +265,13 @@ internal static unsafe class Program
         }
 
         Next.Clear();
+        if (_micWarned && IsWarning)
+        {
+            // Der Clip geht vor. Die Warnung war kaum zu sehen, sie kommt mit der nächsten Meldung nochmal
+            _micWarned = false;
+            KillTimer(_window, TimerMic);
+        }
+
         var game = signal.Event == ToastSignal.Test && signal.Game.Length == 0 ? "Dein Spiel" : signal.Game;
         Play(config, config.SubLine(game, DateTime.Now), signal.Title, signal.Path);
     }
@@ -303,6 +310,8 @@ internal static unsafe class Program
 
     // ---------- Mikro-Warnung ----------
 
+    private static bool IsWarning => Popups.Count > 0 && ToastDesigns.Mic.Contains(Popups[0].Renderer.Design);
+
     private static void MicSignal(ToastSignal signal)
     {
         var config = ToastConfig.Load(ToastConfig.DefaultPath);
@@ -335,8 +344,8 @@ internal static unsafe class Program
                 p.BringToTop();
             }
 
-            // Symbol in den Einstellungen umgeschaltet
-            if (Popups.Count == 0 && config.MicSymbol != Symbol.Count > 0)
+            // Symbol, Platz oder Größe in den Einstellungen geändert
+            if (Popups.Count == 0 && (config.MicSymbol != Symbol.Count > 0 || (config.MicSymbol && _symbolLook != config.Serialize())))
             {
                 ShowSymbol();
             }
@@ -360,7 +369,8 @@ internal static unsafe class Program
 
         _micWarned = false;
         KillTimer(_window, TimerMic);
-        var warning = Popups.Count > 0 && ToastDesigns.Mic.Contains(Popups[0].Renderer.Design);
+        Next.Clear();
+        var warning = IsWarning;
         if (back is not null && (Popups.Count == 0 || warning))
         {
             Play(back.ForMic(ToastDesigns.MicBackId), "", _micTitle);
@@ -383,9 +393,11 @@ internal static unsafe class Program
             return;
         }
 
+        ToastGraphics? graphics = null;
         try
         {
-            using var graphics = new ToastGraphics();
+            graphics = new ToastGraphics();
+            _symbolLook = config.Serialize();
             var symbol = config.ForMic(ToastDesigns.MicSymbolId);
             var (a, b) = symbol.Colors();
             foreach (var monitor in Monitors.Pick(config.Monitor, _micTitle))
@@ -400,6 +412,10 @@ internal static unsafe class Program
         {
             Log.Write("Mikro-Symbol: " + ex);
             HideSymbol();
+        }
+        finally
+        {
+            graphics?.Dispose();
         }
     }
 
