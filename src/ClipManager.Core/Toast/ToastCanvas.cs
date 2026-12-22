@@ -462,17 +462,7 @@ public sealed unsafe class ToastCanvas : IDisposable
     private static void DrawImage(IntPtr g, ToastImage image, double x, double y, double w, double h, double alpha)
     {
         var points = stackalloc PointF[3] { new(x, y), new(x + w, y), new(x, y + h) };
-        IntPtr attributes = IntPtr.Zero;
-        if (alpha < 0.999)
-        {
-            GdipCreateImageAttributes(&attributes);
-            var m = stackalloc float[25];
-            new Span<float>(m, 25).Clear();
-            m[0] = m[6] = m[12] = m[24] = 1;
-            m[18] = (float)Math.Clamp(alpha, 0, 1);
-            GdipSetImageAttributesColorMatrix(attributes, 0, 1, m, null, 0);
-        }
-
+        var attributes = alpha < 0.999 ? Attributes(alpha) : IntPtr.Zero;
         GdipDrawImagePointsRect(g, image.Handle, points, 3, 0, 0, image.Width, image.Height, 2, attributes, IntPtr.Zero, IntPtr.Zero);
         if (attributes != IntPtr.Zero)
         {
@@ -480,13 +470,31 @@ public sealed unsafe class ToastCanvas : IDisposable
         }
     }
 
+    /// <summary>Bild mit dieser Deckkraft zeichnen.</summary>
+    private static IntPtr Attributes(double alpha)
+    {
+        IntPtr attributes;
+        Check(GdipCreateImageAttributes(&attributes));
+        var m = stackalloc float[25];
+        new Span<float>(m, 25).Clear();
+        m[0] = m[6] = m[12] = m[24] = 1;
+        m[18] = (float)Math.Clamp(alpha, 0, 1);
+        GdipSetImageAttributesColorMatrix(attributes, 0, 1, m, null, 0);
+        return attributes;
+    }
+
     /// <summary>Form mit einem Bild füllen, das x/y/w/h ganz ausfüllt (Rand glatt, anders als beim Ausschneiden).</summary>
     public void FillImage(ToastPath path, ToastImage image, double x, double y, double w, double h)
     {
         var k = Math.Max(w / image.Width, h / image.Height);
         IntPtr texture, m;
+        CastShadow(255, Bounds(path, IntPtr.Zero), (g, brush) => GdipFillPath(g, brush, path.Handle));
+        var attributes = Attributes(Alpha);
         // Kachelt gespiegelt, sonst scheint am Rand die gegenüberliegende Seite durch
-        Check(GdipCreateTexture(image.Handle, 3, &texture));
+        GdipSetImageAttributesWrapMode(attributes, 3, 0, 0);
+        var status = GdipCreateTextureIA(image.Handle, attributes, 0, 0, image.Width, image.Height, &texture);
+        GdipDisposeImageAttributes(attributes);
+        Check(status);
         GdipCreateMatrix2((float)k, 0, 0, (float)k, (float)(x + (w - image.Width * k) / 2), (float)(y + (h - image.Height * k) / 2), &m);
         GdipSetTextureTransform(texture, m);
         GdipFillPath(_graphics, texture, path.Handle);

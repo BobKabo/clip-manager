@@ -76,6 +76,12 @@ $f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 
 '@
 $spiel = Start-Process pwsh -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', $spielSkript -PassThru
 
+# Eigenes GIF, so abgelegt wie Clippy es macht (ToastGifImport)
+$gif = Join-Path $env:LOCALAPPDATA 'ClipManager\Einblendung-GIFs\testgif'
+New-Item -ItemType Directory -Force $gif | Out-Null
+& $ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=s=480x270:r=25:d=2 (Join-Path $gif '%04d.png')
+Set-Content (Join-Path $gif 'gif.txt') "name=Testbild`nfps=25`nbilder=50`nbreite=480`nhoehe=270`ndurchsichtig=0`nseit=1" -Encoding utf8NoBOM
+
 # 1) Leerlauf
 Einstellen 'neon'
 $p = Start-Process $exe -PassThru
@@ -97,12 +103,13 @@ Start-Sleep 1
 $vorne = [Mini]::GetForegroundWindow()
 $w = 640; $h = 260
 $leerbild = Foto 'ohne' $w $h
-$designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'blendeclippy', 'glitch', 'klammer', 'miniwolf'
+$designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'blendeclippy', 'glitch', 'klammer', 'miniwolf', 'gif:testgif'
 $bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * $designs.Count)
 $zeichnen = [System.Drawing.Graphics]::FromImage($bogen)
 $reihe = 0
-foreach ($d in $designs) {
-    Einstellen $d
+foreach ($design in $designs) {
+    Einstellen $design
+    $d = $design -replace ':', '-'
     $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalMilliseconds
     $ok = [Mini]::Melden("event=clip`ngame=Testspiel`ntitle=Testspiel`npath=$clip`n")
     Start-Sleep -Milliseconds 550

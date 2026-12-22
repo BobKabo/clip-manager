@@ -93,7 +93,7 @@ internal static unsafe class GdiPlus
     [DllImport(Dll)] public static extern int GdipCreatePathGradientFromPath(IntPtr path, IntPtr* brush);
     [DllImport(Dll)] public static extern int GdipSetPathGradientCenterColor(IntPtr brush, uint argb);
     [DllImport(Dll)] public static extern int GdipSetPathGradientSurroundColorsWithCount(IntPtr brush, uint* argb, int* count);
-    [DllImport(Dll)] public static extern int GdipCreateTexture(IntPtr image, int wrap, IntPtr* texture);
+    [DllImport(Dll)] public static extern int GdipCreateTextureIA(IntPtr image, IntPtr attributes, float x, float y, float w, float h, IntPtr* texture);
     [DllImport(Dll)] public static extern int GdipSetTextureTransform(IntPtr texture, IntPtr matrix);
     [DllImport(Dll)] public static extern int GdipDeleteBrush(IntPtr brush);
     [DllImport(Dll)] public static extern int GdipCreatePen2(IntPtr brush, float width, int unit, IntPtr* pen);
@@ -105,6 +105,7 @@ internal static unsafe class GdiPlus
 
     [DllImport(Dll)] public static extern int GdipCreateImageAttributes(IntPtr* attributes);
     [DllImport(Dll)] public static extern int GdipDisposeImageAttributes(IntPtr attributes);
+    [DllImport(Dll)] public static extern int GdipSetImageAttributesWrapMode(IntPtr attributes, int wrap, uint argb, int clamp);
     [DllImport(Dll)] public static extern int GdipSetImageAttributesColorMatrix(IntPtr attributes, int type, int enable, float* matrix, float* gray, int flags);
     [DllImport(Dll)] public static extern int GdipDrawImagePointsRect(IntPtr graphics, IntPtr image, PointF* points, int count,
         float sx, float sy, float sw, float sh, int unit, IntPtr attributes, IntPtr callback, IntPtr data);

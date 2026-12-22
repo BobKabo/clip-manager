@@ -131,14 +131,36 @@
         </Border>
 
         <!-- Design -->
-        <Border Style="{StaticResource Card}">
+        <Border
+            x:Name="DesignCard"
+            AllowDrop="True"
+            DragLeave="Gif_DragLeave"
+            DragOver="Gif_DragOver"
+            Drop="Gif_Drop"
+            Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Aussehen" />
+                <DockPanel Margin="0,0,0,12">
+                    <ui:Button
+                        x:Name="GifButton"
+                        Click="Gif_Click"
+                        Content="Eigenes GIF …"
+                        DockPanel.Dock="Right"
+                        Icon="{ui:SymbolIcon Add24}" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Aussehen" />
+                        <TextBlock
+                            x:Name="GifHint"
+                            Margin="0,4,12,0"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
                 <ListBox
                     x:Name="DesignList"
                     Margin="0,0,-10,-10"
                     Background="Transparent"
                     BorderThickness="0"
+                    FocusVisualStyle="{x:Null}"
                     ItemContainerStyle="{StaticResource DesignTile}"
                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -151,22 +173,49 @@
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel
+                            <Grid
+                                x:Name="Tile"
                                 Width="226"
                                 Background="Transparent"
                                 MouseEnter="Tile_MouseEnter"
                                 MouseLeave="Tile_MouseLeave">
-                                <Image
-                                    Width="226"
-                                    Height="86"
-                                    Source="{Binding Picture}"
-                                    Stretch="Fill" />
-                                <TextBlock
-                                    Margin="0,2,0,8"
-                                    HorizontalAlignment="Center"
-                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                    Text="{Binding Name}" />
-                            </StackPanel>
+                                <StackPanel>
+                                    <Image
+                                        Width="226"
+                                        Height="86"
+                                        Source="{Binding Picture}"
+                                        Stretch="Fill" />
+                                    <TextBlock
+                                        Margin="10,2,10,8"
+                                        HorizontalAlignment="Center"
+                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                        Text="{Binding Name}"
+                                        TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Button
+                                    x:Name="Remove"
+                                    Width="26"
+                                    Height="26"
+                                    Margin="6"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    AutomationProperties.Name="GIF entfernen"
+                                    Click="GifRemove_Click"
+                                    Style="{StaticResource GlassIconButton}"
+                                    ToolTip="Aus Clippy entfernen (deine Datei bleibt)"
+                                    Visibility="Collapsed">
+                                    <ui:SymbolIcon FontSize="14" Symbol="Dismiss24" />
+                                </Button>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsOwn}" Value="True" />
+                                        <Condition Binding="{Binding IsMouseOver, ElementName=Tile}" Value="True" />
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter TargetName="Remove" Property="Visibility" Value="Visible" />
+                                </MultiDataTrigger>
+                            </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -258,6 +307,11 @@
                         TickFrequency="0.1"
                         ValueChanged="Slider_Changed" />
                 </DockPanel>
+                <TextBlock
+                    x:Name="GifLengthText"
+                    Margin="110,-4,0,12"
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Größe" />
                     <TextBlock x:Name="SizeText" Style="{StaticResource ValueText}" />

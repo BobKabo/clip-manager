@@ -262,7 +262,7 @@ internal static unsafe class Program
                 Popups.Add(new Popup(config, monitor, scene));
             }
 
-            _duration = config.Duration;
+            _duration = Popups.Count > 0 ? Popups[0].Renderer.Seconds : 0;
             _waitingForPicture = false;
             if (Popups.Count > 0 && Popups[0].Renderer.Design.HasPicture && signal.Path.Length > 0)
             {

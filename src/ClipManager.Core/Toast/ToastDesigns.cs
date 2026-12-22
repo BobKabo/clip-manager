@@ -5,7 +5,11 @@ namespace ClipManager.Core.Toast;
 /// <param name="ClipLength">Länge des Clips wie „0:30“, leer = unbekannt.</param>
 /// <param name="SideX">−1 links, 0 Mitte, 1 rechts.</param>
 /// <param name="SideY">−1 oben, 1 unten.</param>
-public sealed record ToastScene(uint A, uint B, string Text, string Sub, ToastImage? Wolf, ToastImage? Shot, string ClipLength, int SideX, int SideY);
+public sealed record ToastScene(uint A, uint B, string Text, string Sub, ToastImage? Wolf, ToastImage? Shot, string ClipLength, int SideX, int SideY)
+{
+    /// <summary>Gerade sichtbares Bild eines eigenen GIFs.</summary>
+    public ToastImage? Frame { get; init; }
+}
 
 /// <summary>
 /// Eine Einblendung zur Auswahl. Maße gelten für einen 1080p-Monitor bei Größe 100 %.
@@ -24,6 +28,20 @@ public sealed record ToastDesign(
 {
     /// <summary>Zeigt ein Bild aus dem Clip.</summary>
     public bool HasPicture => Id == "bild";
+
+    /// <summary>Eigenes GIF, sonst null.</summary>
+    public ToastGif? Gif { get; init; }
+
+    /// <summary>
+    /// Wie viele Sekunden die Einblendung zu sehen ist: so lange wie eingestellt, ein GIF aber in ganzen Durchläufen,
+    /// damit es nicht mittendrin verschwindet. Ist es länger als eingestellt, wird es abgeschnitten.
+    /// </summary>
+    public double Seconds(ToastConfig config)
+    {
+        var run = (Gif?.Length ?? 0) / config.Tempo;
+        // Der Regler geht in 0,1-Schritten, ein GIF ist selten genau so lang
+        return run > 0 && config.Duration > run - 0.06 ? Math.Max(1, Math.Round(config.Duration / run)) * run : config.Duration;
+    }
 }
 
 /// <summary>
@@ -48,8 +66,9 @@ public static class ToastDesigns
         new("miniwolf", "Mini-Wolf", "Der Clippy-Kopf ploppt kurz auf und nickt.", 116, 116, false, false, false, 20, 20, 1.2, 0.25, 60, MiniWolf),
     ];
 
-    /// <summary>Unbekannt (z.B. aus einer neueren Version) = das erste.</summary>
-    public static ToastDesign Find(string? id) => All.FirstOrDefault(d => d.Id == id) ?? All[0];
+    /// <summary>Eingebautes Design oder eigenes GIF. Unbekannt (z.B. aus einer neueren Version, GIF gelöscht) = das erste.</summary>
+    public static ToastDesign Find(string? id) =>
+        All.FirstOrDefault(d => d.Id == id) ?? (ToastGifs.Load(id) is { } gif ? ToastGifs.Design(gif) : All[0]);
 
     // ---------- Bewegung ----------
 

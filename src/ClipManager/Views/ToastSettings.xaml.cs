@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
@@ -9,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using ClipManager.Core;
 using ClipManager.Core.Library;
+using ClipManager.Core.Media;
 using ClipManager.Core.Obs;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
@@ -26,6 +28,9 @@ public sealed class ToastDesignTile(ToastDesign design) : INotifyPropertyChanged
     public string Name => Design.Name;
 
     public string Hint => Design.Hint;
+
+    /// <summary>Eigenes GIF, lässt sich wieder entfernen.</summary>
+    public bool IsOwn => Design.Gif is not null;
 
     public ToastRenderer? Renderer { get; set; }
 
@@ -50,12 +55,13 @@ public sealed class ToastDesignTile(ToastDesign design) : INotifyPropertyChanged
 public partial class ToastSettings : UserControl
 {
     private const string ObsScript = "spiel-erfassung.lua";
+    private const string GifHelp = "Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.";
     private const int TileWidth = 226, TileHeight = 86;
 
     /// <summary>Pause in der Vorschau, bevor die Animation wieder von vorne läuft.</summary>
     private const double LoopPause = 0.9;
 
-    private readonly List<ToastDesignTile> _tiles = ToastDesigns.All.Select(d => new ToastDesignTile(d)).ToList();
+    private readonly ObservableCollection<ToastDesignTile> _tiles = new(ToastDesigns.All.Select(d => new ToastDesignTile(d)));
     private readonly Stopwatch _clock = new();
     private readonly Stopwatch _tileClock = new();
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -74,6 +80,8 @@ public partial class ToastSettings : UserControl
     private WriteableBitmap? _stageBitmap;
     private ToastDesignTile? _hovered;
     private Vector? _drag;
+    /// <summary>Eingestellte Dauer, bevor sie für ein längeres GIF verlängert wurde.</summary>
+    private double? _durationBeforeGif;
     private string _clipPath = "";
     private string _clipGame = "";
 
@@ -122,6 +130,9 @@ public partial class ToastSettings : UserControl
                 DesignList.ItemsSource = _tiles;
             }
 
+            ShowGifTiles();
+            GifHint.Text = GifHelp;
+            _durationBeforeGif = null;
             DesignList.SelectedItem = _tiles.First(t => t.Design.Id == ToastDesigns.Find(_config.Design).Id);
             MarginSlider.Value = _config.Margin;
             DurationSlider.Value = _config.Duration;
@@ -220,7 +231,12 @@ public partial class ToastSettings : UserControl
         }
 
         _config.Margin = MarginSlider.Value;
-        _config.Duration = Math.Round(DurationSlider.Value, 1);
+        if (sender == DurationSlider)
+        {
+            _config.Duration = Math.Round(DurationSlider.Value, 1);
+            _durationBeforeGif = null;
+        }
+
         _config.Size = SizeSlider.Value;
         _config.Tempo = Math.Round(TempoSlider.Value, 1);
         _config.Opacity = OpacitySlider.Value;
@@ -267,6 +283,8 @@ public partial class ToastSettings : UserControl
         }
 
         _config.Design = tile.Design.Id;
+        FitDuration(tile.Design);
+        ShowTexts();
         ShowFields();
         _clock.Restart();
         Changed();
@@ -287,6 +305,7 @@ public partial class ToastSettings : UserControl
         SizeText.Text = $"{_config.Size:0} %";
         TempoText.Text = string.Create(de, $"{_config.Tempo:0.0}×");
         OpacityText.Text = $"{_config.Opacity:0} %";
+        ShowGifLength();
     }
 
     /// <summary>Nur zeigen, was das gewählte Design auch benutzt.</summary>
@@ -295,7 +314,173 @@ public partial class ToastSettings : UserControl
         var design = ToastDesigns.Find(_config.Design);
         TextCard.Visibility = design.HasText ? Visibility.Visible : Visibility.Collapsed;
         SubPanel.Visibility = design.HasSub ? Visibility.Visible : Visibility.Collapsed;
-        ColorCard.Visibility = design.Id == "miniwolf" ? Visibility.Collapsed : Visibility.Visible;
+        ColorCard.Visibility = design.Id == "miniwolf" || design.Gif is not null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------- Eigene GIFs ----------
+
+    /// <summary>Kacheln der eigenen GIFs hinter den eingebauten Designs, passend zu den Dateien.</summary>
+    private void ShowGifTiles()
+    {
+        var gifs = ToastGifs.All();
+        foreach (var tile in _tiles.Where(t => t.IsOwn && !gifs.Contains(t.Design.Gif!)).ToList())
+        {
+            RemoveTile(tile);
+        }
+
+        foreach (var gif in gifs.Where(g => _tiles.All(t => t.Design.Id != g.Id)))
+        {
+            _tiles.Add(new ToastDesignTile(ToastGifs.Design(gif)));
+        }
+
+        _tilesDirty = true;
+    }
+
+    private void RemoveTile(ToastDesignTile tile)
+    {
+        if (_hovered == tile)
+        {
+            _hovered = null;
+        }
+
+        _tiles.Remove(tile);
+        tile.Renderer?.Dispose();
+        tile.Renderer = null;
+    }
+
+    private async void Gif_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Eigenes GIF wählen", Filter = ToastGifImport.DialogFilter, Multiselect = true };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+        {
+            await AddGifsAsync(dialog.FileNames);
+        }
+    }
+
+    private void Gif_DragOver(object sender, DragEventArgs e)
+    {
+        var ok = GifButton.IsEnabled && e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        if (ok)
+        {
+            DesignCard.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush");
+        }
+    }
+
+    private void Gif_DragLeave(object sender, DragEventArgs e) => DesignCard.ClearValue(BorderBrushProperty);
+
+    private async void Gif_Drop(object sender, DragEventArgs e)
+    {
+        DesignCard.ClearValue(BorderBrushProperty);
+        e.Handled = true;
+        if (GifButton.IsEnabled && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            await AddGifsAsync(files);
+        }
+    }
+
+    /// <summary>GIFs übernehmen; das letzte wird gleich ausgewählt.</summary>
+    private async Task AddGifsAsync(IReadOnlyList<string> files)
+    {
+        GifButton.IsEnabled = false;
+        var errors = new List<string>();
+        string? added = null;
+        try
+        {
+            if (App.LocateFfmpeg() is not { } ffmpeg)
+            {
+                errors.Add("FFmpeg fehlt, ohne das kann Clippy keine GIFs lesen (Einstellungen → Programm).");
+                return;
+            }
+
+            for (var i = 0; i < files.Count; i++)
+            {
+                var file = files[i];
+                GifHint.Text = files.Count > 1 ? $"Übernehme GIF {i + 1} von {files.Count} …" : $"Übernehme „{Path.GetFileName(file)}“ …";
+                try
+                {
+                    added = (await Task.Run(() => ToastGifImport.AddAsync(App.ProcessRunner, ffmpeg, file))).Id;
+                }
+                catch (InvalidDataException ex)
+                {
+                    errors.Add(ex.Message);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Eigenes GIF übernehmen", ex);
+                    errors.Add($"„{Path.GetFileName(file)}“ ließ sich nicht übernehmen: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            GifButton.IsEnabled = true;
+            GifHint.Text = errors.Count > 0 ? string.Join(" ", errors) : GifHelp;
+        }
+
+        if (added is not null)
+        {
+            ShowGifTiles();
+            DesignList.SelectedItem = _tiles.FirstOrDefault(t => t.Design.Id == added) ?? DesignList.SelectedItem;
+            DesignList.UpdateLayout();
+            (DesignList.ItemContainerGenerator.ContainerFromItem(DesignList.SelectedItem) as FrameworkElement)?.BringIntoView();
+        }
+    }
+
+    private void GifRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not ToastDesignTile { IsOwn: true } tile)
+        {
+            return;
+        }
+
+        try
+        {
+            ToastGifs.Delete(tile.Design.Id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ein Bild wird gerade noch gelesen: als gelöscht gilt es trotzdem, der Rest stört nicht
+            Log.Error("Eigenes GIF löschen", ex);
+        }
+
+        if (DesignList.SelectedItem == tile)
+        {
+            DesignList.SelectedIndex = 0;
+        }
+
+        RemoveTile(tile);
+    }
+
+    /// <summary>Ein längeres GIF soll beim Auswählen einmal ganz durchlaufen; danach gilt wieder die alte Dauer.</summary>
+    private void FitDuration(ToastDesign design)
+    {
+        var before = _durationBeforeGif ?? _config.Duration;
+        // Aufrunden auf die 0,1-Schritte des Reglers
+        var need = Math.Min(8, Math.Ceiling((design.Gif?.Length ?? 0) / _config.Tempo * 10 - 0.5) / 10);
+        var longer = need > before;
+        _config.Duration = longer ? need : before;
+        _durationBeforeGif = longer ? before : null;
+        _loading = true;
+        DurationSlider.Value = _config.Duration;
+        _loading = false;
+    }
+
+    private void ShowGifLength()
+    {
+        var design = ToastDesigns.Find(_config.Design);
+        var run = (design.Gif?.Length ?? 0) / _config.Tempo;
+        GifLengthText.Visibility = run > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (run > 0)
+        {
+            var de = CultureInfo.GetCultureInfo("de-DE");
+            var seconds = design.Seconds(_config);
+            var runs = Math.Round(seconds / run);
+            GifLengthText.Text = string.Create(de, $"Dein GIF ist {run:0.0} s lang und ") + (seconds < run - 0.001
+                ? string.Create(de, $"wird nach {seconds:0.0} s ausgeblendet.")
+                : runs < 2 ? "läuft einmal ganz durch." : string.Create(de, $"läuft {runs:0}× ganz durch ({seconds:0.0} s)."));
+        }
     }
 
     // ---------- Farbe ----------
@@ -625,18 +810,18 @@ public partial class ToastSettings : UserControl
             {
                 // Beim Ziehen steht sie still, sonst läuft sie in Schleife
                 var t = _clock.Elapsed.TotalSeconds;
-                if (_drag is null && t > _config.Duration + LoopPause)
+                if (_drag is null && t > _stage.Seconds + LoopPause)
                 {
                     _clock.Restart();
                     t = 0;
                 }
 
-                Show(_stage, _stageBitmap, _drag is null ? t : Rest(_stage.Design, _config.Duration * _config.Tempo) / _config.Tempo);
+                Show(_stage, _stageBitmap, _drag is null ? t : Rest(_stage.Design, _stage.Seconds * _config.Tempo) / _config.Tempo);
             }
 
             if (_hovered is { Renderer: { } renderer, Picture: { } picture })
             {
-                Show(renderer, picture, _tileClock.Elapsed.TotalSeconds % (2.8 + 0.5));
+                Show(renderer, picture, _tileClock.Elapsed.TotalSeconds % (renderer.Seconds + 0.5));
             }
         }
         catch (Exception ex)
@@ -647,7 +832,8 @@ public partial class ToastSettings : UserControl
     }
 
     /// <summary>Zeitpunkt, an dem das Design ganz zu sehen ist.</summary>
-    private static double Rest(ToastDesign design, double duration) => Math.Min(design.StillFrom > 100 ? 1 : design.StillFrom + 0.05, duration * 0.6);
+    private static double Rest(ToastDesign design, double duration) =>
+        design.Gif is not null ? duration * 0.4 : Math.Min(design.StillFrom > 100 ? 1 : design.StillFrom + 0.05, duration * 0.6);
 
     private static void Show(ToastRenderer renderer, WriteableBitmap bitmap, double seconds)
     {
@@ -700,7 +886,7 @@ public partial class ToastSettings : UserControl
             var config = _config.Clamped();
             config.Design = d.Id;
             (config.X, config.Y, config.Margin) = (d.Edge ? 1 : 0.5, 0.5, 0);
-            (config.Duration, config.Tempo, config.Opacity) = (2.8, 1, 100);
+            (config.Duration, config.Tempo, config.Opacity) = (Math.Clamp(d.Gif?.Length ?? 0, 2.8, 8), 1, 100);
             config.Size = scale / Math.Min(monitor.W / 1920, monitor.H / 1080) * 100;
             tile.Renderer?.Dispose();
             tile.Renderer = new ToastRenderer(config, ToastLayout.Compute(config, d, monitor) with { Window = monitor }, Scene());
@@ -710,7 +896,7 @@ public partial class ToastSettings : UserControl
                 tile.Picture = new WriteableBitmap((int)monitor.W, (int)monitor.H, 96, 96, PixelFormats.Pbgra32, null);
             }
 
-            Show(tile.Renderer, tile.Picture, Rest(d, 2.8));
+            Show(tile.Renderer, tile.Picture, Rest(d, tile.Renderer.Seconds));
         }
     }
 
@@ -724,7 +910,7 @@ public partial class ToastSettings : UserControl
     {
         if (_hovered is { Renderer: { } renderer, Picture: { } picture } tile)
         {
-            Show(renderer, picture, Rest(tile.Design, 2.8));
+            Show(renderer, picture, Rest(tile.Design, renderer.Seconds));
         }
 
         _hovered = null;

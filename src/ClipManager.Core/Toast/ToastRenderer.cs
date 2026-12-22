@@ -6,12 +6,15 @@ public sealed class ToastRenderer : IDisposable
     private readonly ToastConfig _config;
     private readonly ToastImage? _wolf;
     private double _lastDrawn = double.NaN;
+    private ToastImage? _frame;
+    private int _frameIndex = -1;
 
     public ToastRenderer(ToastConfig config, ToastLayout layout, ToastScene scene, IntPtr pixels = default)
     {
         _config = config;
         Layout = layout;
         Design = ToastDesigns.Find(config.Design);
+        Seconds = Design.Seconds(config);
         // Clippy-Kopf passend verkleinern (größter ist der Mini-Wolf mit 96, kurz etwas größer beim Aufploppen)
         var need = (int)Math.Ceiling(96 * 1.3 * layout.Scale);
         _wolf = scene.Wolf is { } wolf && wolf.Width > need * 1.2 ? wolf.Resized(need) : null;
@@ -22,6 +25,9 @@ public sealed class ToastRenderer : IDisposable
     public ToastCanvas Canvas { get; }
 
     public ToastDesign Design { get; }
+
+    /// <summary>So lange ist sie zu sehen.</summary>
+    public double Seconds { get; }
 
     public ToastLayout Layout { get; }
 
@@ -40,7 +46,8 @@ public sealed class ToastRenderer : IDisposable
         var end = duration - design.StillTail;
         if (t > design.StillFrom && t < end)
         {
-            return design.StillFrom;
+            // Ein GIF läuft weiter, neu gezeichnet wird aber nur, wenn sein nächstes Bild dran ist
+            return design.Gif is { } gif ? Math.Max(design.StillFrom, gif.FrameStart(t)) : design.StillFrom;
         }
 
         return design.FrameRate >= 60 ? t : Math.Floor(t * design.FrameRate) / design.FrameRate;
@@ -49,7 +56,7 @@ public sealed class ToastRenderer : IDisposable
     /// <summary>Bild zur Sekunde <paramref name="seconds"/>. false = es hat sich nichts geändert.</summary>
     public bool Draw(double seconds)
     {
-        var duration = _config.Duration * _config.Tempo;
+        var duration = Seconds * _config.Tempo;
         var t = DrawTime(Design, seconds * _config.Tempo, duration);
         if (t == _lastDrawn)
         {
@@ -57,6 +64,7 @@ public sealed class ToastRenderer : IDisposable
         }
 
         _lastDrawn = t;
+        LoadFrame(t);
         Canvas.Clear();
         Canvas.Unit = Layout.Scale;
         Canvas.Alpha = _config.Opacity / 100;
@@ -67,8 +75,32 @@ public sealed class ToastRenderer : IDisposable
         return true;
     }
 
+    /// <summary>Das passende Bild eines GIFs laden, das vorige wegwerfen.</summary>
+    private void LoadFrame(double t)
+    {
+        if (Design.Gif is not { } gif || gif.FrameAt(t) is var index && index == _frameIndex)
+        {
+            return;
+        }
+
+        try
+        {
+            var next = new ToastImage(File.ReadAllBytes(gif.FramePath(index)));
+            _frame?.Dispose();
+            _frame = next;
+            Scene = Scene with { Frame = next };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // Gerade gelöscht oder kaputt: das vorige Bild bleibt stehen
+        }
+
+        _frameIndex = index;
+    }
+
     public void Dispose()
     {
+        _frame?.Dispose();
         Canvas.Dispose();
         _wolf?.Dispose();
     }

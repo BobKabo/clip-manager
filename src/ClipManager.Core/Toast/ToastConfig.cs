@@ -28,7 +28,7 @@ public sealed class ToastConfig
     /// <summary>Mini-Programm mit Windows starten.</summary>
     public bool Autostart { get; set; } = true;
 
-    /// <summary>Kennung aus <see cref="ToastDesigns.All"/>.</summary>
+    /// <summary>Kennung aus <see cref="ToastDesigns.All"/> oder ein eigenes GIF (<see cref="ToastGifs"/>).</summary>
     public string Design { get; set; } = "neon";
 
     /// <summary>Lage 0 (links/oben) … 1 (rechts/unten) im freien Platz des Monitors.</summary>
@@ -127,7 +127,7 @@ public sealed class ToastConfig
         c.Tempo = Limit(Tempo, 0.5, 2, 1);
         c.Opacity = Limit(Opacity, 20, 100, 100);
         c.Margin = Limit(Margin, 0, 200, 32);
-        c.Design = ToastDesigns.Find(Design).Id;
+        c.Design = ToastGifs.IsGifId(Design) ? Design : ToastDesigns.Find(Design).Id;
         c.Color = TryHex(Color, out _) ? Color.ToUpperInvariant() : AutoColor;
         c.Text = OneLine(Text);
         c.Monitor = string.IsNullOrWhiteSpace(Monitor) ? MonitorGame : OneLine(Monitor);
