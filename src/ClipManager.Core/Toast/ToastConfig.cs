@@ -1,0 +1,305 @@
+using System.Globalization;
+using System.Text;
+
+namespace ClipManager.Core.Toast;
+
+/// <summary>
+/// Einstellungen der Clip-Einblendung (kleine Animation auf dem Monitor, wenn OBS einen Clip gespeichert hat).
+/// Liegt als eigene kleine Textdatei <c>%AppData%\ClipManager\einblendung.txt</c> (Zeilen <c>schluessel=wert</c>), weil
+/// zwei Programme sie benutzen: Clippy (Einstellungen) und das Mini-Programm im Tray (<c>ClippyMini.exe</c>), das ohne
+/// JSON und Datenbank auskommen soll. Diese Datei wird in beide Programme eingebaut.
+/// </summary>
+public sealed class ToastConfig
+{
+    public const string FileName = "einblendung.txt";
+    public const string DefaultText = "Clip gespeichert";
+    public const string AutoColor = "auto";
+
+    public const string MonitorGame = "spiel";
+    public const string MonitorPrimary = "haupt";
+    public const string MonitorAll = "alle";
+
+    /// <summary>Einblendung zeigen (und Mini-Programm laufen lassen). Standard aus: startet sonst ungefragt ein Programm mit Windows.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Im Tray „Einblendung zeigen“ abgehakt: Mini-Programm läuft weiter, zeigt aber nichts.</summary>
+    public bool Paused { get; set; }
+
+    /// <summary>Mini-Programm mit Windows starten.</summary>
+    public bool Autostart { get; set; } = true;
+
+    /// <summary>Kennung aus <see cref="ToastDesigns.All"/> oder ein eigenes GIF (<see cref="ToastGifs"/>).</summary>
+    public string Design { get; set; } = "neon";
+
+    /// <summary>Lage 0 (links/oben) … 1 (rechts/unten) im freien Platz des Monitors.</summary>
+    public double X { get; set; } = 1;
+
+    public double Y { get; set; }
+
+    /// <summary>Sekunden.</summary>
+    public double Duration { get; set; } = 2.8;
+
+    /// <summary>Prozent, 100 = Maße für einen 1080p-Monitor.</summary>
+    public double Size { get; set; } = 100;
+
+    /// <summary>Wie schnell die Bewegung läuft (0,5–2×). Die Dauer bleibt gleich.</summary>
+    public double Tempo { get; set; } = 1;
+
+    /// <summary>Deckkraft in Prozent.</summary>
+    public double Opacity { get; set; } = 100;
+
+    /// <summary>Abstand zum Rand in Pixeln (bezogen auf 1080p).</summary>
+    public double Margin { get; set; } = 32;
+
+    /// <summary>"auto" = passend zu Clippy, sonst "#RRGGBB".</summary>
+    public string Color { get; set; } = AutoColor;
+
+    /// <summary>Farben für „auto“, von Clippy eingetragen (das Mini-Programm kennt das Design nicht). Zweite leer = hellere Fassung.</summary>
+    public string Accent { get; set; } = "#F0203A";
+
+    public string Accent2 { get; set; } = "#B41FD6";
+
+    public string Text { get; set; } = DefaultText;
+
+    public bool ShowGame { get; set; } = true;
+
+    public bool ShowTime { get; set; } = true;
+
+    /// <summary>"spiel", "haupt", "alle" oder ein Gerätename wie <c>\\.\DISPLAY2</c>.</summary>
+    public string Monitor { get; set; } = MonitorGame;
+
+    /// <summary>
+    /// Bei Bildschirmaufnahmen unsichtbar (WDA_EXCLUDEFROMCAPTURE). Standard aus: OBS nimmt mit der Spielaufnahme sowieso
+    /// nur das Spiel auf, und Fenster, die sich vor Aufnahmen verstecken, sehen manche Anti-Cheats nicht gern.
+    /// </summary>
+    public bool HideFromCapture { get; set; }
+
+    /// <summary>Pfad zu ffmpeg.exe, falls in Clippy ein eigener eingestellt ist (fürs Vorschaubild). Leer = Ordner neben der exe.</summary>
+    public string Ffmpeg { get; set; } = "";
+
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", FileName);
+
+    /// <summary>Erste und zweite Farbe der Animation.</summary>
+    public (uint A, uint B) Colors()
+    {
+        if (TryHex(Color, out var own))
+        {
+            return (own, Lighter(own, 0.4));
+        }
+
+        if (!TryHex(Accent, out var a))
+        {
+            return (0xFFF0203A, 0xFFB41FD6);
+        }
+
+        return (a, TryHex(Accent2, out var b) ? b : Lighter(a, 0.4));
+    }
+
+    /// <summary>Der Text der Einblendung (leer = Standard).</summary>
+    public string DisplayText => string.IsNullOrWhiteSpace(Text) ? DefaultText : Text.Trim();
+
+    /// <summary>Zweite Zeile: „Valorant · 18:52“.</summary>
+    public string SubLine(string? game, DateTime now)
+    {
+        var parts = new List<string>(2);
+        if (ShowGame && !string.IsNullOrWhiteSpace(game))
+        {
+            parts.Add(game.Trim());
+        }
+
+        if (ShowTime)
+        {
+            parts.Add(now.ToString("HH:mm", CultureInfo.InvariantCulture));
+        }
+
+        return string.Join(" · ", parts);
+    }
+
+    /// <summary>Unsinnige Werte (von Hand geändert, kaputte Datei) auf erlaubte Grenzen bringen.</summary>
+    public ToastConfig Clamped()
+    {
+        var c = (ToastConfig)MemberwiseClone();
+        c.X = Limit(X, 0, 1, 1);
+        c.Y = Limit(Y, 0, 1, 0);
+        c.Duration = Limit(Duration, 1, 8, 2.8);
+        c.Size = Limit(Size, 50, 250, 100);
+        c.Tempo = Limit(Tempo, 0.5, 2, 1);
+        c.Opacity = Limit(Opacity, 20, 100, 100);
+        c.Margin = Limit(Margin, 0, 200, 32);
+        c.Design = ToastGifs.IsGifId(Design) ? Design : ToastDesigns.Find(Design).Id;
+        c.Color = TryHex(Color, out _) ? Color.ToUpperInvariant() : AutoColor;
+        c.Text = OneLine(Text);
+        c.Monitor = string.IsNullOrWhiteSpace(Monitor) ? MonitorGame : OneLine(Monitor);
+        return c;
+    }
+
+    public string Serialize()
+    {
+        var sb = new StringBuilder();
+        void Add(string key, string value) => sb.Append(key).Append('=').Append(OneLine(value)).Append('\n');
+        void Num(string key, double value) => Add(key, value.ToString("0.####", CultureInfo.InvariantCulture));
+        void Flag(string key, bool value) => Add(key, value ? "1" : "0");
+
+        Flag("an", Enabled);
+        Flag("pause", Paused);
+        Flag("autostart", Autostart);
+        Add("design", Design);
+        Num("x", X);
+        Num("y", Y);
+        Num("dauer", Duration);
+        Num("groesse", Size);
+        Num("tempo", Tempo);
+        Num("deckkraft", Opacity);
+        Num("rand", Margin);
+        Add("farbe", Color);
+        Add("akzent", Accent);
+        Add("akzent2", Accent2);
+        Add("text", Text);
+        Flag("spiel", ShowGame);
+        Flag("uhrzeit", ShowTime);
+        Add("monitor", Monitor);
+        Flag("versteckt", HideFromCapture);
+        Add("ffmpeg", Ffmpeg);
+        return sb.ToString();
+    }
+
+    public static ToastConfig Parse(string? content)
+    {
+        var values = ToastSignal.ReadPairs(content);
+        var c = new ToastConfig();
+        string Str(string key, string fallback) => values.TryGetValue(key, out var v) ? v.Trim() : fallback;
+        bool Flag(string key, bool fallback) => values.TryGetValue(key, out var v) ? v.Trim() == "1" : fallback;
+        double Num(string key, double fallback) =>
+            values.TryGetValue(key, out var v) && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : fallback;
+
+        c.Enabled = Flag("an", c.Enabled);
+        c.Paused = Flag("pause", c.Paused);
+        c.Autostart = Flag("autostart", c.Autostart);
+        c.Design = Str("design", c.Design);
+        c.X = Num("x", c.X);
+        c.Y = Num("y", c.Y);
+        c.Duration = Num("dauer", c.Duration);
+        c.Size = Num("groesse", c.Size);
+        c.Tempo = Num("tempo", c.Tempo);
+        c.Opacity = Num("deckkraft", c.Opacity);
+        c.Margin = Num("rand", c.Margin);
+        c.Color = Str("farbe", c.Color);
+        c.Accent = Str("akzent", c.Accent);
+        c.Accent2 = Str("akzent2", c.Accent2);
+        c.Text = Str("text", c.Text);
+        c.ShowGame = Flag("spiel", c.ShowGame);
+        c.ShowTime = Flag("uhrzeit", c.ShowTime);
+        c.Monitor = Str("monitor", c.Monitor);
+        c.HideFromCapture = Flag("versteckt", c.HideFromCapture);
+        c.Ffmpeg = Str("ffmpeg", c.Ffmpeg);
+        return c.Clamped();
+    }
+
+    /// <summary>Datei lesen. Fehlt sie oder bleibt sie gesperrt, gelten die Standardwerte.</summary>
+    public static ToastConfig Load(string path)
+    {
+        try
+        {
+            return Read(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new ToastConfig();
+        }
+    }
+
+    /// <summary>
+    /// Einzelne Werte ändern: liest frisch, ändert, speichert. Lässt sich die Datei nicht lesen, kommt ein Fehler,
+    /// statt alles mit Standardwerten zu überschreiben.
+    /// </summary>
+    public static ToastConfig Update(string path, Action<ToastConfig> change)
+    {
+        var config = Read(path);
+        change(config);
+        config.Save(path);
+        return config;
+    }
+
+    private static ToastConfig Read(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return new ToastConfig();
+        }
+
+        return Parse(Retry(() =>
+        {
+            // Teilen erlauben, damit das andere Programm währenddessen speichern kann
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }));
+    }
+
+    /// <summary>Clippy und das Mini-Programm benutzen dieselbe Datei: ist sie gerade belegt, kurz warten und nochmal.</summary>
+    private static T Retry<T>(Func<T> action)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                return action();
+            }
+            catch (Exception ex) when (i < 5 && (ex is IOException or UnauthorizedAccessException))
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
+
+    /// <summary>Speichern über eine Zwischendatei, damit das andere Programm nie eine halbe Datei liest.</summary>
+    public void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + "." + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".tmp";
+        File.WriteAllText(temp, Clamped().Serialize());
+        try
+        {
+            Retry(() =>
+            {
+                File.Move(temp, path, overwrite: true);
+                return true;
+            });
+        }
+        catch
+        {
+            File.Delete(temp);
+            throw;
+        }
+    }
+
+    internal static bool TryHex(string? hex, out uint argb)
+    {
+        argb = 0;
+        if (hex is not { Length: 7 } || hex[0] != '#' ||
+            !uint.TryParse(hex.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgb))
+        {
+            return false;
+        }
+
+        argb = 0xFF000000 | rgb;
+        return true;
+    }
+
+    private static uint Lighter(uint argb, double k)
+    {
+        uint Mix(int shift)
+        {
+            var v = (argb >> shift) & 255;
+            return (uint)Math.Round(v * (1 - k) + 255 * k) << shift;
+        }
+
+        return 0xFF000000 | Mix(16) | Mix(8) | Mix(0);
+    }
+
+    private static double Limit(double v, double min, double max, double fallback) =>
+        double.IsFinite(v) ? Math.Clamp(v, min, max) : fallback;
+
+    private static string OneLine(string? s) => (s ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+}

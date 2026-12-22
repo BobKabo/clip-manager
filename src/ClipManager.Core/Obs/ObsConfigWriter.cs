@@ -138,6 +138,81 @@ public static class ObsConfigWriter
         return true;
     }
 
+    /// <summary>Ist ein Skript in der Szenensammlung eingetragen, und zwar das aus Clippys Ordner?</summary>
+    public static ObsScriptState GetScriptState(string root, string scriptFile, string scriptsFolder, string? sceneCollectionFile)
+    {
+        var path = SceneCollectionPath(root, sceneCollectionFile);
+        try
+        {
+            if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject json)
+            {
+                return ObsScriptState.NoCollection;
+            }
+
+            var entries = ScriptEntries(json, scriptFile);
+            return entries.Count == 0 ? ObsScriptState.Missing
+                : entries.Exists(s => SamePath((string?)s["path"], ScriptPath(scriptsFolder, scriptFile))) ? ObsScriptState.Ready
+                : ObsScriptState.OtherCopy;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return ObsScriptState.NoCollection;
+        }
+    }
+
+    /// <summary>
+    /// Skript aus Clippys Ordner in die Szenensammlung eintragen. Steht dort schon eine andere Kopie davon (von Hand
+    /// eingebunden), zeigt der Eintrag danach auf Clippys Fassung und behält seine Einstellungen. Nur bei geschlossenem OBS.
+    /// </summary>
+    public static bool EnsureScript(string root, string scriptFile, string scriptsFolder, string? sceneCollectionFile)
+    {
+        var path = SceneCollectionPath(root, sceneCollectionFile);
+        if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject json)
+        {
+            return false;
+        }
+
+        var target = ScriptPath(scriptsFolder, scriptFile);
+        var entries = ScriptEntries(json, scriptFile);
+        if (entries.Exists(s => SamePath((string?)s["path"], target)))
+        {
+            return true;
+        }
+
+        if (entries.Count > 0)
+        {
+            entries[0]["path"] = target;
+        }
+        else
+        {
+            if (json["modules"] is not JsonObject modules)
+            {
+                json["modules"] = modules = new JsonObject();
+            }
+
+            if (modules["scripts-tool"] is not JsonArray list)
+            {
+                modules["scripts-tool"] = list = new JsonArray();
+            }
+
+            list.Add(new JsonObject { ["path"] = target, ["settings"] = new JsonObject() });
+        }
+
+        KeepOriginal(path);
+        WriteJson(path, json);
+        return true;
+    }
+
+    private static string ScriptPath(string scriptsFolder, string scriptFile) =>
+        scriptsFolder.Replace('\\', '/').TrimEnd('/') + "/" + scriptFile;
+
+    private static bool SamePath(string? a, string b) => string.Equals(a?.Replace('\\', '/'), b, StringComparison.OrdinalIgnoreCase);
+
+    private static List<JsonObject> ScriptEntries(JsonObject json, string scriptFile) =>
+        ((json["modules"] as JsonObject)?["scripts-tool"] as JsonArray)?.OfType<JsonObject>()
+        .Where(s => ((string?)s["path"])?.Replace('\\', '/').EndsWith("/" + scriptFile, StringComparison.OrdinalIgnoreCase) == true)
+        .ToList() ?? [];
+
     /// <summary>Pfad einer Szenensammlung (null = Clippys eigene).</summary>
     public static string SceneCollectionPath(string root, string? sceneCollectionFile) =>
         sceneCollectionFile is null ? SceneCollectionFile(root) : Path.Combine(root, "basic", "scenes", sceneCollectionFile + ".json");

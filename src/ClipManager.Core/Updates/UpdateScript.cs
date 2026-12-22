@@ -21,6 +21,8 @@ public static class UpdateScript
             "  timeout /t 1 /nobreak >nul",
             "  goto wait",
             ")",
+            // Mini-Programm der Clip-Einblendung zumachen, sonst ist seine exe gesperrt (Clippy startet es wieder)
+            $"if exist \"{app}\\ClippyMini.exe\" start \"\" /wait \"{app}\\ClippyMini.exe\" --beenden",
             $"robocopy \"{staging}\" \"{app}\" /E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP >nul",
             $"start \"\" \"{app}\\{exeName}\"",
             $"rmdir /S /Q \"{staging}\" >nul 2>&1",

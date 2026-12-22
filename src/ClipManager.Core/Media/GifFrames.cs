@@ -105,12 +105,25 @@ public static class GifFrames
             return existing;
         }
 
+        return await ExtractToAsync(runner, paths, gifPath, FolderFor(gifPath), cancellationToken: cancellationToken).ConfigureAwait(false) is null
+            ? null
+            : Load(gifPath);
+    }
+
+    /// <summary>
+    /// Zerlegt ein GIF (oder kurzes Video, Bild) in den Ordner <paramref name="folder"/>. Null, wenn es nicht klappt oder
+    /// weniger als <paramref name="minFrames"/> Bilder herauskommen.
+    /// </summary>
+    public static async Task<GifAnimation?> ExtractToAsync(
+        IProcessRunner runner, FfmpegPaths paths, string source, string folder,
+        int maxSize = MaxSize, int maxFrames = MaxFrames, int minFrames = 2, CancellationToken cancellationToken = default)
+    {
         double fps = 15;
         if (paths.Ffprobe is { } probe)
         {
             var r = await runner.RunAsync(
                 probe,
-                new[] { "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", gifPath },
+                new[] { "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", source },
                 TimeSpan.FromSeconds(20),
                 cancellationToken).ConfigureAwait(false);
             if (r.ExitCode == 0)
@@ -119,27 +132,26 @@ public static class GifFrames
             }
         }
 
-        var folder = FolderFor(gifPath);
         var temp = folder + ".tmp" + Guid.NewGuid().ToString("N")[..6];
         Directory.CreateDirectory(temp);
         try
         {
             var f = fps.ToString("0.###", CultureInfo.InvariantCulture);
             // Gleichmäßige Bildrate, große GIFs verkleinert (Speicher), Transparenz bleibt (rgba).
-            var filter = $"fps={f},scale='if(gt(iw,ih),min({MaxSize},iw),-2)':'if(gt(iw,ih),-2,min({MaxSize},ih))',format=rgba";
+            var filter = $"fps={f},scale='if(gt(iw,ih),min({maxSize},iw),-2)':'if(gt(iw,ih),-2,min({maxSize},ih))',format=rgba";
             var result = await runner.RunAsync(
                 paths.Ffmpeg,
                 new[]
                 {
-                    "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", gifPath,
-                    "-vf", filter, "-frames:v", MaxFrames.ToString(CultureInfo.InvariantCulture),
+                    "-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-i", source,
+                    "-vf", filter, "-frames:v", maxFrames.ToString(CultureInfo.InvariantCulture),
                     "-start_number", "1", Path.Combine(temp, "%04d.png"),
                 },
                 TimeSpan.FromMinutes(2),
                 cancellationToken).ConfigureAwait(false);
 
             var count = Directory.GetFiles(temp, "*.png").Length;
-            if (result.ExitCode != 0 || count < 2)
+            if (result.ExitCode != 0 || count < minFrames)
             {
                 Directory.Delete(temp, true);
                 return null;
@@ -152,7 +164,7 @@ public static class GifFrames
             }
 
             Directory.Move(temp, folder);
-            return Load(gifPath);
+            return new GifAnimation(folder, fps, count);
         }
         catch
         {

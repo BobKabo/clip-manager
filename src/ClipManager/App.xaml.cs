@@ -94,6 +94,21 @@ public partial class App : Application
     public static Task<FfmpegStatus> GetFfmpegStatusAsync() =>
         _ffmpegStatus ??= new FfmpegProbe(ProcessRunner).CheckAsync(LocateFfmpeg());
 
+    /// <summary>Akzentfarbe von Windows als #RRGGBB.</summary>
+    public static string WindowsAccent()
+    {
+        try
+        {
+            var c = Wpf.Ui.Appearance.ApplicationAccentColorManager.GetColorizationColor();
+            return $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Windows-Akzentfarbe konnte nicht gelesen werden", ex);
+            return "#3DA5FF";
+        }
+    }
+
     public static void SaveSettings() => SettingsStore.Save(Settings);
 
     /// <summary>Zuletzt gesetzte Akzent-Farben (gleich = nichts zu tun, z.B. beim Ziehen am Richtungs-Regler).</summary>
@@ -107,19 +122,7 @@ public partial class App : Application
     /// </summary>
     public static void ApplyAccent(bool force = false)
     {
-        string windowsHex;
-        try
-        {
-            var c = Wpf.Ui.Appearance.ApplicationAccentColorManager.GetColorizationColor();
-            windowsHex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Windows-Akzentfarbe konnte nicht gelesen werden", ex);
-            windowsHex = "#3DA5FF";
-        }
-
-        var palette = AccentColors.PaletteOf(AccentColors.Stops(Settings, windowsHex));
+        var palette = AccentColors.PaletteOf(AccentColors.Stops(Settings, WindowsAccent()));
         var signature = palette.Signature;
         if (!force && signature == _accentSignature)
         {
@@ -229,6 +232,7 @@ public partial class App : Application
 
         _accentDictionary = dictionary;
         resources.MergedDictionaries.Add(dictionary);
+        ToastMini.AccentChanged();
     }
 
     private static ResourceDictionary? _accentDictionary;
@@ -342,6 +346,7 @@ public partial class App : Application
             await Task.Run(() => AudioTracks.Cleanup());
             await Task.Run(CleanupExportTemp);
             await Task.Run(SyncObsScripts);
+            ToastMini.OnStartup();
 
             await Step("FFmpeg suchen …", 40);
             var ffmpeg = LocateFfmpeg();

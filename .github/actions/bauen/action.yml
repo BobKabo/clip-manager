@@ -43,6 +43,18 @@ runs:
         -p:BetaPrs=${{ env.BETA_PRS }}
         -o publish
 
+    # Winziges Tray-Programm für die Clip-Einblendung: Native AOT, also eine kleine exe ohne .NET-Laufzeit
+    - name: Mini-Programm bauen
+      shell: pwsh
+      run: |
+        dotnet publish src/ClippyMini/ClippyMini.csproj -c Release -o mini-out `
+          "-p:Version=$env:APP_VERSION" "-p:InformationalVersion=$env:INFO_VERSION" `
+          -p:IncludeSourceRevisionInInformationalVersion=false
+        if ($LASTEXITCODE -ne 0) { throw "Mini-Programm konnte nicht gebaut werden" }
+        Copy-Item mini-out/ClippyMini.exe publish/
+        if (Test-Path mini-out/ClippyMini.dll) { throw "ClippyMini wurde nicht als Native AOT gebaut" }
+        Get-Item publish/ClippyMini.exe | Select-Object Name, Length
+
     - name: FFmpeg dazulegen
       shell: pwsh
       run: |

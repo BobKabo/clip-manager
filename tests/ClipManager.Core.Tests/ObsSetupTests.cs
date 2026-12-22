@@ -408,6 +408,19 @@ public class ObsSetupTests
         return root;
     }
 
+    /// <summary>Ab OBS 31.1 schreibt OBS die Szenensammlung mit Endung in die user.ini.</summary>
+    [Fact]
+    public void CurrentSelection_NewObs_WithJsonEnding()
+    {
+        using var dir = new TempDir();
+        var root = KevsOwnObs(dir.Path);
+        File.WriteAllText(Path.Combine(root, "user.ini"), "[Basic]\r\nProfileDir=Kev_Profil\r\nSceneCollection=Zocken\r\nSceneCollectionFile=Zocken.json\r\n");
+        var scenes = ObsConfigReader.CurrentSelection(root).SceneCollectionFile;
+        Assert.Equal("Zocken", scenes);
+        Assert.Equal(ObsScriptState.Missing, ObsConfigWriter.GetScriptState(root, "spiel-erfassung.lua", "C:/Clippy/obs", scenes));
+        Assert.True(ObsConfigWriter.EnsureScript(root, "spiel-erfassung.lua", "C:/Clippy/obs", scenes));
+    }
+
     [Fact]
     public void Import_ReadsOwnProfileAndScenes()
     {

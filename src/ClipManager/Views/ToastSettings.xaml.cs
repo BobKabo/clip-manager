@@ -1,0 +1,965 @@
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using ClipManager.Core;
+using ClipManager.Core.Library;
+using ClipManager.Core.Media;
+using ClipManager.Core.Obs;
+using ClipManager.Core.Settings;
+using ClipManager.Core.Toast;
+using ClipManager.ObsSetup;
+
+namespace ClipManager.Views;
+
+/// <summary>Kachel eines Designs mit eigenem kleinen Bild.</summary>
+public sealed class ToastDesignTile(ToastDesign design) : INotifyPropertyChanged
+{
+    private WriteableBitmap? _picture;
+
+    public ToastDesign Design { get; } = design;
+
+    public string Name => Design.Name;
+
+    public string Hint => Design.Hint;
+
+    /// <summary>Eigenes GIF, lässt sich wieder entfernen.</summary>
+    public bool IsOwn => Design.Gif is not null;
+
+    public ToastRenderer? Renderer { get; set; }
+
+    public WriteableBitmap? Picture
+    {
+        get => _picture;
+        set
+        {
+            _picture = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Picture)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+/// <summary>
+/// Einstellungen → Einblendung. Die Vorschau zeichnet mit genau demselben Code wie das Mini-Programm
+/// (<see cref="ToastRenderer"/>), dadurch sieht sie aus wie später auf dem Monitor. Gespeichert wird in
+/// <c>einblendung.txt</c>, die das Mini-Programm bei jeder Einblendung neu liest.
+/// </summary>
+public partial class ToastSettings : UserControl
+{
+    private const string ObsScript = "spiel-erfassung.lua";
+    private const string GifHelp = "Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.";
+    private const int TileWidth = 226, TileHeight = 86;
+
+    /// <summary>Pause in der Vorschau, bevor die Animation wieder von vorne läuft.</summary>
+    private const double LoopPause = 0.9;
+
+    private readonly ObservableCollection<ToastDesignTile> _tiles = new(ToastDesigns.All.Select(d => new ToastDesignTile(d)));
+    private readonly Stopwatch _clock = new();
+    private readonly Stopwatch _tileClock = new();
+    private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly System.Windows.Threading.DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+
+    private ToastConfig _config = new();
+    private bool _loading;
+    private bool _miniStarting;
+    private bool _running;
+    private bool _stageDirty;
+    private bool _tilesDirty;
+    private ToastGraphics? _graphics;
+    private ToastImage? _wolf;
+    private ToastImage? _shot;
+    private ToastRenderer? _stage;
+    private WriteableBitmap? _stageBitmap;
+    private ToastDesignTile? _hovered;
+    private Vector? _drag;
+    /// <summary>Eingestellte Dauer, bevor sie für ein längeres GIF verlängert wurde.</summary>
+    private double? _durationBeforeGif;
+    private string _clipPath = "";
+    private string _clipGame = "";
+
+    public ToastSettings()
+    {
+        // Beim Aufbau melden Regler schon Änderungen, bevor alle Felder da sind
+        _loading = true;
+        InitializeComponent();
+        _loading = false;
+        _saveTimer.Tick += (_, _) => Flush();
+        _statusTimer.Tick += (_, _) => ShowStatus();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible)
+            {
+                StartPreview();
+            }
+            else
+            {
+                StopPreview();
+            }
+        };
+    }
+
+    /// <summary>Farbkreis der Einstellungen (Feld, Startfarbe, bei jeder Bewegung, beim Schließen).</summary>
+    public Action<FrameworkElement, string, Action<string>, Action>? OpenColorWheel { get; set; }
+
+    /// <summary>Gespeicherte Werte in die Felder übertragen.</summary>
+    public void Refresh()
+    {
+        if (_saveTimer.IsEnabled)
+        {
+            Flush();
+        }
+
+        _loading = true;
+        try
+        {
+            _config = ToastMini.Load();
+            ToastMini.FillFromClippy(_config);
+            EnabledSwitch.IsChecked = _config.Enabled;
+            EnabledPanel.Visibility = _config.Enabled ? Visibility.Visible : Visibility.Collapsed;
+            AutostartSwitch.IsChecked = _config.Autostart;
+            if (DesignList.ItemsSource is null)
+            {
+                DesignList.ItemsSource = _tiles;
+            }
+
+            ShowGifTiles();
+            GifHint.Text = GifHelp;
+            _durationBeforeGif = null;
+            DesignList.SelectedItem = _tiles.First(t => t.Design.Id == ToastDesigns.Find(_config.Design).Id);
+            MarginSlider.Value = _config.Margin;
+            DurationSlider.Value = _config.Duration;
+            SizeSlider.Value = _config.Size;
+            TempoSlider.Value = _config.Tempo;
+            OpacitySlider.Value = _config.Opacity;
+            TextBoxInput.Text = _config.Text;
+            GameSwitch.IsChecked = _config.ShowGame;
+            TimeSwitch.IsChecked = _config.ShowTime;
+            HideSwitch.IsChecked = _config.HideFromCapture;
+            var monitors = ToastMini.Monitors();
+            MonitorCombo.ItemsSource = monitors;
+            MonitorCombo.SelectedItem = monitors.FirstOrDefault(m => m.Id.Equals(_config.Monitor, StringComparison.OrdinalIgnoreCase)) ?? monitors[0];
+            ShowTexts();
+            ShowColors();
+            ShowFields();
+            ShowStatus();
+        }
+        finally
+        {
+            _loading = false;
+        }
+
+        _stageDirty = _tilesDirty = true;
+    }
+
+    // ---------- Speichern ----------
+
+    /// <summary>Etwas geändert: Vorschau neu, gleich danach speichern.</summary>
+    private void Changed(bool tiles = false)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        _stageDirty = true;
+        _tilesDirty |= tiles;
+        _saveTimer.Stop();
+        _saveTimer.Start();
+    }
+
+    private void Flush()
+    {
+        _saveTimer.Stop();
+        // Autostart und Pause lassen sich auch im Tray-Menü ändern: was dort steht, gilt
+        var disk = ToastMini.Load();
+        _config.Autostart = disk.Autostart;
+        _config.Paused = disk.Paused;
+        ToastMini.Save(_config);
+    }
+
+    private async void Enabled_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        Flush();
+        _config.Enabled = EnabledSwitch.IsChecked == true;
+        _config.Paused = false;
+        ToastMini.Apply(_config);
+        AutostartSwitch.IsChecked = _config.Autostart;
+        EnabledPanel.Visibility = _config.Enabled ? Visibility.Visible : Visibility.Collapsed;
+
+        // Das Mini-Programm braucht einen Moment, so lange nicht „läuft nicht“ melden
+        _miniStarting = _config.Enabled && ToastMini.IsAvailable;
+        ShowStatus();
+        for (var i = 0; i < 40 && _config.Enabled && !ToastMini.IsRunning; i++)
+        {
+            await Task.Delay(75);
+        }
+
+        _miniStarting = false;
+        ShowStatus();
+    }
+
+    private void Autostart_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || _config.Autostart == (AutostartSwitch.IsChecked == true))
+        {
+            return;
+        }
+
+        Flush();
+        _config.Autostart = AutostartSwitch.IsChecked == true;
+        ToastMini.Apply(_config);
+    }
+
+    private void Slider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        _config.Margin = MarginSlider.Value;
+        if (sender == DurationSlider)
+        {
+            _config.Duration = Math.Round(DurationSlider.Value, 1);
+            _durationBeforeGif = null;
+        }
+
+        _config.Size = SizeSlider.Value;
+        _config.Tempo = Math.Round(TempoSlider.Value, 1);
+        _config.Opacity = OpacitySlider.Value;
+        ShowTexts();
+        Changed();
+    }
+
+    private void Switch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        _config.ShowGame = GameSwitch.IsChecked == true;
+        _config.ShowTime = TimeSwitch.IsChecked == true;
+        _config.HideFromCapture = HideSwitch.IsChecked == true;
+        Changed(tiles: true);
+    }
+
+    private void Text_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_loading)
+        {
+            _config.Text = TextBoxInput.Text;
+            Changed(tiles: true);
+        }
+    }
+
+    private void Monitor_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && MonitorCombo.SelectedItem is ToastMonitor monitor)
+        {
+            _config.Monitor = monitor.Id;
+            Changed();
+        }
+    }
+
+    private void DesignList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || DesignList.SelectedItem is not ToastDesignTile tile)
+        {
+            return;
+        }
+
+        _config.Design = tile.Design.Id;
+        FitDuration(tile.Design);
+        ShowTexts();
+        ShowFields();
+        _clock.Restart();
+        Changed();
+    }
+
+    /// <summary>Mausrad über den Kacheln scrollt die Seite (die Liste selbst scrollt nicht).</summary>
+    private void DesignList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = MouseWheelEvent, Source = this });
+    }
+
+    private void ShowTexts()
+    {
+        var de = CultureInfo.GetCultureInfo("de-DE");
+        MarginText.Text = $"{_config.Margin:0} px";
+        DurationText.Text = string.Create(de, $"{_config.Duration:0.0} s");
+        SizeText.Text = $"{_config.Size:0} %";
+        TempoText.Text = string.Create(de, $"{_config.Tempo:0.0}×");
+        OpacityText.Text = $"{_config.Opacity:0} %";
+        ShowGifLength();
+    }
+
+    /// <summary>Nur zeigen, was das gewählte Design auch benutzt.</summary>
+    private void ShowFields()
+    {
+        var design = ToastDesigns.Find(_config.Design);
+        TextCard.Visibility = design.HasText ? Visibility.Visible : Visibility.Collapsed;
+        SubPanel.Visibility = design.HasSub ? Visibility.Visible : Visibility.Collapsed;
+        ColorCard.Visibility = design.Id == "miniwolf" || design.Gif is not null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ---------- Eigene GIFs ----------
+
+    /// <summary>Kacheln der eigenen GIFs hinter den eingebauten Designs, passend zu den Dateien.</summary>
+    private void ShowGifTiles()
+    {
+        var gifs = ToastGifs.All();
+        foreach (var tile in _tiles.Where(t => t.IsOwn && !gifs.Contains(t.Design.Gif!)).ToList())
+        {
+            RemoveTile(tile);
+        }
+
+        foreach (var gif in gifs.Where(g => _tiles.All(t => t.Design.Id != g.Id)))
+        {
+            _tiles.Add(new ToastDesignTile(ToastGifs.Design(gif)));
+        }
+
+        _tilesDirty = true;
+    }
+
+    private void RemoveTile(ToastDesignTile tile)
+    {
+        if (_hovered == tile)
+        {
+            _hovered = null;
+        }
+
+        _tiles.Remove(tile);
+        tile.Renderer?.Dispose();
+        tile.Renderer = null;
+    }
+
+    private async void Gif_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Eigenes GIF wählen", Filter = ToastGifImport.DialogFilter, Multiselect = true };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+        {
+            await AddGifsAsync(dialog.FileNames);
+        }
+    }
+
+    private void Gif_DragOver(object sender, DragEventArgs e)
+    {
+        var ok = GifButton.IsEnabled && e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = ok ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+        if (ok)
+        {
+            DesignCard.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush");
+        }
+    }
+
+    private void Gif_DragLeave(object sender, DragEventArgs e) => DesignCard.ClearValue(BorderBrushProperty);
+
+    private async void Gif_Drop(object sender, DragEventArgs e)
+    {
+        DesignCard.ClearValue(BorderBrushProperty);
+        e.Handled = true;
+        if (GifButton.IsEnabled && e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        {
+            await AddGifsAsync(files);
+        }
+    }
+
+    /// <summary>GIFs übernehmen; das letzte wird gleich ausgewählt.</summary>
+    private async Task AddGifsAsync(IReadOnlyList<string> files)
+    {
+        GifButton.IsEnabled = false;
+        var errors = new List<string>();
+        string? added = null;
+        try
+        {
+            if (App.LocateFfmpeg() is not { } ffmpeg)
+            {
+                errors.Add("FFmpeg fehlt, ohne das kann Clippy keine GIFs lesen (Einstellungen → Programm).");
+                return;
+            }
+
+            for (var i = 0; i < files.Count; i++)
+            {
+                var file = files[i];
+                GifHint.Text = files.Count > 1 ? $"Übernehme GIF {i + 1} von {files.Count} …" : $"Übernehme „{Path.GetFileName(file)}“ …";
+                try
+                {
+                    added = (await Task.Run(() => ToastGifImport.AddAsync(App.ProcessRunner, ffmpeg, file))).Id;
+                }
+                catch (InvalidDataException ex)
+                {
+                    errors.Add(ex.Message);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error("Eigenes GIF übernehmen", ex);
+                    errors.Add($"„{Path.GetFileName(file)}“ ließ sich nicht übernehmen: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            GifButton.IsEnabled = true;
+            GifHint.Text = errors.Count > 0 ? string.Join(" ", errors) : GifHelp;
+        }
+
+        if (added is not null)
+        {
+            ShowGifTiles();
+            DesignList.SelectedItem = _tiles.FirstOrDefault(t => t.Design.Id == added) ?? DesignList.SelectedItem;
+            DesignList.UpdateLayout();
+            (DesignList.ItemContainerGenerator.ContainerFromItem(DesignList.SelectedItem) as FrameworkElement)?.BringIntoView();
+        }
+    }
+
+    private void GifRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not ToastDesignTile { IsOwn: true } tile)
+        {
+            return;
+        }
+
+        try
+        {
+            ToastGifs.Delete(tile.Design.Id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Ein Bild wird gerade noch gelesen: als gelöscht gilt es trotzdem, der Rest stört nicht
+            Log.Error("Eigenes GIF löschen", ex);
+        }
+
+        if (DesignList.SelectedItem == tile)
+        {
+            DesignList.SelectedIndex = 0;
+        }
+
+        RemoveTile(tile);
+    }
+
+    /// <summary>Ein längeres GIF soll beim Auswählen einmal ganz durchlaufen; danach gilt wieder die alte Dauer.</summary>
+    private void FitDuration(ToastDesign design)
+    {
+        var before = _durationBeforeGif ?? _config.Duration;
+        // Aufrunden auf die 0,1-Schritte des Reglers
+        var need = Math.Min(8, Math.Ceiling((design.Gif?.Length ?? 0) / _config.Tempo * 10 - 0.5) / 10);
+        var longer = need > before;
+        _config.Duration = longer ? need : before;
+        _durationBeforeGif = longer ? before : null;
+        _loading = true;
+        DurationSlider.Value = _config.Duration;
+        _loading = false;
+    }
+
+    private void ShowGifLength()
+    {
+        var design = ToastDesigns.Find(_config.Design);
+        var run = (design.Gif?.Length ?? 0) / _config.Tempo;
+        GifLengthText.Visibility = run > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (run > 0)
+        {
+            var de = CultureInfo.GetCultureInfo("de-DE");
+            var seconds = design.Seconds(_config);
+            var runs = Math.Round(seconds / run);
+            GifLengthText.Text = string.Create(de, $"Dein GIF ist {run:0.0} s lang und ") + (seconds < run - 0.001
+                ? string.Create(de, $"wird nach {seconds:0.0} s ausgeblendet.")
+                : runs < 2 ? "läuft einmal ganz durch." : string.Create(de, $"läuft {runs:0}× ganz durch ({seconds:0.0} s)."));
+        }
+    }
+
+    // ---------- Farbe ----------
+
+    private void ShowColors()
+    {
+        ColorList.Children.Clear();
+        var auto = _config.Color == ToastConfig.AutoColor;
+        var match = new Button
+        {
+            Height = 36,
+            Margin = new Thickness(0, 0, 10, 8),
+            Content = "Passend zu Clippy",
+            Style = (Style)FindResource(auto ? "ChipButtonActive" : "ChipButton"),
+        };
+        match.Click += (_, _) => PickColor(ToastConfig.AutoColor);
+        ColorList.Children.Add(match);
+
+        var choices = AccentColors.Choices.ToList();
+        if (!auto && !choices.Contains(_config.Color, StringComparer.OrdinalIgnoreCase))
+        {
+            choices.Add(_config.Color);
+        }
+
+        foreach (var hex in choices)
+        {
+            var selected = hex.Equals(_config.Color, StringComparison.OrdinalIgnoreCase);
+            var swatch = new Border
+            {
+                Width = 36,
+                Height = 36,
+                Margin = new Thickness(0, 0, 8, 8),
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
+                BorderBrush = selected ? Brushes.White : new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(selected ? 3 : 1),
+                CornerRadius = new CornerRadius(18),
+                Cursor = Cursors.Hand,
+                ToolTip = hex,
+            };
+            swatch.MouseLeftButtonUp += (_, _) => PickColor(hex);
+            ColorList.Children.Add(swatch);
+        }
+
+        var custom = new Button
+        {
+            Height = 36,
+            Margin = new Thickness(2, 0, 0, 8),
+            Content = "Eigene …",
+            Style = (Style)FindResource("ChipButton"),
+        };
+        custom.Click += (_, _) => OpenColorWheel?.Invoke(custom, auto ? _config.Accent : _config.Color, hex =>
+        {
+            _config.Color = hex.ToUpperInvariant();
+            Changed(tiles: true);
+        }, ShowColors);
+        ColorList.Children.Add(custom);
+    }
+
+    private void PickColor(string color)
+    {
+        _config.Color = color;
+        ShowColors();
+        Changed(tiles: true);
+    }
+
+    // ---------- OBS ----------
+
+    /// <summary>Klappt es beim nächsten Clip? Sonst sagen, was fehlt.</summary>
+    private void ShowStatus()
+    {
+        if (!_config.Enabled)
+        {
+            _statusTimer.Stop();
+            return;
+        }
+
+        if (IsVisible && !_statusTimer.IsEnabled)
+        {
+            _statusTimer.Start();
+        }
+
+        var status = GameAudioStatus.Read(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName), DateTimeOffset.Now);
+        var loaded = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
+        var (good, text, button) = (false, "", false);
+        if (!ToastMini.IsAvailable)
+        {
+            text = "ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.";
+        }
+        else if (!ToastMini.IsRunning && _miniStarting)
+        {
+            text = "Das Mini-Programm startet …";
+        }
+        else if (!ToastMini.IsRunning)
+        {
+            text = "Das Mini-Programm läuft gerade nicht. Schalte die Einblendung aus und wieder ein.";
+        }
+        else if (ToastMini.Load().Paused)
+        {
+            text = "Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.";
+        }
+        else if (loaded && status.CanSignal)
+        {
+            (good, text) = (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.");
+        }
+        else
+        {
+            var root = ObsConfigWriter.DefaultConfigRoot;
+            var script = ObsConfigWriter.GetScriptState(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile);
+            var running = ObsInstall.IsRunning();
+            (good, text, button) = (script, running) switch
+            {
+                (ObsScriptState.Ready, true) => (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann geht es.", false),
+                (ObsScriptState.Ready, false) => (true, "OBS ist gerade zu. Sobald es läuft, ist alles bereit.", false),
+                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „OBS“ ein.", false),
+                (_, true) => (false, "OBS muss Clippy noch Bescheid geben können. Mach OBS kurz zu, dann kannst du es hier eintragen.", false),
+                _ => (false, "OBS muss Clippy noch Bescheid geben können. Dafür kommt ein kleines Skript in deine OBS-Szenensammlung (vorher wird eine Kopie davon gemacht).", true),
+            };
+        }
+
+        StatusDot.Fill = new SolidColorBrush(good ? Color.FromRgb(0x3F, 0xD0, 0x7A) : Color.FromRgb(0xFF, 0xB4, 0x54));
+        if (StatusText.Text != text)
+        {
+            StatusText.Text = text;
+        }
+
+        ObsButton.Visibility = button ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void ObsButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (!ObsInstall.IsRunning())
+            {
+                ObsScripts.Sync(Path.Combine(App.AppDirectory, "obs"), ObsScripts.DefaultTarget);
+                var root = ObsConfigWriter.DefaultConfigRoot;
+                if (!ObsConfigWriter.EnsureScript(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile))
+                {
+                    throw new IOException("Die Szenensammlung von OBS wurde nicht gefunden.");
+                }
+            }
+
+            ShowStatus();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Einblendung in OBS eintragen", ex);
+            await Dialogs.ErrorAsync($"Das Skript konnte nicht in OBS eingetragen werden:\n{ex.Message}");
+        }
+    }
+
+    private async void Test_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ToastMini.IsAvailable)
+        {
+            await Dialogs.ErrorAsync("ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.");
+            return;
+        }
+
+        TestButton.IsEnabled = false;
+        try
+        {
+            Flush();
+            if (!await ToastMini.TestAsync(_clipGame, _clipPath))
+            {
+                await Dialogs.ErrorAsync("Das Mini-Programm hat nicht geantwortet. Versuch es bitte noch einmal.");
+            }
+        }
+        finally
+        {
+            TestButton.IsEnabled = true;
+        }
+    }
+
+    // ---------- Vorschau ----------
+
+    private void StartPreview()
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        try
+        {
+            _graphics = new ToastGraphics();
+            using var stream = typeof(ToastRenderer).Assembly.GetManifestResourceStream("wolf.png")!;
+            var data = new byte[stream.Length];
+            stream.ReadExactly(data);
+            _wolf = new ToastImage(data);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Vorschau der Einblendung", ex);
+            _graphics?.Dispose();
+            _graphics = null;
+            return;
+        }
+
+        _running = true;
+        _stageDirty = _tilesDirty = true;
+        _clock.Restart();
+        CompositionTarget.Rendering += OnRendering;
+        ShowStatus();
+        _ = LoadNewestClipAsync();
+    }
+
+    private void StopPreview()
+    {
+        _statusTimer.Stop();
+        if (_saveTimer.IsEnabled)
+        {
+            Flush();
+        }
+
+        if (!_running)
+        {
+            return;
+        }
+
+        _running = false;
+        CompositionTarget.Rendering -= OnRendering;
+        _hovered = null;
+        foreach (var tile in _tiles)
+        {
+            tile.Renderer?.Dispose();
+            tile.Renderer = null;
+        }
+
+        _stage?.Dispose();
+        _stage = null;
+        _shot?.Dispose();
+        _shot = null;
+        _wolf?.Dispose();
+        _wolf = null;
+        _graphics?.Dispose();
+        _graphics = null;
+    }
+
+    /// <summary>Neuester Clip als Hintergrund der Vorschau, für das Design „Vorschaubild“ und für den Test.</summary>
+    private async Task LoadNewestClipAsync()
+    {
+        try
+        {
+            var settings = App.Settings;
+            var export = App.ExportFolder;
+            var newest = await Task.Run(() => ClipScanner.Scan(settings.ClipFolders.ToList(), export, settings.ScanSubfolders)
+                .OrderByDescending(c => c.RecordedLocal).FirstOrDefault());
+            if (newest is null || App.LocateFfmpeg() is not { } ffmpeg)
+            {
+                return;
+            }
+
+            TimeSpan? duration = App.Db.GetDurations().TryGetValue(newest.Path, out var known) ? known : null;
+            var picture = await App.Thumbnails.GetOrCreateAsync(ffmpeg.Ffmpeg, newest, duration);
+            _clipPath = newest.Path;
+            _clipGame = ClipGames.Of(newest, App.Db.GetGames()) is { Length: > 0 } game ? ClipGames.Pretty(game) : "";
+            if (!_running || picture is null)
+            {
+                return;
+            }
+
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.UriSource = new Uri(picture);
+            image.EndInit();
+            image.Freeze();
+            StageBack.Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill };
+            RenderOptions.SetBitmapScalingMode(StageBack, BitmapScalingMode.HighQuality);
+
+            var pixels = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+            var data = new byte[pixels.PixelWidth * pixels.PixelHeight * 4];
+            pixels.CopyPixels(data, pixels.PixelWidth * 4, 0);
+            var old = _shot;
+            _shot = new ToastImage(data, pixels.PixelWidth, pixels.PixelHeight);
+            RenderStage();
+            RenderTiles();
+            old?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Neuester Clip für die Vorschau der Einblendung", ex);
+        }
+    }
+
+    private ToastScene Scene()
+    {
+        var (a, b) = _config.Colors();
+        var game = _clipGame.Length > 0 ? _clipGame : "Dein Spiel";
+        return new ToastScene(a, b, _config.DisplayText, _config.SubLine(game, DateTime.Now), _wolf, _shot, "0:30", 0, 0);
+    }
+
+    private double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
+
+    /// <summary>Der kleine Monitor in echten Pixeln.</summary>
+    private ToastRect StageRect => new(0, 0, Math.Max(1, Math.Round(StageContent.ActualWidth * Dpi)), Math.Max(1, Math.Round(StageContent.ActualHeight * Dpi)));
+
+    private void Stage_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.WidthChanged)
+        {
+            // Seitenverhältnis wie der Hauptmonitor (auch Ultrawide)
+            var ratio = Math.Clamp(SystemParameters.PrimaryScreenHeight / Math.Max(1, SystemParameters.PrimaryScreenWidth), 0.25, 0.8);
+            Stage.Height = Math.Round(e.NewSize.Width * ratio);
+        }
+
+        _stageDirty = true;
+    }
+
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (_tilesDirty)
+            {
+                RenderTiles();
+            }
+
+            if (_stageDirty)
+            {
+                RenderStage();
+            }
+
+            if (_stage is not null && _stageBitmap is not null)
+            {
+                // Beim Ziehen steht sie still, sonst läuft sie in Schleife
+                var t = _clock.Elapsed.TotalSeconds;
+                if (_drag is null && t > _stage.Seconds + LoopPause)
+                {
+                    _clock.Restart();
+                    t = 0;
+                }
+
+                Show(_stage, _stageBitmap, _drag is null ? t : Rest(_stage.Design, _stage.Seconds * _config.Tempo) / _config.Tempo);
+            }
+
+            if (_hovered is { Renderer: { } renderer, Picture: { } picture })
+            {
+                Show(renderer, picture, _tileClock.Elapsed.TotalSeconds % (renderer.Seconds + 0.5));
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Vorschau der Einblendung zeichnen", ex);
+            StopPreview();
+        }
+    }
+
+    /// <summary>Zeitpunkt, an dem das Design ganz zu sehen ist.</summary>
+    private static double Rest(ToastDesign design, double duration) =>
+        design.Gif is not null ? duration * 0.4 : Math.Min(design.StillFrom > 100 ? 1 : design.StillFrom + 0.05, duration * 0.6);
+
+    private static void Show(ToastRenderer renderer, WriteableBitmap bitmap, double seconds)
+    {
+        if (renderer.Draw(seconds))
+        {
+            var c = renderer.Canvas;
+            bitmap.WritePixels(new Int32Rect(0, 0, c.Width, c.Height), c.Pixels, c.Stride * c.Height, c.Stride);
+        }
+    }
+
+    private void RenderStage()
+    {
+        _stageDirty = false;
+        if (!_running || StageContent.ActualWidth < 10)
+        {
+            return;
+        }
+
+        var layout = ToastLayout.Compute(_config, ToastDesigns.Find(_config.Design), StageRect);
+        _stage?.Dispose();
+        _stage = new ToastRenderer(_config, layout, Scene());
+        var c = _stage.Canvas;
+        if (_stageBitmap is null || _stageBitmap.PixelWidth != c.Width || _stageBitmap.PixelHeight != c.Height)
+        {
+            _stageBitmap = new WriteableBitmap(c.Width, c.Height, 96, 96, PixelFormats.Pbgra32, null);
+            StageImage.Source = _stageBitmap;
+        }
+
+        var dpi = Dpi;
+        StageImage.Width = c.Width / dpi;
+        StageImage.Height = c.Height / dpi;
+        Canvas.SetLeft(StageImage, layout.Window.X / dpi);
+        Canvas.SetTop(StageImage, layout.Window.Y / dpi);
+    }
+
+    private void RenderTiles()
+    {
+        _tilesDirty = false;
+        if (!_running)
+        {
+            return;
+        }
+
+        var dpi = Dpi;
+        var monitor = new ToastRect(0, 0, Math.Round(TileWidth * dpi), Math.Round(TileHeight * dpi));
+        foreach (var tile in _tiles)
+        {
+            var d = tile.Design;
+            var scale = Math.Min(Math.Min(monitor.W * 0.88 / d.Width, monitor.H * 0.84 / d.Height), 0.72 * dpi);
+            var config = _config.Clamped();
+            config.Design = d.Id;
+            (config.X, config.Y, config.Margin) = (d.Edge ? 1 : 0.5, 0.5, 0);
+            (config.Duration, config.Tempo, config.Opacity) = (Math.Clamp(d.Gif?.Length ?? 0, 2.8, 8), 1, 100);
+            config.Size = scale / Math.Min(monitor.W / 1920, monitor.H / 1080) * 100;
+            tile.Renderer?.Dispose();
+            tile.Renderer = new ToastRenderer(config, ToastLayout.Compute(config, d, monitor) with { Window = monitor }, Scene());
+            tile.Picture ??= new WriteableBitmap((int)monitor.W, (int)monitor.H, 96, 96, PixelFormats.Pbgra32, null);
+            if (tile.Picture.PixelWidth != (int)monitor.W)
+            {
+                tile.Picture = new WriteableBitmap((int)monitor.W, (int)monitor.H, 96, 96, PixelFormats.Pbgra32, null);
+            }
+
+            Show(tile.Renderer, tile.Picture, Rest(d, tile.Renderer.Seconds));
+        }
+    }
+
+    private void Tile_MouseEnter(object sender, MouseEventArgs e)
+    {
+        _hovered = (sender as FrameworkElement)?.DataContext as ToastDesignTile;
+        _tileClock.Restart();
+    }
+
+    private void Tile_MouseLeave(object sender, MouseEventArgs e)
+    {
+        if (_hovered is { Renderer: { } renderer, Picture: { } picture } tile)
+        {
+            Show(renderer, picture, Rest(tile.Design, renderer.Seconds));
+        }
+
+        _hovered = null;
+    }
+
+    // ---------- Ziehen ----------
+
+    private Point StagePoint(MouseEventArgs e)
+    {
+        var p = e.GetPosition(StageContent);
+        return new Point(p.X * Dpi, p.Y * Dpi);
+    }
+
+    private void Stage_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        var box = ToastLayout.Compute(_config, ToastDesigns.Find(_config.Design), StageRect).Box;
+        var at = StagePoint(e);
+        var inside = at.X >= box.X && at.X <= box.Right && at.Y >= box.Y && at.Y <= box.Bottom;
+        // Daneben geklickt: Einblendung springt mit der Mitte unter die Maus
+        _drag = inside ? new Vector(at.X - box.X, at.Y - box.Y) : new Vector(box.W / 2, box.H / 2);
+        Stage.CaptureMouse();
+        MoveTo(at);
+    }
+
+    private void Stage_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (_drag is not null)
+        {
+            MoveTo(StagePoint(e));
+        }
+    }
+
+    private void MoveTo(Point at)
+    {
+        if (_drag is { } grab)
+        {
+            (_config.X, _config.Y) = ToastLayout.FromPosition(_config, ToastDesigns.Find(_config.Design), StageRect, at.X - grab.X, at.Y - grab.Y);
+            Changed();
+        }
+    }
+
+    private void Stage_MouseUp(object sender, MouseButtonEventArgs e) => Stage.ReleaseMouseCapture();
+
+    private void Stage_LostCapture(object sender, MouseEventArgs e)
+    {
+        if (_drag is not null)
+        {
+            _drag = null;
+            _clock.Restart();
+        }
+    }
+}

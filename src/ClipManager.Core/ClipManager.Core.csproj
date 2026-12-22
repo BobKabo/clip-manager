@@ -4,6 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ClipManager.Core</RootNamespace>
+    <!-- Clip-Einblendung zeichnet mit GDI+ direkt in den Speicher (Ordner Toast) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
@@ -14,5 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ClipManager.Core.Tests" />
+    <!-- Clippy-Kopf für die Clip-Einblendung (Vorschau in den Einstellungen und Tests, dasselbe Bild wie im Mini-Programm) -->
+    <EmbeddedResource Include="..\ClippyMini\wolf.png" LogicalName="wolf.png" />
   </ItemGroup>
 </Project>

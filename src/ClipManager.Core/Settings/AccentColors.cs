@@ -204,4 +204,22 @@ public static class AccentColors
         static int Byte(double v) => (int)Math.Round(Math.Clamp(v, 0, 1) * 255);
         return $"#{Byte(r + m):X2}{Byte(g + m):X2}{Byte(b + m):X2}";
     }
+
+    /// <summary>
+    /// Farben der Clip-Einblendung bei „passend zu Clippy“: Akzentfarbe und die am weitesten davon entfernte Farbe des
+    /// Verlaufs, beide so hell, dass sie über einem Spiel zu sehen sind. Zweite leer = nur eine Farbe da.
+    /// </summary>
+    public static (string First, string Second) ToastColors(IReadOnlyList<string> stops)
+    {
+        var palette = PaletteOf(stops);
+        var first = GlowOf(palette.Main.Primary).Secondary;
+        var second = palette.Secondaries.OrderByDescending(c => Distance(c, first)).FirstOrDefault() ?? first;
+        return (first, Distance(first, second) < 60 ? "" : second);
+    }
+
+    private static double Distance(string a, string b)
+    {
+        double Part(int at) => Convert.ToInt32(a.Substring(at, 2), 16) - Convert.ToInt32(b.Substring(at, 2), 16);
+        return Math.Sqrt(Part(1) * Part(1) + Part(3) * Part(3) + Part(5) * Part(5));
+    }
 }
