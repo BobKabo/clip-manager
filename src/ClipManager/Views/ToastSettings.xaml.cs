@@ -63,6 +63,7 @@ public partial class ToastSettings : UserControl
 
     private ToastConfig _config = new();
     private bool _loading;
+    private bool _miniStarting;
     private bool _running;
     private bool _stageDirty;
     private bool _tilesDirty;
@@ -173,7 +174,7 @@ public partial class ToastSettings : UserControl
         ToastMini.Save(_config);
     }
 
-    private void Enabled_Changed(object sender, RoutedEventArgs e)
+    private async void Enabled_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading)
         {
@@ -186,6 +187,16 @@ public partial class ToastSettings : UserControl
         ToastMini.Apply(_config);
         AutostartSwitch.IsChecked = _config.Autostart;
         EnabledPanel.Visibility = _config.Enabled ? Visibility.Visible : Visibility.Collapsed;
+
+        // Das Mini-Programm braucht einen Moment, so lange nicht „läuft nicht“ melden
+        _miniStarting = _config.Enabled && ToastMini.IsAvailable;
+        ShowStatus();
+        for (var i = 0; i < 40 && _config.Enabled && !ToastMini.IsRunning; i++)
+        {
+            await Task.Delay(75);
+        }
+
+        _miniStarting = false;
         ShowStatus();
     }
 
@@ -374,6 +385,10 @@ public partial class ToastSettings : UserControl
         {
             text = "ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.";
         }
+        else if (!ToastMini.IsRunning && _miniStarting)
+        {
+            text = "Das Mini-Programm startet …";
+        }
         else if (!ToastMini.IsRunning)
         {
             text = "Das Mini-Programm läuft gerade nicht. Schalte die Einblendung aus und wieder ein.";
@@ -418,7 +433,10 @@ public partial class ToastSettings : UserControl
             {
                 ObsScripts.Sync(Path.Combine(App.AppDirectory, "obs"), ObsScripts.DefaultTarget);
                 var root = ObsConfigWriter.DefaultConfigRoot;
-                ObsConfigWriter.EnsureScript(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile);
+                if (!ObsConfigWriter.EnsureScript(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile))
+                {
+                    throw new IOException("Die Szenensammlung von OBS wurde nicht gefunden.");
+                }
             }
 
             ShowStatus();

@@ -82,10 +82,22 @@ internal static unsafe class Program
         }
 
         _once = once;
-        CreateMutexW(IntPtr.Zero, 0, "Local\\ClippyMini");
-        if (Marshal.GetLastPInvokeError() == 183)
+        for (var i = 0; ; i++)
         {
-            return 0; // läuft schon
+            var mutex = CreateMutexW(IntPtr.Zero, 0, "Local\\ClippyMini");
+            if (Marshal.GetLastPInvokeError() != 183)
+            {
+                break;
+            }
+
+            // Läuft schon. Ohne Fenster macht das andere gerade zu (oder startet erst): kurz abwarten
+            if (i >= 60 || FindWindowW(ToastSignal.WindowClass, null) != IntPtr.Zero)
+            {
+                return 0;
+            }
+
+            CloseHandle(mutex);
+            Thread.Sleep(50);
         }
 
         // Echte Pixel auf jedem Monitor, sonst wäre die Einblendung bei 125 % Skalierung unscharf und verrutscht
@@ -349,9 +361,10 @@ internal static unsafe class Program
         {
             KillTimer(_window, TimerOnce);
         }
-        else if (_once)
+        else if (_once && _next is null)
         {
-            PostMessageW(_window, WmClose, 0, 0);
+            // Sofort zu statt per Nachricht: In der Zwischenzeit käme sonst noch ein Test an, den keiner mehr zeigt
+            DestroyWindow(_window);
         }
     }
 
@@ -393,8 +406,7 @@ internal static unsafe class Program
 
     private static void ShowMenu()
     {
-        var path = ToastConfig.DefaultPath;
-        var config = ToastConfig.Load(path);
+        var config = ToastConfig.Load(ToastConfig.DefaultPath);
         var menu = CreatePopupMenu();
         AppendMenuW(menu, 0, CmdOpen, "Clippy öffnen");
         SetMenuDefaultItem(menu, CmdOpen, 0);
@@ -424,13 +436,14 @@ internal static unsafe class Program
                 ShowToast(new ToastSignal(ToastSignal.Test));
                 break;
             case CmdShow:
-                config.Paused = !config.Paused;
-                Save(config, path);
+                Change(c => c.Paused = !config.Paused);
                 break;
             case CmdAutostart:
-                config.Autostart = !config.Autostart;
-                Save(config, path);
-                ToastAutostart.Set(config.Autostart, Environment.ProcessPath!);
+                if (Change(c => c.Autostart = !config.Autostart))
+                {
+                    ToastAutostart.Set(!config.Autostart, Environment.ProcessPath!);
+                }
+
                 break;
             case CmdQuit:
                 DestroyWindow(_window);
@@ -438,15 +451,18 @@ internal static unsafe class Program
         }
     }
 
-    private static void Save(ToastConfig config, string path)
+    /// <summary>Nur diesen einen Wert ändern: Clippy kann die Datei geändert haben, während das Menü offen war.</summary>
+    private static bool Change(Action<ToastConfig> change)
     {
         try
         {
-            config.Save(path);
+            ToastConfig.Update(ToastConfig.DefaultPath, change);
+            return true;
         }
         catch (Exception ex)
         {
             Log.Write("Speichern: " + ex.Message);
+            return false;
         }
     }
 

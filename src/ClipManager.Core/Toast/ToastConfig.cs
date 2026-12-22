@@ -168,8 +168,8 @@ public sealed class ToastConfig
     {
         var values = ToastSignal.ReadPairs(content);
         var c = new ToastConfig();
-        string Str(string key, string fallback) => values.TryGetValue(key, out var v) ? v : fallback;
-        bool Flag(string key, bool fallback) => values.TryGetValue(key, out var v) ? v == "1" : fallback;
+        string Str(string key, string fallback) => values.TryGetValue(key, out var v) ? v.Trim() : fallback;
+        bool Flag(string key, bool fallback) => values.TryGetValue(key, out var v) ? v.Trim() == "1" : fallback;
         double Num(string key, double fallback) =>
             values.TryGetValue(key, out var v) && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? d : fallback;
 
@@ -196,16 +196,60 @@ public sealed class ToastConfig
         return c.Clamped();
     }
 
-    /// <summary>Datei lesen. Fehlt sie oder ist sie gesperrt, gelten die Standardwerte.</summary>
+    /// <summary>Datei lesen. Fehlt sie oder bleibt sie gesperrt, gelten die Standardwerte.</summary>
     public static ToastConfig Load(string path)
     {
         try
         {
-            return Parse(File.Exists(path) ? File.ReadAllText(path) : null);
+            return Read(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return new ToastConfig();
+        }
+    }
+
+    /// <summary>
+    /// Einzelne Werte ändern: liest frisch, ändert, speichert. Lässt sich die Datei nicht lesen, kommt ein Fehler,
+    /// statt alles mit Standardwerten zu überschreiben.
+    /// </summary>
+    public static ToastConfig Update(string path, Action<ToastConfig> change)
+    {
+        var config = Read(path);
+        change(config);
+        config.Save(path);
+        return config;
+    }
+
+    private static ToastConfig Read(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return new ToastConfig();
+        }
+
+        return Parse(Retry(() =>
+        {
+            // Teilen erlauben, damit das andere Programm währenddessen speichern kann
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }));
+    }
+
+    /// <summary>Clippy und das Mini-Programm benutzen dieselbe Datei: ist sie gerade belegt, kurz warten und nochmal.</summary>
+    private static T Retry<T>(Func<T> action)
+    {
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                return action();
+            }
+            catch (Exception ex) when (i < 5 && (ex is IOException or UnauthorizedAccessException))
+            {
+                Thread.Sleep(20);
+            }
         }
     }
 
@@ -215,7 +259,19 @@ public sealed class ToastConfig
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var temp = path + "." + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + ".tmp";
         File.WriteAllText(temp, Clamped().Serialize());
-        File.Move(temp, path, overwrite: true);
+        try
+        {
+            Retry(() =>
+            {
+                File.Move(temp, path, overwrite: true);
+                return true;
+            });
+        }
+        catch
+        {
+            File.Delete(temp);
+            throw;
+        }
     }
 
     internal static bool TryHex(string? hex, out uint argb)

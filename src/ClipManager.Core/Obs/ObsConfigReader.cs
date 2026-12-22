@@ -99,7 +99,8 @@ public static class ObsConfigReader
             var scenes = ini.Get("Basic", "SceneCollectionFile") ?? ini.Get("Basic", "SceneCollection");
             if (profile is not null || scenes is not null)
             {
-                return (profile, scenes);
+                // Ab OBS 31.1 steht die Szenensammlung mit Endung drin („Zocken.json“), vorher ohne
+                return (profile, scenes?.EndsWith(".json", StringComparison.OrdinalIgnoreCase) == true ? scenes[..^5] : scenes);
             }
         }
 

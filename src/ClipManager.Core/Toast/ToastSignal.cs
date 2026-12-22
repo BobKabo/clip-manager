@@ -44,7 +44,9 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
             var eq = line.IndexOf('=');
             if (eq > 0)
             {
-                values[line[..eq].Trim()] = line[(eq + 1)..].Trim();
+                // Werte nicht kürzen: Manche Spiele haben Leerzeichen am Ende des Fenstertitels („VALORANT  “),
+                // und das Fenster findet man nur mit dem genauen Titel
+                values[line[..eq].Trim()] = line[(eq + 1)..];
             }
         }
 

@@ -37,12 +37,17 @@ public sealed record ToastLayout(ToastRect Box, ToastRect Window, double Scale, 
         var sideX = config.X < 0.34 ? -1 : config.X > 0.66 ? 1 : 0;
         var sideY = config.Y < 0.5 ? -1 : 1;
 
-        // Lasche: klebt direkt am Rand
-        var marginX = design.Edge && sideX != 0 ? 0 : Math.Min(config.Margin * unit, Math.Max(0, (monitor.W - w) / 2));
+        var marginX = Math.Min(config.Margin * unit, Math.Max(0, (monitor.W - w) / 2));
         var marginY = Math.Min(config.Margin * unit, Math.Max(0, (monitor.H - h) / 2));
         var x = monitor.X + marginX + config.X * (monitor.W - 2 * marginX - w);
         var y = monitor.Y + marginY + config.Y * (monitor.H - 2 * marginY - h);
-        if (design.Edge && sideX == 0)
+
+        // Lasche: klebt immer direkt am nächsten Rand, auch wenn sie woanders hingezogen wurde
+        if (design.Edge && sideX != 0)
+        {
+            x = sideX < 0 ? monitor.X : monitor.Right - w;
+        }
+        else if (design.Edge)
         {
             y = sideY < 0 ? monitor.Y : monitor.Bottom - h;
         }
