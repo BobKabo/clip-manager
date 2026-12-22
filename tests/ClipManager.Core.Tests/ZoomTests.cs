@@ -129,7 +129,7 @@ public class ZoomTests
         var plan = Exporter.FullQualityPlan(1080, 60);
         var filter = ExportCommand.BuildFilter(ranges, ranges[0].Start, Array.Empty<TrackEdit>(), plan, 1080, 60, null, new[] { Key(2, 2, 0.5, 0.5) }, 1920);
         // Erst gleichmäßige Bilder, nach dem Zoom wieder feine Zeiten (siehe RealExport_ZoomWithFewerFramesOrSlowMotion_Finishes)
-        Assert.StartsWith("[0:v]fps=60,zoompan=", filter);
+        Assert.StartsWith("[0:v]settb=AVTB,setpts='PTS-STARTPTS+round(STARTPTS*TB*60)/60/TB',fps=60:start_time=0,zoompan=", filter);
         Assert.Contains(",settb=AVTB[zm];[zm]split=2[vs0][vs1];[vs0]trim=", filter);
     }
 

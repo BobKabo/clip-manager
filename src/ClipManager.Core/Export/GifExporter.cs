@@ -69,8 +69,8 @@ public static class GifCommand
         args.AddRange(ExportCommand.OverlayInputArgs(layers, offset, length, fps));
 
         // Plan ohne Ton, ohne Skalieren am Ende (das passiert gleich nach dem Zoom) und mit den Bildern pro Sekunde des
-        // Videos: die GIF-Bilder pro Sekunde kommen danach, mit "round=up" genau das Bild, das zu der Zeit zu sehen ist
-        // (Standard "near" nähme oft das Bild danach).
+        // Videos: die GIF-Bilder pro Sekunde kommen danach, und zwar genau das Bild, das zu der Zeit zu sehen ist
+        // (sonst nähme FFmpeg das nächstgelegene, oft also das danach).
         var plan = new ExportPlan(0, 0, request.SourceHeight > 0 ? request.SourceHeight : 1080, fps, 0, false);
 
         // Beim Verkleinern die Farben in voller Auflösung behalten (4:4:4): bunte Kanten bleiben scharf. In
@@ -90,7 +90,7 @@ public static class GifCommand
             request.Speeds,
             afterEffects: $"scale={size.Width}:{size.Height}:flags=lanczos{pixels}",
             colorSpace: request.ColorSpace);
-        filter += $";[v]fps={F(size.Fps)}:round=up";
+        filter += $";[v]{ExportCommand.EvenFps(size.Fps, visible: true)}";
         if (request.Options.Boomerang && GifPlanner.FrameCount(request.Duration.TotalSeconds, size.Fps, false) >= 3)
         {
             // Hin und zurück: rückwärts ohne erstes und letztes Bild, sonst steht das Bild an den Wenden doppelt.
@@ -157,7 +157,7 @@ public static class GifCommand
         var parts = new List<string>();
         if (attempt.Fps < source.Fps - 0.01)
         {
-            parts.Add($"fps={F(attempt.Fps)}");
+            parts.Add(ExportCommand.EvenFps(attempt.Fps, visible: true));
         }
 
         if (attempt.Width < source.Width || attempt.Height < source.Height)
@@ -220,6 +220,7 @@ public sealed class GifExporter
         long? plan = target is { } bytesMax ? (long)(bytesMax / Math.Clamp(request.Correction, 0.2, 4)) : null;
         var source = GifPlanner.ForIntermediate(initial, seconds, format, options.Boomerang, plan);
         var attempt = GifPlanner.First(source, seconds, format, options.Boomerang, plan);
+        source = source with { Fps = attempt.Fps }; // mehr Bilder braucht kein Versuch, und nachträglich weglassen kann ruckeln
 
         // Schritt 1 (dauert am längsten): bis 75 %.
         var intermediate = Path.Combine(work, "zwischen.mkv");
@@ -251,7 +252,7 @@ public sealed class GifExporter
                     .ConfigureAwait(false);
                 if (exit != 0 || !File.Exists(palette))
                 {
-                    return Failed(error, exit, n);
+                    return Failed(WithoutPicture(intermediate, error) ?? error, exit, n);
                 }
             }
 
@@ -264,7 +265,7 @@ public sealed class GifExporter
                 ct).ConfigureAwait(false);
             if (exit != 0 || !File.Exists(partial))
             {
-                return Failed(error, exit, n);
+                return Failed(WithoutPicture(intermediate, error) ?? error, exit, n);
             }
 
             var bytes = new FileInfo(partial).Length;
@@ -291,6 +292,15 @@ public sealed class GifExporter
 
         return Failed(null, 0, GifPlanner.MaxAttempts);
     }
+
+    /// <summary>
+    /// Stelle hinter dem letzten Bild (Ton länger als Video): FFmpeg schreibt dann ein Zwischenvideo ohne Bilder und
+    /// beschwert sich erst beim Lesen. Dafür eine verständliche Meldung, sonst null.
+    /// </summary>
+    private static string? WithoutPicture(string intermediate, string? error) =>
+        error?.Contains("Error opening input", StringComparison.OrdinalIgnoreCase) == true && new FileInfo(intermediate) is { Exists: true, Length: < 2048 }
+            ? "An dieser Stelle ist kein Bild im Video."
+            : null;
 
     private static GifResult Failed(string? stderr, int exit, int attempts)
     {

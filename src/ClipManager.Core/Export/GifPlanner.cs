@@ -39,6 +39,12 @@ public static class GifPlanner
     /// <summary>Weniger Bilder pro Sekunde nimmt das automatische Verkleinern nicht.</summary>
     public const double MinFps = 10;
 
+    /// <summary>
+    /// Diese Bilder pro Sekunde nimmt das automatische Verkleinern vor dem Rechnen. Sie gehen in 60 glatt auf, 11 oder 23
+    /// würden immer etwas ruckeln.
+    /// </summary>
+    private static readonly double[] EvenFps = { 30, 20, 15, 12, MinFps };
+
     /// <summary>Schmaler macht das automatische Verkleinern das GIF nicht.</summary>
     public const int MinWidth = 160;
 
@@ -141,7 +147,7 @@ public static class GifPlanner
             return null;
         }
 
-        var next = Shrink(current, 0.92 * targetBytes / bytes, format);
+        var next = Shrink(current, 0.92 * targetBytes / bytes, format, rendered: true);
         return next == current ? null : next;
     }
 
@@ -149,8 +155,10 @@ public static class GifPlanner
     /// Macht einen Versuch um etwa <paramref name="factor"/> kleiner (0..1, Anteil der Dateigröße):
     /// WebP erst mit weniger Qualität, dann weniger Bilder pro Sekunde (bis 10), dann schmaler, beim GIF zuletzt
     /// 128 Farben mit gleichmäßigem Raster. Größe ≈ Pixel × Bilder, daher wird die Breite mit der Wurzel verkleinert.
+    /// <paramref name="rendered"/>: Das Zwischenvideo gibt es schon. Dann geht nur noch jedes zweite oder dritte Bild davon
+    /// (30 → 15 → 10), alles andere würde ruckeln. Bei 15 wird es also gleich schmaler.
     /// </summary>
-    public static GifAttempt Shrink(GifAttempt attempt, double factor, AnimationFormat format, bool quality = true)
+    public static GifAttempt Shrink(GifAttempt attempt, double factor, AnimationFormat format, bool quality = true, bool rendered = false)
     {
         var need = Math.Clamp(factor, 0.01, 1);
         if (need >= 0.999)
@@ -168,7 +176,8 @@ public static class GifPlanner
 
         if (need < 0.999 && result.Fps > MinFps)
         {
-            var fps = Math.Max(MinFps, Math.Floor(result.Fps * need));
+            var steps = (rendered ? new[] { result.Fps, result.Fps / 2, result.Fps / 3 } : EvenFps).Where(f => f >= MinFps && f <= result.Fps).ToList();
+            var fps = steps.FirstOrDefault(f => f <= result.Fps * need, steps[^1]);
             need /= fps / result.Fps;
             result = result with { Fps = fps };
         }

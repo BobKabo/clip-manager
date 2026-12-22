@@ -35,10 +35,10 @@ public partial class EditorView
     private TimeSpan _gifAnchor;
 
     /// <summary>
-    /// So viel Platz (Höhe) hat die Karte über dem Filmstreifen. Fällt beim Einstellen ein Hinweis weg, bleibt der Platz,
-    /// solange die Maus über der Karte ist, sonst rutschen die Knöpfe darunter weg.
+    /// Wo die Karte zuletzt stand (Oberkante, bei welchem Schritt und Filmstreifen). Kommt oder verschwindet beim Einstellen
+    /// ein Hinweis, bleibt sie dort, solange die Maus über ihr ist: sonst rutschen die Knöpfe weg und man trifft daneben.
     /// </summary>
-    private double _gifRoom;
+    private (double Top, GifStep Step, double Strip)? _gifPlace;
 
     private bool _gifPositionQueued;
     private CancellationTokenSource? _gifCts;
@@ -75,6 +75,7 @@ public partial class EditorView
         };
         GifPanel.PreviewMouseDown += (_, _) => Panel.SetZIndex(GifPanel, 0); // wieder nach vorne (siehe YieldGif)
         GifPanel.SizeChanged += (_, _) => PositionGif();
+        GifPanel.MouseLeave += (_, _) => QueuePositionGif();
         ZoomCardLayer.SizeChanged += (_, _) => QueuePositionGif();
         TimelineView.Rendered += (_, _) => QueuePositionGif();
         TimelineView.GifRangeChanged += (_, range) =>
@@ -88,15 +89,26 @@ public partial class EditorView
 
     private void Gif_Click(object sender, RoutedEventArgs e) => OpenGif();
 
-    /// <summary>Eintrag im Menü nach dem Aufziehen eines Bereichs im Filmstreifen.</summary>
+    /// <summary>
+    /// Eintrag im Menü nach dem Aufziehen eines Bereichs im Filmstreifen. Fehlt, solange schon ein GIF gemacht wird, und
+    /// wenn der Bereich ganz vor dem Anfang oder hinter dem Ende des Clips liegt.
+    /// </summary>
     private (string, SymbolRegular, Action) GifMenuItem(TimeSpan start, TimeSpan end) =>
-        ($"Als GIF … ({TimeText.Format(end - start)})", SymbolRegular.Gif24, () => OpenGif(new TimeRange(start, end)));
+        GifBusy || _timeline is not { } timeline || end <= timeline.In || start >= timeline.Out
+            ? default
+            : ($"Als GIF … ({TimeText.Format(end - start)})", SymbolRegular.Gif24, () => OpenGif(new TimeRange(start, end)));
 
     /// <summary>Karte öffnen: für den aufgezogenen Bereich oder kurz vor bis kurz nach dem Abspielkopf.</summary>
     private void OpenGif(TimeRange? selection = null)
     {
-        if (_timeline is not { } timeline || _closed || IsFullscreen || GifBusy)
+        if (_timeline is not { } timeline || _closed || IsFullscreen)
         {
+            return;
+        }
+
+        if (GifBusy)
+        {
+            Panel.SetZIndex(GifPanel, 0); // läuft schon: nur nach vorne holen (siehe YieldGif)
             return;
         }
 
@@ -107,7 +119,7 @@ public partial class EditorView
         SelectOverlay(null);
 
         var range = selection ?? ClipSelection.DefaultRange(Position, timeline.KeptRanges, timeline.Speeds);
-        range = ClipSelection.Fit(range, timeline.In, timeline.Out);
+        range = ClipSelection.Fit(range, timeline.In, timeline.Out, timeline.KeptRanges, timeline.Speeds);
         _gifAnchor = Middle(range);
         GifPanel.ShowSetup();
         Panel.SetZIndex(GifPanel, 0);
@@ -196,8 +208,14 @@ public partial class EditorView
         var strip = toLayer.TransformBounds(TimelineView.StripRect);
         var widest = Math.Max(8, ZoomCardLayer.ActualWidth - width - 8);
         var left = Math.Clamp(ToLayer(_gifAnchor) - width / 2, strip.Left - 4, Math.Max(strip.Left - 4, strip.Right + 4 - width));
-        _gifRoom = GifPanel.Step == GifStep.Setup && GifPanel.IsMouseOver ? Math.Max(_gifRoom, height) : height;
-        var top = strip.Top - 14 - _gifRoom;
+        var top = strip.Top - 14 - height;
+        if (GifPanel.Step == GifStep.Setup && GifPanel.IsMouseOver
+            && _gifPlace is { Step: GifStep.Setup } place && Math.Abs(place.Strip - strip.Top) < 1 && place.Top + height <= ZoomCardLayer.ActualHeight)
+        {
+            top = place.Top;
+        }
+
+        _gifPlace = (top, GifPanel.Step, strip.Top);
         if (top < 0)
         {
             // Sehr niedriges Fenster: Die Karte ragt in den Filmstreifen. Dann neben den blauen Bereich, nicht davor.
@@ -252,8 +270,8 @@ public partial class EditorView
         SetPlaying(false);
         var by = GifNudge * direction;
         var range = edge < 0
-            ? ClipSelection.MoveStart(_gifRange, _gifRange.Start + by, timeline.In)
-            : ClipSelection.MoveEnd(_gifRange, _gifRange.End + by, timeline.Out);
+            ? ClipSelection.MoveStart(_gifRange, _gifRange.Start + by, timeline.In, timeline.KeptRanges, timeline.Speeds)
+            : ClipSelection.MoveEnd(_gifRange, _gifRange.End + by, timeline.Out, timeline.KeptRanges, timeline.Speeds);
         SetGifRange(range);
         Seek(edge < 0 ? range.Start : range.End);
     }
@@ -276,7 +294,7 @@ public partial class EditorView
             return;
         }
 
-        _gifRange = ClipSelection.Fit(_gifRange, timeline.In, timeline.Out);
+        _gifRange = ClipSelection.Fit(_gifRange, timeline.In, timeline.Out, timeline.KeptRanges, timeline.Speeds);
         TimelineView.GifRange = _gifRange;
         RefreshGif();
     }
@@ -314,7 +332,7 @@ public partial class EditorView
 
         if (seconds > ClipSelection.MaxSeconds + 0.05)
         {
-            GifPanel.SetBlocked("Zu lang", $"Mit der Zeitlupe wären es {SnapshotTexts.Length(seconds)}, höchstens {ClipSelection.MaxSeconds:0} s gehen. Nimm eine kürzere Stelle.");
+            GifPanel.SetBlocked("Zu lang", $"Hier wären es {SnapshotTexts.Length(seconds)}, höchstens {ClipSelection.MaxSeconds:0} s gehen. Nimm eine kürzere Stelle.");
             return;
         }
 

@@ -110,9 +110,19 @@ public class GifAndStillTests
     {
         var start = new GifAttempt(480, 270, 20);
 
-        // Wenig zu groß: nur weniger Bilder pro Sekunde
+        // Wenig zu groß: nur weniger Bilder pro Sekunde, und zwar so, dass es in 60 glatt aufgeht (16 würde ruckeln)
         var a = GifPlanner.Shrink(start, 0.8, AnimationFormat.Gif);
-        Assert.Equal(16, a.Fps);
+        Assert.Equal(15, a.Fps);
+        Assert.Equal(new double[] { 20, 20, 12, 10 }, new[] { (30, 0.9), (30, 0.67), (15, 0.99), (12, 0.95) }
+            .Select(x => GifPlanner.Shrink(start with { Fps = x.Item1 }, x.Item2, AnimationFormat.Gif).Fps));
+
+        // Zwischenvideo schon gerechnet: nur noch jedes zweite oder dritte Bild daraus, sonst gleich schmaler
+        foreach (var (fps, bytes, expected) in new[] { (30.0, 1_050_000, 15.0), (30, 2_500_000, 10), (20, 1_200_000, 10), (15, 1_200_000, 15), (24, 1_200_000, 12) })
+        {
+            var next = GifPlanner.Next(start with { Fps = fps }, bytes, 1_000_000, AnimationFormat.Gif)!;
+            Assert.Equal(expected, next.Fps);
+            Assert.InRange(next.Fps * next.Width * next.Height, 1, fps * 480 * 270 * 0.93 * 1_000_000 / bytes);
+        }
         Assert.Equal(480, a.Width);
         Assert.Equal(256, a.Colors);
 
@@ -186,7 +196,7 @@ public class GifAndStillTests
         var trim = filter.IndexOf("trim=start=", StringComparison.Ordinal);
         Assert.True(zoom >= 0 && zoom < scale && scale < trim, filter);
         Assert.Contains("concat=n=2", filter);
-        Assert.EndsWith("[v];[v]fps=15:round=up[g]", filter); // genau das Bild zur Zeit, nicht das danach
+        Assert.EndsWith("[v];[v]settb=AVTB,setpts=PTS-0.001/TB,fps=15:round=up[g]", filter); // genau das Bild zur Zeit, nicht das danach
         Assert.DoesNotContain("[0:a", filter); // kein Ton
         Assert.DoesNotContain("setparams", filter); // Farbraum unbekannt: FFmpeg entscheiden lassen
         Assert.Contains("-an", args);
@@ -220,7 +230,7 @@ public class GifAndStillTests
         var args = GifCommand.Intermediate(request, new GifAttempt(480, 270, 30), "z.mkv");
         var filter = args[args.ToList().IndexOf("-filter_complex") + 1];
         Assert.Contains("trim=start_frame=1,reverse,trim=start_frame=1", filter);
-        Assert.Contains("[v]fps=30:round=up[vb]", filter); // gleich viele Bilder wie das Video: trotzdem gleichmäßig
+        Assert.Contains("fps=30:round=up[vb]", filter); // gleich viele Bilder wie das Video: trotzdem gleichmäßig
         Assert.Equal("[g]", args[args.ToList().IndexOf("-map") + 1]);
     }
 
@@ -237,7 +247,7 @@ public class GifAndStillTests
 
         // Kleinerer Versuch: aus dem Zwischenvideo runterrechnen, gröberes Raster
         var smaller = new GifAttempt(320, 180, 10, 128, true);
-        Assert.Equal("fps=10,scale=320:180:flags=lanczos", GifCommand.Prep(smaller, source));
+        Assert.Equal("settb=AVTB,setpts=PTS-0.001/TB,fps=10:round=up,scale=320:180:flags=lanczos", GifCommand.Prep(smaller, source));
         Assert.Contains("palettegen=max_colors=128:stats_mode=full", string.Join(' ', GifCommand.Palette("z.mkv", smaller, source, "p.png")));
         Assert.Contains("dither=bayer:bayer_scale=3", string.Join(' ', GifCommand.Encode("z.mkv", "p.png", smaller, source, AnimationFormat.Gif, "o.gif")));
 
@@ -254,8 +264,8 @@ public class GifAndStillTests
     {
         var request = new StillRequest("ffmpeg", "clip.mp4", "bild.png", S(10.0017), 60, 1920, 1080);
         var args = GifArgs(StillCommand.Build(request, StillMethod.LastFrame, "bild.png"));
-        Assert.Equal("9.9517", args.Value("-ss")); // 3 Bilder davor
-        Assert.Contains("trim=end=0.0502,reverse,trim=end_frame=1,setpts=0.05/TB,format=yuv444p[f]", args.Filter);
+        Assert.Equal("9.951", args.Value("-ss")); // 3 Bilder davor, auf ganze Tausendstel
+        Assert.Contains("trim=end=0.0509,reverse,trim=end_frame=1,setpts=0.0507/TB,format=yuv444p[f]", args.Filter);
 
         // Als sRGB gekennzeichnet, sonst zeigen Discord und Browser das PNG blasser als das Video
         Assert.EndsWith("format=rgb24,setparams=color_primaries=bt709:color_trc=iec61966-2-1[still]", args.Filter);
@@ -266,17 +276,20 @@ public class GifAndStillTests
         var first = GifArgs(StillCommand.Build(request with { Position = S(0.01) }, StillMethod.LastFrame, "b.png"));
         Assert.Equal("0", first.Value("-ss"));
 
-        // Auswege: halbe Sekunde davor, zuletzt das letzte Bild der 5 Sekunden davor stehen lassen
-        Assert.Equal("9.5017", GifArgs(StillCommand.Build(request, StillMethod.WideWindow, "b.png")).Value("-ss"));
+        // Auswege: halbe Sekunde davor, dann das letzte Bild der 5 Sekunden davor stehen lassen (keins von danach)
+        Assert.Equal("9.501", GifArgs(StillCommand.Build(request, StillMethod.WideWindow, "b.png")).Value("-ss"));
         var tail = GifArgs(StillCommand.Build(request, StillMethod.Tail, "b.png"));
-        Assert.Equal("5.0017", tail.Value("-ss"));
-        Assert.Contains("tpad=stop_mode=clone:stop_duration=6,trim=start=5,trim=end_frame=1,setpts=5/TB", tail.Filter);
+        Assert.Equal("5.001", tail.Value("-ss"));
+        Assert.Contains("trim=end=5.0009,tpad=stop_mode=clone:stop_duration=6,trim=start=5.0007,trim=end_frame=1,setpts=5.0007/TB", tail.Filter);
         Assert.DoesNotContain("reverse", tail.Filter); // würde 5 s Video im Speicher halten
+
+        // Zuletzt: davor gibt es gar kein Bild, also das erste danach
+        Assert.StartsWith("[0:v]trim=end_frame=1,setpts=", GifArgs(StillCommand.Build(request, StillMethod.Next, "b.png")).Filter);
 
         // Farbraum bekannt: gleich am Anfang und nach dem Zoom dazusagen
         var hd = GifArgs(StillCommand.Build(
             request with { ColorSpace = "bt709", Zooms = new[] { new ZoomKey { Time = 9, Zoom = 2, Transition = 0.5 } } }, StillMethod.LastFrame, "b.png"));
-        Assert.Contains("setpts=0.05/TB,setparams=colorspace=bt709,format=yuv444p[f]", hd.Filter);
+        Assert.Contains("setpts=0.0507/TB,setparams=colorspace=bt709,format=yuv444p[f]", hd.Filter);
         Assert.Contains(",setparams=colorspace=bt709[z]", hd.Filter);
 
         // JPG entsteht aus dem fertigen PNG, mit der Farbumrechnung, die für JPG gilt
@@ -351,7 +364,7 @@ public class GifAndStillTests
         Assert.Empty(StillCommand.VisibleAt(null, 1));
 
         var request = new StillRequest("ffmpeg", "clip.mp4", "bild.png", S(12.3458), 60, 1920, 1080, new[] { box });
-        Assert.Contains("enable='between(t,0,60.05)'", GifArgs(StillCommand.Build(request, StillMethod.LastFrame, "b.png")).Filter);
+        Assert.Contains("enable='between(t,0,60.051)'", GifArgs(StillCommand.Build(request, StillMethod.LastFrame, "b.png")).Filter);
 
         // TimeSpan rundet 12,3456 auf 12,3455999 ab: "Zum Anfang springen" muss das Objekt trotzdem zeigen
         var early = new OverlayItem { Kind = OverlayKind.Box, Start = 12.3456, End = 15 };
@@ -406,6 +419,26 @@ public class GifAndStillTests
         // Zu lang (Bereich im Filmstreifen aufgezogen): die ersten 30 s
         Assert.Equal(R(5, 35), ClipSelection.Fit(R(5, 90), S(0), S(100)));
         Assert.Equal(R(5, 5.2), ClipSelection.Fit(R(5, 5.2), S(0), S(100))); // kurz aufgezogen bleibt kurz
+    }
+
+    [Fact]
+    public void ClipSelection_ThirtySecondsCountInTheFinishedGif()
+    {
+        // 40 s rausgeschnitten (20–60): die zählen nicht mit
+        var kept = new[] { R(0, 20), R(60, 120) };
+        Assert.Equal(R(15, 85), ClipSelection.MoveEnd(R(15, 18), S(110), S(120), kept));
+        Assert.Equal(R(10, 80), ClipSelection.MoveStart(R(70, 80), S(0), S(0), kept));
+        Assert.Equal(R(5, 75), ClipSelection.Fit(R(5, 110), S(0), S(120), kept));
+        Assert.Equal(R(0, 70), ClipSelection.MoveStart(R(65, 70), S(0), S(0), kept)); // genau 30 s
+        Assert.Equal(R(2, 65), ClipSelection.MoveStart(R(62, 65), S(2), S(2), kept)); // kürzer als 30 s: bis zum Clip-Anfang
+
+        // Zeitraffer 4×: bis zu 120 s vom Clip. Zeitlupe 0,5×: nur 15 s.
+        var whole = new[] { R(0, 200) };
+        Assert.Equal(R(10, 130), ClipSelection.MoveEnd(R(10, 14), S(190), S(200), whole, new[] { SpeedRange.Create(R(0, 200), 4, 0, 0) }));
+        Assert.Equal(R(85, 100), ClipSelection.MoveStart(R(90, 100), S(0), S(0), whole, new[] { SpeedRange.Create(R(0, 200), 0.5, 0, 0) }));
+
+        // Nur ein Rest am Ende: bis zum Clip-Ende
+        Assert.Equal(R(100, 120), ClipSelection.MoveEnd(R(100, 104), S(119.98), S(120), kept));
     }
 
     [Fact]
@@ -545,7 +578,7 @@ public class GifAndStillTests
 
         var filter = ExportCommand.BuildFilter(
             new[] { R(3.25, 6) }, S(3.25), Array.Empty<TrackEdit>(), Exporter.FullQualityPlan(1080, 60), 1080, 60, new[] { layer });
-        Assert.Contains("[1:v]trim=start_frame=2,setpts='max(0,PTS-STARTPTS-0.05/TB)'[g0]", filter);
+        Assert.Contains("[1:v]settb=AVTB,trim=start_frame=2,setpts='max(0,PTS-STARTPTS-0.05/TB)'[g0]", filter);
 
         // Quelle um die übersprungenen Bilder länger
         var args = ExportCommand.OverlayInputArgs(new[] { layer }, S(3.25), 2.75, 60).ToList();
@@ -555,7 +588,7 @@ public class GifAndStillTests
         Assert.Equal(((long)0, 0.0), ExportCommand.GifSkip(layer, S(0.5)));
         var later = ExportCommand.BuildFilter(
             new[] { R(0.5, 6) }, S(0.5), Array.Empty<TrackEdit>(), Exporter.FullQualityPlan(1080, 60), 1080, 60, new[] { layer });
-        Assert.Contains("[1:v]setpts=PTS-STARTPTS+0.5/TB[g0]", later);
+        Assert.Contains("[1:v]settb=AVTB,setpts=PTS-STARTPTS+0.5/TB[g0]", later);
     }
 
     [Fact]

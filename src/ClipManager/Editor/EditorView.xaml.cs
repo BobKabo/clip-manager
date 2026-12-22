@@ -441,6 +441,12 @@ public partial class EditorView : System.Windows.Controls.UserControl
             {
                 Log.Error($"Clip-Infos für \"{_clip.Path}\" konnten nicht gelesen werden", ex);
             }
+
+            // Über die Pfeile oder das blaue Symbol geöffnet: Bildrate erst jetzt bekannt (Bildnummer, Einzelbild, GIF)
+            if (_info is { Fps: > 1 } loaded)
+            {
+                _fps = loaded.Fps;
+            }
         }
 
         var trackCount = _info?.AudioTracks.Count ?? 0;
@@ -1154,6 +1160,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
             case Key.Z when ctrl:
                 _timeline.Undo();
                 break;
+            case Key.C when ctrl && e.IsRepeat:
+                break; // gedrückt gehalten: ein Bild reicht
             case Key.C when ctrl:
                 _ = _gifOpen && !IsFullscreen && GifPanel.Step == GifStep.Done ? CopyGifAsync() : TakeStillAsync(save: false);
                 break;

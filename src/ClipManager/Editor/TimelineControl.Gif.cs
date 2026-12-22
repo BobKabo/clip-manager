@@ -126,8 +126,8 @@ public partial class TimelineControl
         var at = t - _gifDragGrab;
         var range = _gifDragEdge switch
         {
-            -1 => ClipSelection.MoveStart(_gifDragFrom, at, tl.In),
-            1 => ClipSelection.MoveEnd(_gifDragFrom, at, tl.Out),
+            -1 => ClipSelection.MoveStart(_gifDragFrom, at, tl.In, tl.KeptRanges, tl.Speeds),
+            1 => ClipSelection.MoveEnd(_gifDragFrom, at, tl.Out, tl.KeptRanges, tl.Speeds),
             _ => ClipSelection.Shift(_gifDragFrom, at, tl.In, tl.Out),
         };
         if (range == _gifRange)

@@ -191,8 +191,12 @@ public static class ExportCommand
             // dem Ton davon) und meldet das Ende des Videos sonst in der falschen Zeiteinheit: Kam danach noch ein "fps="
             // (Discord mit weniger Bildern, Zeitlupe, GIF), wurde das letzte Bild stundenlang wiederholt und der Export
             // wurde nie fertig. Danach wieder feine Zeiten ("settb"): "zoompan" rechnet nur in ganzen Bildern, die
-            // Übergänge einer Zeitlupe würden dadurch zu kurz und das Bild liefe dem Ton davon.
-            sb.Append($"{videoSource}fps={F(sourceFps > 1 ? sourceFps : 60)},{zoom},settb=AVTB[zm];");
+            // Übergänge einer Zeitlupe würden dadurch zu kurz und das Bild liefe dem Ton davon. "start_time=0": Kommt das
+            // erste Bild erst etwas nach dem Sprungpunkt (Lücke bei schwankender Bildrate), steht es so lange da.
+            // "setpts": Beginnt der Clip zwischen zwei Bildern, lägen sonst alle gleich knapp neben der Kante zum nächsten
+            // Platz. Mit gerundeten Zeiten (MKV) fiele dann mal eins doppelt an und mal eins weg, das ruckelt.
+            var even = F(sourceFps > 1 ? sourceFps : 60);
+            sb.Append($"{videoSource}settb=AVTB,setpts='PTS-STARTPTS+round(STARTPTS*TB*{even})/{even}/TB',fps={even}:start_time=0,{zoom},settb=AVTB[zm];");
             videoSource = "[zm]";
         }
 
@@ -250,12 +254,12 @@ public static class ExportCommand
 
         if (plan.Fps < sourceFps - 0.5)
         {
-            post.Add($"fps={F(plan.Fps)}");
+            post.Add(EvenFps(plan.Fps));
         }
         else if (changesSpeed && sourceFps > 1)
         {
             // Zeitraffer liefert mehr Bilder pro Sekunde, Zeitlupe weniger: gleichmäßig auf die Bildrate bringen.
-            post.Add($"fps={F(sourceFps)}");
+            post.Add(EvenFps(sourceFps));
         }
 
         sb.Append($"[{videoOut}]{(post.Count > 0 ? string.Join(',', post) : "null")}[v]");
@@ -441,6 +445,16 @@ public static class ExportCommand
     }
 
     /// <summary>
+    /// Auf <paramref name="fps"/> Bilder pro Sekunde bringen, ohne dass es ruckelt. Nach Schnitten, Zoom oder aus MKV sind
+    /// die Bildzeiten gerundet. Aus 60 Bildern werden 30: jedes zweite läge genau auf der Kante zwischen zwei Plätzen, und
+    /// mal käme das Bild davor, mal das danach (Abstände 1, 2, 3 statt immer 2). Eine Tausendstelsekunde weiter ist es
+    /// immer dieselbe Seite. "settb" vorher, sonst ginge die Tausendstel bei groben Zeiten verloren.
+    /// <paramref name="visible"/>: genau das Bild, das zu dem Zeitpunkt zu sehen ist (GIF), sonst das nächstgelegene.
+    /// </summary>
+    internal static string EvenFps(double fps, bool visible = false) =>
+        visible ? $"settb=AVTB,setpts=PTS-0.001/TB,fps={F(fps)}:round=up" : $"settb=AVTB,setpts=PTS+0.001/TB,fps={F(fps)}";
+
+    /// <summary>
     /// Läuft ein GIF schon vor dem Sprungpunkt: so viele Bilder vorne weglassen (Frames, bei bekannter Länge nur
     /// innerhalb einer Runde) und den Rest so verschieben (Shift, Sekunden), dass beim Sprungpunkt dasselbe Bild zu sehen
     /// ist wie in der Vorschau (<see cref="Media.GifAnimation.FrameAt"/>). Sonst (0, 0).
@@ -506,15 +520,17 @@ public static class ExportCommand
             {
                 // GIF beginnt beim Start des Objekts mit dem ersten Bild (wie in der Vorschau). Lief es vor dem
                 // Sprungpunkt schon: vorne Bilder weglassen, sonst finge es hier wieder beim ersten Bild an.
+                // Feine Zeiten ("settb"): Einzelbilder zählen sonst in ganzen Bildern, und die Verschiebung um einen
+                // Bruchteil davon fiele weg (das GIF liefe bis zu ein Bild voraus).
                 var (skip, shift) = GifSkip(layer, offset);
                 var after = convert != null ? "," + convert : "";
                 if (skip > 0 || shift > 0)
                 {
-                    sb.Append($"{input}trim=start_frame={skip},setpts='max(0,PTS-STARTPTS-{F6(shift)}/TB)'{after}[g{k}];");
+                    sb.Append($"{input}settb=AVTB,trim=start_frame={skip},setpts='max(0,PTS-STARTPTS-{F6(shift)}/TB)'{after}[g{k}];");
                 }
                 else
                 {
-                    sb.Append($"{input}setpts=PTS-STARTPTS+{F(start)}/TB{after}[g{k}];");
+                    sb.Append($"{input}settb=AVTB,setpts=PTS-STARTPTS+{F(start)}/TB{after}[g{k}];");
                 }
 
                 sb.Append($"{current}[g{k}]overlay={a.X}:{a.Y}{pixels}:{enable}[ol{k}];");

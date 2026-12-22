@@ -497,7 +497,7 @@ public partial class EditorView
         _gifCts?.Cancel();
         try
         {
-            Task.WaitAll(new[] { _stillTask, _gifTask }, TimeSpan.FromSeconds(3));
+            Task.WaitAll(new[] { _stillTask, _gifTask, _colorSpace ?? Task.CompletedTask }, TimeSpan.FromSeconds(3));
         }
         catch (AggregateException)
         {

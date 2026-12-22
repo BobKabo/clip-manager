@@ -21,6 +21,12 @@ public enum StillMethod
     /// Bild, oder wenn das Video dort lange kein neues Bild hat.
     /// </summary>
     Tail,
+
+    /// <summary>
+    /// Davor gibt es gar kein Bild: das erste danach. So zeigt es auch der Editor, wenn das Video am Clip-Anfang etwas
+    /// später beginnt als der Ton.
+    /// </summary>
+    Next,
 }
 
 /// <summary>
@@ -80,7 +86,10 @@ public static class StillCommand
     {
         var fps = request.SourceFps > 1 ? request.SourceFps : 60;
         var position = Math.Max(0, request.Position.TotalSeconds);
-        var start = Math.Max(0, position - WindowSeconds(fps, method));
+
+        // Auf ganze Tausendstel: So genau merkt sich MKV die Bildzeiten. Dazwischen würde FFmpeg sie nochmal runden, und bei
+        // vielen Bildern pro Sekunde käme manchmal das Bild davor.
+        var start = Math.Max(0, Math.Floor((position - WindowSeconds(fps, method)) * 1000) / 1000);
         var rel = position - start;
         var offset = TimeSpan.FromSeconds(start);
         var read = rel + Math.Max(0.25, 2 / fps);
@@ -96,10 +105,14 @@ public static class StillCommand
         // Bild wählen und auf seine Stelle setzen (Zeit ab dem Sprungpunkt), damit Objekte und Zoom wie in der
         // Vorschau ausgewertet werden: vom Stück vor der Stelle nur das letzte Bild behalten. Beim letzten Ausweg
         // steht das letzte Bild einfach weiter ("reverse" müsste dort mehrere Sekunden Video im Speicher halten).
+        var started = $"settb=AVTB,trim=end={ExportCommand.F6(rel + Tolerance)}";
         var sb = new StringBuilder("[0:v]");
-        sb.Append(method == StillMethod.Tail
-            ? $"tpad=stop_mode=clone:stop_duration={ExportCommand.F6(TailSeconds + 1)},trim=start={ExportCommand.F6(rel)},trim=end_frame=1"
-            : $"trim=end={ExportCommand.F6(rel + Tolerance)},reverse,trim=end_frame=1");
+        sb.Append(method switch
+        {
+            StillMethod.Tail => $"{started},tpad=stop_mode=clone:stop_duration={ExportCommand.F6(TailSeconds + 1)},trim=start={ExportCommand.F6(rel)},trim=end_frame=1",
+            StillMethod.Next => "trim=end_frame=1",
+            _ => $"{started},reverse,trim=end_frame=1",
+        });
         sb.Append($",setpts={ExportCommand.F6(rel)}/TB");
         var color = VideoColor.Filter(request.ColorSpace);
         if (color != null)
@@ -131,10 +144,13 @@ public static class StillCommand
         return args;
     }
 
-    /// <summary>PNG → JPG in bester Qualität (JPG rechnet immer mit BT.601, das muss FFmpeg ausdrücklich wissen).</summary>
+    /// <summary>
+    /// PNG → JPG in bester Qualität (JPG rechnet immer mit BT.601, das muss FFmpeg ausdrücklich wissen).
+    /// "pattern_type none": Ein "%d" im Clip-Namen ist hier kein Platzhalter für Bildnummern.
+    /// </summary>
     public static IReadOnlyList<string> ToJpg(string png, string output) => new[]
     {
-        "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-i", png,
+        "-hide_banner", "-nostdin", "-loglevel", "error", "-nostats", "-f", "image2", "-pattern_type", "none", "-i", png,
         "-vf", "scale=out_color_matrix=bt601:out_range=pc,format=yuvj444p", "-frames:v", "1", "-update", "1",
         "-c:v", "mjpeg", "-q:v", "2", "-map_metadata", "-1", "-f", "image2", "-y", output,
     };
