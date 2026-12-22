@@ -72,7 +72,8 @@ src/ClipManager.Core/     Logik ohne Oberfläche (net10.0, läuft auch unter Lin
   Obs/                    GameAudioStatus, IniFile (OBS-INI ohne Verluste ändern), ObsSetupPlan (Spuren, Qualitätsstufen, Encoder-IDs, Browser), ObsHotkeys (WPF-Taste → OBS-Tastenname), ObsConfigWriter (Profil/Szenen schreiben, Tray), ObsConfigReader (Einrichtung aus OBS zurücklesen), ObsScripts (Skripte an festen Ort kopieren)
   Updates/                UpdateChecker (GitHub-API), UpdateScript (cmd zum Ersetzen + Neustart), Changelog, BetaChoice + GitHubBetas (Betas per Häkchen, Kombi bestellen)
   Storage/                DiskUsage (freier Speicher der Laufwerke mit Clip-Ordnern, Anzeige oben + Warnung ab DiskWarningPercent, Standard 95 %),
-                          CacheFolder (Zwischenspeicher: Ort wählbar, Umzug der Dateien, Größe, Leeren, Tonspuren auf AudioCacheMaxGb begrenzt, Standard 5 GB)
+                          CacheFolder (Zwischenspeicher: Ort wählbar, Umzug der Dateien, Größe, Leeren, Tonspuren auf AudioCacheMaxGb begrenzt, Standard 5 GB),
+                          TempFiles (Zwischendateien löschen; probiert es bis 2 s weiter, weil Windows sie nach dem Beenden von FFmpeg manchmal noch kurz festhält)
 src/ClipManager.Core/Audio/  VstLibrary (gefundene VST3-Plugins merken, Sperrliste, Absturzschutz)
 src/ClipManager/          WPF-Oberfläche (net10.0-windows)
   Audio/                  VST3: VstHost (suchen/laden), EffectChain + EffectSlot (Plugins rechnen), EffectRack (Plugins eines Clips), EffectRender (Export-Ton), VstEditorWindow (Plugin-Fenster)

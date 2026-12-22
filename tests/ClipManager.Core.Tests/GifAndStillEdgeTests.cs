@@ -915,8 +915,13 @@ public class StillAndExportEdgeRealFfmpegTests
         var video = await Colorful(ffmpeg, dir.Path);
         var output = Path.Combine(dir.Path, "a.mp4");
         var request = new ExportRequest(ffmpeg.Ffmpeg, video, output, new[] { R(0, 4) }, Array.Empty<TrackEdit>(), 360, 60, VideoEncoder.Cpu, null);
-        await CancelAsync<ExportProgress>(dir.Path, p => p.Fraction > 0, (progress, ct) => new Exporter().RunAsync(request, progress, ct));
-        Assert.Equal(new[] { video }, Directory.GetFileSystemEntries(dir.Path));
+
+        // Mehrmals: Windows hält die halbe Datei nur manchmal noch einen Moment fest, dann blieb sie liegen
+        for (var i = 0; i < 5; i++)
+        {
+            await CancelAsync<ExportProgress>(dir.Path, p => p.Fraction > 0, (progress, ct) => new Exporter().RunAsync(request, progress, ct));
+            Assert.Equal(new[] { video }, Directory.GetFileSystemEntries(dir.Path));
+        }
     }
 
     [Theory]

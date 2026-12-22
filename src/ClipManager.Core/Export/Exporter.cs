@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media;
+using ClipManager.Core.Storage;
 
 namespace ClipManager.Core.Export;
 
@@ -58,7 +59,7 @@ public sealed class Exporter
         }
         catch (OperationCanceledException)
         {
-            TryDelete(partial);
+            await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
             throw;
         }
     }
@@ -85,7 +86,7 @@ public sealed class Exporter
             {
                 lastError = stderr.Trim();
                 Log.Error($"Export fehlgeschlagen (Exit {exitCode}): {lastError}");
-                TryDelete(partial);
+                await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
                 return new ExportResult(false, null, 0, plan, string.IsNullOrEmpty(lastError) ? $"FFmpeg-Fehler {exitCode}" : lastError, attempt);
             }
 
@@ -104,7 +105,7 @@ public sealed class Exporter
             }
 
             plan = plan with { VideoKbps = ExportPlanner.ReduceAfterOvershoot(plan.VideoKbps, bytes, plan.TargetBytes) };
-            TryDelete(partial);
+            await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
         }
 
         return new ExportResult(false, null, 0, plan, lastError, MaxAttempts);
@@ -175,20 +176,6 @@ public sealed class Exporter
         {
             await ProcessRunner.StopAsync(process).ConfigureAwait(false);
             throw;
-        }
-    }
-
-    internal static void TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch (IOException)
-        {
-        }
-        catch (UnauthorizedAccessException)
-        {
         }
     }
 }
