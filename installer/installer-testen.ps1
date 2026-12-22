@@ -77,7 +77,7 @@ function Taste([string] $muster, [string] $taste) {
 # Räumt am Ende alles weg, was der Test gestartet hat (sonst hält es den Schritt offen)
 function Aufraeumen {
     Get-Process | Where-Object { $_.ProcessName -like 'Clippy-Setup*' -or $_.ProcessName -like '_unins*' -or
-        $_.ProcessName -eq 'ClipManager' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+        $_.ProcessName -in 'ClipManager', 'ClippyMini' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
 $appDir = Join-Path $env:LOCALAPPDATA 'Programs\Clippy'
@@ -111,6 +111,8 @@ Get-Process ClipManager -ErrorAction SilentlyContinue | Stop-Process -Force
 
 Pruefe (Test-Path $exe) "ClipManager.exe in $appDir"
 Pruefe (Test-Path (Join-Path $appDir 'ffmpeg\ffmpeg.exe')) 'ffmpeg mitinstalliert'
+$mini = Join-Path $appDir 'ClippyMini.exe'
+Pruefe (Test-Path $mini) 'Mini-Programm für die Einblendung mitinstalliert'
 Pruefe (Test-Path (Join-Path $appDir 'unins000.exe')) 'Deinstaller vorhanden (daran erkennt Clippy die Installation)'
 Pruefe (Test-Path $desktop) 'Desktop-Symbol'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag'
@@ -118,6 +120,14 @@ $uninstallKey = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\U
     Where-Object { $_.PSChildName -like '*7CFDA170-CA07-4BE1-9736-51909BF275F5*' }
 Pruefe ($null -ne $uninstallKey) 'Eintrag unter "Apps & Features"'
 if ($uninstallKey) { Notiz ("       Version dort: " + (Get-ItemProperty $uninstallKey.PSPath).DisplayVersion) }
+
+# Einblendung einschalten: Das Mini-Programm läuft dann beim Update und beim Deinstallieren im Hintergrund
+New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'ClipManager') | Out-Null
+Set-Content (Join-Path $env:APPDATA 'ClipManager\einblendung.txt') "an=1`nautostart=1" -Encoding utf8NoBOM
+Start-Process $mini
+Start-Sleep 2
+$vorher = Get-Process ClippyMini -ErrorAction SilentlyContinue
+Pruefe ($null -ne $vorher) 'Mini-Programm läuft'
 
 # 2) Update wie der Update-Knopf: Desktop-Symbol vorher löschen, es darf nicht wiederkommen
 Remove-Item $desktop -ErrorAction SilentlyContinue
@@ -130,6 +140,10 @@ Start-Sleep 8
 $laeuft = Get-Process ClipManager -ErrorAction SilentlyContinue
 Pruefe ($null -ne $laeuft) 'Clippy startet nach dem Update von selbst'
 Foto '9-clippy-nach-update'
+$nachher = Get-Process ClippyMini -ErrorAction SilentlyContinue
+Pruefe ($null -ne $nachher -and $nachher.Id -ne $vorher.Id) 'Mini-Programm wurde fürs Update beendet und läuft wieder'
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+Pruefe ((Get-ItemProperty $run).'Clippy Einblendung' -like '*ClippyMini.exe*') 'Mini-Programm startet mit Windows'
 $laeuft | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 Pruefe (-not (Test-Path $desktop)) 'Gelöschtes Desktop-Symbol bleibt nach Update weg'
@@ -149,6 +163,8 @@ Start-Sleep 2; Foto '12-entfernt'
 Taste '' '{ENTER}'
 Start-Sleep 3
 Pruefe (-not (Test-Path $exe)) 'Programm entfernt'
+Pruefe (-not (Test-Path $mini)) 'Mini-Programm entfernt'
+Pruefe ($null -eq (Get-ItemProperty $run).'Clippy Einblendung') 'Autostart-Eintrag entfernt'
 Pruefe (-not (Test-Path $startmenu)) 'Startmenü-Eintrag entfernt'
 Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" behalten'
 

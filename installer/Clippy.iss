@@ -20,6 +20,7 @@
 
 #define AppName "Clippy"
 #define AppExe "ClipManager.exe"
+#define MiniExe "ClippyMini.exe"
 #define RepoUrl "https://github.com/KevOnFire/clip-manager"
 
 [Setup]
@@ -143,10 +144,32 @@ begin
   Result := Pos('/UPDATE', UpperCase(GetCmdTail)) > 0;
 end;
 
+// Das Mini-Programm für die Clip-Einblendung läuft meist im Tray und würde seine exe sperren.
+// Clippy startet es nach dem Update selbst wieder, wenn die Einblendung an ist.
+procedure StopMini;
+var
+  Code: Integer;
+  Mini: String;
+begin
+  Mini := ExpandConstant('{app}\{#MiniExe}');
+  if FileExists(Mini) then
+    Exec(Mini, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+// Kommt vor der Prüfung, ob Dateien gerade benutzt werden (sonst fragt Setup, ob es das Mini-Programm schließen soll)
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopMini;
+  Result := '';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
+    StopMini;
+    // Autostart-Eintrag des Mini-Programms (ToastAutostart.cs)
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy Einblendung');
     DeleteUserData := (not UninstallSilent) and (MsgBox(
       'Sollen auch deine Einstellungen, Favoriten, Schnitte und der Zwischenspeicher gelöscht werden?' + #13#10#13#10 +
       'Deine Clips bleiben auf jeden Fall liegen. Nimm "Nein", wenn du Clippy später wieder installieren willst.',

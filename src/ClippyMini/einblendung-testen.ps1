@@ -1,0 +1,144 @@
+﻿# Testet das Mini-Programm im GitHub-Workflow unter echtem Windows: Leerlauf messen, jedes Design auslösen und
+# fotografieren, prüfen, dass das "Spiel" das aktive Fenster bleibt, beenden.
+# Aufruf: pwsh src/ClippyMini/einblendung-testen.ps1 -Programm publish -Out einblendung-bilder
+param(
+    [Parameter(Mandatory)] [string] $Programm,
+    [Parameter(Mandatory)] [string] $Out
+)
+
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+New-Item -ItemType Directory -Force $Out | Out-Null
+$exe = (Resolve-Path (Join-Path $Programm 'ClippyMini.exe')).Path
+$ffmpeg = (Resolve-Path (Join-Path $Programm 'ffmpeg/ffmpeg.exe')).Path
+$fehler = 0
+
+function Notiz([string] $text) { Write-Host $text; Add-Content -Path (Join-Path $Out 'ergebnis.txt') -Value $text -Encoding utf8 }
+function Pruefe([bool] $ok, [string] $was) {
+    if ($ok) { Notiz "OK     $was" } else { Notiz "FEHLER $was"; $script:fehler++ }
+}
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class Mini {
+    [StructLayout(LayoutKind.Sequential)] struct CopyData { public IntPtr Id; public int Bytes; public IntPtr Data; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string cls, string title);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, ref CopyData l, uint f, uint ms, out IntPtr r);
+    public static bool Melden(string text) {
+        var b = Encoding.UTF8.GetBytes(text);
+        var p = Marshal.AllocHGlobal(b.Length);
+        Marshal.Copy(b, 0, p, b.Length);
+        var d = new CopyData { Id = (IntPtr)0x434C4950, Bytes = b.Length, Data = p };
+        IntPtr r;
+        var ok = SendMessageTimeoutW(FindWindowW("ClippyMini", null), 0x4A, IntPtr.Zero, ref d, 2, 1000, out r) != IntPtr.Zero && r != IntPtr.Zero;
+        Marshal.FreeHGlobal(p);
+        return ok;
+    }
+}
+'@
+[void] [Mini]::SetProcessDPIAware()
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force | Out-Null } catch { Notiz "       Auflösung bleibt wie sie ist" }
+Start-Sleep 2
+
+function Foto([string] $name, [int] $breite, [int] $hoehe) {
+    # Nur die Ecke oben rechts, da sitzt die Einblendung
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $breite, $hoehe
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen((New-Object System.Drawing.Point ($b.Right - $breite), $b.Top), [System.Drawing.Point]::Empty, $bmp.Size)
+    $g.Dispose()
+    $bmp.Save((Join-Path $Out "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+    return $bmp
+}
+
+$daten = Join-Path $env:APPDATA 'ClipManager'
+New-Item -ItemType Directory -Force $daten | Out-Null
+$datei = Join-Path $daten 'einblendung.txt'
+function Einstellen([string] $design) {
+    Set-Content $datei "an=1`ndesign=$design`nx=1`ny=0`ndauer=2.8" -Encoding utf8NoBOM
+}
+
+# Testclip und ein randloses Vollbild-Fenster als "Spiel"
+$clip = Join-Path $env:TEMP 'Testspiel 2026-12-22 20-15-03.mp4'
+& $ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=s=1280x720:r=60:d=12 -c:v libx264 -preset ultrafast -g 60 $clip
+$spielSkript = Join-Path $env:TEMP 'testspiel.ps1'
+Set-Content $spielSkript @'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$f = New-Object System.Windows.Forms.Form
+$f.Text = 'Testspiel'; $f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'
+$f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = [System.Drawing.Color]::FromArgb(92, 106, 100)
+[System.Windows.Forms.Application]::Run($f)
+'@
+$spiel = Start-Process pwsh -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', $spielSkript -PassThru
+
+# 1) Leerlauf
+Einstellen 'neon'
+$p = Start-Process $exe -PassThru
+Start-Sleep 5
+Pruefe (-not $p.HasExited) 'Mini-Programm läuft'
+$p.Refresh(); $cpu = $p.TotalProcessorTime.TotalMilliseconds
+Start-Sleep 15
+$p.Refresh()
+$leer = $p.TotalProcessorTime.TotalMilliseconds - $cpu
+Notiz ("       exe {0:0.0} MB, Leerlauf: {1:0.0} MB im Speicher (privat {2:0.0} MB), {3} Threads, {4} ms Prozessor in 15 s" -f
+    ((Get-Item $exe).Length / 1MB), ($p.WorkingSet64 / 1MB), ($p.PrivateMemorySize64 / 1MB), $p.Threads.Count, $leer)
+Pruefe ($leer -lt 50) 'Leerlauf braucht praktisch keine Prozessorzeit'
+Pruefe ($p.PrivateMemorySize64 -lt 30MB) 'Leerlauf unter 30 MB'
+
+# 2) Jedes Design einmal wie nach einem Clip
+$fenster = [Mini]::FindWindowW($null, 'Testspiel')
+[void] [Mini]::SetForegroundWindow($fenster)
+Start-Sleep 1
+$vorne = [Mini]::GetForegroundWindow()
+$w = 640; $h = 260
+$leerbild = Foto 'ohne' $w $h
+$designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'glitch', 'klammer', 'miniwolf'
+$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * $designs.Count)
+$zeichnen = [System.Drawing.Graphics]::FromImage($bogen)
+$reihe = 0
+foreach ($d in $designs) {
+    Einstellen $d
+    $p.Refresh(); $cpu = $p.TotalProcessorTime.TotalMilliseconds
+    $ok = [Mini]::Melden("event=clip`ngame=Testspiel`ntitle=Testspiel`npath=$clip`n")
+    Start-Sleep -Milliseconds 550
+    $a = Foto "$d-1" $w $h
+    Start-Sleep -Milliseconds 1100
+    $b = Foto "$d-2" $w $h
+    $p.Refresh(); $spitze = $p.WorkingSet64 / 1MB
+    $gleich = $true
+    for ($y = 0; $y -lt $h -and $gleich; $y += 3) { for ($x = 0; $x -lt $w; $x += 3) { if ($b.GetPixel($x, $y) -ne $leerbild.GetPixel($x, $y)) { $gleich = $false; break } } }
+    Pruefe ($ok -and -not $gleich) "$d ist zu sehen"
+    Pruefe ([Mini]::GetForegroundWindow() -eq $vorne) "$d lässt das Spiel vorne"
+    $zeichnen.DrawImage($a, 0, $reihe * $h); $zeichnen.DrawImage($b, $w, $reihe * $h)
+    $reihe++
+    Start-Sleep -Milliseconds 2600
+    $p.Refresh()
+    Notiz ("       {0}: {1:0} ms Prozessor für 2,8 s, dabei {2:0.0} MB, danach {3:0.0} MB (privat {4:0.0} MB)" -f
+        $d, ($p.TotalProcessorTime.TotalMilliseconds - $cpu), $spitze, ($p.WorkingSet64 / 1MB), ($p.PrivateMemorySize64 / 1MB))
+}
+$weg = Foto 'danach' $w $h
+Pruefe ($weg.GetPixel(400, 80) -eq $leerbild.GetPixel(400, 80)) 'Einblendung ist danach wieder weg'
+
+# 3) Beenden wie vor einem Update
+$ende = Start-Process $exe -ArgumentList '--beenden' -PassThru -Wait
+Pruefe ($ende.ExitCode -eq 0 -and $p.WaitForExit(3000)) '--beenden macht es zu'
+$protokoll = Join-Path $env:LOCALAPPDATA 'ClipManager\mini-log.txt'
+if (Test-Path $protokoll) { Notiz (Get-Content $protokoll -Raw); $fehler++ }
+$spiel | Stop-Process -Force -ErrorAction SilentlyContinue
+Notiz "Fehler: $fehler"
+
+# Alle Designs zusätzlich als JPEG ins Log (Base64), wie beim Installer-Test
+$jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+$par = New-Object System.Drawing.Imaging.EncoderParameters 1
+$par.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality), 88L
+$ms = New-Object System.IO.MemoryStream
+$bogen.Save($ms, $jpeg, $par)
+Write-Host "::group::Bildschirmfotos (Base64)"
+Write-Host "BILD alle $([Convert]::ToBase64String($ms.ToArray()))"
+Write-Host "::endgroup::"
+exit $fehler

@@ -14,6 +14,8 @@
 --     in „Valorant 2026-12-11 20-15-03“ umbenannt, wenn gerade ein Spiel erfasst wird (oder vor
 --     Kurzem noch, innerhalb der Replaypuffer-Länge). Ohne Spiel bleibt der Name wie er ist.
 --     Datum und Uhrzeit bleiben drin: Clippy liest daraus, wann der Clip gespeichert wurde.
+--   * Clip-Einblendung: sagt Clippys Mini-Programm im Tray (ClippyMini.exe) Bescheid, dass ein Clip
+--     gespeichert wurde. Läuft es nicht, passiert nichts.
 
 local obs = obslua
 local ffi = require("ffi")
@@ -21,8 +23,13 @@ local ffi = require("ffi")
 ffi.cdef [[ int PlaySoundW(const void* sound, void* module, unsigned int flags);
             int MultiByteToWideChar(unsigned int cp, unsigned long flags, const char* str, int len, wchar_t* out, int outLen);
             int MoveFileExW(const wchar_t* from, const wchar_t* to, unsigned long flags);
-            unsigned long GetFileAttributesW(const wchar_t* name); ]]
+            unsigned long GetFileAttributesW(const wchar_t* name);
+            typedef struct { uintptr_t id; unsigned long bytes; const void* data; } CLIPPY_COPYDATA;
+            void* FindWindowW(const wchar_t* class_name, const wchar_t* title);
+            intptr_t SendMessageTimeoutW(void* hwnd, unsigned int msg, uintptr_t w, intptr_t l,
+                                         unsigned int flags, unsigned int ms, uintptr_t* result); ]]
 local winmm = ffi.load("winmm")
+local user32 = ffi.load("user32")
 local SND_ASYNC, SND_NODEFAULT, SND_FILENAME = 0x0001, 0x0002, 0x00020000
 local WARN_SOUND = "C:\\Windows\\Media\\Windows Exclamation.wav"
 
@@ -185,7 +192,7 @@ local function clean(v) return (v or ""):gsub("[\r\n]", " ") end
 
 local function write_status(state, exe, title)
     if status_file == nil then return end
-    local content = "state=" .. state .. "\nexe=" .. clean(exe) .. "\ntitle=" .. clean(title) .. "\n"
+    local content = "state=" .. state .. "\nexe=" .. clean(exe) .. "\ntitle=" .. clean(title) .. "\nsignal=1\n"
     local now = os.time()
     -- nur bei Änderung schreiben, sonst alle 5 s als Lebenszeichen
     if content == last_written and now - last_write_time < 5 then return end
@@ -289,6 +296,31 @@ local function check()
     end
 end
 
+-- ---------------------------------------------------------------- Clip-Einblendung
+
+local MINI_CLASS = "ClippyMini"        -- Fensterklasse von ClippyMini.exe
+local COPYDATA_ID = 0x434C4950         -- "CLIP"
+local WM_COPYDATA, SMTO_ABORTIFHUNG = 0x004A, 0x0002
+
+-- Text der Nachricht (UTF-8, eine Angabe pro Zeile; gelesen von ToastSignal.Parse)
+local function signal_text(game, title, path)
+    return "event=clip\ngame=" .. clean(game) .. "\ntitle=" .. clean(title) .. "\npath=" .. clean(path) .. "\n"
+end
+
+-- Mini-Programm Bescheid geben. Wartet höchstens 0,2 s, damit OBS nie hängt.
+local function send_signal(game, title, path)
+    pcall(function()
+        local window = user32.FindWindowW(wide(MINI_CLASS), nil)
+        if window == nil then return end
+        local text = signal_text(game, title, path)
+        local data = ffi.new("CLIPPY_COPYDATA[1]")
+        data[0].id = COPYDATA_ID
+        data[0].bytes = #text
+        data[0].data = ffi.cast("const void*", text)
+        user32.SendMessageTimeoutW(window, WM_COPYDATA, 0, ffi.cast("intptr_t", data), SMTO_ABORTIFHUNG, 200, nil)
+    end)
+end
+
 -- ---------------------------------------------------------------- Clips umbenennen
 
 local MOVEFILE_COPY_ALLOWED = 0x2
@@ -356,6 +388,7 @@ local function try_rename(job)
 
     if ffi.C.MoveFileExW(wide(path), wide(target), MOVEFILE_COPY_ALLOWED) ~= 0 then
         obs.script_log(obs.LOG_INFO, "Clip umbenannt: " .. file .. "  ->  " .. target:match("[^\\]+$"))
+        job.path = target
         return true
     end
     job.tries = job.tries + 1
@@ -379,13 +412,23 @@ local function process_pending()
 end
 
 local function on_replay_saved()
-    if not rename_clips then return end
     check()
-    if last_game == nil or os.time() - last_game.time > buffer_seconds() then return end
     local path = last_replay_path()
-    if path == nil or path == "" then return end
-    table.insert(pending, { path = path, game = game_name(last_game.exe, last_game.title), tries = 0 })
+    if path == nil then path = "" end
+    if last_game == nil or os.time() - last_game.time > buffer_seconds() then
+        send_signal("", "", path)
+        return
+    end
+    local game = game_name(last_game.exe, last_game.title)
+    if not rename_clips or path == "" then
+        send_signal(game, last_game.title, path)
+        return
+    end
+    local job = { path = path, game = game, tries = 0 }
+    table.insert(pending, job)
     process_pending()
+    -- erst nach dem Umbenennen, damit das Vorschaubild den richtigen Namen hat und die Datei nicht blockiert
+    send_signal(game, last_game.title, job.path)
     -- Datei noch gesperrt (z.B. Clippy liest gerade das Vorschaubild): alle 0,5 s nochmal, bis zu 20 s
     if #pending > 0 and not rename_timer_on then
         obs.timer_add(process_pending, 500)
@@ -492,4 +535,5 @@ function script_unload()
 end
 
 -- Für Tests (OBS beachtet den Rückgabewert nicht)
-return { game_name = game_name, clip_name = clip_name, name_from_title = name_from_title, name_from_exe = name_from_exe }
+return { game_name = game_name, clip_name = clip_name, name_from_title = name_from_title, name_from_exe = name_from_exe,
+         signal_text = signal_text, on_replay_saved = on_replay_saved }

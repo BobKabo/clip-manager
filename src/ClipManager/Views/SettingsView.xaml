@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:views="clr-namespace:ClipManager.Views"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <!-- Glas-Karten wie in der Bibliothek (oben links etwas heller) -->
@@ -120,6 +121,12 @@
                         <TextBlock VerticalAlignment="Center" FontSize="14" Text="OBS" />
                     </StackPanel>
                 </ListBoxItem>
+                <ListBoxItem Tag="SecToast">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="Sparkle24" />
+                        <TextBlock VerticalAlignment="Center" FontSize="14" Text="Einblendung" />
+                    </StackPanel>
+                </ListBoxItem>
                 <ListBoxItem Tag="SecApp">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="Info24" />
@@ -131,7 +138,7 @@
         </Border>
 
         <!-- Rechts: Inhalt des gewählten Bereichs -->
-        <ScrollViewer x:Name="SectionScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="SectionScroller" Grid.Column="1" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto">
             <StackPanel MaxWidth="760" Margin="0,0,12,0" HorizontalAlignment="Left">
                 <!-- Allgemein -->
                 <StackPanel x:Name="SecGeneral" Visibility="Collapsed">
@@ -680,6 +687,13 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                </StackPanel>
+
+                <!-- Clip-Einblendung (eigene Datei: ToastSettings) -->
+                <StackPanel x:Name="SecToast" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Einblendung" />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, sobald OBS einen Clip gespeichert hat." />
+                    <views:ToastSettings x:Name="ToastSettings" />
                 </StackPanel>
 
                 <StackPanel x:Name="SecApp" Visibility="Collapsed">

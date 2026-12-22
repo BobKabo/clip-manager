@@ -18,7 +18,7 @@ public enum GameAudioState
 /// <summary>
 /// Liest die kleine Datei, die das OBS-Skript <c>spiel-erfassung.lua</c> schreibt
 /// (<c>%AppData%\ClipManager\obs-spiel.txt</c>). Format: Zeilen <c>schluessel=wert</c>:
-/// <c>state</c> (capturing / idle / closed), <c>exe</c>, <c>title</c>, <c>time</c> (Unix-Sekunden, Herzschlag).
+/// <c>state</c> (capturing / idle / closed), <c>exe</c>, <c>title</c>, <c>time</c> (Unix-Sekunden, Herzschlag), <c>signal</c> (1 = kann die Clip-Einblendung auslösen).
 /// </summary>
 public sealed record GameAudioStatus(GameAudioState State, string Executable = "", string Title = "")
 {
@@ -26,6 +26,12 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
 
     /// <summary>Ab so vielen Sekunden ohne Herzschlag gilt OBS als geschlossen (Skript schreibt alle 5 s).</summary>
     public const int StaleSeconds = 20;
+
+    /// <summary>
+    /// Das laufende Skript kann dem Mini-Programm „Clip gespeichert“ melden (Zeile <c>signal=1</c>). Ältere Fassungen,
+    /// die OBS noch geladen hat, können das nicht: OBS einmal neu starten.
+    /// </summary>
+    public bool CanSignal { get; init; }
 
     public static GameAudioStatus Unknown { get; } = new(GameAudioState.Unknown);
 
@@ -67,9 +73,10 @@ public sealed record GameAudioStatus(GameAudioState State, string Executable = "
 
         values.TryGetValue("exe", out var exe);
         values.TryGetValue("title", out var title);
+        var signal = values.TryGetValue("signal", out var s) && s == "1";
         return state.Equals("capturing", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(exe)
-            ? new GameAudioStatus(GameAudioState.Capturing, exe, title ?? "")
-            : new GameAudioStatus(GameAudioState.NotCapturing);
+            ? new GameAudioStatus(GameAudioState.Capturing, exe, title ?? "") { CanSignal = signal }
+            : new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = signal };
     }
 
     /// <summary>Datei lesen (fehlt sie → <see cref="Unknown"/>). Wirft nie.</summary>

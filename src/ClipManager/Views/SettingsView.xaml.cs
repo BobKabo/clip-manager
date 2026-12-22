@@ -26,6 +26,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SectionList.SelectedIndex = _lastSection;
+        ToastSettings.OpenColorWheel = (anchor, start, changed, closed) => OpenColorWheel(anchor, start, changed, closed);
         AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
     }
 
@@ -38,7 +39,7 @@ public partial class SettingsView : UserControl
         }
 
         _lastSection = SectionList.SelectedIndex;
-        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecApp })
+        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp })
         {
             var show = section.Name == name;
             var wasVisible = section.Visibility == Visibility.Visible;
@@ -55,7 +56,7 @@ public partial class SettingsView : UserControl
     /// <summary>Überschrift und Karten des gewählten Bereichs erscheinen kurz nacheinander (beim Öffnen der Einstellungen).</summary>
     public void AnimateIn()
     {
-        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecApp })
+        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp })
         {
             if (section.Visibility == Visibility.Visible)
             {
@@ -112,6 +113,7 @@ public partial class SettingsView : UserControl
             FillTierCombo();
             FillTrackNames();
             ShowObs();
+            ToastSettings.Refresh();
 
             ExportFolderText.Text = App.ExportFolder;
             ResetExportFolderButton.IsEnabled = !string.IsNullOrWhiteSpace(s.ExportFolder);

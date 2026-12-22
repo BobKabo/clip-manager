@@ -148,6 +148,50 @@ jobs:
           path: installer-bilder/
           retention-days: 14
 
+  # Clip-Einblendung unter echtem Windows: jedes Design zeigen und fotografieren, Speicher und Prozessor messen,
+  # prüfen, dass das Spiel vorne bleibt. Eigener Job wie der Installer-Test, hält die Beta nicht auf.
+  einblendung-test:
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Hat sich an der Einblendung was geändert?
+        id: changed
+        shell: bash
+        run: |
+          repo="${{ github.repository }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+          else
+            files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo src/ClippyMini/)
+          fi
+          if echo "$files" | grep -qE '^(src/ClippyMini/|src/ClipManager.Core/Toast/)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Nichts an der Einblendung geändert, Test übersprungen"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.changed.outputs.run == 'true'
+
+      - uses: actions/download-artifact@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          name: ClipManager-win-x64
+          path: publish
+
+      - name: Einblendung testen
+        if: steps.changed.outputs.run == 'true'
+        shell: pwsh
+        timeout-minutes: 6
+        run: pwsh -File src/ClippyMini/einblendung-testen.ps1 -Programm publish -Out einblendung-bilder
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: Einblendung-Bilder
+          path: einblendung-bilder/
+          retention-days: 14
+
   # Kombi-Beta: mehrere PRs zusammen in einer Version. Clippy startet das über die GitHub-API
   # (workflow_dispatch mit prs = "63 64"), wenn man in den Einstellungen mehrere Betas anhakt.
   # Nur ein Lauf gleichzeitig, ein neuer Auftrag bricht den alten ab (der neueste zählt).
