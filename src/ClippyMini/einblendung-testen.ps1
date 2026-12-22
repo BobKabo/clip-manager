@@ -97,7 +97,7 @@ Start-Sleep 1
 $vorne = [Mini]::GetForegroundWindow()
 $w = 640; $h = 260
 $leerbild = Foto 'ohne' $w $h
-$designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'glitch', 'klammer', 'miniwolf'
+$designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'blendeclippy', 'glitch', 'klammer', 'miniwolf'
 $bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * $designs.Count)
 $zeichnen = [System.Drawing.Graphics]::FromImage($bogen)
 $reihe = 0

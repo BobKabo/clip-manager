@@ -41,9 +41,10 @@ public static class ToastDesigns
         new("bild", "Vorschaubild", "Zeigt gleich ein Bild aus dem neuen Clip.", 380, 116, true, true, false, 160, 70, double.MaxValue, 0, 60, Picture),
         new("lade", "Seiten-Lasche", "Eine Lasche klebt am Rand und schiebt sich raus.", 250, 64, true, false, true, 0, 0, 0.45, 0.35, 60, Tab),
         new("klappe", "Filmklappe", "Klappt zu, und Clippy ploppt auf der Tafel auf.", 150, 156, false, false, false, 0, 0, 1.45, 0.3, 60, Clapper),
-        new("blende", "Blende", "Die Kamera-Blende geht zu und wieder auf, dahinter guckt Clippy raus.", 124, 124, false, false, false, 0, 0, 1.45, 0.25, 60, Iris),
+        new("blende", "Blende mit Haken", "Der Aufnahme-Punkt leuchtet, die Kamera-Blende geht zu und wieder auf, und dann steht da ein Haken.", 132, 132, false, false, false, 0, 0, 1.1, 0.25, 60, IrisCheck),
+        new("blendeclippy", "Blende mit Clippy", "Die Kamera-Blende geht zu und wieder auf, und Clippy springt über den Rand raus.", 140, 150, false, false, false, 0, 0, 1.65, 0.25, 60, IrisWolf),
         new("glitch", "Glitch", "Logo und Text zucken digital ins Bild.", 300, 88, true, false, false, 60, 0, 0.55, 0.3, 30, Glitch),
-        new("klammer", "Büroklammer", "Clippys Klammer zeichnet sich in einem Strich.", 84, 112, false, false, false, 0, 0, 1.25, 0.4, 60, Paperclip),
+        new("klammer", "Büroklammer", "Clippys Klammer biegt sich zur Ablage auf, dann fällt der Download-Pfeil rein.", 104, 116, false, false, false, 0, 0, 2.1, 0.4, 60, Paperclip),
         new("miniwolf", "Mini-Wolf", "Der Clippy-Kopf ploppt kurz auf und nickt.", 116, 116, false, false, false, 20, 20, 1.2, 0.25, 60, MiniWolf),
     ];
 
@@ -294,56 +295,170 @@ public static class ToastDesigns
         c.At(75, 93, Limit(pop, 0, 1.25), Nod(Part(t, 0.85, 0.6)) * 0.12, () => Wolf(c, s, 0, 0, 64));
     }
 
-    private static void Iris(ToastCanvas c, double t, double d, ToastScene s)
+    private static void IrisCheck(ToastCanvas c, double t, double d, ToastScene s) => Iris(c, t, d, s, 66, 66, () =>
+    {
+        if (t <= IrisShut)
+        {
+            using var dot = new ToastPath().Circle(0, 0, 11);
+            c.Shadow(14, 0xFFFF2F3F, 0);
+            c.Fill(dot, 0xFFFF2F3F);
+            c.NoShadow();
+            return;
+        }
+
+        Check(c, 0, 1, 44, EaseOut(Part(t, 0.72, 0.34)), White, 8);
+        LensShine(c);
+    });
+
+    private static void IrisWolf(ToastCanvas c, double t, double d, ToastScene s) => Iris(c, t, d, s, 70, 78, () => { }, () =>
+    {
+        if (t <= 0.6)
+        {
+            return;
+        }
+
+        // Oben guckt er über den Rand raus, unten bleibt er hinter dem Ring
+        c.Save();
+        using (var window = new ToastPath().Move(-76, -96).Line(76, -96).Line(76, 0))
+        {
+            for (var i = 0; i <= 48; i++)
+            {
+                var g = i / 48.0 * Math.PI;
+                window.Line(Math.Cos(g) * 51, Math.Sin(g) * 51);
+            }
+
+            c.Clip(window.Line(-76, 0).Close());
+        }
+
+        var pop = Bounce(Part(t, 0.6, 0.42), 1.8);
+        var before = c.Alpha;
+        c.Alpha *= Part(t, 0.6, 0.1);
+        c.At(0, -4 + (1 - pop) * 44, Mix(0.7, 1, Limit(pop, 0, 1.15)), Nod(Part(t, 1, 0.6)) * 0.1, () => Wolf(c, s, 0, 0, 96));
+        c.Alpha = before;
+        c.Restore();
+        c.Save();
+        using (var lower = new ToastPath().Box(-76, 0, 152, 76))
+        {
+            c.Clip(lower);
+        }
+
+        IrisRing(c, t, s);
+        c.Restore();
+    });
+
+    /// <summary>In dieser Sekunde ist die Blende ganz zu, danach sieht man das neue Motiv.</summary>
+    private const double IrisShut = 0.46;
+
+    /// <summary>Kamera-Blende: Gehäuse, Motiv, sieben Lamellen, Ring.</summary>
+    /// <param name="inside">Motiv in der Mitte, hinter den Lamellen.</param>
+    /// <param name="front">Kommt zum Schluss über alles.</param>
+    private static void Iris(ToastCanvas c, double t, double d, ToastScene s, double x, double y, Action inside, Action? front = null)
     {
         var e = Envelope(t, d, 0.2, 0.25);
-        var close = Math.Min(Ease(Part(t, 0.1, 0.32)), 1 - Ease(Part(t, 0.52, 0.36)));
-        var r = Mix(t > 0.5 ? 39 : 31, 2, close);
+        var open = t > IrisShut;
+        var close = Math.Min(Ease(Part(t, 0.16, 0.26)), 1 - Ease(Part(t, 0.5, 0.4)));
+        var r = Mix(open ? 49 : 36, 1.5, close);
+        var turn = close * 1.15 + (open ? 0.25 : 0);
         c.Alpha *= e;
-        c.At(62, 62, Mix(0.85, 1, e), 0, () =>
+        c.At(x, y, Mix(0.85, 1, e) * (1 - 0.05 * Math.Sin(Part(t, 0.38, 0.2) * Math.PI)), 0, () =>
         {
-            using (var body = new ToastPath().Circle(0, 0, 52))
+            using (var body = new ToastPath().Circle(0, 0, 54))
             {
                 c.Shadow(16, 0x8C000000, 4);
-                c.Fill(body, 0xFF121016);
+                c.Fill(body, 0xFF131017);
                 c.NoShadow();
             }
 
             c.Save();
-            using (var hole = new ToastPath().Circle(0, 0, 47.5))
+            using (var hole = new ToastPath().Circle(0, 0, 51))
             {
                 // Der Rand liegt unter dem hellen Ring
                 c.Clip(hole);
-                if (t > 0.47)
-                {
-                    c.Fill(hole, s.B);
-                    c.Glow(hole, 0, 0, 47.5, s.A, s.B);
-                    c.At(0, 1, Mix(0.7, 1, Bounce(Part(t, 0.55, 0.4), 2)), Nod(Part(t, 0.85, 0.6)) * 0.13, () => Wolf(c, s, 0, 0, 66));
-                }
-                else
-                {
-                    c.Fill(hole, 0xFF3A3442);
-                }
-
+                c.Fill(hole, 0xFF0D0B11);
+                c.Glow(hole, -6, -9, 56, 0xFF292231, 0xFF0D0B11);
+                inside();
                 for (var i = 0; i < 7; i++)
                 {
-                    var g = i * Tau / 7 + close * 1.1;
+                    var g = i * Tau / 7 + turn;
                     var g2 = g + Tau / 7;
-                    using var blade = new ToastPath()
-                        .Move(Math.Cos(g) * r, Math.Sin(g) * r)
-                        .Line(Math.Cos(g2) * r, Math.Sin(g2) * r)
-                        .Line(Math.Cos(g2 + 0.9) * 80, Math.Sin(g2 + 0.9) * 80)
-                        .Line(Math.Cos(g + 0.9) * 80, Math.Sin(g + 0.9) * 80)
-                        .Close();
-                    c.Fill(blade, Metal(0.17 + 0.11 * Math.Abs(Math.Sin(g + 0.6))));
-                    c.Stroke(blade, 0xA6000000, 1.3);
+                    var (x0, y0) = (Math.Cos(g) * r, Math.Sin(g) * r);
+                    var (x1, y1) = (Math.Cos(g2) * r, Math.Sin(g2) * r);
+                    var (x2, y2) = (x0 + Math.Cos(g + 0.9) * 90, y0 + Math.Sin(g + 0.9) * 90);
+                    using var blade = new ToastPath().Move(x0, y0).Line(x1, y1)
+                        .Line(x1 + Math.Cos(g2 + 0.9) * 90, y1 + Math.Sin(g2 + 0.9) * 90).Line(x2, y2).Close();
+                    c.Fill(blade, Metal(0.18 + 0.14 * (0.5 + 0.5 * Math.Cos(g + 2.4))));
+                    c.Stroke(blade, 0xB3000000, 1);
+
+                    // Lichtkante
+                    using var edge = new ToastPath().Move(x0, y0).Line(x2, y2);
+                    c.Stroke(edge, 0x29FFFFFF, 0.8);
                 }
             }
 
             c.Restore();
-            using var ring = new ToastPath().Circle(0, 0, 49);
-            c.Stroke(ring, Paint.Line(-51, -51, 51, 51, 0xD9FFFFFF, 0x40FFFFFF), 4);
+            IrisRing(c, t, s);
+            front?.Invoke();
         });
+    }
+
+    /// <summary>Heller Ring, um den nach dem Auslösen die Akzentfarbe läuft.</summary>
+    private static void IrisRing(ToastCanvas c, double t, ToastScene s)
+    {
+        using (var ring = new ToastPath().Circle(0, 0, 52))
+        {
+            c.Stroke(ring, Paint.Line(-50, -50, 50, 50, 0xFFE9E6EE, 0xFF5B5563), 5);
+        }
+
+        var run = EaseOut(Part(t, IrisShut, 0.5));
+        if (run <= 0)
+        {
+            return;
+        }
+
+        using var part = new ToastPath();
+        var steps = Math.Max(1, (int)Math.Ceiling(96 * run));
+        for (var i = 0; i <= steps; i++)
+        {
+            var g = -Math.PI / 2 + Tau * run * i / steps;
+            var (px, py) = (Math.Cos(g) * 52, Math.Sin(g) * 52);
+            _ = i == 0 ? part.Move(px, py) : part.Line(px, py);
+        }
+
+        c.Stroke(run >= 1 ? part.Close() : part, Paint.Line(-55, 0, 55, 0, s.B, s.A), 5, round: true);
+    }
+
+    /// <summary>Spiegelung oben links auf der Linse.</summary>
+    private static void LensShine(ToastCanvas c)
+    {
+        c.Save();
+        c.Translate(-8, -22);
+        c.Rotate(-0.35);
+        c.Scale(1, 0.61);
+        using (var spot = new ToastPath().Circle(0, 0, 36))
+        {
+            c.Fill(spot, Paint.Line(-12, -40, 12, 40, 0x40FFFFFF, 0x00FFFFFF));
+        }
+
+        c.Restore();
+    }
+
+    /// <summary>Häkchen, k = wie weit es schon gezeichnet ist (0…1).</summary>
+    private static void Check(ToastCanvas c, double x, double y, double size, double k, uint color, double width)
+    {
+        if (k <= 0)
+        {
+            return;
+        }
+
+        var a = Part(k, 0, 0.38);
+        var b = Part(k, 0.38, 0.62);
+        using var tick = new ToastPath().Move(x - 0.5 * size, y + 0.02 * size).Line(x + Mix(-0.5, -0.14, a) * size, y + Mix(0.02, 0.38, a) * size);
+        if (b > 0)
+        {
+            tick.Line(x + Mix(-0.14, 0.52, b) * size, y + Mix(0.38, -0.36, b) * size);
+        }
+
+        c.Stroke(tick, color, width, round: true);
     }
 
     /// <summary>Kühles Grau mit einem Hauch Violett (hsl 265°, 9 %).</summary>
@@ -406,100 +521,119 @@ public static class ToastDesigns
         }
     }
 
+    /// <summary>
+    /// Die Klammer zeichnet sich, dieselbe Linie biegt sich zur Ablage auf, dann der Pfeil wie bei einem Download: fällt rein,
+    /// rutscht unten durch und kommt von oben nochmal (Kev, 22.12.2026).
+    /// </summary>
     private static void Paperclip(ToastCanvas c, double t, double d, ToastScene s)
     {
-        var drawn = Ease(Part(t, 0, 0.75));
-        var gone = EaseIn(Part(t, d - 0.4, 0.4));
-        var swing = Part(t, 0.75, 0.5);
-        c.At(42, 56, 1, -0.22 + 0.1 * Math.Sin(swing * Tau) * (1 - swing), () =>
+        // Bei kurzer Dauer läuft alles schneller, damit man das Ende noch sieht
+        var speed = Math.Max(1, 2.65 / d);
+        t *= speed;
+        d *= speed;
+        var bend = Ease(Part(t, 0.66, 0.4));
+        var swing = Part(t, 0.5, 0.26);
+        var press = Math.Sin(Part(t, 1.84, 0.22) * Math.PI) * 0.09;
+        var gone = Part(t, d - 0.38, 0.38);
+        var size = (1 - press) * (gone < 0.35 ? 1 + 0.12 * EaseOut(gone / 0.35) : 1.12 * (1 - EaseIn((gone - 0.35) / 0.65)));
+        c.Alpha *= 1 - Part(gone, 0.75, 0.25);
+        c.At(52, 58, size, Mix(-0.22, 0, bend) + 0.1 * Math.Sin(swing * Tau) * (1 - swing), () =>
         {
-            using var clip = ClipLine(gone, drawn);
-            if (clip is null)
+            using (var line = Morph(ClipShape, TrayShape, bend, Ease(Part(t, 0, 0.56))))
             {
-                return;
+                Glowing(c, s, line, -46, 46);
             }
 
-            c.Stroke(clip, 0xBF0A080E, 12, round: true);
-            c.Shadow(14, s.A, 0);
-            c.Stroke(clip, Paint.Line(0, -46, 0, 46, White, s.A), 6, round: true);
-            c.NoShadow();
+            if (t > 0.98)
+            {
+                Arrow(c, t, s);
+            }
         });
     }
 
-    /// <summary>Die Büroklammer als ein Strich, nur der Teil zwischen from und to (0…1).</summary>
-    private static ToastPath? ClipLine(double from, double to)
+    private static void Arrow(ToastCanvas c, double t, ToastScene s)
     {
-        if (to - from < 0.004)
+        const double again = 1.54;
+        var (y, alpha) = t < again
+            ? (Mix(-30, 0, EaseIn(Part(t, 0.98, 0.26))) + 62 * EaseIn(Part(t, 1.3, again - 1.3)), Part(t, 0.98, 0.1))
+            : (Mix(-30, 0, EaseIn(Part(t, again, 0.3))) - 5 * Math.Sin(Part(t, 1.84, 0.24) * Math.PI), Part(t, again, 0.12));
+        var before = c.Alpha;
+        c.Alpha *= alpha;
+        c.Save();
+        using (var above = new ToastPath().Box(-60, -90, 120, 114))
         {
-            return null;
+            // Rutscht hinter den Boden der Ablage
+            c.Clip(above);
         }
 
-        var length = ClipShape[^1].At;
+        using (var arrow = new ToastPath().Move(-13, y - 6).Line(0, y + 7).Line(13, y - 6).Move(0, y - 34).Line(0, y + 6))
+        {
+            Glowing(c, s, arrow, -34, 20);
+        }
+
+        c.Restore();
+        c.Alpha = before;
+    }
+
+    /// <summary>Leuchtende Linie mit dunklem Rand, damit man sie auf jedem Spiel sieht.</summary>
+    private static void Glowing(ToastCanvas c, ToastScene s, ToastPath path, double top, double bottom)
+    {
+        c.Stroke(path, 0xBF0A080E, 11, round: true);
+        c.Shadow(14, s.A, 0);
+        c.Stroke(path, Paint.Line(0, top, 0, bottom, White, s.A), 5.5, round: true);
+        c.NoShadow();
+    }
+
+    private const int LinePoints = 180;
+
+    /// <summary>Zwischenform zweier Linien (k = 0…1), gezeichnet bis zum Anteil <paramref name="drawn"/>.</summary>
+    private static ToastPath Morph((double X, double Y)[] a, (double X, double Y)[] b, double k, double drawn)
+    {
         var path = new ToastPath();
-        var started = false;
-        void Add(double x, double y)
+        var last = (int)Math.Round(drawn * (LinePoints - 1));
+        for (var i = 0; i <= last && last > 0; i++)
         {
-            if (started)
-            {
-                path.Line(x, y);
-            }
-            else
-            {
-                path.Move(x, y);
-                started = true;
-            }
-        }
-
-        for (var i = 1; i < ClipShape.Count; i++)
-        {
-            var (x0, y0, a) = ClipShape[i - 1];
-            var (x1, y1, b) = ClipShape[i];
-            var start = Math.Max(a, from * length);
-            var end = Math.Min(b, to * length);
-            if (end <= start)
-            {
-                continue;
-            }
-
-            if (!started)
-            {
-                Add(Mix(x0, x1, (start - a) / (b - a)), Mix(y0, y1, (start - a) / (b - a)));
-            }
-
-            Add(Mix(x0, x1, (end - a) / (b - a)), Mix(y0, y1, (end - a) / (b - a)));
+            var (x, y) = (Mix(a[i].X, b[i].X, k), Mix(a[i].Y, b[i].Y, k));
+            _ = i == 0 ? path.Move(x, y) : path.Line(x, y);
         }
 
         return path;
     }
 
-    private static readonly IReadOnlyList<(double X, double Y, double At)> ClipShape = BuildClip();
+    /// <summary>Clippys Büroklammer in einem Strich.</summary>
+    private static readonly (double X, double Y)[] ClipShape = Trace(
+        [(17, -20), (17, 22), .. Arc(0, 22, 17, 0, Math.PI), (-17, -26), .. Arc(-3, -26, 14, Math.PI, Tau), (11, 18), .. Arc(1, 18, 10, 0, Math.PI), (-9, -16)]);
 
-    private static List<(double X, double Y, double At)> BuildClip()
+    /// <summary>Ablage: unten rund, oben offen.</summary>
+    private static readonly (double X, double Y)[] TrayShape = Trace(
+        [(30, 4), .. Arc(22, 22, 8, 0, Math.PI / 2), .. Arc(-22, 22, 8, Math.PI / 2, Math.PI), (-30, 4)]);
+
+    private static IEnumerable<(double X, double Y)> Arc(double x, double y, double r, double start, double end) =>
+        Enumerable.Range(0, 25).Select(i => Mix(start, end, i / 24.0)).Select(g => (x + Math.Cos(g) * r, y + Math.Sin(g) * r));
+
+    /// <summary>Linie in gleich weit entfernte Punkte teilen, damit sich zwei Formen Punkt für Punkt mischen lassen.</summary>
+    private static (double X, double Y)[] Trace((double X, double Y)[] corners)
     {
-        var points = new List<(double X, double Y, double At)>();
-        void Add(double x, double y)
+        var at = new double[corners.Length];
+        for (var i = 1; i < corners.Length; i++)
         {
-            var at = points.Count == 0 ? 0 : points[^1].At + Math.Sqrt(Math.Pow(x - points[^1].X, 2) + Math.Pow(y - points[^1].Y, 2));
-            points.Add((x, y, at));
+            at[i] = at[i - 1] + Math.Sqrt(Math.Pow(corners[i].X - corners[i - 1].X, 2) + Math.Pow(corners[i].Y - corners[i - 1].Y, 2));
         }
 
-        void Arc(double x, double y, double r, double start, double end)
+        var points = new (double X, double Y)[LinePoints];
+        var j = 0;
+        for (var i = 0; i < LinePoints; i++)
         {
-            for (var i = 1; i <= 24; i++)
+            var target = at[^1] * i / (LinePoints - 1);
+            while (j < corners.Length - 2 && at[j + 1] < target)
             {
-                var g = Mix(start, end, i / 24.0);
-                Add(x + Math.Cos(g) * r, y + Math.Sin(g) * r);
+                j++;
             }
+
+            var k = Part(target, at[j], at[j + 1] - at[j]);
+            points[i] = (Mix(corners[j].X, corners[j + 1].X, k), Mix(corners[j].Y, corners[j + 1].Y, k));
         }
 
-        Add(17, -20);
-        Add(17, 22);
-        Arc(0, 22, 17, 0, Math.PI);
-        Add(-17, -26);
-        Arc(-3, -26, 14, Math.PI, Tau);
-        Add(11, 18);
-        Arc(1, 18, 10, 0, Math.PI);
-        Add(-9, -16);
         return points;
     }
 

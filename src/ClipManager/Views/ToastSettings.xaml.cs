@@ -50,7 +50,7 @@ public sealed class ToastDesignTile(ToastDesign design) : INotifyPropertyChanged
 public partial class ToastSettings : UserControl
 {
     private const string ObsScript = "spiel-erfassung.lua";
-    private const int TileWidth = 160, TileHeight = 86;
+    private const int TileWidth = 226, TileHeight = 86;
 
     /// <summary>Pause in der Vorschau, bevor die Animation wieder von vorne läuft.</summary>
     private const double LoopPause = 0.9;

@@ -162,9 +162,9 @@ public class ToastTests
     }
 
     [Fact]
-    public void Designs_AreTheEightKevPicked()
+    public void Designs_AreTheOnesKevPicked()
     {
-        Assert.Equal(["bild", "blende", "glitch", "klammer", "klappe", "lade", "miniwolf", "neon"], ToastDesigns.All.Select(d => d.Id).Order());
+        Assert.Equal(["bild", "blende", "blendeclippy", "glitch", "klammer", "klappe", "lade", "miniwolf", "neon"], ToastDesigns.All.Select(d => d.Id).Order());
         Assert.Equal("neon", ToastDesigns.Find(null).Id);
     }
 

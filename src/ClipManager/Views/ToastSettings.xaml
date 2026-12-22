@@ -152,12 +152,12 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <StackPanel
-                                Width="160"
+                                Width="226"
                                 Background="Transparent"
                                 MouseEnter="Tile_MouseEnter"
                                 MouseLeave="Tile_MouseLeave">
                                 <Image
-                                    Width="160"
+                                    Width="226"
                                     Height="86"
                                     Source="{Binding Picture}"
                                     Stretch="Fill" />
