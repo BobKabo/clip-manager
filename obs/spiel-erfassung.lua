@@ -339,7 +339,7 @@ local function send_signal(game, title, path) send_text(signal_text(game, title,
 local START_WAIT = 3         -- so viele Sekunden muss OBS am Spiel dranbleiben (Startbilder und Wechsel beim Laden)
 local START_AGAIN = 600      -- Prozess nicht zu erkennen: nach so langer Pause gilt es als neu gestartet
 local started = {}           -- schon gemeldet: exe -> { pid (0 = unbekannt), since, seen }
-local start_exe, start_since = nil, 0
+local start_exe, start_since, start_pid = nil, 0, 0
 
 -- Prozessnummer des Spiels, 0 = Fenster nicht gefunden
 local function process_of(game)
@@ -367,15 +367,17 @@ check_start = function(game)
     end
     local now = obs.os_gettime_ns() / 1e9
     if start_exe ~= game.exe then
-        start_exe, start_since = game.exe, now
+        start_exe, start_since, start_pid = game.exe, now, 0
     end
     local before = started[game.exe]
     if before ~= nil and start_since == before.since then
         before.seen = now
         return
     end
+    -- Gleich nachsehen: OBS kennt nur den Fenstertitel vom Anfang, manche Spiele ändern ihn später
+    if start_pid == 0 then start_pid = process_of(game) end
     if now - start_since < START_WAIT or not is_recording() then return end
-    local pid = process_of(game)
+    local pid = start_pid
     local same = before ~= nil and pid == before.pid
     if before ~= nil and (pid == 0 or before.pid == 0) then same = now - before.seen < START_AGAIN end
     started[game.exe] = { pid = pid ~= 0 and pid or same and before.pid or 0, since = start_since, seen = now }

@@ -205,6 +205,8 @@ public sealed class ToastConfig
         (c.Design, c.X, c.Y, c.Margin, c.Monitor) = (s.Design, s.X, s.Y, s.Margin, s.Monitor);
         (c.Duration, c.Size, c.Tempo, c.Opacity) = (s.Duration, s.Size, s.Tempo, s.Opacity);
         (c.Color, c.Accent, c.Accent2) = (s.Color, ToastDesigns.StartColor, ToastDesigns.StartColor2);
+        // Der Name muss immer noch zu lesen sein, auch bei langsamem Tempo
+        c.Duration = Math.Max(c.Duration, ToastDesigns.StartShortest / c.Tempo);
         c.Text = c.StartText.Length > 0 ? c.StartText : DefaultStartText;
         return c;
     }

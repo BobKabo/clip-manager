@@ -1,6 +1,6 @@
 -- Nachbau von OBS und den Windows-Funktionen, damit obs/spiel-erfassung.lua ohne beides läuft (ToastEdgeTests.cs).
 -- Aufruf: luajit obs-nachbau.lua <Skript> <Ablauf>
--- Der Ablauf darf benutzen: captures, files, locked, mini, mics, recording, now, settings, timers, pid, save(pfad), seconds(n) und watch(n).
+-- Der Ablauf darf benutzen: captures, files, locked, mini, mics, recording, now, settings, timers, pid, window_title, save(pfad), seconds(n) und watch(n).
 -- Ausgabe: eine Zeile pro Ergebnis, Art + Inhalt als Hex (signal, move, file, status).
 
 local ffi = require("ffi")
@@ -14,6 +14,7 @@ mini = true            -- ClippyMini.exe läuft
 now = 1800000000
 clock = 1000           -- Sekunden seit dem Start von Windows
 pid = 100              -- Prozessnummer des Spiels, 0 = Fenster nicht zu finden
+window_title = nil     -- Titel des Spielfensters, wenn er sich seit dem Einhaken geändert hat
 timers = {}
 settings = { text_source = "", warn_list = "ClipManager.exe", warn_sound = false, rename_clips = true }
 
@@ -36,9 +37,9 @@ local function narrow(buf)
 end
 
 local user32 = {
-    FindWindowW = function(class)
+    FindWindowW = function(class, title)
         if class ~= nil and narrow(class) == "ClippyMini" then return ffi.cast("void*", mini and 1 or 0) end
-        return ffi.cast("void*", pid ~= 0 and 2 or 0)
+        return ffi.cast("void*", pid ~= 0 and (window_title == nil or window_title == narrow(title)) and 2 or 0)
     end,
     GetWindowThreadProcessId = function(_, out)
         out[0] = pid

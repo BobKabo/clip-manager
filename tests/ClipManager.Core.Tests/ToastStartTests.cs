@@ -90,8 +90,101 @@ public partial class ToastEdgeTests
         watch(10)
         """, Enumerable.Repeat("Valorant", times).ToArray());
 
+    /// <summary>OBS kennt nur den Titel vom Einhaken. Ändert das Spiel ihn, bevor aufgenommen wird, muss ein Neustart trotzdem auffallen.</summary>
+    [Fact]
+    public void Lua_Start_TitleChangesLater_RestartIsSeen() => StartsAre("""
+        recording = false
+        watch(1)
+        window_title = "VALORANT 60 FPS"
+        watch(20)
+        recording = true
+        watch(10)
+        captures[1].hooked = false
+        watch(20)
+        captures[1].hooked, pid, window_title = true, 200, nil
+        watch(10)
+        """, "Valorant", "Valorant");
+
     [Fact]
     public void Lua_Start_ClippyItself_IsNoGame() => StartsAre("""captures[1].exe = "ClipManager.exe" watch(10)""");
+
+    /// <summary>Wechselt das Spiel in der Wartezeit (Starter, dann das Spiel), zählen die 3 s für das neue von vorn.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4, "Rust")]
+    public void Lua_Start_GameChangesWhileWaiting(int seconds, params string[] games) => StartsAre($$"""
+        watch(3)
+        captures, pid = { { hooked = true, audio = true, exe = "RustClient.exe", title = "Rust" } }, 200
+        watch({{seconds}})
+        """, games);
+
+    /// <summary>OBS bekommt das Spiel nie länger als 2 s zu fassen: Die Zeiten zählen nicht zusammen.</summary>
+    [Fact]
+    public void Lua_Start_FlickeringCapture_IsQuiet() => StartsAre("""
+        for _ = 1, 10 do
+            captures[1].hooked = true
+            watch(3)
+            captures[1].hooked = false
+            watch(1)
+        end
+        """);
+
+    /// <summary>Mini-Programm kommt erst mitten im Spiel dazu: nicht verspätet melden, das nächste Spiel aber schon.</summary>
+    [Fact]
+    public void Lua_Start_MiniStartsLater_OnlyNextGame() => StartsAre("""
+        mini = false
+        watch(10)
+        mini = true
+        watch(60)
+        captures, pid = { { hooked = true, audio = true, exe = "RustClient.exe", title = "Rust" } }, 200
+        watch(10)
+        """, "Rust");
+
+    [Fact]
+    public void Lua_Start_UnloadWhileWaiting_IsQuiet() => StartsAre("""
+        watch(3)
+        script_unload()
+        assert(#timers == 0, "Takt läuft weiter")
+        """);
+
+    /// <summary>Clip in der Wartezeit und danach: Der Start kommt trotzdem genau einmal, mit demselben Namen (Umlaute, gekürzt ohne halbes Zeichen).</summary>
+    [Fact]
+    public void Lua_Start_AndClips_SameNameWithUmlauts()
+    {
+        const string title = "Größenwahn™: Üble Mächte über Köln Überall";
+        if (RunLua($$"""
+            captures = { { hooked = true, audio = true, exe = "Größe.exe", title = "{{title}}" } }
+            watch(3)
+            save("F:/Replay 2026-12-22 18-52-03.mp4")
+            watch(5)
+            save("F:/Replay 2026-12-22 18-52-08.mp4")
+            """) is not { } r)
+        {
+            return;
+        }
+
+        Assert.Equal([ToastSignal.Clip, ToastSignal.Start, ToastSignal.Clip], r.Signals.Select(s => s.Event));
+        Assert.All(r.Signals, s => Assert.Equal(("Größenwahn Üble Mächte über Köln", title), (s.Game, s.Title)));
+    }
+
+    /// <summary>Beide Prüfungen laufen nebeneinander, wie in OBS: Spielstart stört das Zählen beim stillen Mikro nicht.</summary>
+    [Fact]
+    public void Lua_Start_BesideSilentMic()
+    {
+        if (RunLua(Valorant + """
+
+            mics = { { name = "M" } }
+            for _ = 1, 20 do
+                watch(1)
+                seconds(1, 0)
+            end
+            """) is not { } r)
+        {
+            return;
+        }
+
+        Assert.Equal([(ToastSignal.Start, 0), (ToastSignal.MicSilent, 10), (ToastSignal.MicSilent, 20)], r.Signals.Select(s => (s.Event, s.Seconds)));
+    }
 
     // ---------- Einstellungen ----------
 
@@ -190,6 +283,42 @@ public partial class ToastEdgeTests
             var where = $"{d.Id} {size} {x}/{y} {m}: {l}";
             Assert.True(l.Window.X >= m.X && l.Window.Y >= m.Y && l.Window.Right <= m.Right && l.Window.Bottom <= m.Bottom, where);
             Assert.True(l.Box.X >= m.X - 1 && l.Box.Right <= m.Right + 1 && l.Box.Y >= m.Y - 1 && l.Box.Bottom <= m.Bottom + 1, where);
+        }
+    }
+
+    /// <summary>
+    /// Kürzeste Dauer und langsamstes Tempo zugleich: Die Animation braucht trotzdem ihre Mindestzeit, sonst ist sie schon beim
+    /// Verschwinden, bevor der Name da ist („Punkt klappt auf“, „Spielmodul“). Bei der Mikro-Warnung ist es genauso gelöst.
+    /// </summary>
+    [Fact]
+    public void Start_ShortAndSlow_StillShowsName()
+    {
+        foreach (var d in ToastDesigns.Start)
+        {
+            var c = ToastConfig.Parse($"startdesign={d.Id}\nstartdauer=2\nstarttempo=0.5").ForStart();
+            var played = d.Seconds(c) * c.Tempo;
+            Assert.True(played >= ToastDesigns.StartShortest, $"{d.Id}: nur {played} s der Animation");
+        }
+    }
+
+    /// <summary>Zeichenzeit läuft nie zurück, Anfang und Ende bewegen sich, dazwischen wird nicht neu gezeichnet.</summary>
+    [Fact]
+    public void Start_DrawTime_StandsStillInTheMiddle()
+    {
+        foreach (var d in ToastDesigns.Start)
+        foreach (var duration in new[] { ToastDesigns.StartShortest, 3.4, 8 })
+        {
+            var last = 0.0;
+            for (var t = 0.0; t <= duration; t += 1 / 240.0)
+            {
+                var drawn = ToastRenderer.DrawTime(d, t, duration);
+                var still = t > d.StillFrom && t < duration - d.StillTail;
+                Assert.True(drawn >= last && drawn <= t, $"{d.Id} {duration} {t}: {drawn}");
+                Assert.True(still ? drawn == d.StillFrom : t - drawn < 1.001 / d.FrameRate, $"{d.Id} {duration} {t}: {drawn}");
+                last = drawn;
+            }
+
+            Assert.True(duration < 3 || d.StillFrom < duration - d.StillTail, $"{d.Id} steht nie still");
         }
     }
 

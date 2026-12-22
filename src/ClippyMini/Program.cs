@@ -33,8 +33,11 @@ internal static unsafe class Program
     /// <summary>Kleines Symbol nach der Mikro-Warnung. Steht still, die Schleife unten hat damit nichts zu tun.</summary>
     private static readonly List<Popup> Symbol = [];
 
-    /// <summary>Was nach der laufenden Einblendung noch kommt (Spielstart, Testen der Mikro-Warnung).</summary>
-    private static readonly Queue<Action> Next = new();
+    /// <summary>Was nach der laufenden Einblendung noch kommt (nur beim Testen der Mikro-Warnung).</summary>
+    private static readonly Queue<string> Next = new();
+
+    /// <summary>„Recording: Spiel“ wartet, bis die laufende Einblendung fertig ist. Bleibt auch nach einem Clip dazwischen, denn das Skript meldet es nur einmal.</summary>
+    private static ToastSignal? _nextStart;
     private static readonly Stopwatch Clock = new();
     private static IntPtr _window, _icon, _frameTimer;
     private static uint _taskbarCreated;
@@ -147,6 +150,7 @@ internal static unsafe class Program
         TrimMemory();
         Loop();
         Next.Clear();
+        _nextStart = null;
         _micWarned = false;
         HideSymbol();
         EndToast();
@@ -330,19 +334,15 @@ internal static unsafe class Program
         if (Popups.Count > 0 && !test)
         {
             // Läuft gerade etwas anderes, kommt es gleich danach
-            Next.Enqueue(() => PlayStart(signal.Game, signal.Title));
+            _nextStart = signal;
             return;
         }
 
         Next.Clear();
-        PlayStart(signal.Game.Length > 0 ? signal.Game : "Dein Spiel", signal.Title);
+        Play(config.ForStart(), signal.Game.Length > 0 ? signal.Game : "Dein Spiel", signal.Title);
     }
 
-    private static void PlayStart(string game, string title) => Play(ToastConfig.Load(ToastConfig.DefaultPath).ForStart(), game, title);
-
     // ---------- Mikro-Warnung ----------
-
-    private static void PlayMic(string design) => Play(ToastConfig.Load(ToastConfig.DefaultPath).ForMic(design), "", "");
 
     private static bool IsWarning => Popups.Count > 0 && ToastDesigns.Mic.Contains(Popups[0].Renderer.Design);
 
@@ -355,10 +355,10 @@ internal static unsafe class Program
             Play(config.ForMic(config.MicDesign), "", "");
             if (config.MicSymbol)
             {
-                Next.Enqueue(() => PlayMic(ToastDesigns.MicSymbolId));
+                Next.Enqueue(ToastDesigns.MicSymbolId);
             }
 
-            Next.Enqueue(() => PlayMic(ToastDesigns.MicBackId));
+            Next.Enqueue(ToastDesigns.MicBackId);
             return;
         }
 
@@ -534,10 +534,21 @@ internal static unsafe class Program
         _graphics = null;
         if (trim)
         {
-            if (Next.TryDequeue(out var play))
+            if (Next.TryDequeue(out var design))
             {
-                play();
+                Play(ToastConfig.Load(ToastConfig.DefaultPath).ForMic(design), "", "");
                 return;
+            }
+
+            if (_nextStart is { } start)
+            {
+                _nextStart = null;
+                var config = ToastConfig.Load(ToastConfig.DefaultPath);
+                if (config.StartEnabled && !config.Paused)
+                {
+                    Play(config.ForStart(), start.Game, start.Title);
+                    return;
+                }
             }
 
             ShowSymbol();

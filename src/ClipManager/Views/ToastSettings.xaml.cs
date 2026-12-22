@@ -630,7 +630,7 @@ public partial class ToastSettings : UserControl
     {
         var look = Look;
         var auto = _tab switch { Tab.Mic => "Warn-Orange", Tab.Start => "Aufnahme-Rot", _ => "Passend zu Clippy" };
-        FillColors(ColorList, auto, AccentColors.Choices, look.Color, look.Accent, hex => look.Color = hex);
+        FillColors(ColorList, auto, AccentColors.Choices, look.Color, look.Accent, hex => look.Color = hex, ShowColors);
     }
 
     /// <summary>Farbe des Kastens und der Schrift von „Recording: Spiel“.</summary>
@@ -650,8 +650,8 @@ public partial class ToastSettings : UserControl
             }
 
             ShowBoxOpacity();
-        });
-        FillColors(TextColorList, "Automatisch", TextColors, _config.StartTextColor, TextColors[0], hex => _config.StartTextColor = hex);
+        }, ShowBox);
+        FillColors(TextColorList, "Automatisch", TextColors, _config.StartTextColor, TextColors[0], hex => _config.StartTextColor = hex, ShowBox);
         ShowBoxOpacity();
     }
 
@@ -688,12 +688,13 @@ public partial class ToastSettings : UserControl
     }
 
     /// <summary>Farbauswahl: Knopf für „auto“, feste Farben, eigene Farbe per Farbkreis.</summary>
-    private void FillColors(Panel list, string autoName, IEnumerable<string> fixedColors, string current, string wheelStart, Action<string> set)
+    /// <param name="show">Neu anzeigen mit den Werten von jetzt: Der Farbkreis geht erst kurz nach dem Klick daneben zu.</param>
+    private void FillColors(Panel list, string autoName, IEnumerable<string> fixedColors, string current, string wheelStart, Action<string> set, Action show)
     {
         void Pick(string hex)
         {
             set(hex);
-            FillColors(list, autoName, fixedColors, hex, wheelStart, set);
+            show();
             Changed(tiles: true);
         }
 
@@ -741,14 +742,12 @@ public partial class ToastSettings : UserControl
             Content = "Eigene …",
             Style = (Style)FindResource("ChipButton"),
         };
-        var last = current;
         // Mit Schwarz wäre der ganze Farbkreis schwarz
         custom.Click += (_, _) => OpenColorWheel?.Invoke(custom, auto || current == "#000000" ? wheelStart : current, hex =>
         {
-            last = hex.ToUpperInvariant();
-            set(last);
+            set(hex.ToUpperInvariant());
             Changed(tiles: true);
-        }, () => FillColors(list, autoName, fixedColors, last, wheelStart, set));
+        }, show);
         list.Children.Add(custom);
     }
 
