@@ -1,0 +1,119 @@
+<UserControl
+    x:Class="ClipManager.Editor.StillToast"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Width="420"
+    Focusable="False">
+    <Border Padding="12" Style="{StaticResource SnapCard}">
+        <StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Vorschaubild, lässt sich direkt in Discord (oder einen Ordner) ziehen -->
+                <Border
+                    x:Name="Thumb"
+                    Width="130"
+                    Height="74"
+                    VerticalAlignment="Top"
+                    BorderBrush="#4A4A52"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Cursor="Hand"
+                    MouseLeftButtonDown="Thumb_MouseLeftButtonDown"
+                    MouseMove="Thumb_MouseMove"
+                    ToolTip="In Discord oder einen Ordner ziehen">
+                    <Border.Background>
+                        <ImageBrush x:Name="ThumbImage" RenderOptions.BitmapScalingMode="HighQuality" Stretch="UniformToFill" />
+                    </Border.Background>
+                    <Border
+                        x:Name="DragLabel"
+                        Margin="4"
+                        Padding="6,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Background="#BF000000"
+                        CornerRadius="8">
+                        <TextBlock FontSize="11" Text="ziehen" />
+                    </Border>
+                </Border>
+
+                <StackPanel Grid.Column="1" Margin="12,0,12,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Path
+                            x:Name="CheckIcon"
+                            Width="16"
+                            Height="16"
+                            Margin="0,0,6,0"
+                            VerticalAlignment="Center"
+                            Data="M0,0 M24,24 M5,12.5 L9.5,17 L19,7"
+                            Stretch="Uniform"
+                            Stroke="{DynamicResource AccentFillColorDefaultBrush}"
+                            StrokeEndLineCap="Round"
+                            StrokeLineJoin="Round"
+                            StrokeStartLineCap="Round"
+                            StrokeThickness="2" />
+                        <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="HintText"
+                        Margin="0,2,0,0"
+                        FontSize="12"
+                        Foreground="#D0D0D6"
+                        TextWrapping="Wrap" />
+                    <TextBlock x:Name="InfoText" Margin="0,3,0,0" Style="{StaticResource SnapInfo}" />
+                </StackPanel>
+
+                <ui:Button
+                    Grid.Column="2"
+                    VerticalAlignment="Top"
+                    Click="Close_Click"
+                    Icon="{ui:SymbolIcon Dismiss24}"
+                    Style="{StaticResource SnapClose}"
+                    ToolTip="Schließen (Esc)" />
+            </Grid>
+
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ui:Button
+                    x:Name="SaveButton"
+                    Click="Save_Click"
+                    Content="Speichern"
+                    Icon="{ui:SymbolIcon Save24}"
+                    Style="{StaticResource SnapButton}" />
+                <ui:Button
+                    x:Name="SaveAsButton"
+                    Grid.Column="1"
+                    Margin="6,0,0,0"
+                    Click="SaveAs_Click"
+                    Content="Speichern unter …"
+                    Style="{StaticResource SnapButton}" />
+                <!-- Gilt fürs Speichern und Ziehen, die Zwischenablage bekommt immer das volle Bild -->
+                <Border Grid.Column="2" Style="{StaticResource SnapSegmentBox}">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton
+                            x:Name="PngOption"
+                            Click="Format_Click"
+                            Content="PNG"
+                            Style="{StaticResource SnapSegment}"
+                            ToolTip="Beste Qualität (fürs Speichern und Ziehen)" />
+                        <RadioButton
+                            x:Name="JpgOption"
+                            Click="Format_Click"
+                            Content="JPG"
+                            Style="{StaticResource SnapSegment}"
+                            ToolTip="Kleinere Datei (fürs Speichern und Ziehen)" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

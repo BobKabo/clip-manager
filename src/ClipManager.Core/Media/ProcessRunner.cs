@@ -45,16 +45,26 @@ public sealed class ProcessRunner : IProcessRunner
         }
         catch (OperationCanceledException)
         {
-            try
-            {
-                process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-                // Prozess war schon beendet.
-            }
-
+            await StopAsync(process).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Beendet den Prozess samt Unterprozessen und wartet kurz, bis er wirklich weg ist: erst dann hat Windows die Dateien
+    /// freigegeben, die er offen hatte (sonst klappt gleich danach das Löschen nicht).
+    /// </summary>
+    internal static async Task StopAsync(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await process.WaitForExitAsync(wait.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception)
+        {
+            // Schon beendet, oder er braucht länger: dann nicht darauf warten.
         }
     }
 }

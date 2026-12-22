@@ -175,6 +175,7 @@ public partial class EditorView
         if (id != null)
         {
             _zoomEditing = true;
+            YieldGif();
             SetPlaying(false);
             if (seek && _timeline?.FindZoom(id) is { } key)
             {

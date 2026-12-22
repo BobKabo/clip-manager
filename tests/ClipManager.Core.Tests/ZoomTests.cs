@@ -128,8 +128,9 @@ public class ZoomTests
         };
         var plan = Exporter.FullQualityPlan(1080, 60);
         var filter = ExportCommand.BuildFilter(ranges, ranges[0].Start, Array.Empty<TrackEdit>(), plan, 1080, 60, null, new[] { Key(2, 2, 0.5, 0.5) }, 1920);
-        Assert.StartsWith("[0:v]zoompan=", filter);
-        Assert.Contains("[zm]split=2[vs0][vs1];[vs0]trim=", filter);
+        // Erst gleichmäßige Bilder, nach dem Zoom wieder feine Zeiten (siehe RealExport_ZoomWithFewerFramesOrSlowMotion_Finishes)
+        Assert.StartsWith("[0:v]settb=AVTB,setpts='PTS-STARTPTS+round(STARTPTS*TB*60)/60/TB',fps=60:start_time=0,zoompan=", filter);
+        Assert.Contains(",settb=AVTB[zm];[zm]split=2[vs0][vs1];[vs0]trim=", filter);
     }
 
     [Fact]
@@ -171,5 +172,66 @@ public class ZoomTests
         Assert.NotNull(info);
         Assert.Equal(2.5, info!.Duration.TotalSeconds, 0);
         Assert.Equal(360, info.Height);
+    }
+
+    /// <summary>
+    /// "zoompan" meldet das Ende des Videos in der falschen Zeiteinheit. Kam danach noch ein "fps=" (Discord mit weniger
+    /// Bildern, Zeitlupe), hängte FFmpeg stundenlang das letzte Bild an und der Export wurde nie fertig.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task RealExport_ZoomWithFewerFramesOrSlowMotion_Finishes(bool fewerFrames, bool slowMotion)
+    {
+        var ffmpeg = FfmpegLocator.Locate(null, Environment.GetEnvironmentVariable("CLIPMANAGER_FFMPEG_DIR") ?? "-", Environment.GetEnvironmentVariable("PATH"));
+        if (ffmpeg?.Ffprobe == null)
+        {
+            return; // Kein ffmpeg auf diesem Rechner.
+        }
+
+        using var dir = new TempDir();
+        var runner = new ProcessRunner();
+        var video = Path.Combine(dir.Path, "zoom.mp4");
+        var make = await runner.RunAsync(
+            ffmpeg.Ffmpeg,
+            new[] { "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=60:d=3", "-c:v", "mpeg4", "-q:v", "3", "-y", video },
+            TimeSpan.FromSeconds(60));
+        Assert.True(make.ExitCode == 0, make.StdErr);
+
+        var timeline = new EditTimeline(TimeSpan.FromSeconds(3));
+        timeline.RemoveRange(TimeSpan.FromSeconds(0.8), TimeSpan.FromSeconds(1));
+        if (slowMotion)
+        {
+            Assert.True(timeline.SetSpeedRange(TimeSpan.FromSeconds(1.2), TimeSpan.FromSeconds(2.4), 0.5));
+        }
+
+        var output = Path.Combine(dir.Path, "out.mp4");
+        var request = new ExportRequest(
+            ffmpeg.Ffmpeg,
+            video,
+            output,
+            timeline.KeptRanges,
+            Array.Empty<TrackEdit>(),
+            180,
+            60,
+            VideoEncoder.Cpu,
+            fewerFrames ? 0.3 : null, // so knapp, dass auf 30 Bilder pro Sekunde runtergerechnet wird
+            null,
+            new[] { Key(0.5, 1.8, 0.6, 0.4, trans: 0.4) },
+            320,
+            timeline.Speeds);
+        using var tooLong = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var result = await new Exporter().RunAsync(request, null, tooLong.Token);
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(fewerFrames ? 30 : 60, result.Plan!.Fps);
+
+        // Genau so viele Bilder, wie die Länge hergibt (die Zeitlupe wird durch den Zoom nicht kürzer).
+        var count = await runner.RunAsync(
+            ffmpeg.Ffprobe,
+            new[] { "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", output },
+            TimeSpan.FromSeconds(30));
+        var expected = request.OutputDuration.TotalSeconds * result.Plan.Fps;
+        Assert.InRange(int.Parse(count.StdOut.Trim().TrimEnd(',')), expected - 1.5, expected + 1.5);
     }
 }

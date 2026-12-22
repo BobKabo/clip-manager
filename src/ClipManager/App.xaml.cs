@@ -408,18 +408,8 @@ public partial class App : Application
     {
         try
         {
-            if (!Directory.Exists(ExportTempFolder))
-            {
-                return;
-            }
-
-            foreach (var file in Directory.EnumerateFiles(ExportTempFolder))
-            {
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > TimeSpan.FromDays(2))
-                {
-                    File.Delete(file);
-                }
-            }
+            // Auch liegen gebliebene Arbeitsordner (Objekt-Bilder, GIF-Zwischenvideos).
+            ClipManager.Core.Storage.ExportTemp.Cleanup(ExportTempFolder, ClipManager.Core.Storage.ExportTemp.MaxAge);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

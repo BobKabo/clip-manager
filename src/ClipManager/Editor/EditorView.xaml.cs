@@ -70,6 +70,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
         InitOverlays();
         InitZoom();
         InitSounds();
+        InitStills();
+        InitGif();
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _saveTimer.Tick += (_, _) => FlushEdits();
 
@@ -438,6 +440,12 @@ public partial class EditorView : System.Windows.Controls.UserControl
             catch (Exception ex)
             {
                 Log.Error($"Clip-Infos für \"{_clip.Path}\" konnten nicht gelesen werden", ex);
+            }
+
+            // Über die Pfeile oder das blaue Symbol geöffnet: Bildrate erst jetzt bekannt (Bildnummer, Einzelbild, GIF)
+            if (_info is { Fps: > 1 } loaded)
+            {
+                _fps = loaded.Fps;
             }
         }
 
@@ -1005,6 +1013,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         BuildLayerList();
         OnZoomsChanged();
         OnEffectsChanged();
+        OnGifTimelineChanged();
 
         // Speichern gebündelt (beim Ziehen kommen viele Änderungen pro Sekunde).
         _editsDirty = true;
@@ -1151,6 +1160,20 @@ public partial class EditorView : System.Windows.Controls.UserControl
             case Key.Z when ctrl:
                 _timeline.Undo();
                 break;
+            case Key.C when ctrl && e.IsRepeat:
+                break; // gedrückt gehalten: ein Bild reicht
+            case Key.C when ctrl:
+                _ = _gifOpen && !IsFullscreen && GifPanel.Step == GifStep.Done ? CopyGifAsync() : TakeStillAsync(save: false);
+                break;
+            case Key.Escape when _stillShown:
+                HideStillCard();
+                break;
+            case Key.Escape when GifBusy:
+                _gifCts?.Cancel();
+                break;
+            case Key.Escape when _gifOpen:
+                CloseGif();
+                break;
             default:
                 e.Handled = false;
                 break;
@@ -1215,7 +1238,25 @@ public partial class EditorView : System.Windows.Controls.UserControl
         VideoBorder.CornerRadius = new CornerRadius(on ? 0 : 8);
         FullscreenButton.Icon = new SymbolIcon { Symbol = on ? SymbolRegular.FullScreenMinimize24 : SymbolRegular.FullScreenMaximize24 };
         UpdateSeekSlider(Position);
+        GifButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        UpdateGifVisibility();
+        PositionStillCard();
         FullscreenRequested?.Invoke(this, on);
+    }
+
+    /// <summary>Haken in der Abspielleiste: kürzerer Text, wenn neben den Knöpfen nicht genug Platz ist (Hinweis zeigt ihn ganz).</summary>
+    private void TransportRight_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var free = TransportRight.ActualWidth - TransportButtons.ActualWidth;
+        foreach (var text in new[] { "Schnitte in der Vorschau überspringen", "Schnitte überspringen", "" })
+        {
+            PreviewCutsCheck.Content = text;
+            PreviewCutsCheck.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (PreviewCutsCheck.DesiredSize.Width <= free)
+            {
+                break;
+            }
+        }
     }
 
     private void UpdateSeekSlider(TimeSpan pos)
@@ -1413,13 +1454,19 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
     private System.Windows.Controls.ContextMenu? _openMenu;
 
-    private void ShowMenu(params (string Text, Wpf.Ui.Controls.SymbolRegular Icon, Action Action)[] items)
+    /// <summary>Menü an der Maus über der Zeitleiste.</summary>
+    private void ShowMenu(params (string Text, Wpf.Ui.Controls.SymbolRegular Icon, Action Action)[] items) =>
+        BuildMenu(TimelineView, items).IsOpen = true;
+
+    /// <summary>Menü an der Maus über <paramref name="target"/>, noch zu. Das GIF-Symbol wird zum Schriftzug wie auf dem Knopf.</summary>
+    private System.Windows.Controls.ContextMenu BuildMenu(UIElement target, params (string Text, Wpf.Ui.Controls.SymbolRegular Icon, Action Action)[] items)
     {
         var menu = new System.Windows.Controls.ContextMenu
         {
-            PlacementTarget = TimelineView,
+            PlacementTarget = target,
             Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint,
         };
+        var gif = items.Any(i => i.Icon == Wpf.Ui.Controls.SymbolRegular.Gif24);
         foreach (var (text, icon, action) in items)
         {
             if (text == null)
@@ -1427,11 +1474,15 @@ public partial class EditorView : System.Windows.Controls.UserControl
                 continue; // ausgeblendeter Eintrag
             }
 
-            var item = new System.Windows.Controls.MenuItem
+            FrameworkElement symbol = icon == Wpf.Ui.Controls.SymbolRegular.Gif24
+                ? new System.Windows.Controls.ContentControl { Style = (Style)FindResource("GifBadge") }
+                : new Wpf.Ui.Controls.SymbolIcon { Symbol = icon, FontSize = 16 };
+            if (gif)
             {
-                Header = text,
-                Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = icon, FontSize = 16 },
-            };
+                symbol.Width = 27; // so breit wie der Schriftzug, damit die Texte untereinander stehen
+            }
+
+            var item = new System.Windows.Controls.MenuItem { Header = text, Icon = symbol };
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
@@ -1446,7 +1497,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
                 TimelineView.ClearSelection();
             }
         };
-        menu.IsOpen = true;
+        return menu;
     }
 
     // Vor dem Klicken/Ziehen am Regler einen Rückgängig-Schritt merken.
@@ -1504,6 +1555,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         _editsDirty = false;
 
         // Player und Tonspuren lassen die Datei los, sonst kann Windows sie nicht verschieben.
+        StopSnapshots();
         _timer.Stop();
         _audioLoadingTimer?.Stop();
         _audio?.Dispose();
@@ -1588,6 +1640,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         FlushEdits();
         DisposeEffects();
         WatchMonitor(false);
+        StopSnapshots();
         _timer.Stop();
         _timeline!.Changed -= Timeline_Changed;
         _audio?.Dispose();
@@ -1622,6 +1675,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
         FlushEdits();
         DisposeEffects();
         _closed = true;
+        _stillTimer.Stop();
+        _stillCts?.Cancel();
+        _gifCts?.Cancel();
         WatchMonitor(false);
         SetFullscreen(false);
         if (_timeline != null)

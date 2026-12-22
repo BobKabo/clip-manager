@@ -1707,7 +1707,8 @@ public partial class EditorView
             ShowMenu(
                 ($"Rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
                 ($"Nur das behalten ({length})", Wpf.Ui.Controls.SymbolRegular.ArrowStepIn24, () => _timeline?.KeepOnly(start, end)),
-            SpeedMenuItem(start, end),
+                SpeedMenuItem(start, end),
+                GifMenuItem(start, end),
                 ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
                 {
                     Seek(start);
@@ -1720,6 +1721,7 @@ public partial class EditorView
             ($"Rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             ($"Nur das behalten ({length})", Wpf.Ui.Controls.SymbolRegular.ArrowStepIn24, () => _timeline?.KeepOnly(start, end)),
             SpeedMenuItem(start, end),
+            GifMenuItem(start, end),
             ("Box hier einfügen", Wpf.Ui.Controls.SymbolRegular.RectangleLandscape24, () => AddOverlay(OverlayKind.Box, start, end)),
             ("Kreis hier einfügen", Wpf.Ui.Controls.SymbolRegular.Oval24, () => AddOverlay(OverlayKind.Ellipse, start, end)),
             ("Unschärfe hier einfügen", Wpf.Ui.Controls.SymbolRegular.Blur24, () => AddOverlay(OverlayKind.Blur, start, end)),

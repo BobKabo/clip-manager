@@ -315,15 +315,16 @@ internal static class OverlayVisuals
     /// <summary>
     /// Zeichnet alle Objekte als PNGs für den Export (Originalauflösung). Unschärfe wird als Maske gezeichnet
     /// (weiß = verwischen), das Verwischen selbst macht FFmpeg. Muss im UI-Thread laufen.
+    /// <paramref name="at"/>: nur, was an dieser Stelle zu sehen ist, bei GIFs nur das eine Bild (für Standbilder).
     /// </summary>
-    public static List<OverlayLayer> RenderLayers(IEnumerable<OverlayItem> items, int frameWidth, int frameHeight, string folder)
+    public static List<OverlayLayer> RenderLayers(IEnumerable<OverlayItem> items, int frameWidth, int frameHeight, string folder, TimeSpan? at = null)
     {
         Directory.CreateDirectory(folder);
         var layers = new List<OverlayLayer>();
         var index = 0;
         foreach (var item in items.OrderBy(i => i.Z))
         {
-            if (OverlayLayout.Bounds(item, frameWidth, frameHeight) is not { } bounds)
+            if ((at is { } moment && !item.IsVisibleAt(moment)) || OverlayLayout.Bounds(item, frameWidth, frameHeight) is not { } bounds)
             {
                 continue;
             }
@@ -332,7 +333,8 @@ internal static class OverlayVisuals
             var name = $"objekt{index++}";
 
             // GIF: jedes Einzelbild gedreht/skaliert als eigenes PNG, FFmpeg spielt sie in Schleife ab.
-            if (!blur && item.Kind == OverlayKind.Image && GetGif(item.ImagePath) is { } gif)
+            var gif = !blur && item.Kind == OverlayKind.Image ? GetGif(item.ImagePath) : null;
+            if (gif != null && at == null)
             {
                 for (var f = 0; f < gif.Count; f++)
                 {
@@ -341,13 +343,14 @@ internal static class OverlayVisuals
                         System.IO.Path.Combine(folder, $"{name}_{f + 1:0000}.png"));
                 }
 
-                layers.Add(new OverlayLayer(System.IO.Path.Combine(folder, name + "_%04d.png"), bounds, item.Start, item.End, 0, gif.Fps));
+                layers.Add(new OverlayLayer(System.IO.Path.Combine(folder, name + "_%04d.png"), bounds, item.Start, item.End, 0, gif.Fps, gif.Count));
                 continue;
             }
 
+            var gifImage = gif != null && at is { } now ? LoadImage(gif.FramePath(gif.FrameAt(now.TotalSeconds - item.Start))) : null;
             FrameworkElement element = blur
                 ? item.Round ? new Ellipse { Fill = Brushes.White } : new Rectangle { Fill = Brushes.White }
-                : CreateContent(item, frameWidth, frameHeight);
+                : CreateContent(item, frameWidth, frameHeight, gifImage);
             var path = System.IO.Path.Combine(folder, name + ".png");
             Render(element, item, bounds, frameWidth, frameHeight, blur, path);
             layers.Add(new OverlayLayer(

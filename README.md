@@ -17,6 +17,7 @@ https://github.com/user-attachments/assets/8d4500fe-e0c5-4a80-b141-20b9b651ac55
 - **Schneiden:** Anfang und Ende kürzen, Stellen in der Mitte rausschneiden, mit Zeitleiste und Vorschaubildern
 - **Tonspuren einzeln:** jede Spur an/aus, Lautstärke, Stellen stumm schalten oder leiser/lauter machen (mit sanftem Übergang)
 - **Export für Discord:** Größe passend zu ohne Nitro / Nitro Basic / Nitro, Auflösung wird automatisch angepasst, Export über die Grafikkarte (NVIDIA/AMD)
+- **Bilder und GIFs:** das angezeigte Bild mit Strg+C kopieren oder aus einer kurzen Stelle ein GIF machen, das in Discord passt
 - **Drag & Drop:** fertigen Clip direkt aus dem Programm in Discord ziehen oder kopieren und mit Strg+V einfügen
 - **Speichern:** Original ersetzen, als Kopie oder unter neuem Namen speichern
 - **Design:** eigenes Farbverlauf-Design, Vollbild-Player

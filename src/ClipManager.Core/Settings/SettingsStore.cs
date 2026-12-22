@@ -149,6 +149,7 @@ public sealed class SettingsStore
             settings.ClipFolders ??= new();
             settings.TierLimitsMb ??= AppSettings.DefaultLimits();
             settings.TrackNames ??= new();
+            settings.Snapshots ??= new();
             Migrate(settings, json);
             if (backup != null && KnowsAll(settings, backup))
             {

@@ -1,0 +1,530 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using ClipManager.Core;
+using ClipManager.Core.Editing;
+using ClipManager.Core.Export;
+using ClipManager.Core.Media;
+using ClipManager.Core.Settings;
+using ClipManager.Views;
+using Wpf.Ui.Controls;
+
+namespace ClipManager.Editor;
+
+/// <summary>
+/// Standbild (Kev, 21.12.2026, Variante A): Kamera-Knopf, Strg+C oder Rechtsklick ins Video kopieren genau das Bild, das
+/// gerade zu sehen ist, in Originalgröße (mit Objekten und Zoom). Unten rechts im Video erscheint eine Meldung mit
+/// Vorschaubild zum Ziehen und Knöpfen zum Speichern. Geholt wird das Bild von FFmpeg (<see cref="StillExporter"/>).
+/// </summary>
+public partial class EditorView
+{
+    /// <summary>So lange bleibt die Meldung stehen (mit der Maus darüber länger).</summary>
+    private readonly DispatcherTimer _stillTimer = new() { Interval = TimeSpan.FromSeconds(15) };
+
+    private CancellationTokenSource? _stillCts;
+    private Task _stillTask = Task.CompletedTask;
+    private Task<string?>? _colorSpace;
+    private bool _stillBusy;
+    private bool _stillShown;
+
+    /// <summary>Das Bild aus der Meldung, liegt als PNG im Zwischenspeicher.</summary>
+    private StillShot? _still;
+
+    /// <summary>Gerade wird etwas aus Clippy rausgezogen (Bild oder GIF): nicht aus Versehen wieder in den Clip einfügen.</summary>
+    private bool _ownDrag;
+
+    private bool _videoMenuArmed;
+
+    private sealed class StillShot(string png, long frame, int width, int height)
+    {
+        public string Png { get; } = png;
+
+        /// <summary>Bildnummer wie links in der Abspielleiste.</summary>
+        public long Frame { get; } = frame;
+
+        public string Size { get; } = $"{width}×{height}";
+
+        /// <summary>Das Bild als JPG, sobald JPG gewählt wurde (null = hat nicht geklappt).</summary>
+        public Task<string?>? Jpg { get; set; }
+
+        /// <summary>Hierhin wurde es per „Speichern“ gelegt (nochmal drücken soll keine zweite Datei machen).</summary>
+        public string? SavedTo { get; set; }
+    }
+
+    private static bool StillAsJpg => App.Settings.Snapshots.StillExtension == ".jpg";
+
+    private void InitStills()
+    {
+        StillCard.SetFormat(StillAsJpg);
+        StillCard.CloseRequested += (_, _) => HideStillCard();
+        StillCard.SaveRequested += (_, _) => _ = SaveStillAsync(null);
+        StillCard.SaveAsRequested += (_, _) => _ = SaveStillAsAsync();
+        StillCard.DragRequested += (_, _) => DragStill();
+        StillCard.FormatChanged += (_, jpg) => SetStillFormat(jpg);
+        StillCard.MouseEnter += (_, _) => _stillTimer.Stop();
+        StillCard.MouseLeave += (_, _) => RestartStillTimer();
+        _stillTimer.Tick += (_, _) => HideStillCard();
+    }
+
+    private void Still_Click(object sender, RoutedEventArgs e) => _ = TakeStillAsync(save: false);
+
+    /// <summary>Bild an der aktuellen Stelle holen und kopieren (oder gleich im Export-Ordner speichern).</summary>
+    private async Task TakeStillAsync(bool save)
+    {
+        if (_timeline == null || _closed || _stillBusy)
+        {
+            return;
+        }
+
+        if (App.LocateFfmpeg() is not { } ffmpeg)
+        {
+            await Dialogs.ErrorAsync("FFmpeg wurde nicht gefunden. Ohne FFmpeg geht kein Bild (siehe Einstellungen).");
+            return;
+        }
+
+        var position = Position;
+        var frame = FrameStep.Index(position, _fps) + 1;
+        var (pixelWidth, pixelHeight) = VideoPixelSize();
+        var (width, height) = pixelWidth > 0 ? ((int)pixelWidth, (int)pixelHeight) : (1920, 1080);
+
+        _stillBusy = true;
+        var cts = new CancellationTokenSource();
+        _stillCts = cts;
+        if (!save)
+        {
+            FlashVideo();
+        }
+
+        StillCard.ShowBusy($"{width}×{height} · Bild {frame}");
+        ShowStillCard();
+
+        string? layerFolder = null;
+        try
+        {
+            // Nur was gerade zu sehen ist: Objekte an dieser Stelle, Zoom nur, wenn ihn die Vorschau auch zeigt.
+            List<OverlayLayer>? layers = null;
+            if (Features.Overlays && _timeline.Overlays.Any(o => o.IsVisual && o.IsVisibleAt(position)))
+            {
+                layerFolder = Path.Combine(App.ExportTempFolder, "objekte-" + Guid.NewGuid().ToString("N")[..8]);
+                layers = OverlayVisuals.RenderLayers(_timeline.Overlays.Where(o => o.IsVisual), width, height, layerFolder, position);
+            }
+
+            var request = new StillRequest(
+                ffmpeg.Ffmpeg,
+                _clip.Path,
+                ExportCommand.OutputPath(App.ExportTempFolder, _clip.Path, $"Bild {frame}", ".png"),
+                position,
+                _fps,
+                width,
+                height,
+                layers,
+                _zoomTransformed ? _timeline.Zooms.Select(z => z.Clone()).ToList() : null,
+                await ColorSpaceAsync(ffmpeg));
+            var run = Task.Run(() => new StillExporter(App.ProcessRunner).RunAsync(request, cts.Token));
+            _stillTask = run;
+            var result = await run;
+            if (_closed)
+            {
+                return;
+            }
+
+            if (!result.Success || result.OutputPath is not { } png)
+            {
+                StillCard.ShowProblem("Das Bild ließ sich nicht holen", Shorten(result.Error), usable: false);
+                return;
+            }
+
+            var shot = new StillShot(png, frame, width, height);
+            _still = shot;
+            var image = await Task.Run(() => LoadThumbnail(png));
+            if (StillAsJpg)
+            {
+                MakeStillJpg(shot);
+            }
+
+            if (_closed)
+            {
+                return;
+            }
+
+            if (save)
+            {
+                StillCard.ShowDone("Bild ist fertig", "", StillInfo(shot), image);
+                await SaveStillAsync(null);
+            }
+            else if (await ClipboardFiles.SetImageAsync(png))
+            {
+                StillCard.ShowDone("Bild kopiert", "In Discord einfach Strg+V – oder das Bild links reinziehen.", StillInfo(shot), image);
+            }
+            else
+            {
+                StillCard.ShowDone("Bild ist fertig", "", StillInfo(shot), image);
+                StillCard.ShowProblem(
+                    "Kopieren ging nicht", "Ein anderes Programm blockiert die Zwischenablage. Nochmal Strg+C drücken oder das Bild links reinziehen.", usable: true);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Editor wurde geschlossen oder der Clip freigegeben.
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Standbild bei {position} ist fehlgeschlagen", ex);
+            StillCard.ShowProblem("Das Bild ließ sich nicht holen", Shorten(ex.Message), usable: false);
+        }
+        finally
+        {
+            _stillBusy = false;
+            if (ReferenceEquals(_stillCts, cts))
+            {
+                _stillCts = null;
+            }
+
+            cts.Dispose();
+            DeleteWorkFolder(layerFolder);
+            RestartStillTimer();
+        }
+    }
+
+    /// <summary>Farbraum des Clips, einmal pro Clip gelesen (Bild und GIF brauchen ihn für echte Farben).</summary>
+    private Task<string?> ColorSpaceAsync(FfmpegPaths ffmpeg) =>
+        _colorSpace ??= Task.Run(() => VideoColor.ReadAsync(App.ProcessRunner, ffmpeg.Ffprobe, _clip.Path, CancellationToken.None));
+
+    private static BitmapSource? LoadThumbnail(string png)
+    {
+        try
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.CreateOptions = BitmapCreateOptions.IgnoreImageCache | BitmapCreateOptions.IgnoreColorProfile;
+            image.DecodePixelHeight = 216; // 72 im Bild, scharf bis 300 % Windows-Skalierung
+            image.UriSource = new Uri(png);
+            image.EndInit();
+            image.Freeze();
+            return image;
+        }
+        catch (Exception ex) when (ex is IOException or NotSupportedException or FileFormatException)
+        {
+            Log.Error($"Vorschaubild von \"{png}\" ging nicht", ex);
+            return null;
+        }
+    }
+
+    // ---------- Speichern, Ziehen, PNG/JPG ----------
+
+    /// <summary>„1920×1080 · PNG · 2,9 MB · Bild 5635“, je nachdem was gespeichert und gezogen wird.</summary>
+    private static string StillInfo(StillShot shot)
+    {
+        var jpg = StillAsJpg;
+        var file = jpg ? (shot.Jpg is { IsCompletedSuccessfully: true, Result: { } done } ? done : null) : shot.Png;
+        var size = "";
+        try
+        {
+            size = file != null ? $" · {SnapshotTexts.Size(new FileInfo(file).Length)}" : "";
+        }
+        catch (IOException)
+        {
+            // Größe ist nur Zugabe
+        }
+
+        return $"{shot.Size} · {(jpg ? "JPG" : "PNG")}{size} · Bild {shot.Frame}";
+    }
+
+    private void SetStillFormat(bool jpg)
+    {
+        App.Settings.Snapshots.StillFormat = jpg ? SnapshotSettings.Jpg : SnapshotSettings.Png;
+        SaveSnapshotSettings();
+        if (_still is { } shot)
+        {
+            if (jpg)
+            {
+                MakeStillJpg(shot);
+            }
+
+            StillCard.SetInfo(StillInfo(shot));
+        }
+    }
+
+    private static void SaveSnapshotSettings()
+    {
+        try
+        {
+            App.SaveSettings();
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Einstellungen konnten nicht gespeichert werden", ex);
+        }
+    }
+
+    /// <summary>JPG gleich im Hintergrund machen, damit es beim Ziehen schon da ist.</summary>
+    private async void MakeStillJpg(StillShot shot)
+    {
+        if (shot.Jpg != null || App.LocateFfmpeg() is not { } ffmpeg)
+        {
+            return;
+        }
+
+        var target = Path.ChangeExtension(shot.Png, ".jpg");
+        shot.Jpg = Task.Run(async () =>
+            await new StillExporter(App.ProcessRunner).SaveAsync(ffmpeg.Ffmpeg, shot.Png, target, CancellationToken.None) == null ? target : null);
+        await shot.Jpg;
+        if (ReferenceEquals(_still, shot) && !_closed)
+        {
+            StillCard.SetInfo(StillInfo(shot));
+        }
+    }
+
+    /// <summary>Bild speichern: ohne Ziel in den Export-Ordner, als PNG oder JPG (je nach Umschalter bzw. Endung).</summary>
+    private async Task SaveStillAsync(string? target)
+    {
+        if (_still is not { } shot || App.LocateFfmpeg() is not { } ffmpeg)
+        {
+            return;
+        }
+
+        var extension = App.Settings.Snapshots.StillExtension;
+        string? error = null;
+        if (target == null && shot.SavedTo is { } before && File.Exists(before)
+            && string.Equals(Path.GetExtension(before), extension, StringComparison.OrdinalIgnoreCase))
+        {
+            target = before; // liegt schon da
+        }
+        else
+        {
+            var automatic = target == null;
+            target ??= ExportCommand.OutputPath(App.ExportFolder, _clip.Path, $"Bild {shot.Frame}", extension);
+            error = await Task.Run(() => new StillExporter(App.ProcessRunner).SaveAsync(ffmpeg.Ffmpeg, shot.Png, target, CancellationToken.None));
+            if (error == null && automatic)
+            {
+                shot.SavedTo = target;
+            }
+        }
+
+        if (_closed || !ReferenceEquals(_still, shot))
+        {
+            return;
+        }
+
+        if (error == null)
+        {
+            StillCard.ShowDone("Bild gespeichert", $"Liegt jetzt in {SnapshotTexts.Folder(Path.GetDirectoryName(target) ?? "")}", StillInfo(shot), null);
+        }
+        else
+        {
+            StillCard.ShowProblem("Speichern ging nicht", Shorten(error), usable: true);
+        }
+
+        RestartStillTimer();
+    }
+
+    private async Task SaveStillAsAsync()
+    {
+        if (_still is not { } shot)
+        {
+            return;
+        }
+
+        SetPlaying(false);
+        _stillTimer.Stop();
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Bild speichern",
+            FileName = Path.GetFileNameWithoutExtension(shot.Png),
+            InitialDirectory = Directory.Exists(App.ExportFolder) ? App.ExportFolder : Path.GetDirectoryName(_clip.Path),
+            Filter = "PNG-Bild|*.png|JPG-Bild|*.jpg",
+            FilterIndex = StillAsJpg ? 2 : 1,
+            DefaultExt = App.Settings.Snapshots.StillExtension,
+            AddExtension = true,
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+        {
+            await SaveStillAsync(dialog.FileName);
+        }
+
+        RestartStillTimer();
+    }
+
+    private void DragStill()
+    {
+        if (_still is not { } shot)
+        {
+            return;
+        }
+
+        var file = StillAsJpg && shot.Jpg is { IsCompletedSuccessfully: true, Result: { } jpg } ? jpg : shot.Png;
+        _stillTimer.Stop();
+        DragOut(StillCard, file);
+        RestartStillTimer();
+    }
+
+    /// <summary>Fertige Datei aus Clippy rausziehen (Discord, Ordner). Kehrt erst nach dem Loslassen zurück.</summary>
+    private void DragOut(DependencyObject source, string file)
+    {
+        if (!File.Exists(file))
+        {
+            return;
+        }
+
+        _ownDrag = true;
+        try
+        {
+            DragDrop.DoDragDrop(source, new DataObject(DataFormats.FileDrop, new[] { file }), DragDropEffects.Copy);
+        }
+        catch (System.Runtime.InteropServices.COMException ex)
+        {
+            Log.Error($"\"{file}\" konnte nicht gezogen werden", ex);
+        }
+        finally
+        {
+            _ownDrag = false;
+        }
+    }
+
+    // ---------- Meldung ----------
+
+    private void ShowStillCard()
+    {
+        _stillTimer.Stop();
+        PositionStillCard();
+        if (_stillShown)
+        {
+            return;
+        }
+
+        _stillShown = true;
+        StillCard.Visibility = Visibility.Visible;
+        Motion.FadeIn(StillCard, fromY: 8, durationMs: 180);
+    }
+
+    private void HideStillCard()
+    {
+        _stillTimer.Stop();
+        if (!_stillShown)
+        {
+            return;
+        }
+
+        _stillShown = false;
+        Motion.FadeOut(StillCard, done: () =>
+        {
+            if (_stillShown)
+            {
+                StillCard.Visibility = Visibility.Visible; // inzwischen schon das nächste Bild
+            }
+        });
+    }
+
+    private void RestartStillTimer()
+    {
+        _stillTimer.Stop();
+        if (_stillShown && !_stillBusy && !_closed && !StillCard.IsMouseOver)
+        {
+            _stillTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Unten rechts im Video. Sitzt dort schon die GIF-Karte oder die Anzeige vom KI-Verfolgen, dann links
+    /// (neben dem Stift-Knopf).
+    /// </summary>
+    private void PositionStillCard()
+    {
+        var (side, bottom) = IsFullscreen ? (12, 12) : (28, 20);
+        var gifOnTheRight = GifPanel.Visibility == Visibility.Visible
+            && System.Windows.Controls.Canvas.GetLeft(GifPanel) + GifPanel.ActualWidth > ActualWidth - side - StillCard.Width;
+        var left = !IsFullscreen && (gifOnTheRight || ZoomTrackHud.Visibility == Visibility.Visible);
+        StillCard.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        StillCard.Margin = new Thickness(left ? side + 60 : side, 0, side, bottom);
+    }
+
+    /// <summary>Kurzer weißer Blitz über dem Bild, wie bei einer Kamera.</summary>
+    private void FlashVideo()
+    {
+        if (!Motion.Enabled)
+        {
+            return;
+        }
+
+        StillFlash.Visibility = Visibility.Visible;
+        var fade = new DoubleAnimation(0.9, 0, TimeSpan.FromMilliseconds(450)) { EasingFunction = new QuadraticEase(), FillBehavior = FillBehavior.Stop };
+        fade.Completed += (_, _) => StillFlash.Visibility = Visibility.Collapsed;
+        StillFlash.BeginAnimation(OpacityProperty, fade);
+    }
+
+    // ---------- Rechtsklick ins Video ----------
+
+    // Das Menü kommt nur, wenn auch das Drücken im Video war und dort niemand anderes den Rechtsklick braucht
+    // (Objekt-Menü, Zoom-Punkt löschen).
+    private void Video_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e) => _videoMenuArmed = false;
+
+    private void Video_MouseRightButtonDown(object sender, MouseButtonEventArgs e) => _videoMenuArmed = true;
+
+    private void Video_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        var onVideo = VideoFrame.IsMouseOver || ReferenceEquals(e.OriginalSource, VideoArea) || ReferenceEquals(e.OriginalSource, VideoBorder);
+        if (!_videoMenuArmed || !onVideo || _penMode || _timeline == null)
+        {
+            return;
+        }
+
+        _videoMenuArmed = false;
+        e.Handled = true;
+        var menu = BuildMenu(
+            VideoArea,
+            ("Bild kopieren", SymbolRegular.Camera24, () => _ = TakeStillAsync(save: false)),
+            ("Bild speichern", SymbolRegular.Save24, () => _ = TakeStillAsync(save: true)),
+            IsFullscreen || GifBusy ? default : ("GIF von dieser Stelle …", SymbolRegular.Gif24, () => OpenGif()));
+        ((System.Windows.Controls.MenuItem)menu.Items[0]!).InputGestureText = "Strg+C";
+        menu.IsOpen = true;
+    }
+
+    // ---------- Aufräumen ----------
+
+    /// <summary>
+    /// Laufendes Bild und GIF abbrechen und kurz warten, bis FFmpeg den Clip losgelassen hat
+    /// (vor dem Löschen oder Ersetzen der Datei, sonst sperrt Windows sie).
+    /// </summary>
+    private void StopSnapshots()
+    {
+        _stillTimer.Stop();
+        _stillCts?.Cancel();
+        _gifCts?.Cancel();
+        try
+        {
+            Task.WaitAll(new[] { _stillTask, _gifTask, _colorSpace ?? Task.CompletedTask }, TimeSpan.FromSeconds(3));
+        }
+        catch (AggregateException)
+        {
+            // abgebrochen
+        }
+    }
+
+    private static void DeleteWorkFolder(string? folder)
+    {
+        if (folder == null || !Directory.Exists(folder))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error($"\"{folder}\" konnte nicht gelöscht werden", ex);
+        }
+    }
+
+    private static string Shorten(string? text)
+    {
+        text = string.IsNullOrWhiteSpace(text) ? "Unbekannter Fehler" : text.Trim();
+        return text.Length > 160 ? text[..160] + " …" : text;
+    }
+}

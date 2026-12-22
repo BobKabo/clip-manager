@@ -43,6 +43,14 @@ public partial class EditorView
         AllowDrop = true;
         PreviewDragOver += (_, e) =>
         {
+            if (_ownDrag)
+            {
+                // Eigenes Bild/GIF auf dem Weg nach Discord: hier nicht einfügen
+                e.Effects = DragDropEffects.None;
+                e.Handled = true;
+                return;
+            }
+
             if (Features.Overlays && DroppedFile(e) is { } file && (OverlaySounds.IsSupported(file) || OverlayImages.IsSupported(file)))
             {
                 e.Effects = DragDropEffects.Copy;
@@ -51,6 +59,12 @@ public partial class EditorView
         };
         PreviewDrop += (_, e) =>
         {
+            if (_ownDrag)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (!Features.Overlays || DroppedFile(e) is not { } file)
             {
                 return;
@@ -225,6 +239,7 @@ public partial class EditorView
         }
 
         _soundCardFor = id;
+        YieldGif();
         BuildSoundCard();
         SoundCard.Visibility = Visibility.Visible;
         PositionSoundCard();
