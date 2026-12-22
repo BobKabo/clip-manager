@@ -22,6 +22,41 @@ public sealed class ToastConfig
     /// <summary>Einblendung zeigen (und Mini-Programm laufen lassen). Standard aus: startet sonst ungefragt ein Programm mit Windows.</summary>
     public bool Enabled { get; set; }
 
+    /// <summary>Warnen, wenn vom Mikro länger nichts in OBS ankommt. Unabhängig von der Clip-Einblendung.</summary>
+    public bool MicEnabled { get; set; }
+
+    /// <summary>Kennung aus <see cref="ToastDesigns.Mic"/>.</summary>
+    public string MicDesign { get; set; } = "mikro";
+
+    /// <summary>So viele Minuten muss es ganz still sein.</summary>
+    public double MicMinutes { get; set; } = 5;
+
+    /// <summary>Nach der Warnung bleibt ein kleines Symbol stehen, bis das Mikro wieder geht.</summary>
+    public bool MicSymbol { get; set; } = true;
+
+    // Die Mikro-Warnung hat alles, was die Clip-Einblendung auch hat, mit eigenen Werten
+    public double MicX { get; set; } = 1;
+
+    public double MicY { get; set; }
+
+    public double MicDuration { get; set; } = 3.6;
+
+    public double MicSize { get; set; } = 100;
+
+    public double MicTempo { get; set; } = 1;
+
+    public double MicOpacity { get; set; } = 100;
+
+    public double MicMargin { get; set; } = 32;
+
+    /// <summary>"auto" = Warn-Orange (<see cref="ToastDesigns.MicColor"/>), sonst "#RRGGBB".</summary>
+    public string MicColor { get; set; } = AutoColor;
+
+    public string MicMonitor { get; set; } = MonitorGame;
+
+    /// <summary>Das Mini-Programm hat etwas zu tun.</summary>
+    public bool Active => Enabled || MicEnabled;
+
     /// <summary>Im Tray „Einblendung zeigen“ abgehakt: Mini-Programm läuft weiter, zeigt aber nichts.</summary>
     public bool Paused { get; set; }
 
@@ -96,6 +131,40 @@ public sealed class ToastConfig
         return (a, TryHex(Accent2, out var b) ? b : Lighter(a, 0.4));
     }
 
+    /// <summary>Kopie, in der Design, Platz, Dauer, Farbe … die Werte der Mikro-Warnung sind. Zurück mit <see cref="SetMicLook"/>.</summary>
+    public ToastConfig MicLook()
+    {
+        var c = Clamped();
+        (c.Design, c.X, c.Y, c.Margin, c.Monitor) = (c.MicDesign, c.MicX, c.MicY, c.MicMargin, c.MicMonitor);
+        (c.Duration, c.Size, c.Tempo, c.Opacity) = (c.MicDuration, c.MicSize, c.MicTempo, c.MicOpacity);
+        (c.Color, c.Accent, c.Accent2) = (c.MicColor, ToastDesigns.MicColor, "");
+        return c;
+    }
+
+    public void SetMicLook(ToastConfig look)
+    {
+        (MicDesign, MicX, MicY, MicMargin, MicMonitor) = (look.Design, look.X, look.Y, look.Margin, look.Monitor);
+        (MicDuration, MicSize, MicTempo, MicOpacity, MicColor) = (look.Duration, look.Size, look.Tempo, look.Opacity, look.Color);
+    }
+
+    /// <summary>So wird ein Teil der Mikro-Warnung gezeigt (Warnung selbst, Symbol danach, „geht wieder“).</summary>
+    public ToastConfig ForMic(string design)
+    {
+        var c = MicLook();
+        c.Design = design;
+        if (ToastDesigns.MicSeconds(design) is { } seconds)
+        {
+            (c.Duration, c.Tempo) = (seconds, 1);
+        }
+        else
+        {
+            // Der Strich durchs Mikro muss immer noch zu sehen sein, auch bei langsamem Tempo
+            c.Duration = Math.Max(c.Duration, ToastDesigns.MicShortest / c.Tempo);
+        }
+
+        return c;
+    }
+
     /// <summary>Der Text der Einblendung (leer = Standard).</summary>
     public string DisplayText => string.IsNullOrWhiteSpace(Text) ? DefaultText : Text.Trim();
 
@@ -127,8 +196,19 @@ public sealed class ToastConfig
         c.Tempo = Limit(Tempo, 0.5, 2, 1);
         c.Opacity = Limit(Opacity, 20, 100, 100);
         c.Margin = Limit(Margin, 0, 200, 32);
-        c.Design = ToastGifs.IsGifId(Design) ? Design : ToastDesigns.Find(Design).Id;
+        c.Design = ToastGifs.IsGifId(Design) ? Design : (ToastDesigns.All.FirstOrDefault(d => d.Id == Design) ?? ToastDesigns.All[0]).Id;
         c.Color = TryHex(Color, out _) ? Color.ToUpperInvariant() : AutoColor;
+        c.MicDesign = (ToastDesigns.Mic.FirstOrDefault(d => d.Id == MicDesign) ?? ToastDesigns.Mic[0]).Id;
+        c.MicMinutes = Math.Round(Limit(MicMinutes, 1, 30, 5));
+        c.MicX = Limit(MicX, 0, 1, 1);
+        c.MicY = Limit(MicY, 0, 1, 0);
+        c.MicDuration = Limit(MicDuration, ToastDesigns.MicShortest, 8, 3.6);
+        c.MicSize = Limit(MicSize, 50, 250, 100);
+        c.MicTempo = Limit(MicTempo, 0.5, 2, 1);
+        c.MicOpacity = Limit(MicOpacity, 20, 100, 100);
+        c.MicMargin = Limit(MicMargin, 0, 200, 32);
+        c.MicColor = TryHex(MicColor, out _) ? MicColor.ToUpperInvariant() : AutoColor;
+        c.MicMonitor = string.IsNullOrWhiteSpace(MicMonitor) ? MonitorGame : OneLine(MicMonitor);
         c.Text = OneLine(Text);
         c.Monitor = string.IsNullOrWhiteSpace(Monitor) ? MonitorGame : OneLine(Monitor);
         return c;
@@ -161,6 +241,19 @@ public sealed class ToastConfig
         Add("monitor", Monitor);
         Flag("versteckt", HideFromCapture);
         Add("ffmpeg", Ffmpeg);
+        Flag("mikro", MicEnabled);
+        Add("mikrodesign", MicDesign);
+        Num("mikrominuten", MicMinutes);
+        Flag("mikrosymbol", MicSymbol);
+        Num("mikrox", MicX);
+        Num("mikroy", MicY);
+        Num("mikrodauer", MicDuration);
+        Num("mikrogroesse", MicSize);
+        Num("mikrotempo", MicTempo);
+        Num("mikrodeckkraft", MicOpacity);
+        Num("mikrorand", MicMargin);
+        Add("mikrofarbe", MicColor);
+        Add("mikromonitor", MicMonitor);
         return sb.ToString();
     }
 
@@ -193,6 +286,20 @@ public sealed class ToastConfig
         c.Monitor = Str("monitor", c.Monitor);
         c.HideFromCapture = Flag("versteckt", c.HideFromCapture);
         c.Ffmpeg = Str("ffmpeg", c.Ffmpeg);
+        c.MicEnabled = Flag("mikro", c.MicEnabled);
+        c.MicDesign = Str("mikrodesign", c.MicDesign);
+        c.MicMinutes = Num("mikrominuten", c.MicMinutes);
+        c.MicSymbol = Flag("mikrosymbol", c.MicSymbol);
+        // Noch nie eingestellt: erst mal da, wo auch die Clip-Einblendung sitzt
+        c.MicX = Num("mikrox", c.X);
+        c.MicY = Num("mikroy", c.Y);
+        c.MicDuration = Num("mikrodauer", c.MicDuration);
+        c.MicSize = Num("mikrogroesse", c.Size);
+        c.MicTempo = Num("mikrotempo", c.MicTempo);
+        c.MicOpacity = Num("mikrodeckkraft", c.Opacity);
+        c.MicMargin = Num("mikrorand", c.Margin);
+        c.MicColor = Str("mikrofarbe", c.MicColor);
+        c.MicMonitor = Str("mikromonitor", c.Monitor);
         return c.Clamped();
     }
 

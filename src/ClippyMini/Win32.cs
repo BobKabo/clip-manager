@@ -4,7 +4,7 @@ namespace ClippyMini;
 
 internal static unsafe class Win32
 {
-    public const uint WmDestroy = 0x2, WmClose = 0x10, WmCopyData = 0x4A, WmTimer = 0x113, WmApp = 0x8000;
+    public const uint WmDestroy = 0x2, WmClose = 0x10, WmCopyData = 0x4A, WmTimer = 0x113, WmDisplayChange = 0x7E, WmApp = 0x8000;
     public const uint WmLButtonDblClk = 0x203, WmRButtonUp = 0x205, WmContextMenu = 0x7B;
 
     [StructLayout(LayoutKind.Sequential)]

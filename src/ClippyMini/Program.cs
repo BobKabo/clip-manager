@@ -8,8 +8,8 @@ using static ClippyMini.Win32;
 namespace ClippyMini;
 
 /// <summary>
-/// Clippys Mini-Programm im Tray. Wartet auf die Nachricht des OBS-Skripts „Clip gespeichert“ und zeigt dann kurz die
-/// Einblendung. Dazwischen schläft es komplett (kein Abfragen im Takt, 0 % CPU), alles fürs Zeichnen wird erst dann geladen
+/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts („Clip gespeichert“, „Mikro ist still“) und
+/// zeigt dann kurz die Einblendung. Dazwischen schläft es komplett (kein Abfragen im Takt, 0 % CPU), alles fürs Zeichnen wird erst dann geladen
 /// und danach wieder weggeworfen.
 /// Aufruf: ohne alles = starten, <c>--beenden</c> = das laufende beenden (Update, Installer), <c>--einmal</c> = nur für einen
 /// Test aus den Einstellungen, danach geht es wieder zu (Einblendung ist noch ausgeschaltet).
@@ -17,7 +17,7 @@ namespace ClippyMini;
 internal static unsafe class Program
 {
     private const uint MsgTray = WmApp + 1, MsgShow = WmApp + 2, MsgPicture = WmApp + 3;
-    private const nuint TimerTray = 1, TimerMenu = 2, TimerOnce = 3;
+    private const nuint TimerTray = 1, TimerMenu = 2, TimerOnce = 3, TimerMic = 4;
     private const int CmdOpen = 1, CmdTest = 2, CmdShow = 3, CmdAutostart = 4, CmdQuit = 5;
 
     /// <summary>So lange wartet das Design „Vorschaubild“ höchstens auf sein Bild, bevor es losgeht.</summary>
@@ -25,7 +25,16 @@ internal static unsafe class Program
 
     private const double FrameSeconds = 1 / 60.0;
 
+    /// <summary>So lange nach der letzten Meldung gilt „Mikro still“ noch (das Skript meldet sich alle 10 s, außer OBS ist abgestürzt).</summary>
+    private const uint MicSignalTimeout = 40000;
+
     private static readonly List<Popup> Popups = [];
+
+    /// <summary>Kleines Symbol nach der Mikro-Warnung. Steht still, die Schleife unten hat damit nichts zu tun.</summary>
+    private static readonly List<Popup> Symbol = [];
+
+    /// <summary>Was nach der laufenden Einblendung noch kommt (nur beim Testen der Mikro-Warnung).</summary>
+    private static readonly Queue<string> Next = new();
     private static readonly Stopwatch Clock = new();
     private static IntPtr _window, _icon, _frameTimer;
     private static uint _taskbarCreated;
@@ -34,9 +43,12 @@ internal static unsafe class Program
     private static ToastGraphics? _graphics;
     private static ToastImage? _wolf, _shot;
     private static ClipPicture? _picture;
-    private static ToastSignal? _next;
+
+    /// <summary>Angekommen, aber noch nicht dran. Clip und Mikro können sich gleichzeitig melden.</summary>
+    private static readonly Queue<ToastSignal> Waiting = new();
     private static double _duration;
-    private static bool _waitingForPicture, _once;
+    private static bool _waitingForPicture, _once, _micWarned;
+    private static string _micTitle = "", _symbolLook = "";
     private static int _pictureNumber;
 
     [STAThread]
@@ -76,7 +88,7 @@ internal static unsafe class Program
 
     private static int Run(bool once)
     {
-        if (!once && !ToastConfig.Load(ToastConfig.DefaultPath).Enabled)
+        if (!once && !ToastConfig.Load(ToastConfig.DefaultPath).Active)
         {
             return 0; // ausgeschaltet, nur der Autostart-Eintrag war noch da
         }
@@ -133,6 +145,9 @@ internal static unsafe class Program
 
         TrimMemory();
         Loop();
+        Next.Clear();
+        _micWarned = false;
+        HideSymbol();
         EndToast();
         Tray(2);
         return 0;
@@ -243,30 +258,45 @@ internal static unsafe class Program
             var now = Environment.TickCount64;
             var twice = _lastClip != 0 && now - _lastClip < 700;
             _lastClip = now;
-            if (twice || config.Paused)
+            if (twice || config.Paused || !config.Enabled)
             {
                 return;
             }
         }
 
+        Next.Clear();
+        if (_micWarned && IsWarning)
+        {
+            // Der Clip geht vor. Die Warnung war kaum zu sehen, sie kommt mit der nächsten Meldung nochmal
+            _micWarned = false;
+            KillTimer(_window, TimerMic);
+        }
+
+        var game = signal.Event == ToastSignal.Test && signal.Game.Length == 0 ? "Dein Spiel" : signal.Game;
+        Play(config, config.SubLine(game, DateTime.Now), signal.Title, signal.Path);
+    }
+
+    /// <summary>Einblendung starten. Eine laufende und das Mikro-Symbol machen Platz, sie sitzen an derselben Stelle.</summary>
+    private static void Play(ToastConfig config, string sub, string title, string clip = "")
+    {
         EndToast(trim: false);
+        HideSymbol();
         try
         {
             _graphics = new ToastGraphics();
             _wolf = LoadWolf();
             var (a, b) = config.Colors();
-            var game = signal.Event == ToastSignal.Test && signal.Game.Length == 0 ? "Dein Spiel" : signal.Game;
-            var scene = new ToastScene(a, b, config.DisplayText, config.SubLine(game, DateTime.Now), _wolf, null, "", 0, 0);
-            foreach (var monitor in Monitors.Pick(config.Monitor, signal.Title))
+            var scene = new ToastScene(a, b, config.DisplayText, sub, _wolf, null, "", 0, 0);
+            foreach (var monitor in Monitors.Pick(config.Monitor, title))
             {
                 Popups.Add(new Popup(config, monitor, scene));
             }
 
             _duration = Popups.Count > 0 ? Popups[0].Renderer.Seconds : 0;
             _waitingForPicture = false;
-            if (Popups.Count > 0 && Popups[0].Renderer.Design.HasPicture && signal.Path.Length > 0)
+            if (Popups.Count > 0 && Popups[0].Renderer.Design.HasPicture && clip.Length > 0)
             {
-                StartPicture(config, signal.Path);
+                StartPicture(config, clip);
             }
 
             Clock.Restart();
@@ -276,6 +306,127 @@ internal static unsafe class Program
             Log.Write("Einblendung: " + ex);
             EndToast();
         }
+    }
+
+    // ---------- Mikro-Warnung ----------
+
+    private static bool IsWarning => Popups.Count > 0 && ToastDesigns.Mic.Contains(Popups[0].Renderer.Design);
+
+    private static void MicSignal(ToastSignal signal)
+    {
+        var config = ToastConfig.Load(ToastConfig.DefaultPath);
+        if (signal.Event == ToastSignal.MicTest)
+        {
+            Next.Clear();
+            Play(config.ForMic(config.MicDesign), "", "");
+            if (config.MicSymbol)
+            {
+                Next.Enqueue(ToastDesigns.MicSymbolId);
+            }
+
+            Next.Enqueue(ToastDesigns.MicBackId);
+            return;
+        }
+
+        if (signal.Event != ToastSignal.MicSilent || config.Paused || !config.MicEnabled)
+        {
+            MicOver(signal.Event == ToastSignal.MicBack && !config.Paused && config.MicEnabled ? config : null);
+            return;
+        }
+
+        _micTitle = signal.Title;
+        if (_micWarned)
+        {
+            SetTimer(_window, TimerMic, MicSignalTimeout, IntPtr.Zero);
+            foreach (var p in Symbol)
+            {
+                // Manche Spiele schieben sich nach vorne
+                p.BringToTop();
+            }
+
+            // Symbol, Platz oder Größe in den Einstellungen geändert
+            if (Popups.Count == 0 && (config.MicSymbol != Symbol.Count > 0 || (config.MicSymbol && _symbolLook != config.Serialize())))
+            {
+                ShowSymbol();
+            }
+        }
+        else if (signal.Seconds >= config.MicMinutes * 60 && Popups.Count == 0)
+        {
+            // Läuft gerade „Clip gespeichert“, kommt die Warnung mit der nächsten Meldung
+            _micWarned = true;
+            SetTimer(_window, TimerMic, MicSignalTimeout, IntPtr.Zero);
+            Play(config.ForMic(config.MicDesign), "", _micTitle);
+        }
+    }
+
+    /// <summary>Nichts mehr zu warnen. Mit Einstellungen: Das Mikro ist wieder da, das wird kurz gezeigt.</summary>
+    private static void MicOver(ToastConfig? back)
+    {
+        if (!_micWarned)
+        {
+            return;
+        }
+
+        _micWarned = false;
+        KillTimer(_window, TimerMic);
+        Next.Clear();
+        var warning = IsWarning;
+        if (back is not null && (Popups.Count == 0 || warning))
+        {
+            Play(back.ForMic(ToastDesigns.MicBackId), "", _micTitle);
+            return;
+        }
+
+        HideSymbol();
+        if (warning)
+        {
+            EndToast();
+        }
+    }
+
+    private static void ShowSymbol()
+    {
+        HideSymbol();
+        var config = ToastConfig.Load(ToastConfig.DefaultPath);
+        if (!_micWarned || !config.MicSymbol || !config.MicEnabled || config.Paused)
+        {
+            return;
+        }
+
+        ToastGraphics? graphics = null;
+        try
+        {
+            graphics = new ToastGraphics();
+            _symbolLook = config.Serialize();
+            var symbol = config.ForMic(ToastDesigns.MicSymbolId);
+            var (a, b) = symbol.Colors();
+            foreach (var monitor in Monitors.Pick(symbol.Monitor, _micTitle))
+            {
+                var popup = new Popup(symbol, monitor, new ToastScene(a, b, "", "", null, null, "", 0, 0));
+                Symbol.Add(popup);
+                popup.Draw(0);
+                popup.FreeDrawing();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Mikro-Symbol: " + ex);
+            HideSymbol();
+        }
+        finally
+        {
+            graphics?.Dispose();
+        }
+    }
+
+    private static void HideSymbol()
+    {
+        foreach (var p in Symbol)
+        {
+            p.Dispose();
+        }
+
+        Symbol.Clear();
     }
 
     private static void StartPicture(ToastConfig config, string clip)
@@ -349,6 +500,13 @@ internal static unsafe class Program
         _graphics = null;
         if (trim)
         {
+            if (Next.TryDequeue(out var design))
+            {
+                Play(ToastConfig.Load(ToastConfig.DefaultPath).ForMic(design), "", "");
+                return;
+            }
+
+            ShowSymbol();
             CloseIfOnce();
             TrimMemory();
         }
@@ -357,11 +515,11 @@ internal static unsafe class Program
     /// <summary>Nur für einen Test gestartet: wieder zumachen, außer die Einblendung wurde inzwischen eingeschaltet.</summary>
     private static void CloseIfOnce()
     {
-        if (_once && !(_once = !ToastConfig.Load(ToastConfig.DefaultPath).Enabled))
+        if (_once && !(_once = !ToastConfig.Load(ToastConfig.DefaultPath).Active))
         {
             KillTimer(_window, TimerOnce);
         }
-        else if (_once && _next is null)
+        else if (_once && Waiting.Count == 0)
         {
             // Sofort zu statt per Nachricht: In der Zwischenzeit käme sonst noch ein Test an, den keiner mehr zeigt
             DestroyWindow(_window);
@@ -436,7 +594,11 @@ internal static unsafe class Program
                 ShowToast(new ToastSignal(ToastSignal.Test));
                 break;
             case CmdShow:
-                Change(c => c.Paused = !config.Paused);
+                if (Change(c => c.Paused = !config.Paused) && !config.Paused)
+                {
+                    MicOver(null);
+                }
+
                 break;
             case CmdAutostart:
                 if (Change(c => c.Autostart = !config.Autostart))
@@ -485,7 +647,7 @@ internal static unsafe class Program
         if (ToastSignal.Parse(Encoding.UTF8.GetString(data->Data, (int)data->Bytes)) is { } signal)
         {
             // Nur merken: OBS soll nicht warten, bis die Einblendung fertig geladen ist
-            _next = signal;
+            Waiting.Enqueue(signal);
             PostMessageW(_window, MsgShow, 0, 0);
         }
     }
@@ -500,9 +662,16 @@ internal static unsafe class Program
                 case WmCopyData:
                     Receive((CopyData*)l);
                     return 1;
-                case MsgShow when _next is { } signal:
-                    _next = null;
-                    ShowToast(signal);
+                case MsgShow when Waiting.TryDequeue(out var signal):
+                    if (signal.Event is ToastSignal.Clip or ToastSignal.Test)
+                    {
+                        ShowToast(signal);
+                    }
+                    else
+                    {
+                        MicSignal(signal);
+                    }
+
                     return 0;
                 case MsgPicture:
                     PictureReady((int)w);
@@ -522,6 +691,13 @@ internal static unsafe class Program
                         CloseIfOnce();
                     }
 
+                    return 0;
+                case WmTimer when (nuint)w == TimerMic:
+                    MicOver(null);
+                    return 0;
+                case WmDisplayChange when Symbol.Count > 0:
+                    // Andere Auflösung oder Monitor weg: Symbol neu hinsetzen
+                    ShowSymbol();
                     return 0;
                 case WmTimer when (nuint)w == TimerMenu:
                     Tick();

@@ -14,7 +14,7 @@ namespace ClipManager.Core.Tests;
 /// Randfälle der Clip-Einblendung, vor allem die Stellen, an denen zwei Programme zueinander passen müssen:
 /// OBS-Skript (Lua) ↔ Mini-Programm, Clippy ↔ Installer, Clippy ↔ Szenensammlung von OBS.
 /// </summary>
-public class ToastEdgeTests
+public partial class ToastEdgeTests
 {
     private const string Script = "spiel-erfassung.lua";
     private static readonly ToastRect FullHd = new(0, 0, 1920, 1080);
@@ -491,10 +491,10 @@ public class ToastEdgeTests
             captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "Counter-Strike 2" } }
             locked = true
             save("F:/Replay 2026-12-22 18-52-03.mp4")
-            timers[2]()
+            timers[3]()
             locked = false
-            timers[2]()
-            assert(timers[2] == nil, "Takt läuft weiter")
+            timers[3]()
+            assert(timers[3] == nil, "Takt läuft weiter")
             """) is not { } r)
         {
             return;
@@ -558,10 +558,10 @@ public class ToastEdgeTests
             return;
         }
 
-        Assert.Equal(new GameAudioStatus(GameAudioState.Capturing, "cs2.exe", "Größe") { CanSignal = true }, GameAudioStatus.Parse(r.Status, at));
+        Assert.Equal(new GameAudioStatus(GameAudioState.Capturing, "cs2.exe", "Größe") { CanSignal = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
 
         r = RunLua("timers[1]()")!;
-        Assert.Equal(new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = true }, GameAudioStatus.Parse(r.Status, at));
+        Assert.Equal(new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
 
         r = RunLua("timers[1]() script_unload()")!;
         Assert.Equal(new GameAudioStatus(GameAudioState.ObsClosed), GameAudioStatus.Parse(r.Status, at));

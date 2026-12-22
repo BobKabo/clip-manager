@@ -48,7 +48,7 @@ public sealed record ToastDesign(
 /// Die Designs, die Kev aus der Vorschau ausgesucht hat (22.12.2026, https://claude.ai/artifact/Vah2L2gooEVEZJo4Dyqobt).
 /// Übertragen aus der <c>designs.js</c> der Vorschau, deshalb reine Funktionen der Zeit: t = Sekunde, d = Gesamtdauer.
 /// </summary>
-public static class ToastDesigns
+public static partial class ToastDesigns
 {
     private const uint White = 0xFFFFFFFF;
     private const uint Glass = 0xEB0F0C13;
@@ -68,7 +68,7 @@ public static class ToastDesigns
 
     /// <summary>Eingebautes Design oder eigenes GIF. Unbekannt (z.B. aus einer neueren Version, GIF gelöscht) = das erste.</summary>
     public static ToastDesign Find(string? id) =>
-        All.FirstOrDefault(d => d.Id == id) ?? (ToastGifs.Load(id) is { } gif ? ToastGifs.Design(gif) : All[0]);
+        All.Concat(Mic).Concat(MicParts).FirstOrDefault(d => d.Id == id) ?? (ToastGifs.Load(id) is { } gif ? ToastGifs.Design(gif) : All[0]);
 
     // ---------- Bewegung ----------
 
