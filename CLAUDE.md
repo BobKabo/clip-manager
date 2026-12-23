@@ -99,7 +99,8 @@ src/ClipManager/          WPF-Oberfläche (net10.0-windows)
                           Filter „Versteckt“ (`LibraryFilter.HiddenOnly`) zeigt nur diese, „Wieder anzeigen“ = alter Platz in der Liste
                           Auswahlrahmen liegt genau auf dem Kachelrand, Inhalt per `Views/RoundClip` rund abgeschnitten.
                           Kacheln per `Views/SpreadWrapPanel`: freier Platz rechts geht stufenlos in die Abstände (`LibraryQuery.SpreadColumns`), 18 px rechts frei für die Bildlaufleiste
-                          Neue Clips (gespeichert nach `NewClipsSince`, noch nie im Editor geöffnet, Tabelle `seen`): „NEU“ + kurzes Aufleuchten
+                          Neue Clips (gespeichert nach `NewClipsSince`, noch nie im Editor geöffnet, Tabelle `seen`): „NEU“ + kurzes Aufleuchten;
+                          Einstellungen → Allgemein → „Alle als gelesen markieren“ setzt `NewClipsSince` auf jetzt (`MarkAllSeen`)
                           Logo oben links 5 s halten = Bild `Assets/soggy.jpg` rutscht von oben rein und `Assets/snitch.mp3` läuft (MediaPlayer, Schleife, Credit im README), Pfeil schiebt es weg und stoppt den Song (`LibraryView.Secret.cs`, Kev 14.12.: Easter Egg, nicht in Changelog/„Was ist neu“)
                           Zurück aus dem Editor: Seite mit dem zuletzt offenen Clip (`FocusClip` + `LibraryQuery.PageOf`), Kachel leuchtet kurz (`IsFlashing`)
   Editor/EditorView       Editor als Seite im Hauptfenster: Player, Vollbild, Tastenkürzel (kommen über MainWindow.PreviewKeyDown),

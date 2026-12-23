@@ -1271,6 +1271,34 @@ public partial class LibraryView : UserControl
         }
     }
 
+    /// <summary>Alle Clips gelten als angeschaut: „neu“ sind ab jetzt nur noch Clips, die danach dazukommen.</summary>
+    public void MarkAllSeen()
+    {
+        var now = DateTime.UtcNow;
+        App.Settings.NewClipsSince = now;
+        App.SaveSettings();
+
+        var rest = NewClips.StillNewAt(_allClips, now, _seen);
+        if (rest.Count > 0)
+        {
+            try
+            {
+                App.Db.MarkSeen(rest);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Clips konnten nicht als angeschaut gemerkt werden", ex);
+            }
+
+            _seen.UnionWith(rest);
+        }
+
+        foreach (var tile in PageTiles)
+        {
+            tile.IsNew = false;
+        }
+    }
+
     private void MenuMarkSeen_Click(object sender, RoutedEventArgs e)
     {
         if (TileOf(sender) is { } tile)
