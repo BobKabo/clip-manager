@@ -114,12 +114,18 @@ public partial class ExportWindow : FluentWindow
         {
             if (IsLoaded && e.HeightChanged && e.PreviousSize.Height > 0)
             {
-                Top = Math.Max(0, Top - ((e.NewSize.Height - e.PreviousSize.Height) / 2));
+                // Auf einem Monitor über dem Hauptmonitor ist Top negativ, dort nicht auf 0 springen.
+                Top = Math.Max(Math.Min(0, Top), Top - ((e.NewSize.Height - e.PreviousSize.Height) / 2));
             }
         };
         Loaded += async (_, _) =>
         {
             await PrepareAsync();
+            if (_closing)
+            {
+                return;
+            }
+
             if (_quickReplace && StartButton.IsEnabled)
             {
                 await RunExportAsync();

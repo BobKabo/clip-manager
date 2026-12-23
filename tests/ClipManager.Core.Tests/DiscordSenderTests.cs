@@ -1,5 +1,7 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using ClipManager.Core.Discord;
 using ClipManager.Core.Settings;
 
@@ -123,6 +125,7 @@ public class DiscordSenderTests
     [InlineData(HttpStatusCode.RequestEntityTooLarge, "", "zu groß")]
     [InlineData(HttpStatusCode.BadRequest, """{ "code": 40005 }""", "zu groß")]
     [InlineData(HttpStatusCode.NotFound, """{ "code": 10015 }""", "neuen an")]
+    [InlineData(HttpStatusCode.NotFound, """{ "code": 10003 }""", "Thread oder Channel gibt es nicht mehr")]
     [InlineData(HttpStatusCode.Unauthorized, """{ "code": 50027 }""", "neuen an")]
     [InlineData(HttpStatusCode.BadGateway, "<html>", "Probleme")]
     [InlineData(HttpStatusCode.BadRequest, """{ "code": 50035 }""", "400/50035")]
@@ -167,6 +170,188 @@ public class DiscordSenderTests
     }
 
     [Fact]
+    public async Task Thread_IsUsedForSendingAndDeleting_AndNeverGetsATitle()
+    {
+        const string thread = "999999999999999999";
+        var server = new FakeDiscord(
+            (HttpStatusCode.OK, $$"""{ "id": "555", "channel_id": "{{thread}}" }"""),
+            (HttpStatusCode.NoContent, ""));
+        Assert.True(DiscordWebhook.TryParse(Link + "?thread_id=" + thread, out var webhook));
+        using var dir = new TempDir();
+        var file = dir.File("clip.mp4", bytes: 10);
+
+        // Forum ist gemerkt, der Link zeigt aber schon auf einen Beitrag: dann keinen neuen anlegen.
+        var result = await server.Sender.SendAsync(webhook, new DiscordPost(file, "hi", "Titel", Forum: true));
+        Assert.EndsWith("?wait=true&thread_id=" + thread, server.Requests[0].Uri);
+        Assert.DoesNotContain("thread_name", server.Requests[0].Body);
+        Assert.Equal(new DiscordMessage("555", thread, true), result.Message);
+
+        await server.Sender.DeleteAsync(webhook, result.Message);
+        Assert.EndsWith("/messages/555?thread_id=" + thread, server.Requests[1].Uri);
+    }
+
+    [Fact]
+    public async Task Delete_ExplainsErrors()
+    {
+        var server = new FakeDiscord((HttpStatusCode.NotFound, """{ "code": 10015 }"""));
+        var error = await Assert.ThrowsAsync<DiscordException>(
+            () => server.Sender.DeleteAsync(server.Webhook, new DiscordMessage("555", "777", false)));
+        Assert.Contains("neuen an", error.Message);
+    }
+
+    [Fact]
+    public async Task Upload_OverRealConnection_ArrivesUnchanged()
+    {
+        using var server = new LocalDiscord();
+        using var dir = new TempDir();
+        var bytes = new byte[3_000_000];
+        new Random(1).NextBytes(bytes);
+        var file = Path.Combine(dir.Path, "Größe Übung.mp4");
+        await File.WriteAllBytesAsync(file, bytes);
+        var progress = new ProgressList();
+
+        var serving = server.AcceptAsync(LocalDiscord.AnswerAsync(HttpStatusCode.OK, Sent));
+        var result = await server.Sender.SendAsync(
+            server.Webhook, new DiscordPost(file, "Grüße 😀 \"zitiert\"", "x", Username: "Clippy"), progress).WaitAsync(LocalDiscord.Limit);
+        var request = await serving.WaitAsync(LocalDiscord.Limit);
+
+        Assert.Equal("555", result.Message.Id);
+        Assert.StartsWith("POST /api/v10/webhooks/123456789012345678/" + Token + "?wait=true HTTP/1.1", request.Head);
+        Assert.DoesNotContain("Transfer-Encoding", request.Head, StringComparison.OrdinalIgnoreCase);
+        Assert.True(request.Body.AsSpan().IndexOf(bytes) > 0, "Datei kam nicht unverändert an");
+
+        var text = Encoding.UTF8.GetString(request.Body, 0, request.Body.AsSpan().IndexOf(bytes));
+        Assert.Contains("filename=\"Groesse Uebung.mp4\"", text);
+        var start = text.IndexOf('{');
+        using var payload = JsonDocument.Parse(text[start..(text.IndexOf("\r\n--", start, StringComparison.Ordinal))]);
+        Assert.Equal("Grüße 😀 \"zitiert\"", payload.RootElement.GetProperty("content").GetString());
+        Assert.Equal("Clippy", payload.RootElement.GetProperty("username").GetString());
+
+        Assert.Equal(1, progress.Values[^1]);
+        AssertFree(file);
+    }
+
+    [Fact]
+    public async Task Upload_EmptyGif_Works()
+    {
+        using var server = new LocalDiscord();
+        using var dir = new TempDir();
+        var file = dir.File("leer.GIF", bytes: 0);
+        var serving = server.AcceptAsync(LocalDiscord.AnswerAsync(HttpStatusCode.OK, Sent));
+        await server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x")).WaitAsync(LocalDiscord.Limit);
+        var body = Encoding.UTF8.GetString((await serving.WaitAsync(LocalDiscord.Limit)).Body);
+        Assert.Contains("Content-Type: image/gif", body);
+        Assert.Contains("filename=\"leer.gif\"", body);
+        Assert.DoesNotContain("\"content\"", body);
+        AssertFree(file);
+    }
+
+    /// <summary>Discord macht eine unbenutzte Verbindung irgendwann zu: der nächste Clip muss trotzdem ankommen, genau einmal.</summary>
+    [Fact]
+    public async Task Upload_AfterServerClosedOldConnection_Works()
+    {
+        using var server = new LocalDiscord();
+        using var dir = new TempDir();
+        var file = dir.File("clip.mp4", bytes: 200_000);
+        for (var i = 0; i < 2; i++)
+        {
+            var serving = server.AcceptAsync(LocalDiscord.AnswerAsync(HttpStatusCode.OK, Sent, keepAlive: true));
+            await server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x")).WaitAsync(LocalDiscord.Limit);
+            Assert.True((await serving.WaitAsync(LocalDiscord.Limit)).Body.Length > 200_000);
+        }
+
+        Assert.False(server.HasWaitingConnection);
+    }
+
+    [Fact]
+    public async Task Upload_CancelledHalfway_StopsAndFreesFile()
+    {
+        using var server = new LocalDiscord();
+        using var dir = new TempDir();
+        using var cts = new CancellationTokenSource();
+        var file = BigFile(dir);
+        var progress = new ProgressList();
+
+        // Der Server liest nur den Anfang, der Upload steckt also sicher mittendrin.
+        var serving = server.AcceptAsync(async (stream, _) =>
+        {
+            await stream.ReadExactlyAsync(new byte[100_000]);
+            await cts.CancelAsync();
+            await Task.Delay(Timeout.Infinite, server.Stopped);
+        });
+        var sending = server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x"), progress, cts.Token);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sending.WaitAsync(LocalDiscord.Limit));
+
+        Assert.InRange(progress.Values[^1], 0.0001, 0.98);
+        AssertFree(file);
+        Assert.False(server.HasWaitingConnection);
+        server.Dispose();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving.WaitAsync(LocalDiscord.Limit));
+    }
+
+    [Fact]
+    public async Task Upload_ConnectionDropsHalfway_IsExplained_AndNotRepeated()
+    {
+        using var server = new LocalDiscord();
+        using var dir = new TempDir();
+        var file = BigFile(dir);
+        var serving = server.AcceptAsync(async (stream, _) => await stream.ReadExactlyAsync(new byte[100_000]));
+        var error = await Assert.ThrowsAsync<DiscordException>(
+            () => server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x")).WaitAsync(LocalDiscord.Limit));
+        await serving.WaitAsync(LocalDiscord.Limit);
+
+        Assert.Contains("Schau kurz im Channel", error.Message);
+        Assert.DoesNotContain(Token, error.ToString());
+        Assert.False(server.HasWaitingConnection);
+        AssertFree(file);
+    }
+
+    /// <summary>Discord lehnt schon während des Hochladens ab und nimmt den Rest nur noch entgegen.</summary>
+    [Fact]
+    public async Task Upload_RejectedWhileSending_ExplainsTheReason()
+    {
+        using var server = new LocalDiscord();
+        using var dir = new TempDir();
+        var file = BigFile(dir);
+        var serving = server.AcceptAsync(async (stream, length) =>
+        {
+            await stream.WriteAsync("HTTP/1.1 413 X\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"u8.ToArray());
+            await stream.ReadExactlyAsync(new byte[length]);
+        });
+        var error = await Assert.ThrowsAsync<DiscordException>(
+            () => server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x")).WaitAsync(LocalDiscord.Limit));
+        Assert.Contains("zu groß", error.Message);
+        AssertFree(file);
+    }
+
+    [Fact]
+    public async Task Send_NobodyListening_SaysNoConnection_AndFreesFile()
+    {
+        using var server = new LocalDiscord();
+        server.StopListening();
+        using var dir = new TempDir();
+        var file = dir.File("clip.mp4", bytes: 1000);
+        var error = await Assert.ThrowsAsync<DiscordException>(
+            () => server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x")).WaitAsync(LocalDiscord.Limit));
+        Assert.Contains("Keine Verbindung", error.Message);
+        AssertFree(file);
+    }
+
+    /// <summary>Die Datei ist gesperrt (z.B. Virenscanner): es ging nichts raus, also darf nicht „schau im Channel nach“ kommen.</summary>
+    [Fact]
+    public async Task Send_LockedFile_DoesNotClaimItMayHaveArrived()
+    {
+        var server = new FakeDiscord((HttpStatusCode.OK, Sent));
+        using var dir = new TempDir();
+        var file = dir.File("clip.mp4", bytes: 1000);
+        using var locked = new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var error = await Assert.ThrowsAsync<DiscordException>(
+            () => server.Sender.SendAsync(server.Webhook, new DiscordPost(file, null, "x")));
+        Assert.Empty(server.Requests);
+        Assert.DoesNotContain("im Channel nach", error.Message);
+    }
+
+    [Fact]
     public async Task Check_ReadsServer_AndDeleteIgnoresMissingMessage()
     {
         var server = new FakeDiscord(
@@ -202,6 +387,111 @@ public class DiscordSenderTests
         Assert.Equal(50, channel.ExportLimitMb);
         Assert.Equal("abc", channel.WebhookProtected);
         Assert.Equal(20, new DiscordChannel { LimitMb = 0 }.ExportLimitMb);
+    }
+
+    /// <summary>Groß genug, dass sie nie ganz in die Puffer der Verbindung passt.</summary>
+    private static string BigFile(TempDir dir)
+    {
+        var path = Path.Combine(dir.Path, "groß.mp4");
+        using var file = File.Create(path);
+        file.SetLength(64 * 1024 * 1024);
+        return path;
+    }
+
+    /// <summary>Niemand hält die Datei mehr offen (sonst ließe sie sich nicht allein öffnen).</summary>
+    private static void AssertFree(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    /// <summary>Echter kleiner Server auf diesem Rechner. Die Adresse von Discord wird dorthin umgebogen, nichts geht ins Internet.</summary>
+    private sealed class LocalDiscord : IDisposable
+    {
+        public static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+        private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+        private readonly CancellationTokenSource _stop = new();
+        private readonly HttpClient _http;
+        private bool _disposed;
+
+        public LocalDiscord()
+        {
+            _listener.Start();
+            _http = new HttpClient(new Redirect(((IPEndPoint)_listener.LocalEndpoint).Port)) { Timeout = Timeout.InfiniteTimeSpan };
+            Sender = new DiscordSender(_http);
+            Assert.True(DiscordWebhook.TryParse(Link, out var webhook));
+            Webhook = webhook;
+            Stopped = _stop.Token;
+        }
+
+        public DiscordSender Sender { get; }
+
+        public DiscordWebhook Webhook { get; }
+
+        public CancellationToken Stopped { get; }
+
+        public bool HasWaitingConnection => _listener.Pending();
+
+        public void StopListening() => _listener.Stop();
+
+        /// <summary>Liest die ganze Anfrage und antwortet.</summary>
+        public static Func<NetworkStream, int, Task<byte[]>> AnswerAsync(HttpStatusCode status, string body, bool keepAlive = false) =>
+            async (stream, length) =>
+            {
+                var request = new byte[length];
+                await stream.ReadExactlyAsync(request);
+                var close = keepAlive ? string.Empty : "Connection: close\r\n";
+                await stream.WriteAsync(Encoding.UTF8.GetBytes(
+                    $"HTTP/1.1 {(int)status} X\r\nContent-Type: application/json\r\n{close}Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}"));
+                return request;
+            };
+
+        public Task AcceptAsync(Func<NetworkStream, int, Task> handle) =>
+            AcceptAsync(async (stream, length) =>
+            {
+                await handle(stream, length);
+                return Array.Empty<byte>();
+            });
+
+        /// <summary>Nimmt eine Verbindung an, liest die Kopfzeilen und macht sie nach <paramref name="handle"/> wieder zu.</summary>
+        public async Task<(string Head, byte[] Body)> AcceptAsync(Func<NetworkStream, int, Task<byte[]>> handle)
+        {
+            using var client = await _listener.AcceptTcpClientAsync(Stopped);
+            await using var stream = client.GetStream();
+            var head = new StringBuilder();
+            var one = new byte[1];
+            while (!head.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal))
+            {
+                await stream.ReadExactlyAsync(one, Stopped);
+                head.Append((char)one[0]);
+            }
+
+            var text = head.ToString();
+            var length = text.Split("\r\n").First(l => l.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase));
+            return (text, await handle(stream, int.Parse(length["Content-Length:".Length..])));
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            _stop.Cancel();
+            _listener.Stop();
+            _http.Dispose();
+            _stop.Dispose();
+        }
+
+        private sealed class Redirect(int port) : DelegatingHandler(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false })
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            {
+                request.RequestUri = new UriBuilder(request.RequestUri!) { Scheme = "http", Host = "127.0.0.1", Port = port }.Uri;
+                return base.SendAsync(request, ct);
+            }
+        }
     }
 
     private sealed class ProgressList : IProgress<double>

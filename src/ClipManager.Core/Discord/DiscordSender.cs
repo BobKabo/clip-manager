@@ -189,9 +189,24 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
         for (var attempt = 0; ; attempt++)
         {
             Answer answer;
+            HttpRequestMessage created;
             try
             {
-                using var request = create();
+                created = create();
+            }
+            catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                throw new DiscordException("Die fertige Datei ist nicht mehr da. Mach den Clip bitte nochmal.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Log.Error($"Datei für Discord nicht lesbar ({ex.GetType().Name})");
+                throw new DiscordException("Die fertige Datei wird gerade von einem anderen Programm benutzt. Versuch es gleich nochmal.");
+            }
+
+            try
+            {
+                using var request = created;
                 using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
                 answer = new Answer(response.StatusCode, await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
             }
@@ -201,10 +216,6 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
                 throw new DiscordException(
                     ex.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError or HttpRequestError.SecureConnectionError
                         ? NoConnection : connectionLost);
-            }
-            catch (IOException ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-            {
-                throw new DiscordException("Die fertige Datei ist nicht mehr da. Mach den Clip bitte nochmal.");
             }
             catch (IOException ex)
             {

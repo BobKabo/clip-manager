@@ -11,6 +11,9 @@ public partial class ExportWindow
     private readonly bool _discord;
     private bool _prepared;
     private bool _closing;
+
+    // Extra verkleinerte Fassung fürs Senden, wenn der fertige Clip für den Channel zu groß war
+    private string? _smallerPath;
     private (DiscordChannel Channel, DiscordWebhook Webhook, DiscordMessage Message)? _sent;
 
     private static string SendLabel(DiscordChannel? channel) =>
@@ -25,19 +28,21 @@ public partial class ExportWindow
 
     private async void Send_Click(object sender, RoutedEventArgs e)
     {
-        if (DoneSend.Selected is not { } channel || _outputPath == null)
+        if (DoneSend.Selected is not { } channel)
         {
             return;
         }
 
         // Zu groß für diesen Server (z.B. in voller Qualität exportiert): erst passend machen.
-        if (!File.Exists(_outputPath) || new FileInfo(_outputPath).Length > channel.ExportLimitMb * 1024L * 1024)
+        var ready = new[] { _outputPath, _smallerPath }.FirstOrDefault(path =>
+            path != null && File.Exists(path) && new FileInfo(path).Length <= channel.ExportLimitMb * 1024L * 1024);
+        if (ready != null)
         {
-            await ExportAndSendAsync(DoneSend);
+            await SendAsync(channel, DoneSend.Text, ready);
         }
         else
         {
-            await SendAsync(channel, DoneSend.Text);
+            await ExportAndSendAsync(DoneSend);
         }
     }
 
@@ -48,22 +53,33 @@ public partial class ExportWindow
             return;
         }
 
+        // Gleich übernehmen: Klappt etwas nicht, stehen Channel und Nachricht unter „Fertig!“ noch da.
         var text = panel.Text;
-        if (await RunExportAsync(channel.ExportLimitMb) && !_closing)
+        DoneSend.Text = text;
+        DoneSend.Select(channel);
+
+        var done = (Path: _outputPath, Title: DoneTitle.Text, Text: DoneText.Text, Name: FileNameText.Text);
+        var fits = await RunExportAsync(channel.ExportLimitMb);
+        var path = _outputPath;
+        if (done.Path != null && path != done.Path)
         {
-            await SendAsync(channel, text);
+            // Es gab schon einen fertigen Clip: Der bleibt der zum Speichern und Ersetzen, die kleine Fassung ist nur zum Senden da.
+            _smallerPath = path;
+            (_outputPath, DoneTitle.Text, DoneText.Text, FileNameText.Text) = done;
+            if (!fits && !_closing)
+            {
+                ShowSendError($"Der Clip ist zu lang für {channel.Label} (max. {channel.ExportLimitMb} MB). Kürzer schneiden hilft.");
+            }
+        }
+
+        if (fits && !_closing)
+        {
+            await SendAsync(channel, text, path!);
         }
     }
 
-    private async Task SendAsync(DiscordChannel channel, string text)
+    private async Task SendAsync(DiscordChannel channel, string text, string path)
     {
-        // Falls es nicht klappt, steht unter „Fertig!“ alles noch da.
-        DoneSend.Text = text;
-        if (DoneSend.Selected != channel)
-        {
-            DoneSend.Select(channel);
-        }
-
         if (DiscordChannels.WebhookOf(channel) is not { } webhook)
         {
             ShowSendError($"Der Link zu {channel.Label} lässt sich nicht mehr lesen. Rechtsklick auf den Channel, „Bearbeiten“ und den Link neu eintragen.");
@@ -78,15 +94,17 @@ public partial class ExportWindow
         ProgressText.Text = $"Lade hoch in {channel.Label} …";
         using var cts = new CancellationTokenSource();
         _cts = cts;
+        var uploaded = false;
         var progress = new Progress<double>(f =>
         {
+            uploaded = f >= 0.99;
             ProgressBarControl.Value = f;
             ProgressText.Text = f < 0.99 ? $"Lade hoch in {channel.Label} … {Math.Round(f * 100)} %" : "Discord verarbeitet den Clip …";
         });
         try
         {
             var title = Path.GetFileNameWithoutExtension(_clip.Path);
-            var post = new DiscordPost(_outputPath!, text, title, channel.Forum, DiscordChannels.SenderName, DiscordChannels.SenderPicture);
+            var post = new DiscordPost(path, text, title, channel.Forum, DiscordChannels.SenderName, DiscordChannels.SenderPicture);
             var result = await DiscordChannels.Sender.SendAsync(webhook, post, progress, cts.Token);
             channel.Forum = result.Forum;
             DiscordChannels.Remember(channel);
@@ -95,7 +113,9 @@ public partial class ExportWindow
         }
         catch (OperationCanceledException)
         {
-            ShowSendError("Abgebrochen.");
+            ShowSendError(uploaded
+                ? "Abgebrochen, aber der Clip war schon hochgeladen. Schau kurz im Channel nach, ob er angekommen ist."
+                : "Abgebrochen.");
         }
         catch (DiscordException ex)
         {
