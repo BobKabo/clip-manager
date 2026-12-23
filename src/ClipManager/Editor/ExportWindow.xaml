@@ -16,11 +16,9 @@
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterOwner">
     <StackPanel>
-        <ui:TitleBar
+        <editor:DialogTitleBar
             x:Name="Bar"
-            Title="Exportieren"
-            ShowMaximize="False"
-            ShowMinimize="False" />
+            Title="Exportieren" />
 
         <StackPanel Margin="20,4,20,20">
             <!-- Einstellungen -->

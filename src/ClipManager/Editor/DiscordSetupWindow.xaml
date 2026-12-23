@@ -2,6 +2,7 @@
     x:Class="ClipManager.Editor.DiscordSetupWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editor="clr-namespace:ClipManager.Editor"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Channel hinzufügen"
     Width="480"
@@ -14,11 +15,9 @@
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterOwner">
     <StackPanel>
-        <ui:TitleBar
+        <editor:DialogTitleBar
             x:Name="Bar"
-            Title="Channel hinzufügen"
-            ShowMaximize="False"
-            ShowMinimize="False" />
+            Title="Channel hinzufügen" />
         <StackPanel Margin="20,4,20,20">
             <StackPanel x:Name="HelpPanel">
                 <TextBlock FontWeight="SemiBold" Text="In Discord" />

@@ -122,6 +122,8 @@ src/ClipManager/          WPF-Oberfläche (net10.0-windows)
                           den Rand wird mitgescrollt, beim Abspielen umgeblättert. Filmstreifen-Bilder werden dann gekachelt statt gestreckt,
                           Wellenform nur für den sichtbaren Teil (Spitzen: 400 pro Sekunde). Neuer Clip = Zoom zurück (Kevs Kollegen, 10.12.2026)
   Editor/ExportWindow     Export-/Speichern-Dialog (auch "Schnellspeichern": exportiert volle Qualität und ersetzt das Original ohne Nachfrage): Ziel (Discord-Stufe / volle Qualität), Fortschritt, Rausziehen, Kopieren, Original ersetzen / Kopie / Speichern unter
+  Editor/DialogTitleBar   Titelleiste für kleine Fenster (Export, Channel einrichten) mit normalem ✕-Knopf statt `ui:TitleBar`: deren ✕ gilt für Windows als Fensterrahmen,
+                          im Export-Fenster flackerte er bei Kev und nahm Klicks nicht an (23.12.2026; unter Wine nicht nachstellbar, Ursache vermutet)
   Editor/EditorView.Zoom.cs  Zoom-Effekt: Zoom-Leiste links, Rahmen im Video, Vorschau-Zoom (siehe „Zoom-Effekt“)
   Editor/EditorView.Sounds.cs  Sound-Objekte: Einfügen (Dialog, Reinziehen), Wellenform laden, kleine Karte (siehe „Sound-Objekte“)
   Editor/EditorView.Still.cs, EditorView.Gif.cs  Standbild (Meldung `StillToast`) und GIF (Karte `GifCard`, blauer Bereich `TimelineControl.Gif.cs`), Stile in `SnapshotStyles.xaml` (siehe „Standbild & GIF“)
