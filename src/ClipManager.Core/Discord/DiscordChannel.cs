@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ClipManager.Core.Discord;
 
 /// <summary>Ein eingerichteter Discord-Channel, an den Clips gesendet werden können (Einstellungen).</summary>
@@ -20,13 +22,18 @@ public sealed class DiscordChannel
     /// <summary>Webhook-Link, verschlüsselt (Windows-DPAPI, nur dieser Benutzer).</summary>
     public string? WebhookProtected { get; set; }
 
+    /// <summary>Server-Nummer aus dem Webhook, für „In Discord öffnen“.</summary>
+    public string? GuildId { get; set; }
+
     /// <summary>Forum: jede Nachricht braucht dort einen Titel (beim ersten Senden erkannt).</summary>
     public bool Forum { get; set; }
 
     /// <summary>Limit fürs Exportieren, auch bei kaputten Werten in der Datei brauchbar.</summary>
+    [JsonIgnore]
     public int ExportLimitMb => LimitMb is >= 1 and <= 500 ? LimitMb : NormalLimitMb;
 
     /// <summary>Anzeige: "#clips".</summary>
+    [JsonIgnore]
     public string Label => "#" + CleanName(Name);
 
     /// <summary>Eingegebener Name ohne führendes # und überflüssige Leerzeichen, leer = "clips".</summary>

@@ -57,6 +57,7 @@ public class DiscordSenderTests
         Assert.StartsWith("multipart/form-data; boundary=clippy-", request.ContentType);
         Assert.Contains("name=\"payload_json\"", request.Body);
         Assert.Contains("name=\"files[0]\"; filename=\"Fuer Max 2026.mp4\"", request.Body);
+        Assert.DoesNotContain("filename*", request.Body);
         Assert.Contains("schau dir das an @everyone", request.Body);
         Assert.Contains("\"allowed_mentions\":{\"parse\":[]}", request.Body);
         Assert.DoesNotContain("thread_name", request.Body);

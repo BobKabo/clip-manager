@@ -111,6 +111,7 @@ public partial class SettingsView : UserControl
             BasicLimitBox.Text = s.LimitFor(DiscordTier.NitroBasic).ToString();
             NitroLimitBox.Text = s.LimitFor(DiscordTier.Nitro).ToString();
             FillTierCombo();
+            FillDiscordChannels();
             FillTrackNames();
             ShowObs();
             ToastSettings.Refresh();
@@ -134,6 +135,50 @@ public partial class SettingsView : UserControl
             _ffmpegChecked = true;
             _ = CheckFfmpegAsync();
         }
+    }
+
+    /// <summary>Eingerichtete Discord-Channels mit „Bearbeiten“ und „Entfernen“.</summary>
+    private void FillDiscordChannels()
+    {
+        DiscordList.Children.Clear();
+        foreach (var channel in DiscordChannels.All)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var remove = new Wpf.Ui.Controls.Button { Content = "Entfernen", Margin = new Thickness(8, 0, 0, 0) };
+            remove.Click += async (_, _) =>
+            {
+                if (await DiscordChannels.RemoveAsync(channel))
+                {
+                    FillDiscordChannels();
+                }
+            };
+            var edit = new Wpf.Ui.Controls.Button { Content = "Bearbeiten", Margin = new Thickness(8, 0, 0, 0) };
+            edit.Click += (_, _) =>
+            {
+                DiscordChannels.Edit(channel, Window.GetWindow(this));
+                FillDiscordChannels();
+            };
+            DockPanel.SetDock(remove, Dock.Right);
+            DockPanel.SetDock(edit, Dock.Right);
+            row.Children.Add(remove);
+            row.Children.Add(edit);
+            var server = channel.Server.Length > 0 ? $" · {channel.Server}" : string.Empty;
+            var text = new TextBlock
+            {
+                Text = $"{channel.Label}{server} · max. {channel.ExportLimitMb} MB",
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+            row.Children.Add(text);
+            DiscordList.Children.Add(row);
+        }
+    }
+
+    private void AddDiscord_Click(object sender, RoutedEventArgs e)
+    {
+        DiscordChannels.Add(Window.GetWindow(this));
+        FillDiscordChannels();
     }
 
     private void FillTierCombo()

@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using ClipManager.Core;
+using ClipManager.Core.Discord;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Export;
 using ClipManager.Core.Library;
@@ -23,7 +24,7 @@ public partial class ExportWindow : FluentWindow
 
     private readonly ClipFile _clip;
     private readonly EditTimeline _timeline;
-    private readonly EditorView _editor;
+    private readonly EditorView? _editor;
     private readonly IReadOnlyList<TimeRange> _ranges;
     private readonly IReadOnlyList<TrackEdit> _audio;
     private readonly TimeSpan _outputDuration;
@@ -42,7 +43,18 @@ public partial class ExportWindow : FluentWindow
     /// <param name="quickReplace">Schnellspeichern: sofort in voller Qualität exportieren und das Original ohne Nachfrage ersetzen.</param>
     private readonly bool _saveMode;
 
-    public ExportWindow(ClipFile clip, MediaInfo? info, EditTimeline timeline, bool saveMode, EditorView editor, bool quickReplace = false)
+    /// <param name="editor">Editor, in dem der Clip offen ist (null = direkt aus der Bibliothek).</param>
+    /// <param name="discord">Fenster „In Discord senden“: Channel wählen, exportieren und hochladen in einem Schritt.</param>
+    /// <param name="sendTo">Channel, an den ohne weitere Nachfrage gleich gesendet wird.</param>
+    public ExportWindow(
+        ClipFile clip,
+        MediaInfo? info,
+        EditTimeline timeline,
+        bool saveMode,
+        EditorView? editor,
+        bool quickReplace = false,
+        bool discord = false,
+        DiscordChannel? sendTo = null)
     {
         InitializeComponent();
         _clip = clip;
@@ -71,12 +83,40 @@ public partial class ExportWindow : FluentWindow
             StartButton.Content = "Fertig machen";
         }
 
+        _discord = discord;
+        if (discord)
+        {
+            Title = Bar.Title = "In Discord senden";
+            TargetLabel.Visibility = Visibility.Collapsed;
+            TargetCombo.Visibility = Visibility.Collapsed;
+            SetupSend.Visibility = Visibility.Visible;
+            StartButton.Icon = new SymbolIcon(SymbolRegular.Send24);
+            if (sendTo != null)
+            {
+                SetupSend.Select(sendTo);
+            }
+        }
+
+        SentCloseButton.Visibility = SentMoreButton.Visibility = discord ? Visibility.Visible : Visibility.Collapsed;
+        ReplaceButton.Visibility = editor != null ? Visibility.Visible : Visibility.Collapsed;
+        SetupSend.SelectionChanged += (_, _) => UpdatePlan();
+        DoneSend.SelectionChanged += (_, _) => UpdateSendButton();
+        UpdateSendButton();
+
         _quickReplace = quickReplace;
         if (quickReplace)
         {
             Title = "Schnellspeichern";
         }
 
+        // Das Fenster wächst und schrumpft mit jedem Schritt: Mitte beibehalten, sonst ragt „Fertig!“ unten aus dem Bildschirm.
+        SizeChanged += (_, e) =>
+        {
+            if (IsLoaded && e.HeightChanged && e.PreviousSize.Height > 0)
+            {
+                Top = Math.Max(0, Top - ((e.NewSize.Height - e.PreviousSize.Height) / 2));
+            }
+        };
         Loaded += async (_, _) =>
         {
             await PrepareAsync();
@@ -84,9 +124,14 @@ public partial class ExportWindow : FluentWindow
             {
                 await RunExportAsync();
             }
+            else if (sendTo != null && _prepared)
+            {
+                await ExportAndSendAsync(SetupSend);
+            }
         };
         Closing += (_, e) =>
         {
+            _closing = true;
             StopPreview();
             if (_cts != null)
             {
@@ -98,7 +143,8 @@ public partial class ExportWindow : FluentWindow
     /// <summary>True, wenn das Original ersetzt wurde. Der Editor schließt sich dann.</summary>
     public bool OriginalReplaced { get; private set; }
 
-    private double? LimitMb => TargetCombo.SelectedItem is TargetItem { Tier: { } tier } ? App.Settings.LimitFor(tier) : null;
+    private double? LimitMb => _discord ? SetupSend.Selected?.ExportLimitMb ?? DiscordChannel.NormalLimitMb
+        : TargetCombo.SelectedItem is TargetItem { Tier: { } tier } ? App.Settings.LimitFor(tier) : null;
 
     private async Task PrepareAsync()
     {
@@ -127,6 +173,7 @@ public partial class ExportWindow : FluentWindow
             Log.Error("Export-Vorbereitung fehlgeschlagen", ex);
         }
 
+        _prepared = true;
         StartButton.IsEnabled = true;
         UpdatePlan();
     }
@@ -135,7 +182,13 @@ public partial class ExportWindow : FluentWindow
 
     private void UpdatePlan()
     {
-        if (!IsLoaded)
+        if (_discord)
+        {
+            StartButton.IsEnabled = _prepared && SetupSend.Selected != null;
+            StartButton.Content = SendLabel(SetupSend.Selected);
+        }
+
+        if (!IsLoaded || !_prepared)
         {
             return;
         }
@@ -163,7 +216,7 @@ public partial class ExportWindow : FluentWindow
             trackText += soundCount == 1 ? " + 1 Sound" : $" + {soundCount} Sounds";
         }
 
-        if (_editor.UsesEffects && _audio.Count > 0)
+        if (UsesEffects && _audio.Count > 0)
         {
             trackText += " · mit VST-Plugins";
         }
@@ -174,20 +227,34 @@ public partial class ExportWindow : FluentWindow
         WarningText.Text = "Der Clip ist für dieses Limit ziemlich lang, die Qualität wird schlecht. Kürzer schneiden hilft.";
     }
 
-    private async void Start_Click(object sender, RoutedEventArgs e) => await RunExportAsync();
+    private bool UsesEffects => App.Settings.VstPlugins && _timeline.HasActiveEffects;
 
-    private async Task RunExportAsync()
+    private async void Start_Click(object sender, RoutedEventArgs e)
+    {
+        if (_discord)
+        {
+            await ExportAndSendAsync(SetupSend);
+        }
+        else
+        {
+            await RunExportAsync();
+        }
+    }
+
+    /// <param name="sendLimitMb">Export fürs direkte Senden mit diesem Limit: klappt er, wird nicht erst „Fertig!“ gezeigt.</param>
+    /// <returns>True, wenn der Clip fertig ist und ins Limit passt.</returns>
+    private async Task<bool> RunExportAsync(double? sendLimitMb = null)
     {
         var ffmpeg = App.LocateFfmpeg();
         if (ffmpeg == null)
         {
-            return;
+            return false;
         }
 
-        var limit = LimitMb;
+        var limit = sendLimitMb ?? LimitMb;
 
         // Ziel für den nächsten Export merken (nur beim Exportieren; Speichern/Schnellspeichern ist immer volle Qualität).
-        if (!_saveMode && !_quickReplace && TargetCombo.SelectedItem is TargetItem chosen)
+        if (!_discord && sendLimitMb == null && !_saveMode && !_quickReplace && TargetCombo.SelectedItem is TargetItem chosen)
         {
             App.Settings.RememberExportTarget(chosen.Tier);
             App.SaveSettings();
@@ -202,10 +269,13 @@ public partial class ExportWindow : FluentWindow
         catch (Exception ex)
         {
             await Dialogs.ErrorAsync($"Zielordner nicht nutzbar: {ex.Message}");
-            return;
+            return false;
         }
 
-        SetupPanel.Visibility = Visibility.Collapsed;
+        // Schon ein fertiger Clip da (fürs Senden kleiner machen): bei Fehlern zurück zu dem, sonst zu den Einstellungen.
+        FrameworkElement back = _outputPath != null ? DonePanel : SetupPanel;
+        StopPreview();
+        SetupPanel.Visibility = DonePanel.Visibility = SentPanel.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
         _cts = new CancellationTokenSource();
         var progress = new Progress<ExportProgress>(p =>
@@ -231,15 +301,14 @@ public partial class ExportWindow : FluentWindow
             {
                 Log.Error("Objekte konnten nicht für den Export gezeichnet werden", ex);
                 await Dialogs.ErrorAsync($"Die Objekte im Video konnten nicht vorbereitet werden: {ex.Message}");
-                SetupPanel.Visibility = Visibility.Visible;
-                ProgressPanel.Visibility = Visibility.Collapsed;
-                return;
+                ShowAgain();
+                return false;
             }
         }
 
         // VST-Plugins: Ton erst selbst mit den Plugins mischen (wie in der Vorschau), FFmpeg nimmt dann diese WAV.
         string? premix = null;
-        if (_editor.UsesEffects && _audio.Count > 0)
+        if (UsesEffects && _audio.Count > 0)
         {
             try
             {
@@ -249,7 +318,8 @@ public partial class ExportWindow : FluentWindow
                     ProgressBarControl.Value = f;
                     ProgressText.Text = $"Plugins rechnen den Ton … {Math.Round(f * 100)} %";
                 });
-                premix = await _editor.RenderEffectsMixAsync(_ranges[0].Start, _ranges[^1].End, mixProgress, _cts.Token);
+                _editor?.CaptureEffectStates();
+                premix = await EditorView.RenderEffectsMixAsync(_clip, _timeline, _ranges[0].Start, _ranges[^1].End, mixProgress, _cts.Token);
                 if (premix == null)
                 {
                     throw new InvalidOperationException("Die Tonspuren konnten nicht geholt werden.");
@@ -259,15 +329,14 @@ public partial class ExportWindow : FluentWindow
             {
                 DeleteLayerFolder(layerFolder);
                 _cts = null;
-                ProgressPanel.Visibility = Visibility.Collapsed;
-                SetupPanel.Visibility = Visibility.Visible;
+                ShowAgain();
                 if (ex is not OperationCanceledException)
                 {
                     Log.Error("Ton mit Plugins konnte nicht gerechnet werden", ex);
                     await Dialogs.ErrorAsync($"Der Ton mit den VST-Plugins konnte nicht gerechnet werden.\n\n{Shorten(ex.Message)}");
                 }
 
-                return;
+                return false;
             }
         }
 
@@ -306,9 +375,8 @@ public partial class ExportWindow : FluentWindow
             DeleteLayerFolder(layerFolder);
             DeleteFile(premix);
             _cts = null;
-            ProgressPanel.Visibility = Visibility.Collapsed;
-            SetupPanel.Visibility = Visibility.Visible;
-            return;
+            ShowAgain();
+            return false;
         }
         catch (Exception ex)
         {
@@ -319,13 +387,14 @@ public partial class ExportWindow : FluentWindow
         _cts = null;
         DeleteLayerFolder(layerFolder);
         DeleteFile(premix);
-        ProgressPanel.Visibility = Visibility.Collapsed;
         if (result.OutputPath == null)
         {
-            SetupPanel.Visibility = Visibility.Visible;
+            ShowAgain();
             await Dialogs.ErrorAsync($"Export fehlgeschlagen.\n\n{Shorten(result.Error)}");
-            return;
+            return false;
         }
+
+        ProgressPanel.Visibility = Visibility.Collapsed;
 
         _outputPath = result.OutputPath;
         var sizeText = (result.Bytes / (1024d * 1024)).ToString("0.0", German) + " MB";
@@ -338,13 +407,36 @@ public partial class ExportWindow : FluentWindow
             DoneText.Text += " · Zum Speichern unten wählen, wohin.";
         }
         FileNameText.Text = Path.GetFileName(_outputPath);
-        DonePanel.Visibility = Visibility.Visible;
-        StartPreview();
+        if (sendLimitMb == null || !result.Success)
+        {
+            ShowDone();
+        }
 
         if (_quickReplace && result.Success)
         {
             await ReplaceOriginalAsync(confirm: false);
         }
+
+        return result.Success;
+
+        void ShowAgain()
+        {
+            ProgressPanel.Visibility = Visibility.Collapsed;
+            if (back == DonePanel)
+            {
+                ShowDone();
+            }
+            else
+            {
+                SetupPanel.Visibility = Visibility.Visible;
+            }
+        }
+    }
+
+    private void ShowDone()
+    {
+        DonePanel.Visibility = Visibility.Visible;
+        StartPreview();
     }
 
     private static string Shorten(string? text)
@@ -359,7 +451,7 @@ public partial class ExportWindow : FluentWindow
 
     private void StartPreview()
     {
-        if (_outputPath == null || !File.Exists(_outputPath))
+        if (_closing || _outputPath == null || !File.Exists(_outputPath))
         {
             return;
         }
@@ -520,7 +612,7 @@ public partial class ExportWindow : FluentWindow
         }
 
         // Der Editor muss die Datei loslassen, sonst kann Windows sie nicht verschieben.
-        _editor.ReleaseClip();
+        _editor?.ReleaseClip();
         try
         {
             await MoveToRecycleBinWithRetryAsync(original);

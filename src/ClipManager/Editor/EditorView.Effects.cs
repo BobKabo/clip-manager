@@ -6,6 +6,7 @@ using ClipManager.Audio;
 using ClipManager.Core;
 using ClipManager.Core.Audio;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Library;
 using Microsoft.Win32;
 
 namespace ClipManager.Editor;
@@ -53,7 +54,8 @@ public partial class EditorView
     }
 
     /// <summary>Plugins beenden (Clip wird geschlossen). Einstellungen vorher in die Zeitleiste übernehmen.</summary>
-    private void CaptureEffectStates() => _effects?.CaptureStates();
+    /// <summary>Stand der offenen Plugin-Fenster in die Zeitleiste übernehmen (vor Export und Speichern).</summary>
+    public void CaptureEffectStates() => _effects?.CaptureStates();
 
     private void DisposeEffects()
     {
@@ -77,18 +79,17 @@ public partial class EditorView
     /// Null, wenn FFmpeg fehlt oder die Spuren nicht geholt werden konnten.
     /// </summary>
     /// <summary>Plugins hörbar und eingeschaltet (aus = Export ohne Plugins, wie die Vorschau).</summary>
-    public bool UsesEffects => App.Settings.VstPlugins && _timeline?.HasActiveEffects == true;
+    private bool UsesEffects => App.Settings.VstPlugins && _timeline?.HasActiveEffects == true;
 
-    public async Task<string?> RenderEffectsMixAsync(TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct)
+    public static async Task<string?> RenderEffectsMixAsync(ClipFile clip, EditTimeline timeline, TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct)
     {
         var ffmpeg = App.LocateFfmpeg();
-        if (ffmpeg == null || _timeline == null)
+        if (ffmpeg == null)
         {
             return null;
         }
 
-        CaptureEffectStates();
-        var wavs = await App.AudioTracks.GetOrCreateAsync(ffmpeg.Ffmpeg, _clip, _timeline.Tracks.Count);
+        var wavs = await App.AudioTracks.GetOrCreateAsync(ffmpeg.Ffmpeg, clip, timeline.Tracks.Count);
         if (wavs == null)
         {
             return null;
@@ -96,7 +97,7 @@ public partial class EditorView
 
         Directory.CreateDirectory(App.ExportTempFolder);
         var path = Path.Combine(App.ExportTempFolder, "ton-plugins-" + Guid.NewGuid().ToString("N")[..8] + ".wav");
-        await EffectRender.RenderAsync(_timeline, wavs, from, to, path, progress, ct);
+        await EffectRender.RenderAsync(timeline, wavs, from, to, path, progress, ct);
         return path;
     }
 

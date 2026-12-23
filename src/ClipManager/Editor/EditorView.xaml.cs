@@ -1609,7 +1609,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
         OpenExport(saveMode: true, quickReplace: true);
     }
 
-    private void OpenExport(bool saveMode, bool quickReplace = false)
+    private void Discord_Click(object sender, RoutedEventArgs e) => OpenExport(saveMode: false, discord: true);
+
+    private void OpenExport(bool saveMode, bool quickReplace = false, bool discord = false)
     {
         if (_timeline == null)
         {
@@ -1618,7 +1620,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         SetPlaying(false);
         FlushEdits();
-        var dialog = new ExportWindow(_clip, _info, _timeline, saveMode, this, quickReplace) { Owner = Window.GetWindow(this) };
+        var dialog = new ExportWindow(_clip, _info, _timeline, saveMode, this, quickReplace, discord) { Owner = Window.GetWindow(this) };
         dialog.ShowDialog();
         if (dialog.OriginalReplaced)
         {

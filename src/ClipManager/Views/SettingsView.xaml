@@ -409,6 +409,19 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Discord-Channels -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Discord-Channels" />
+                            <TextBlock Style="{StaticResource Hint}" Text="In diese Channels kannst du Clips direkt senden, aus dem Editor oder per Rechtsklick in der Bibliothek." />
+                            <StackPanel x:Name="DiscordList" />
+                            <ui:Button
+                                Click="AddDiscord_Click"
+                                Content="Channel hinzufügen"
+                                Icon="{ui:SymbolIcon Add24}" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- Export-Ordner -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>

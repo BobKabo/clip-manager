@@ -135,7 +135,14 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
         var content = new ProgressContent(file, progress);
         content.Headers.ContentType = new MediaTypeHeaderValue(
             Path.GetExtension(post.FilePath).Equals(".gif", StringComparison.OrdinalIgnoreCase) ? "image/gif" : "video/mp4");
-        form.Add(content, "\"files[0]\"", "\"" + SafeFileName(post.FilePath) + "\"");
+
+        // Selbst gebaut: form.Add(…, fileName) schickt den Namen zusätzlich als filename* mit und nimmt dort die Anführungszeichen mit rein.
+        content.Headers.ContentDisposition = new ContentDispositionHeaderValue("form-data")
+        {
+            Name = "\"files[0]\"",
+            FileName = "\"" + SafeFileName(post.FilePath) + "\"",
+        };
+        form.Add(content);
         return form;
 
         void Add(string key, string? value)
