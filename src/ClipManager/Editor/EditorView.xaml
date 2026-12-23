@@ -1088,16 +1088,8 @@
             DockPanel.Dock="Right"
             Orientation="Horizontal">
             <ui:Button
-                x:Name="DiscordButton"
-                Appearance="Primary"
-                Click="Discord_Click"
-                Content="In Discord senden"
-                Focusable="False"
-                Icon="{ui:SymbolIcon Send24}"
-                ToolTip="Clip passend machen und direkt in einen Discord-Channel schicken" />
-            <ui:Button
                 x:Name="ExportButton"
-                Margin="8,0,0,0"
+                Appearance="Primary"
                 Click="Export_Click"
                 Focusable="False"
                 Content="Exportieren"
