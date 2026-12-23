@@ -174,6 +174,27 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Neue Clips -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Neue Clips" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Nimmt bei allen Clips das „NEU“ weg, zum Beispiel wenn du viele alte Clips auf einmal hinzugefügt hast. Clips, die danach dazukommen, werden wieder als neu markiert." />
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Button
+                                    Click="MarkAllSeen_Click"
+                                    Content="Alle als gelesen markieren"
+                                    Icon="{ui:SymbolIcon CheckmarkCircle24}" />
+                                <TextBlock
+                                    x:Name="MarkAllSeenStatus"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource Label}"
+                                    Text="Fertig, alle Clips sind gelesen."
+                                    Visibility="Collapsed" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Player -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>

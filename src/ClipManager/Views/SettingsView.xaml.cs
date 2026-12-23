@@ -22,6 +22,9 @@ public partial class SettingsView : UserControl
     // Zuletzt offener Bereich (bleibt beim Hin- und Herwechseln erhalten).
     private static int _lastSection;
 
+    /// <summary>„Alle als gelesen markieren“ geklickt (die Clips kennt die Bibliothek).</summary>
+    public event EventHandler? MarkAllSeenRequested;
+
     public SettingsView()
     {
         InitializeComponent();
@@ -91,6 +94,7 @@ public partial class SettingsView : UserControl
             FolderList.ItemsSource = null;
             FolderList.ItemsSource = s.ClipFolders.ToList();
             SubfoldersSwitch.IsChecked = s.ScanSubfolders;
+            MarkAllSeenStatus.Visibility = Visibility.Collapsed;
             BetaSwitch.IsChecked = s.BetaUpdates;
             VideoColorsSwitch.IsChecked = s.CorrectVideoColors;
             VstSwitch.IsChecked = s.VstPlugins;
@@ -187,6 +191,12 @@ public partial class SettingsView : UserControl
 
             box.Text = s.LimitFor(tier).ToString();
         }
+    }
+
+    private void MarkAllSeen_Click(object sender, RoutedEventArgs e)
+    {
+        MarkAllSeenRequested?.Invoke(this, EventArgs.Empty);
+        MarkAllSeenStatus.Visibility = Visibility.Visible;
     }
 
     private void AddFolder_Click(object sender, RoutedEventArgs e)

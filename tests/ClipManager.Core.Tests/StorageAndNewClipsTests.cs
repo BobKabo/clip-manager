@@ -78,6 +78,21 @@ public class StorageAndNewClipsTests
     }
 
     [Fact]
+    public void StillNewAt_OnlyClipsWithFutureDate()
+    {
+        var now = new DateTime(2026, 12, 23, 12, 0, 0, DateTimeKind.Utc);
+        var clips = new[]
+        {
+            new ClipFile(@"C:\c\alt.mp4", @"C:\c", 1, now.AddMinutes(-1)),
+            new ClipFile(@"C:\c\zukunft.mp4", @"C:\c", 1, now.AddHours(1)),
+            new ClipFile(@"C:\c\zukunft-gesehen.mp4", @"C:\c", 1, now.AddHours(1)),
+        };
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\c\zukunft-gesehen.mp4" };
+
+        Assert.Equal(new[] { @"C:\c\zukunft.mp4" }, NewClips.StillNewAt(clips, now, seen));
+    }
+
+    [Fact]
     public void Db_RemembersSeenClips_AndMovesThemOnRename()
     {
         using var dir = new TempDir();
