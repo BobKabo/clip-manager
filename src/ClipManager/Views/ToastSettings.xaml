@@ -126,7 +126,7 @@
     </UserControl.Resources>
 
     <StackPanel>
-        <!-- Beide Einblendungen haben dieselben Einstellungen, der Reiter sagt, für welche sie gerade gelten -->
+        <!-- Alle Einblendungen haben dieselben Einstellungen, der Reiter sagt, für welche sie gerade gelten -->
         <Border
             Margin="0,0,0,12"
             Padding="3"
@@ -139,6 +139,11 @@
                     Click="Tab_Click"
                     Content="Clip gespeichert"
                     Style="{StaticResource TabButtonActive}" />
+                <Button
+                    x:Name="StartTab"
+                    Click="Tab_Click"
+                    Content="Spiel gestartet"
+                    Style="{StaticResource TabButton}" />
                 <Button
                     x:Name="MicTab"
                     Click="Tab_Click"
@@ -157,6 +162,19 @@
                     Checked="Enabled_Changed"
                     Content="Einblendung an"
                     Unchecked="Enabled_Changed" />
+            </StackPanel>
+        </Border>
+
+        <!-- Spiel gestartet -->
+        <Border x:Name="StartCard" Visibility="Collapsed" Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource CardTitle}" Text="Zeigen, welches Spiel aufgenommen wird" />
+                <TextBlock Style="{StaticResource Hint}" Text="Startest du ein Spiel, kommt kurz „Recording: Valorant“. Nur, wenn OBS das Spiel erfasst und dabei aufnimmt oder der Replaypuffer läuft. Beim Raus- und Reintabben kommt es nicht nochmal, beim Beenden kommt nichts." />
+                <ui:ToggleSwitch
+                    x:Name="StartSwitch"
+                    Checked="Start_Changed"
+                    Content="Beim Spielstart einblenden"
+                    Unchecked="Start_Changed" />
             </StackPanel>
         </Border>
 
@@ -215,7 +233,7 @@
             </StackPanel>
         </Border>
 
-        <!-- Mini-Programm: für beide Einblendungen gleich -->
+        <!-- Mini-Programm: für alle Einblendungen gleich -->
         <Border x:Name="EnabledPanel" Style="{StaticResource Card}" Visibility="Collapsed">
             <StackPanel>
                 <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Mini-Programm" />
@@ -323,6 +341,60 @@
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                 </ListBox>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="StartDesignCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Aussehen" />
+                <ListBox
+                    x:Name="StartDesignList"
+                    Margin="0,0,-10,-10"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    FocusVisualStyle="{x:Null}"
+                    ItemContainerStyle="{StaticResource DesignTile}"
+                    ItemTemplate="{StaticResource TilePicture}"
+                    PreviewMouseWheel="DesignList_PreviewMouseWheel"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                    SelectionChanged="StartDesign_Changed">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+            </StackPanel>
+        </Border>
+
+        <!-- Kasten und Schrift von „Recording: Spiel“ -->
+        <Border x:Name="BoxCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Style="{StaticResource CardTitle}" Text="Kasten und Schrift" />
+                <TextBlock Style="{StaticResource Hint}" Text="Der Kasten ist das Feld hinter dem Text, beim Mini-Wolf die Sprechblase und beim Spielmodul die Anzeige." />
+                <WrapPanel x:Name="BoxColorList" />
+                <DockPanel Margin="0,4,0,10" Style="{StaticResource Row}">
+                    <TextBlock Style="{StaticResource Label}" Text="Deckkraft" />
+                    <TextBlock x:Name="BoxOpacityText" Width="110" Style="{StaticResource ValueText}" />
+                    <Slider
+                        x:Name="BoxOpacitySlider"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Deckkraft des Kastens"
+                        IsMoveToPointEnabled="True"
+                        IsSnapToTickEnabled="True"
+                        Maximum="100"
+                        TickFrequency="5"
+                        ValueChanged="BoxOpacity_Changed" />
+                </DockPanel>
+                <TextBlock Margin="0,4,0,10" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="Schriftfarbe" />
+                <WrapPanel x:Name="TextColorList" />
+                <ui:ToggleSwitch
+                    x:Name="DotSwitch"
+                    Margin="0,4,0,0"
+                    Checked="Dot_Changed"
+                    Content="Aufnahme-Punkt zeigen"
+                    Unchecked="Dot_Changed" />
             </StackPanel>
         </Border>
 
@@ -470,13 +542,14 @@
         <Border x:Name="TextCard" Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Text" />
-                <ui:TextBox
-                    x:Name="TextBoxInput"
-                    MaxWidth="360"
-                    HorizontalAlignment="Stretch"
-                    MaxLength="40"
-                    PlaceholderText="Clip gespeichert"
-                    TextChanged="Text_Changed" />
+                <Border Width="360" HorizontalAlignment="Left">
+                    <ui:TextBox
+                        x:Name="TextBoxInput"
+                        HorizontalAlignment="Stretch"
+                        MaxLength="40"
+                        PlaceholderText="Clip gespeichert"
+                        TextChanged="Text_Changed" />
+                </Border>
                 <StackPanel x:Name="SubPanel" Margin="0,12,0,0">
                     <ui:ToggleSwitch
                         x:Name="GameSwitch"

@@ -558,10 +558,10 @@ public partial class ToastEdgeTests
             return;
         }
 
-        Assert.Equal(new GameAudioStatus(GameAudioState.Capturing, "cs2.exe", "Größe") { CanSignal = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
+        Assert.Equal(new GameAudioStatus(GameAudioState.Capturing, "cs2.exe", "Größe") { CanSignal = true, CanSignalStart = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
 
         r = RunLua("timers[1]()")!;
-        Assert.Equal(new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
+        Assert.Equal(new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = true, CanSignalStart = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
 
         r = RunLua("timers[1]() script_unload()")!;
         Assert.Equal(new GameAudioStatus(GameAudioState.ObsClosed), GameAudioStatus.Parse(r.Status, at));

@@ -1,6 +1,6 @@
 -- Nachbau von OBS und den Windows-Funktionen, damit obs/spiel-erfassung.lua ohne beides läuft (ToastEdgeTests.cs).
 -- Aufruf: luajit obs-nachbau.lua <Skript> <Ablauf>
--- Der Ablauf darf benutzen: captures, files, locked, mini, mics, recording, now, settings, timers, save(pfad) und seconds(n).
+-- Der Ablauf darf benutzen: captures, files, locked, mini, mics, recording, now, settings, timers, pid, window_title, save(pfad), seconds(n) und watch(n).
 -- Ausgabe: eine Zeile pro Ergebnis, Art + Inhalt als Hex (signal, move, file, status).
 
 local ffi = require("ffi")
@@ -13,6 +13,8 @@ locked = false         -- Umbenennen schlägt fehl
 mini = true            -- ClippyMini.exe läuft
 now = 1800000000
 clock = 1000           -- Sekunden seit dem Start von Windows
+pid = 100              -- Prozessnummer des Spiels, 0 = Fenster nicht zu finden
+window_title = nil     -- Titel des Spielfensters, wenn er sich seit dem Einhaken geändert hat
 timers = {}
 settings = { text_source = "", warn_list = "ClipManager.exe", warn_sound = false, rename_clips = true }
 
@@ -35,8 +37,13 @@ local function narrow(buf)
 end
 
 local user32 = {
-    FindWindowW = function(class)
-        return mini and narrow(class) == "ClippyMini" and ffi.cast("void*", 1) or ffi.cast("void*", 0)
+    FindWindowW = function(class, title)
+        if class ~= nil and narrow(class) == "ClippyMini" then return ffi.cast("void*", mini and 1 or 0) end
+        return ffi.cast("void*", pid ~= 0 and (window_title == nil or window_title == narrow(title)) and 2 or 0)
+    end,
+    GetWindowThreadProcessId = function(_, out)
+        out[0] = pid
+        return 1
     end,
     SendMessageTimeoutW = function(_, msg, _, l, _, ms)
         local data = ffi.cast("CLIPPY_COPYDATA*", l)[0]
@@ -144,6 +151,14 @@ function save(path)
     replay = path
     if path ~= nil then files[(path:gsub("/", "\\"))] = true end
     on_event(obslua.OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVED)
+end
+
+-- n Sekunden Spiel-Prüfung
+function watch(n)
+    for _ = 1, n do
+        clock, now = clock + 1, now + 1
+        timers[1]()
+    end
 end
 
 -- n Sekunden Mikro-Prüfung (step: so viel Zeit vergeht zwischen zwei Aufrufen)

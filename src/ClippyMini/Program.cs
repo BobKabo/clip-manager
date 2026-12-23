@@ -8,7 +8,7 @@ using static ClippyMini.Win32;
 namespace ClippyMini;
 
 /// <summary>
-/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts („Clip gespeichert“, „Mikro ist still“) und
+/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts („Clip gespeichert“, „Spiel gestartet“, „Mikro ist still“) und
 /// zeigt dann kurz die Einblendung. Dazwischen schläft es komplett (kein Abfragen im Takt, 0 % CPU), alles fürs Zeichnen wird erst dann geladen
 /// und danach wieder weggeworfen.
 /// Aufruf: ohne alles = starten, <c>--beenden</c> = das laufende beenden (Update, Installer), <c>--einmal</c> = nur für einen
@@ -35,11 +35,15 @@ internal static unsafe class Program
 
     /// <summary>Was nach der laufenden Einblendung noch kommt (nur beim Testen der Mikro-Warnung).</summary>
     private static readonly Queue<string> Next = new();
+
+    /// <summary>„Recording: Spiel“ wartet, bis die laufende Einblendung fertig ist. Bleibt auch nach einem Clip dazwischen, denn das Skript meldet es nur einmal.</summary>
+    private static ToastSignal? _nextStart;
     private static readonly Stopwatch Clock = new();
     private static IntPtr _window, _icon, _frameTimer;
     private static uint _taskbarCreated;
     private static int _trayTries;
-    private static long _lastClip;
+    private static long _lastClip, _lastStart;
+    private static string _lastGame = "";
     private static ToastGraphics? _graphics;
     private static ToastImage? _wolf, _shot;
     private static ClipPicture? _picture;
@@ -146,6 +150,7 @@ internal static unsafe class Program
         TrimMemory();
         Loop();
         Next.Clear();
+        _nextStart = null;
         _micWarned = false;
         HideSymbol();
         EndToast();
@@ -306,6 +311,35 @@ internal static unsafe class Program
             Log.Write("Einblendung: " + ex);
             EndToast();
         }
+    }
+
+    // ---------- „Recording: Spiel“ ----------
+
+    private static void StartSignal(ToastSignal signal)
+    {
+        var config = ToastConfig.Load(ToastConfig.DefaultPath);
+        var test = signal.Event == ToastSignal.StartTest;
+        if (!test)
+        {
+            // Manche haben das Skript doppelt in OBS: nur einmal zeigen
+            var now = Environment.TickCount64;
+            var twice = _lastStart != 0 && now - _lastStart < 3000 && signal.Game == _lastGame;
+            (_lastStart, _lastGame) = (now, signal.Game);
+            if (twice || config.Paused || !config.StartEnabled || signal.Game.Length == 0)
+            {
+                return;
+            }
+        }
+
+        if (Popups.Count > 0 && !test)
+        {
+            // Läuft gerade etwas anderes, kommt es gleich danach
+            _nextStart = signal;
+            return;
+        }
+
+        Next.Clear();
+        Play(config.ForStart(), signal.Game.Length > 0 ? signal.Game : "Dein Spiel", signal.Title);
     }
 
     // ---------- Mikro-Warnung ----------
@@ -506,6 +540,17 @@ internal static unsafe class Program
                 return;
             }
 
+            if (_nextStart is { } start)
+            {
+                _nextStart = null;
+                var config = ToastConfig.Load(ToastConfig.DefaultPath);
+                if (config.StartEnabled && !config.Paused)
+                {
+                    Play(config.ForStart(), start.Game, start.Title);
+                    return;
+                }
+            }
+
             ShowSymbol();
             CloseIfOnce();
             TrimMemory();
@@ -666,6 +711,10 @@ internal static unsafe class Program
                     if (signal.Event is ToastSignal.Clip or ToastSignal.Test)
                     {
                         ShowToast(signal);
+                    }
+                    else if (signal.Event is ToastSignal.Start or ToastSignal.StartTest)
+                    {
+                        StartSignal(signal);
                     }
                     else
                     {

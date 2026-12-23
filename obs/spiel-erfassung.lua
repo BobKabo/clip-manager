@@ -18,6 +18,7 @@
 --     gespeichert wurde. Läuft es nicht, passiert nichts.
 --   * Mikro-Warnung: hört nach, ob vom Mikro überhaupt noch etwas in der Aufnahme ankommt, und sagt dem
 --     Mini-Programm Bescheid, wenn es still ist. Wann gewarnt wird (und ob), entscheidet das Mini-Programm.
+--   * „Recording: Valorant“: sagt dem Mini-Programm Bescheid, wenn ein neu gestartetes Spiel aufgenommen wird.
 
 local obs = obslua
 local ffi = require("ffi")
@@ -28,6 +29,7 @@ ffi.cdef [[ int PlaySoundW(const void* sound, void* module, unsigned int flags);
             unsigned long GetFileAttributesW(const wchar_t* name);
             typedef struct { uintptr_t id; unsigned long bytes; const void* data; } CLIPPY_COPYDATA;
             void* FindWindowW(const wchar_t* class_name, const wchar_t* title);
+            unsigned long GetWindowThreadProcessId(void* hwnd, unsigned long* pid);
             intptr_t SendMessageTimeoutW(void* hwnd, unsigned int msg, uintptr_t w, intptr_t l,
                                          unsigned int flags, unsigned int ms, uintptr_t* result);
             void* obs_get_source_by_name(const char* name);
@@ -199,7 +201,7 @@ local mic_state = "idle"      -- idle (keine Aufnahme) / ok / silent (seit 10 s 
 
 local function write_status(state, exe, title)
     if status_file == nil then return end
-    local content = "state=" .. state .. "\nexe=" .. clean(exe) .. "\ntitle=" .. clean(title) .. "\nsignal=1\nmic=" .. mic_state .. "\n"
+    local content = "state=" .. state .. "\nexe=" .. clean(exe) .. "\ntitle=" .. clean(title) .. "\nsignal=1\nstart=1\nmic=" .. mic_state .. "\n"
     local now = os.time()
     -- nur bei Änderung schreiben, sonst alle 5 s als Lebenszeichen
     if content == last_written and now - last_write_time < 5 then return end
@@ -221,7 +223,7 @@ local function read_captures()
     if sources ~= nil then
         for _, src in ipairs(sources) do
             if obs.obs_source_get_unversioned_id(src) == "game_capture" then
-                local entry = { name = obs.obs_source_get_name(src), hooked = false, title = "", exe = "", audio = false }
+                local entry = { name = obs.obs_source_get_name(src), hooked = false, title = "", class = "", exe = "", audio = false }
                 local st = obs.obs_source_get_settings(src)
                 entry.audio = obs.obs_data_get_bool(st, "capture_audio")
                 obs.obs_data_release(st)
@@ -230,6 +232,7 @@ local function read_captures()
                 if obs.proc_handler_call(ph, "get_hooked", cd) then
                     entry.hooked = obs.calldata_bool(cd, "hooked")
                     entry.title = obs.calldata_string(cd, "title") or ""
+                    entry.class = obs.calldata_string(cd, "class") or ""
                     entry.exe = obs.calldata_string(cd, "executable") or ""
                 end
                 obs.calldata_destroy(cd)
@@ -262,6 +265,7 @@ local function set_text_source(text)
 end
 
 local last_game = nil   -- zuletzt erfasstes Spiel { exe, title, time }
+local check_start        -- „Recording: Spiel“, siehe unten
 
 local function check()
     local caps = read_captures()
@@ -295,6 +299,7 @@ local function check()
     if game ~= nil then
         last_game = { exe = game.exe, title = game.title, time = os.time() }
     end
+    check_start(game)
     set_text_source("Spiel-Ton: " .. status_text)
     if audio_from ~= nil then
         write_status("capturing", audio_from.exe, audio_from.title)
@@ -328,6 +333,57 @@ local function send_text(text)
 end
 
 local function send_signal(game, title, path) send_text(signal_text(game, title, path)) end
+
+-- ---------------------------------------------------------------- „Recording: Spiel“
+
+local START_WAIT = 3         -- so viele Sekunden muss OBS am Spiel dranbleiben (Startbilder und Wechsel beim Laden)
+local START_AGAIN = 600      -- Prozess nicht zu erkennen: nach so langer Pause gilt es als neu gestartet
+local started = {}           -- schon gemeldet: exe -> { pid (0 = unbekannt), since, seen }
+local start_exe, start_since, start_pid = nil, 0, 0
+
+-- Prozessnummer des Spiels, 0 = Fenster nicht gefunden
+local function process_of(game)
+    local pid = 0
+    pcall(function()
+        local window = user32.FindWindowW(game.class ~= "" and wide(game.class) or nil, wide(game.title))
+        if window == nil then return end
+        local out = ffi.new("unsigned long[1]")
+        user32.GetWindowThreadProcessId(window, out)
+        pid = tonumber(out[0])
+    end)
+    return pid
+end
+
+local function is_recording()
+    return obs.obs_frontend_replay_buffer_active() or obs.obs_frontend_recording_active() or obs.obs_frontend_streaming_active()
+end
+
+-- Einmal pro Spielstart melden, und nur, wenn wirklich aufgenommen wird. Beim Raus- und Reintabben lässt OBS das Spiel
+-- oft kurz los: Solange es derselbe Prozess ist, kommt nichts nochmal. Beim Beenden kommt nie etwas.
+check_start = function(game)
+    if game == nil or game.exe == "" then
+        start_exe = nil
+        return
+    end
+    local now = obs.os_gettime_ns() / 1e9
+    if start_exe ~= game.exe then
+        start_exe, start_since, start_pid = game.exe, now, 0
+    end
+    local before = started[game.exe]
+    if before ~= nil and start_since == before.since then
+        before.seen = now
+        return
+    end
+    -- Gleich nachsehen: OBS kennt nur den Fenstertitel vom Anfang, manche Spiele ändern ihn später
+    if start_pid == 0 then start_pid = process_of(game) end
+    if now - start_since < START_WAIT or not is_recording() then return end
+    local pid = start_pid
+    local same = before ~= nil and pid == before.pid
+    if before ~= nil and (pid == 0 or before.pid == 0) then same = now - before.seen < START_AGAIN end
+    started[game.exe] = { pid = pid ~= 0 and pid or same and before.pid or 0, since = start_since, seen = now }
+    if same then return end
+    send_text("event=start\ngame=" .. clean(game_name(game.exe, game.title)) .. "\ntitle=" .. clean(game.title) .. "\n")
+end
 
 -- ---------------------------------------------------------------- Mikro-Warnung
 
@@ -392,10 +448,6 @@ local function hear_mic()
     obs.source_list_release(sources)
     if not ok then error(problem) end
     return result
-end
-
-local function is_recording()
-    return obs.obs_frontend_replay_buffer_active() or obs.obs_frontend_recording_active() or obs.obs_frontend_streaming_active()
 end
 
 local function mic_signal(event)

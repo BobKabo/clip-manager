@@ -54,6 +54,8 @@ public sealed class ToastDesignTile(ToastDesign design) : INotifyPropertyChanged
 /// </summary>
 public partial class ToastSettings : UserControl
 {
+    private enum Tab { Clip, Start, Mic }
+
     private const string ObsScript = "spiel-erfassung.lua";
     private const string GifHelp = "Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.";
     private const int TileWidth = 226, TileHeight = 86;
@@ -63,6 +65,7 @@ public partial class ToastSettings : UserControl
 
     private readonly ObservableCollection<ToastDesignTile> _tiles = new(ToastDesigns.All.Select(d => new ToastDesignTile(d)));
     private readonly List<ToastDesignTile> _micTiles = ToastDesigns.Mic.Select(d => new ToastDesignTile(d)).ToList();
+    private readonly List<ToastDesignTile> _startTiles = ToastDesigns.Start.Select(d => new ToastDesignTile(d)).ToList();
     private readonly Stopwatch _clock = new();
     private readonly Stopwatch _tileClock = new();
     private readonly System.Windows.Threading.DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
@@ -71,7 +74,9 @@ public partial class ToastSettings : UserControl
     private ToastConfig _config = new();
     /// <summary>Aussehen der Mikro-Warnung in denselben Feldern wie bei der Clip-Einblendung (<see cref="ToastConfig.MicLook"/>).</summary>
     private ToastConfig _mic = new ToastConfig().MicLook();
-    private bool _micTab;
+    /// <summary>Aussehen von „Recording: Spiel“, genauso (<see cref="ToastConfig.ForStart"/>).</summary>
+    private ToastConfig _start = new ToastConfig().ForStart();
+    private Tab _tab;
     private bool _loading;
     private bool _miniStarting;
     private bool _running;
@@ -111,10 +116,10 @@ public partial class ToastSettings : UserControl
     }
 
     /// <summary>Das, was die gemeinsamen Karten (Platz, Dauer, Farbe …) gerade ändern.</summary>
-    private ToastConfig Look => _micTab ? _mic : _config;
+    private ToastConfig Look => _tab switch { Tab.Mic => _mic, Tab.Start => _start, _ => _config };
 
     /// <summary>So wird es in der großen Vorschau gezeigt.</summary>
-    private ToastConfig Shown => _micTab ? _config.ForMic(_mic.Design) : _config;
+    private ToastConfig Shown => _tab switch { Tab.Mic => _config.ForMic(_mic.Design), Tab.Start => _config.ForStart(), _ => _config };
 
     /// <summary>Farbkreis der Einstellungen (Feld, Startfarbe, bei jeder Bewegung, beim Schließen).</summary>
     public Action<FrameworkElement, string, Action<string>, Action>? OpenColorWheel { get; set; }
@@ -133,6 +138,11 @@ public partial class ToastSettings : UserControl
             _config = ToastMini.Load();
             ToastMini.FillFromClippy(_config);
             _mic = _config.MicLook();
+            _start = _config.ForStart();
+            StartSwitch.IsChecked = _config.StartEnabled;
+            DotSwitch.IsChecked = _config.StartDot;
+            StartDesignList.ItemsSource ??= _startTiles;
+            StartDesignList.SelectedItem = _startTiles.First(t => t.Design.Id == _start.Design);
             EnabledSwitch.IsChecked = _config.Enabled;
             EnabledPanel.Visibility = _config.Active ? Visibility.Visible : Visibility.Collapsed;
             AutostartSwitch.IsChecked = _config.Autostart;
@@ -151,7 +161,6 @@ public partial class ToastSettings : UserControl
             GifHint.Text = GifHelp;
             _durationBeforeGif = null;
             DesignList.SelectedItem = _tiles.First(t => t.Design.Id == ToastDesigns.Find(_config.Design).Id);
-            TextBoxInput.Text = _config.Text;
             GameSwitch.IsChecked = _config.ShowGame;
             TimeSwitch.IsChecked = _config.ShowTime;
             HideSwitch.IsChecked = _config.HideFromCapture;
@@ -169,11 +178,19 @@ public partial class ToastSettings : UserControl
 
     private void Tab_Click(object sender, RoutedEventArgs e)
     {
-        _micTab = sender == MicTab;
-        ClipTab.Style = (Style)FindResource(_micTab ? "TabButton" : "TabButtonActive");
-        MicTab.Style = (Style)FindResource(_micTab ? "TabButtonActive" : "TabButton");
-        ClipCard.Visibility = DesignCard.Visibility = _micTab ? Visibility.Collapsed : Visibility.Visible;
-        MicCard.Visibility = MicDesignCard.Visibility = _micTab ? Visibility.Visible : Visibility.Collapsed;
+        _tab = sender == MicTab ? Tab.Mic : sender == StartTab ? Tab.Start : Tab.Clip;
+        void Show(Tab tab, Button button, params UIElement[] cards)
+        {
+            button.Style = (Style)FindResource(_tab == tab ? "TabButtonActive" : "TabButton");
+            foreach (var card in cards)
+            {
+                card.Visibility = _tab == tab ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+
+        Show(Tab.Clip, ClipTab, ClipCard, DesignCard);
+        Show(Tab.Start, StartTab, StartCard, StartDesignCard);
+        Show(Tab.Mic, MicTab, MicCard, MicDesignCard);
         _loading = true;
         ShowLook();
         _loading = false;
@@ -185,7 +202,9 @@ public partial class ToastSettings : UserControl
     private void ShowLook()
     {
         MarginSlider.Value = Look.Margin;
-        DurationSlider.Minimum = _micTab ? ToastDesigns.MicShortest : 1;
+        DurationSlider.Minimum = _tab switch { Tab.Mic => ToastDesigns.MicShortest, Tab.Start => ToastDesigns.StartShortest, _ => 1 };
+        TextBoxInput.Text = _tab == Tab.Start ? _config.StartText : _config.Text;
+        TextBoxInput.PlaceholderText = _tab == Tab.Start ? ToastConfig.DefaultStartText : ToastConfig.DefaultText;
         DurationSlider.Value = Look.Duration;
         SizeSlider.Value = Look.Size;
         TempoSlider.Value = Look.Tempo;
@@ -194,6 +213,7 @@ public partial class ToastSettings : UserControl
         MonitorCombo.SelectedItem = monitors.FirstOrDefault(m => m.Id.Equals(Look.Monitor, StringComparison.OrdinalIgnoreCase)) ?? monitors.FirstOrDefault();
         ShowTexts();
         ShowColors();
+        ShowBox();
         ShowFields();
     }
 
@@ -208,6 +228,7 @@ public partial class ToastSettings : UserControl
         }
 
         _config.SetMicLook(_mic);
+        _config.SetStartLook(_start);
         _stageDirty = true;
         _tilesDirty |= tiles;
         _saveTimer.Stop();
@@ -232,7 +253,9 @@ public partial class ToastSettings : UserControl
         MicPanel.Visibility = _config.MicEnabled ? Visibility.Visible : Visibility.Collapsed;
     });
 
-    /// <summary>Einblendung oder Mikro-Warnung an/aus: Das Mini-Programm läuft, solange eins davon an ist.</summary>
+    private void Start_Changed(object sender, RoutedEventArgs e) => SwitchMini(() => _config.StartEnabled = StartSwitch.IsChecked == true);
+
+    /// <summary>Eine der Einblendungen an/aus: Das Mini-Programm läuft, solange eine davon an ist.</summary>
     private async void SwitchMini(Action change)
     {
         if (_loading)
@@ -282,6 +305,17 @@ public partial class ToastSettings : UserControl
         }
     }
 
+    private void StartDesign_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loading && StartDesignList.SelectedItem is ToastDesignTile tile)
+        {
+            _start.Design = tile.Design.Id;
+            ShowBoxOpacity();
+            _clock.Restart();
+            Changed();
+        }
+    }
+
     private void MicMinutes_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (!_loading)
@@ -313,7 +347,7 @@ public partial class ToastSettings : UserControl
         if (sender == DurationSlider)
         {
             Look.Duration = Math.Round(DurationSlider.Value, 1);
-            _durationBeforeGif = _micTab ? _durationBeforeGif : null;
+            _durationBeforeGif = _tab != Tab.Clip ? _durationBeforeGif : null;
         }
 
         Look.Size = SizeSlider.Value;
@@ -340,7 +374,15 @@ public partial class ToastSettings : UserControl
     {
         if (!_loading)
         {
-            _config.Text = TextBoxInput.Text;
+            if (_tab == Tab.Start)
+            {
+                _config.StartText = TextBoxInput.Text;
+            }
+            else
+            {
+                _config.Text = TextBoxInput.Text;
+            }
+
             Changed(tiles: true);
         }
     }
@@ -391,7 +433,15 @@ public partial class ToastSettings : UserControl
     /// <summary>Nur zeigen, was das gewählte Design auch benutzt.</summary>
     private void ShowFields()
     {
-        if (_micTab)
+        BoxCard.Visibility = _tab == Tab.Start ? Visibility.Visible : Visibility.Collapsed;
+        if (_tab == Tab.Start)
+        {
+            TextCard.Visibility = ColorCard.Visibility = Visibility.Visible;
+            SubPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if (_tab == Tab.Mic)
         {
             TextCard.Visibility = Visibility.Collapsed;
             // Der Wolf ist immer gleich bunt, die Farbe hat dann nur das Symbol danach
@@ -550,7 +600,7 @@ public partial class ToastSettings : UserControl
         var longer = need > before;
         _config.Duration = longer ? need : before;
         _durationBeforeGif = longer ? before : null;
-        if (!_micTab)
+        if (_tab == Tab.Clip)
         {
             _loading = true;
             DurationSlider.Value = _config.Duration;
@@ -562,7 +612,7 @@ public partial class ToastSettings : UserControl
     {
         var design = ToastDesigns.Find(_config.Design);
         var run = (design.Gif?.Length ?? 0) / _config.Tempo;
-        GifLengthText.Visibility = run > 0 && !_micTab ? Visibility.Visible : Visibility.Collapsed;
+        GifLengthText.Visibility = run > 0 && _tab == Tab.Clip ? Visibility.Visible : Visibility.Collapsed;
         if (run > 0)
         {
             var de = CultureInfo.GetCultureInfo("de-DE");
@@ -578,42 +628,111 @@ public partial class ToastSettings : UserControl
 
     private void ShowColors()
     {
-        ColorList.Children.Clear();
         var look = Look;
-        var auto = look.Color == ToastConfig.AutoColor;
+        var auto = _tab switch { Tab.Mic => "Warn-Orange", Tab.Start => "Aufnahme-Rot", _ => "Passend zu Clippy" };
+        FillColors(ColorList, auto, AccentColors.Choices, look.Color, look.Accent, hex => look.Color = hex, ShowColors);
+    }
+
+    /// <summary>Farbe des Kastens und der Schrift von „Recording: Spiel“.</summary>
+    private void ShowBox()
+    {
+        FillColors(BoxColorList, "Wie im Design", BoxColors, _config.StartBoxColor, "#6D3BD6", hex =>
+        {
+            _config.StartBoxColor = hex;
+            if (hex == ToastConfig.AutoColor)
+            {
+                _config.StartBoxOpacity = -1;
+            }
+            else if (_config.StartBoxOpacity <= 0 && ToastDesigns.StartBoxOpacity(_start.Design) == 0)
+            {
+                // Das Design hat von sich aus keinen Kasten, mit einer Farbe will man ihn sehen
+                _config.StartBoxOpacity = 90;
+            }
+
+            ShowBoxOpacity();
+        }, ShowBox);
+        FillColors(TextColorList, "Automatisch", TextColors, _config.StartTextColor, TextColors[0], hex => _config.StartTextColor = hex, ShowBox);
+        ShowBoxOpacity();
+    }
+
+    private static readonly string[] BoxColors = ["#000000", "#FFFFFF", "#2B2F3A", "#F0203A", "#6D3BD6", "#1B6FE0"];
+    private static readonly string[] TextColors = ["#FFFFFF", "#1B1722", "#FF2F3F", "#FFD257", "#3DDC84", "#4AA8FF"];
+
+    private void ShowBoxOpacity()
+    {
+        var percent = _config.StartBoxOpacity < 0 ? Math.Round(ToastDesigns.StartBoxOpacity(_start.Design) * 100) : _config.StartBoxOpacity;
+        BoxOpacityText.Text = percent < 1 ? "ohne Kasten" : $"{percent:0} %";
+        var before = _loading;
+        _loading = true;
+        BoxOpacitySlider.Value = percent;
+        _loading = before;
+    }
+
+    private void BoxOpacity_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading)
+        {
+            _config.StartBoxOpacity = BoxOpacitySlider.Value;
+            ShowBoxOpacity();
+            Changed(tiles: true);
+        }
+    }
+
+    private void Dot_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+        {
+            _config.StartDot = DotSwitch.IsChecked == true;
+            Changed(tiles: true);
+        }
+    }
+
+    /// <summary>Farbauswahl: Knopf für „auto“, feste Farben, eigene Farbe per Farbkreis.</summary>
+    /// <param name="show">Neu anzeigen mit den Werten von jetzt: Der Farbkreis geht erst kurz nach dem Klick daneben zu.</param>
+    private void FillColors(Panel list, string autoName, IEnumerable<string> fixedColors, string current, string wheelStart, Action<string> set, Action show)
+    {
+        void Pick(string hex)
+        {
+            set(hex);
+            show();
+            Changed(tiles: true);
+        }
+
+        list.Children.Clear();
+        var auto = current == ToastConfig.AutoColor;
         var match = new Button
         {
             Height = 36,
             Margin = new Thickness(0, 0, 10, 8),
-            Content = _micTab ? "Warn-Orange" : "Passend zu Clippy",
+            Content = autoName,
             Style = (Style)FindResource(auto ? "ChipButtonActive" : "ChipButton"),
         };
-        match.Click += (_, _) => PickColor(ToastConfig.AutoColor);
-        ColorList.Children.Add(match);
+        match.Click += (_, _) => Pick(ToastConfig.AutoColor);
+        list.Children.Add(match);
 
-        var choices = AccentColors.Choices.ToList();
-        if (!auto && !choices.Contains(look.Color, StringComparer.OrdinalIgnoreCase))
+        var choices = fixedColors.ToList();
+        if (!auto && !choices.Contains(current, StringComparer.OrdinalIgnoreCase))
         {
-            choices.Add(look.Color);
+            choices.Add(current);
         }
 
         foreach (var hex in choices)
         {
-            var selected = hex.Equals(look.Color, StringComparison.OrdinalIgnoreCase);
+            var selected = hex.Equals(current, StringComparison.OrdinalIgnoreCase);
             var swatch = new Border
             {
                 Width = 36,
                 Height = 36,
                 Margin = new Thickness(0, 0, 8, 8),
                 Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
-                BorderBrush = selected ? Brushes.White : new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(selected ? 3 : 1),
+                BorderBrush = selected ? (Brush)FindResource("AccentFillColorDefaultBrush") : new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(selected ? 4 : 1),
                 CornerRadius = new CornerRadius(18),
                 Cursor = Cursors.Hand,
                 ToolTip = hex,
             };
-            swatch.MouseLeftButtonUp += (_, _) => PickColor(hex);
-            ColorList.Children.Add(swatch);
+            swatch.MouseLeftButtonUp += (_, _) => Pick(hex);
+            list.Children.Add(swatch);
         }
 
         var custom = new Button
@@ -623,19 +742,13 @@ public partial class ToastSettings : UserControl
             Content = "Eigene …",
             Style = (Style)FindResource("ChipButton"),
         };
-        custom.Click += (_, _) => OpenColorWheel?.Invoke(custom, auto ? look.Accent : look.Color, hex =>
+        // Mit Schwarz wäre der ganze Farbkreis schwarz
+        custom.Click += (_, _) => OpenColorWheel?.Invoke(custom, auto || current == "#000000" ? wheelStart : current, hex =>
         {
-            look.Color = hex.ToUpperInvariant();
+            set(hex.ToUpperInvariant());
             Changed(tiles: true);
-        }, ShowColors);
-        ColorList.Children.Add(custom);
-    }
-
-    private void PickColor(string color)
-    {
-        Look.Color = color;
-        ShowColors();
-        Changed(tiles: true);
+        }, show);
+        list.Children.Add(custom);
     }
 
     // ---------- OBS ----------
@@ -678,7 +791,9 @@ public partial class ToastSettings : UserControl
         {
             // Mit nur der Mikro-Warnung kommt es darauf an, was unten beim Mikro steht
             var mic = status.Mic is not (MicState.Unknown or MicState.None);
-            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
+            (good, text) = _config.StartEnabled && !status.CanSignalStart ? (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann kommt auch „Recording: Spiel“.")
+                : _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
+                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
                 : mic ? (true, "Alles bereit für die Mikro-Warnung.")
                 : (false, "Die Mikro-Warnung geht so noch nicht, der Grund steht im Reiter „Mikro-Warnung“.");
         }
@@ -749,7 +864,12 @@ public partial class ToastSettings : UserControl
         }
     }
 
-    private void Test_Click(object sender, RoutedEventArgs e) => RunTest(TestButton, _micTab ? ToastMini.TestMicAsync : () => ToastMini.TestAsync(_clipGame, _clipPath));
+    private void Test_Click(object sender, RoutedEventArgs e) => RunTest(TestButton, _tab switch
+    {
+        Tab.Mic => ToastMini.TestMicAsync,
+        Tab.Start => () => ToastMini.TestStartAsync(_clipGame),
+        _ => () => ToastMini.TestAsync(_clipGame, _clipPath),
+    });
 
     private async void RunTest(Button button, Func<Task<bool>> test)
     {
@@ -823,7 +943,7 @@ public partial class ToastSettings : UserControl
         _running = false;
         CompositionTarget.Rendering -= OnRendering;
         _hovered = null;
-        foreach (var tile in _tiles.Concat(_micTiles))
+        foreach (var tile in _tiles.Concat(_micTiles).Concat(_startTiles))
         {
             tile.Renderer?.Dispose();
             tile.Renderer = null;
@@ -890,7 +1010,8 @@ public partial class ToastSettings : UserControl
     {
         var (a, b) = look.Colors();
         var game = _clipGame.Length > 0 ? _clipGame : "Dein Spiel";
-        return new ToastScene(a, b, _config.DisplayText, _config.SubLine(game, DateTime.Now), _wolf, _shot, "0:30", 0, 0);
+        var start = ToastDesigns.Start.Any(d => d.Id == look.Design);
+        return new ToastScene(a, b, look.DisplayText, start ? game : _config.SubLine(game, DateTime.Now), _wolf, _shot, "0:30", 0, 0);
     }
 
     private double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;
@@ -951,7 +1072,7 @@ public partial class ToastSettings : UserControl
 
     /// <summary>Zeitpunkt, an dem das Design ganz zu sehen ist.</summary>
     private static double Rest(ToastDesign design, double duration) =>
-        design.Gif is not null ? duration * 0.4 : Math.Min(design.StillFrom > 100 ? 1 : design.StillFrom + 0.05, duration * 0.6);
+        design.Gif is not null ? duration * 0.4 : Math.Min(design.StillFrom > 100 ? 1.4 : design.StillFrom + 0.05, duration * 0.6);
 
     private static void Show(ToastRenderer renderer, WriteableBitmap bitmap, double seconds)
     {
@@ -998,15 +1119,16 @@ public partial class ToastSettings : UserControl
 
         var dpi = Dpi;
         var monitor = new ToastRect(0, 0, Math.Round(TileWidth * dpi), Math.Round(TileHeight * dpi));
-        foreach (var tile in _tiles.Concat(_micTiles))
+        foreach (var tile in _tiles.Concat(_micTiles).Concat(_startTiles))
         {
             var d = tile.Design;
             var scale = Math.Min(Math.Min(monitor.W * 0.88 / d.Width, monitor.H * 0.84 / d.Height), 0.72 * dpi);
             var mic = _micTiles.Contains(tile);
-            var config = mic ? _config.ForMic(d.Id) : _config.Clamped();
+            var start = _startTiles.Contains(tile);
+            var config = mic ? _config.ForMic(d.Id) : start ? _config.ForStart() : _config.Clamped();
             config.Design = d.Id;
             (config.X, config.Y, config.Margin) = (d.Edge ? 1 : 0.5, 0.5, 0);
-            (config.Duration, config.Tempo, config.Opacity) = (mic ? 3.6 : Math.Clamp(d.Gif?.Length ?? 0, 2.8, 8), 1, 100);
+            (config.Duration, config.Tempo, config.Opacity) = (mic ? 3.6 : start ? 3.4 : Math.Clamp(d.Gif?.Length ?? 0, 2.8, 8), 1, 100);
             config.Size = scale / Math.Min(monitor.W / 1920, monitor.H / 1080) * 100;
             tile.Renderer?.Dispose();
             tile.Renderer = new ToastRenderer(config, ToastLayout.Compute(config, d, monitor) with { Window = monitor }, Scene(config));

@@ -5,7 +5,7 @@ namespace ClipManager.Core.Toast;
 
 /// <summary>
 /// Nachricht an das Mini-Programm (WM_COPYDATA, UTF-8, Zeilen <c>schluessel=wert</c>). Kommt vom OBS-Skript
-/// <c>spiel-erfassung.lua</c> (<c>event=clip</c>, <c>mic…</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>).
+/// <c>spiel-erfassung.lua</c> (<c>event=clip</c>, <c>mic…</c>, <c>start</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>, <c>starttest</c>).
 /// </summary>
 public sealed record ToastSignal(string Event, string Game = "", string Title = "", string Path = "", int Seconds = 0)
 {
@@ -23,6 +23,11 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
 
     public const string MicTest = "mictest";
 
+    /// <summary>OBS nimmt ein neu gestartetes Spiel auf („Recording: Valorant“). Kommt einmal pro Spielstart.</summary>
+    public const string Start = "start";
+
+    public const string StartTest = "starttest";
+
     /// <summary>Fensterklasse des Mini-Programms, darüber finden es OBS-Skript, Clippy und der Installer.</summary>
     public const string WindowClass = "ClippyMini";
 
@@ -35,7 +40,7 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     public static ToastSignal? Parse(string? content)
     {
         var v = ReadPairs(content);
-        if (!v.TryGetValue("event", out var name) || name is not (Clip or Test or MicSilent or MicBack or MicOff or MicTest))
+        if (!v.TryGetValue("event", out var name) || name is not (Clip or Test or MicSilent or MicBack or MicOff or MicTest or Start or StartTest))
         {
             return null;
         }
