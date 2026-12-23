@@ -135,6 +135,8 @@ public partial class ExportWindow : FluentWindow
                 await ExportAndSendAsync(SetupSend);
             }
         };
+        // Sonst hält FFmpeg den Clip noch fest und man kann ihn nicht gleich löschen
+        Closed += (_, _) => _progressClipCts.Cancel();
         Closing += (_, e) =>
         {
             _closing = true;
@@ -248,6 +250,7 @@ public partial class ExportWindow : FluentWindow
     }
 
     private bool _progressClipShown;
+    private readonly CancellationTokenSource _progressClipCts = new();
 
     /// <summary>Filmstreifen und Ton-Balken des Clips in den Ladebalken (nur Zierde, darf fehlen).</summary>
     private async Task ShowClipInProgressAsync(string ffmpeg)
@@ -267,8 +270,12 @@ public partial class ExportWindow : FluentWindow
                 ProgressBarControl.SetClip(null, await Task.Run(() => Waveform.ReadPeaks(wav, 240)));
             }
 
-            var strip = await App.Filmstrips.GetOrCreateAsync(ffmpeg, _clip, _timeline.Duration);
+            var strip = await App.Filmstrips.GetOrCreateAsync(ffmpeg, _clip, _timeline.Duration, _progressClipCts.Token);
             ProgressBarControl.SetClip(await Task.Run(() => ClipProgressBar.LoadStrip(strip)), null);
+        }
+        catch (OperationCanceledException)
+        {
+            // Fenster zu
         }
         catch (Exception ex)
         {

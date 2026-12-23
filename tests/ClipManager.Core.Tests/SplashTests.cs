@@ -101,4 +101,221 @@ public class SplashTests
         File.WriteAllText(store.FilePath, "{ \"PreviewVolume\": 0.5 }");
         Assert.Equal(SplashDesigns.Default, store.Load().Splash.Design);
     }
+
+    // ---------- Kaputte oder leere Werte in settings.json ----------
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("{}")]
+    [InlineData("{ \"Design\": null, \"Colors\": null, \"LastRandom\": null }")]
+    [InlineData("{ \"Design\": \"\", \"Colors\": {} }")]
+    [InlineData("{ \"Design\": \"gibtsnichtmehr\", \"Colors\": { \"gibtsnichtmehr\": [ \"#112233\" ] } }")]
+    [InlineData("{ \"Colors\": { \"baukasten\": null } }")]
+    [InlineData("{ \"Colors\": { \"baukasten\": [] } }")]
+    [InlineData("{ \"Colors\": { \"baukasten\": [ null, \"\", \"rot\", \"#12345\", \"#GG0000\", \"#11223344\" ] } }")]
+    public void Load_EmptyOrBrokenSplash_GivesDefault_AndCanBeUsed(string splashJson)
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(Path.Combine(dir.Path, "Übergröße", "settings.json"));
+        Directory.CreateDirectory(Path.GetDirectoryName(store.FilePath)!);
+        File.WriteAllText(store.FilePath, $"{{ \"PreviewVolume\": 0.25, \"Splash\": {splashJson} }}");
+
+        var settings = store.Load();
+        Assert.Equal(0.25, settings.PreviewVolume, 3); // die restlichen Einstellungen bleiben
+        var design = SplashDesigns.Pick(settings.Splash, new Random(1));
+        Assert.Equal(SplashDesigns.Default, design.Id);
+        Assert.Equal(design.Colors, settings.Splash.ColorsFor(design));
+        Assert.False(settings.Splash.HasOwnColors(design));
+
+        // Zurücksetzen, Farben wählen und Speichern gehen danach auch
+        settings.Splash.ResetColors(design);
+        settings.Splash.SetColors(design, new[] { "#112233" });
+        store.Save(settings);
+        Assert.Equal(new[] { "#112233" }, store.Load().Splash.ColorsFor(design));
+    }
+
+    [Fact]
+    public void Load_KeepsValidColorsBetweenBrokenOnes()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(Path.Combine(dir.Path, "settings.json"));
+        File.WriteAllText(store.FilePath, "{ \"Splash\": { \"Colors\": { \"neon\": [ null, \"#aabbcc\", \"kaputt\", \"#010203\" ] } } }");
+        Assert.Equal(new[] { "#aabbcc", "#010203" }, store.Load().Splash.ColorsFor(SplashDesigns.Find(SplashDesigns.Neon)));
+    }
+
+    [Fact]
+    public void Random_SurvivesRestart_WithoutRepeating()
+    {
+        // Wie beim Programmstart: laden, auswählen, merken, speichern
+        using var dir = new TempDir();
+        var store = new SettingsStore(Path.Combine(dir.Path, "settings.json"));
+        var first = new AppSettings();
+        first.Splash.Design = SplashDesigns.Random;
+        store.Save(first);
+        Assert.DoesNotContain("IsRandom", File.ReadAllText(store.FilePath));
+
+        string? last = null;
+        for (var i = 0; i < 40; i++)
+        {
+            var settings = store.Load();
+            Assert.True(settings.Splash.IsRandom);
+            Assert.Equal(last, settings.Splash.LastRandom);
+            var design = SplashDesigns.Pick(settings.Splash, new Random(i));
+            Assert.NotEqual(last, design.Id);
+            settings.Splash.LastRandom = last = design.Id;
+            store.Save(settings);
+        }
+    }
+
+    // ---------- Auswahl ----------
+
+    [Fact]
+    public void Pick_FixedDesign_IgnoresLastRandom()
+    {
+        var settings = new SplashSettings { Design = SplashDesigns.Neon, LastRandom = SplashDesigns.Neon };
+        Assert.False(settings.IsRandom);
+        Assert.All(Enumerable.Range(0, 20), i => Assert.Equal(SplashDesigns.Neon, SplashDesigns.Pick(settings, new Random(i)).Id));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("gibtsnichtmehr")]
+    public void Random_WithoutKnownLast_CanPickEveryDesign(string? last)
+    {
+        var settings = new SplashSettings { Design = "ZUFALL", LastRandom = last };
+        Assert.True(settings.IsRandom);
+        var random = new Random(3);
+        var seen = Enumerable.Range(0, 300).Select(_ => SplashDesigns.Pick(settings, random).Id).ToHashSet();
+        Assert.Equal(SplashDesigns.All.Count, seen.Count);
+    }
+
+    // ---------- Farben ----------
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(8, 8)]
+    [InlineData(9, 8)]
+    public void SetColors_KeepsAtMostEight(int count, int expected)
+    {
+        var settings = new SplashSettings();
+        var design = SplashDesigns.Find(null);
+        var colors = Enumerable.Range(0, count).Select(i => $"#00000{i}").ToList();
+        settings.SetColors(design, colors);
+        Assert.Equal(colors.Take(expected), settings.ColorsFor(design));
+        Assert.Equal(expected, settings.Colors[design.Id].Count);
+    }
+
+    [Fact]
+    public void SetColors_WithNothingValid_KeepsPreviousColors()
+    {
+        var settings = new SplashSettings { Colors = null! };
+        var design = SplashDesigns.Find(null);
+        settings.SetColors(design, new[] { "#112233" });
+        settings.SetColors(design, Array.Empty<string>());
+        settings.SetColors(design, new[] { "kaputt", null! });
+        Assert.Equal(new[] { "#112233" }, settings.ColorsFor(design));
+    }
+
+    [Fact]
+    public void HasOwnColors_IgnoresCase_ButNotOrder()
+    {
+        var settings = new SplashSettings();
+        var design = SplashDesigns.Find(null);
+        settings.SetColors(design, design.Colors.Select(c => c.ToLowerInvariant()));
+        Assert.False(settings.HasOwnColors(design));
+        settings.SetColors(design, design.Colors.Reverse());
+        Assert.True(settings.HasOwnColors(design));
+    }
+
+    [Theory]
+    [InlineData("ABC", 2, 99, "ABC")]
+    [InlineData("ABC", 2, -5, "CAB")]
+    [InlineData("ABC", 0, -1, "ABC")]
+    [InlineData("ABC", -1, 1, "ABC")]
+    [InlineData("ABC", 3, 0, "ABC")]
+    [InlineData("A", 0, 1, "A")]
+    [InlineData("", 0, 0, "")]
+    public void Move_AtTheEdges_LosesNothing(string colors, int from, int to, string expected)
+    {
+        var original = colors.Select(c => c.ToString()).ToList();
+        Assert.Equal(expected, string.Concat(SplashSettings.Move(original, from, to)));
+        Assert.Equal(colors, string.Concat(original)); // Eingabe bleibt unverändert
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(8)]
+    public void ColorAt_HitsEveryColorExactly(int count)
+    {
+        var colors = Enumerable.Range(0, count).Select(i => $"#{i * 30:X2}{255 - (i * 30):X2}{i:X2}").ToList();
+        for (var i = 0; i < count; i++)
+        {
+            Assert.Equal(colors[i], SplashDesigns.ColorAt(colors, (double)i / (count - 1)));
+        }
+
+        Assert.Equal(colors[^1], SplashDesigns.ColorAt(colors, 5));
+    }
+
+    [Fact]
+    public void Mix_ClampsAmount_AndTakesLowercase()
+    {
+        Assert.Equal("#AABBCC", SplashDesigns.Mix("#aabbcc", "#000000", -1));
+        Assert.Equal("#000000", SplashDesigns.Mix("#aabbcc", "#000000", 2));
+    }
+
+    // ---------- Logo ----------
+
+    [Fact]
+    public void Logo_PartsAreClosedPaths_CenteredInsideTheField()
+    {
+        // Die Szenen greifen über feste Plätze zu
+        Assert.Equal(6, ClippyLogo.Wolf.Count);
+        Assert.Equal(
+            Enumerable.Range(0, 6),
+            new[] { ClippyLogo.Ear, ClippyLogo.Mane, ClippyLogo.Band, ClippyLogo.Face, ClippyLogo.Headphone, ClippyLogo.Arrow });
+        Assert.True(ClippyLogo.Film.Count > 12);
+
+        Assert.All(ClippyLogo.Wolf.Concat(ClippyLogo.Film), part =>
+        {
+            var points = PathPoints(part.Data);
+            Assert.All(points, InsideField);
+            // Um die Mitte dreht und wächst das Teil beim Zusammensetzen
+            Assert.Equal((points.Min(p => p.X) + points.Max(p => p.X)) / 2, part.X, 1.0);
+            Assert.Equal((points.Min(p => p.Y) + points.Max(p => p.Y)) / 2, part.Y, 1.0);
+        });
+    }
+
+    [Fact]
+    public void Logo_EyeIsTheHoleInTheFace_AndOutlineIsOpenList()
+    {
+        PathPoints(ClippyLogo.Eye);
+        Assert.Contains(ClippyLogo.Eye, ClippyLogo.Wolf[ClippyLogo.Face].Data);
+
+        Assert.All(ClippyLogo.Outline, InsideField);
+        Assert.NotEqual(ClippyLogo.Outline[0], ClippyLogo.Outline[^1]);
+        // Keine doppelten Punkte hintereinander, sonst hat der Strich dort keine Richtung
+        Assert.All(ClippyLogo.Outline.Zip(ClippyLogo.Outline.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
+
+        // Offene Linie nur aus M, L und Bögen (7 Werte)
+        const string number = @"-?\d+(\.\d+)?";
+        Assert.Matches($"^M{number} {number}(L{number} {number}|A{number} {number} {number} [01] [01] {number} {number})+$", ClippyLogo.Paperclip);
+    }
+
+    private static void InsideField((double X, double Y) p)
+    {
+        Assert.InRange(p.X, 0, ClippyLogo.Size);
+        Assert.InRange(p.Y, 0, ClippyLogo.Size);
+    }
+
+    /// <summary>Prüft den Aufbau „M x yL x y…Z“ (auch mehrfach) und liefert alle Punkte.</summary>
+    private static List<(double X, double Y)> PathPoints(string data)
+    {
+        const string point = @"\d+\.\d \d+\.\d";
+        Assert.Matches($"^(M{point}(L{point}){{2,}}Z)+$", data);
+        return data.Split('M', 'L', 'Z').Where(t => t.Length > 0).Select(t => t.Split(' '))
+            .Select(t => (Parse(t[0]), Parse(t[1]))).ToList();
+
+        static double Parse(string text) => double.Parse(text, System.Globalization.CultureInfo.InvariantCulture);
+    }
 }

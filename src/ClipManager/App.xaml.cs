@@ -330,7 +330,15 @@ public partial class App : Application
             if (settings.IsRandom && Settings != null)
             {
                 settings.LastRandom = design.Id;
-                SaveSettings();
+                try
+                {
+                    SaveSettings();
+                }
+                catch (Exception ex)
+                {
+                    // Dann kommt derselbe vielleicht nochmal, mehr nicht.
+                    Log.Error("Letzten Startbildschirm merken", ex);
+                }
             }
 
             return Splash.SplashHost.Start(design.Id, settings.ColorsFor(design).ToList(), AppUpdater.CurrentVersionText);

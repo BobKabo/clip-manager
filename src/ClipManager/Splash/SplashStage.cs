@@ -24,6 +24,10 @@ internal sealed class SplashStage : FrameworkElement
     private readonly Stopwatch _clock = new();
     private readonly bool _animate = SystemParameters.ClientAreaAnimation;
     private bool _ticking;
+    private Window? _demoWindow;
+
+    /// <summary>Bilder, bevor die Uhr losläuft: das erste dauert (Schriften, Leuchten), sonst wäre der Einstieg schon vorbei.</summary>
+    private int _warmUp = 2;
     private double _last;
     private double _target;
     private double _shown;
@@ -53,8 +57,16 @@ internal sealed class SplashStage : FrameworkElement
     {
         IsHitTestVisible = false;
         IsVisibleChanged += (_, _) => UpdateTicking();
-        Loaded += (_, _) => UpdateTicking();
-        Unloaded += (_, _) => Tick(false);
+        Loaded += (_, _) =>
+        {
+            WatchWindow(Demo ? Window.GetWindow(this) : null);
+            UpdateTicking();
+        };
+        Unloaded += (_, _) =>
+        {
+            WatchWindow(null);
+            Tick(false);
+        };
     }
 
     public void Show(string design, IReadOnlyList<string> colors)
@@ -74,7 +86,8 @@ internal sealed class SplashStage : FrameworkElement
     /// <summary>Von vorne abspielen.</summary>
     public void Restart()
     {
-        _clock.Restart();
+        _clock.Reset();
+        _warmUp = 2;
         _last = _shown = _target = 0;
         _doneAt = _exitAt = -1;
         InvalidateVisual();
@@ -98,7 +111,27 @@ internal sealed class SplashStage : FrameworkElement
         }
     }
 
-    private void UpdateTicking() => Tick(IsVisible && IsLoaded && !Still && (_animate || !Demo));
+    private void UpdateTicking() => Tick(IsVisible && IsLoaded && !Still
+        && (!Demo || (_animate && _demoWindow is { IsActive: true })));
+
+    /// <summary>Die Vorschau macht Pause, solange man woanders ist (z.B. im Spiel).</summary>
+    private void WatchWindow(Window? window)
+    {
+        if (_demoWindow != null)
+        {
+            _demoWindow.Activated -= OnWindowActive;
+            _demoWindow.Deactivated -= OnWindowActive;
+        }
+
+        _demoWindow = window;
+        if (window != null)
+        {
+            window.Activated += OnWindowActive;
+            window.Deactivated += OnWindowActive;
+        }
+    }
+
+    private void OnWindowActive(object? sender, EventArgs e) => UpdateTicking();
 
     private void Tick(bool on)
     {
@@ -110,7 +143,7 @@ internal sealed class SplashStage : FrameworkElement
         _ticking = on;
         if (on)
         {
-            if (!_clock.IsRunning)
+            if (_warmUp == 0)
             {
                 _clock.Start();
             }
@@ -120,15 +153,28 @@ internal sealed class SplashStage : FrameworkElement
         else
         {
             CompositionTarget.Rendering -= OnFrame;
+            _clock.Stop();
         }
     }
 
     private void OnFrame(object? sender, EventArgs e)
     {
+        if (_warmUp > 0)
+        {
+            if (--_warmUp == 0)
+            {
+                _clock.Restart();
+            }
+
+            InvalidateVisual();
+            return;
+        }
+
         var now = _clock.Elapsed.TotalSeconds;
         // Nach einem Hänger nicht springen
         var dt = Math.Min(0.1, now - _last);
-        if (dt < 0.004)
+        // Vorschau: 30 Bilder pro Sekunde reichen
+        if (dt < (Demo ? 0.03 : 0.004))
         {
             return;
         }

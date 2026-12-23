@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -13,7 +15,7 @@ namespace ClipManager.Splash;
 internal sealed class SplashHost
 {
     private readonly TaskCompletionSource _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Dispatcher? _dispatcher;
+    private volatile Dispatcher? _dispatcher;
     private SplashStage? _stage;
     private Window? _window;
 
@@ -41,6 +43,8 @@ internal sealed class SplashHost
         try
         {
             var dispatcher = Dispatcher.CurrentDispatcher;
+            // Gleich merken: was kommt, bevor das Fenster steht, reiht sich ein und geht nicht verloren.
+            _dispatcher = dispatcher;
             dispatcher.UnhandledException += (_, e) =>
             {
                 Log.Error("Fehler im Startbildschirm", e.Exception);
@@ -68,7 +72,6 @@ internal sealed class SplashHost
             };
             _window.Closed += (_, _) => dispatcher.BeginInvokeShutdown(DispatcherPriority.Normal);
             _window.Show();
-            _dispatcher = dispatcher;
             ready.Set();
             var shown = System.Diagnostics.Stopwatch.StartNew();
             _stage.Finished += () => Log.Info($"Startbildschirm „{design}“ durchgelaufen nach {shown.Elapsed.TotalSeconds:0.0} s");
@@ -106,8 +109,7 @@ internal sealed class SplashHost
         if (_window != null)
         {
             _window.Topmost = true;
-            // Nicht mehr anklickbar, darunter ist schon das Programm
-            _window.IsHitTestVisible = false;
+            LetClicksThrough(_window);
         }
 
         _stage?.Exit();
@@ -127,6 +129,21 @@ internal sealed class SplashHost
             // Thread ist gerade zu Ende gegangen
         }
     }
+
+    /// <summary>Klicks gehen ans Hauptfenster darunter (IsHitTestVisible allein gilt nur innerhalb von WPF).</summary>
+    private static void LetClicksThrough(Window window)
+    {
+        const int exStyle = -20;
+        const long transparent = 0x20, noActivate = 0x08000000;
+        var handle = new WindowInteropHelper(window).Handle;
+        SetWindowLongPtr(handle, exStyle, (nint)(GetWindowLongPtr(handle, exStyle) | transparent | noActivate));
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern nint GetWindowLongPtr(nint window, int index);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
+    private static extern nint SetWindowLongPtr(nint window, int index, nint value);
 
     private static System.Windows.Controls.ControlTemplate PlainTemplate() => new(typeof(Window))
     {

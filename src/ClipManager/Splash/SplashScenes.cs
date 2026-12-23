@@ -244,7 +244,8 @@ internal static class SplashScenes
         var angle = -0.62;
         var n = new Vector(Math.Cos(angle), Math.Sin(angle));
         // Falzlinie: links davon klebt der Sticker schon, rechts ist er noch umgeklappt.
-        var fold = q > 0 ? Lerp(210, -230, Smooth(q)) : Lerp(-170, 230, (EaseOut(Seg(t, 0.1, 0.6)) * 0.35) + (f.Progress * 0.65));
+        // Beim Ablösen nur so weit, dass er im Fenster bleibt (sonst abgeschnitten), dabei ausblenden.
+        var fold = q > 0 ? Lerp(210, -90, Smooth(q)) : Lerp(-170, 230, (EaseOut(Seg(t, 0.1, 0.6)) * 0.35) + (f.Progress * 0.65));
 
         void Form(SplashPainter s, Brush brush)
         {
@@ -255,7 +256,7 @@ internal static class SplashScenes
             }
         }
 
-        using (p.Opacity(Seg(t, 0, 0.15) * (1 - Seg(q, 0.8, 1))))
+        using (p.Opacity(Seg(t, 0, 0.15) * (1 - Seg(q, 0.45, 0.95))))
         using (p.At(0, -40, degrees: (-0.07 + (0.02 * Math.Sin(t))) * 180 / Math.PI))
         {
             using (p.Clip(HalfPlane(n, fold)))
