@@ -264,7 +264,10 @@ public partial class ToastEdgeTests
     [Fact]
     public void Start_Designs_AreTheOnesKevPicked_AndNowhereElse()
     {
-        Assert.Equal(["recneon", "recpille", "reclasche", "recwolf", "recglitch", "recmodul"], ToastDesigns.Start.Select(d => d.Id));
+        Assert.Equal([
+            "recneon", "recpille", "reclasche", "recwolf", "recglitch", "recmodul",
+            "reclinie", "recring", "reckante", "rectippen", "recwechsel", "reckontur", "recstaub", "reclicht", "recsturm", "recfinale",
+        ], ToastDesigns.Start.Select(d => d.Id));
         Assert.DoesNotContain(ToastDesigns.All.Concat(ToastDesigns.Mic), d => d.Id.StartsWith("rec", StringComparison.Ordinal));
         Assert.All(ToastDesigns.Start, d => Assert.Same(d, ToastDesigns.Find(d.Id)));
         Assert.Equal("neon", ToastConfig.Parse("design=recneon").Design);
@@ -318,7 +321,9 @@ public partial class ToastEdgeTests
                 last = drawn;
             }
 
-            Assert.True(duration < 3 || d.StillFrom < duration - d.StillTail, $"{d.Id} steht nie still");
+            // Beim Ring läuft die Zeit ab, beim Tippen blinkt der Cursor
+            var alwaysMoves = d.Id is "recring" or "rectippen";
+            Assert.True(alwaysMoves || duration < 3 || d.StillFrom < duration - d.StillTail, $"{d.Id} steht nie still");
         }
     }
 

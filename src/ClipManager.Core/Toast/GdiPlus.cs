@@ -84,6 +84,7 @@ internal static unsafe class GdiPlus
     [DllImport(Dll)] public static extern int GdipStartPathFigure(IntPtr path);
     [DllImport(Dll)] public static extern int GdipClosePathFigure(IntPtr path);
     [DllImport(Dll)] public static extern int GdipAddPathLine(IntPtr path, float x1, float y1, float x2, float y2);
+    [DllImport(Dll)] public static extern int GdipAddPathString(IntPtr path, char* text, int length, IntPtr family, int style, float size, RectF* layout, IntPtr format);
     [DllImport(Dll)] public static extern int GdipAddPathArc(IntPtr path, float x, float y, float w, float h, float start, float sweep);
     [DllImport(Dll)] public static extern int GdipGetPathWorldBounds(IntPtr path, RectF* bounds, IntPtr matrix, IntPtr pen);
 
@@ -99,6 +100,7 @@ internal static unsafe class GdiPlus
     [DllImport(Dll)] public static extern int GdipCreatePen2(IntPtr brush, float width, int unit, IntPtr* pen);
     [DllImport(Dll)] public static extern int GdipSetPenLineCap197819(IntPtr pen, int start, int end, int dash);
     [DllImport(Dll)] public static extern int GdipSetPenLineJoin(IntPtr pen, int join);
+    [DllImport(Dll)] public static extern int GdipSetPenDashArray(IntPtr pen, float* lengths, int count);
     [DllImport(Dll)] public static extern int GdipDeletePen(IntPtr pen);
     [DllImport(Dll)] public static extern int GdipFillPath(IntPtr graphics, IntPtr brush, IntPtr path);
     [DllImport(Dll)] public static extern int GdipDrawPath(IntPtr graphics, IntPtr pen, IntPtr path);

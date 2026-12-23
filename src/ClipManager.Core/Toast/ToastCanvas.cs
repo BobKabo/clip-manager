@@ -16,6 +16,9 @@ public readonly record struct Paint(uint C0, uint C1 = 0, uint C2 = 0, int Stops
     internal uint MaxAlpha => Math.Max(C0 >> 24, Stops > 1 ? Math.Max(C1 >> 24, Stops > 2 ? C2 >> 24 : 0) : 0);
 }
 
+/// <summary>Kleines Quadrat, Mitte auf X/Y (für viele Punkte auf einmal, <see cref="ToastCanvas.Dots"/>).</summary>
+public readonly record struct ToastDot(double X, double Y, double Size, uint Color);
+
 /// <summary>GDI+ an- und abmelden. Solange eins lebt, darf gezeichnet werden (muss vor allen Bildern/Flächen da sein).</summary>
 public sealed unsafe class ToastGraphics : IDisposable
 {
@@ -233,7 +236,8 @@ public sealed unsafe class ToastCanvas : IDisposable
     private readonly record struct State(Matrix3x2 Matrix, double Alpha, double ShadowBlur, uint ShadowColor, double ShadowY, ToastRect Clip, uint Gdi);
 
     private readonly Stack<State> _states = new();
-    private readonly Dictionary<(int Weight, int Size), (IntPtr Font, double Ascent, double Middle)> _fonts = new();
+    private readonly Dictionary<(int Weight, int Size, bool Italic), (IntPtr Font, IntPtr Family, int Style, double Ascent, double Middle)> _fonts = new();
+    private readonly Dictionary<(string Text, int Size, int Weight), (float X, float Y)[]> _textDots = new();
     private readonly bool _ownsPixels;
     private readonly byte* _pixels;
     private readonly byte* _shadowPixels;
@@ -393,13 +397,17 @@ public sealed unsafe class ToastCanvas : IDisposable
         _clip = _clip.Intersect(new ToastRect(r.X, r.Y, r.W, r.H));
     }
 
+    /// <summary>Alles außer der Form (bis <see cref="Restore"/>).</summary>
+    public void ClipOut(ToastPath path) => GdipSetClipPath(_graphics, path.Handle, 4);
+
     public void Fill(ToastPath path, Paint paint)
     {
         CastShadow(paint.MaxAlpha, Bounds(path, IntPtr.Zero), (g, brush) => GdipFillPath(g, brush, path.Handle));
         WithBrush(paint, brush => GdipFillPath(_graphics, brush, path.Handle));
     }
 
-    public void Stroke(ToastPath path, Paint paint, double width, bool round = false)
+    /// <param name="drawn">Von jedem Teil-Umriss nur den Anfang ziehen, so lang wie angegeben (unter 0 = ganz).</param>
+    public void Stroke(ToastPath path, Paint paint, double width, bool round = false, double drawn = -1)
     {
         if (width <= 0)
         {
@@ -409,6 +417,13 @@ public sealed unsafe class ToastCanvas : IDisposable
         void Draw(IntPtr g, IntPtr brush)
         {
             var pen = Pen(brush, width, round);
+            if (drawn >= 0)
+            {
+                // Gemessen in Strichbreiten; danach eine Lücke, die länger ist als jeder Umriss
+                var dash = stackalloc float[2] { (float)Math.Max(0.01, drawn / width), 100000 };
+                GdipSetPenDashArray(pen, dash, 2);
+            }
+
             GdipDrawPath(g, pen, path.Handle);
             GdipDeletePen(pen);
         }
@@ -505,16 +520,16 @@ public sealed unsafe class ToastCanvas : IDisposable
     // ---------- Schrift ----------
 
     /// <summary>
-    /// Text, senkrecht mittig auf y. weight 400–500 normal, 600–650 halbfett, ab 700 fett. Zu langer Text endet mit „…“.
+    /// Text, senkrecht mittig auf y. weight 400–500 normal, 600–650 halbfett, 700 fett, ab 800 sehr fett. Zu langer Text endet mit „…“.
     /// </summary>
-    public void Text(string text, double x, double y, double size, int weight, Paint paint, bool centered = false, double maxWidth = 0)
+    public void Text(string text, double x, double y, double size, int weight, Paint paint, bool centered = false, double maxWidth = 0, bool italic = false)
     {
         if (text.Length == 0)
         {
             return;
         }
 
-        var (font, ascent, middle) = Font(weight, size);
+        var (font, _, _, ascent, middle) = Font(weight, size, italic);
         var width = Measure(text, font);
         if (maxWidth > 0 && width > maxWidth)
         {
@@ -553,7 +568,92 @@ public sealed unsafe class ToastCanvas : IDisposable
     }
 
     /// <summary>So breit wird der Text.</summary>
-    public double TextWidth(string text, double size, int weight) => text.Length == 0 ? 0 : Measure(text, Font(weight, size).Font);
+    public double TextWidth(string text, double size, int weight, bool italic = false) =>
+        text.Length == 0 ? 0 : Measure(text, Font(weight, size, italic).Font);
+
+    /// <summary>Umriss der Schrift, genau an der Stelle von <see cref="Text"/>.</summary>
+    public ToastPath TextPath(string text, double x, double y, double size, int weight, bool italic = false)
+    {
+        var path = new ToastPath();
+        var (_, family, style, ascent, middle) = Font(weight, size, italic);
+        var box = new RectF { X = (float)x, Y = (float)(y + middle - ascent) };
+        fixed (char* p = text)
+        {
+            GdipAddPathString(path.Handle, p, text.Length, family, style, (float)size, &box, _format);
+        }
+
+        return path;
+    }
+
+    /// <summary>
+    /// Punkte im Abstand <paramref name="step"/>, die zusammen den Text ergeben: X ab Textanfang, Y ab Zeilenmitte. Wird nur einmal gerechnet.
+    /// </summary>
+    public IReadOnlyList<(float X, float Y)> TextDots(string text, double size, int weight, double step)
+    {
+        var key = (text, (int)Math.Round(size * 100), weight);
+        if (_textDots.TryGetValue(key, out var known))
+        {
+            return known;
+        }
+
+        const int fine = 2;
+        using var small = new ToastCanvas((int)Math.Ceiling(TextWidth(text, size, weight) + 4) * fine, (int)Math.Ceiling(size * 1.6) * fine);
+        small.Scale(fine, fine);
+        var middle = small.Height / 2.0 / fine;
+        small.Text(text, 2, middle, size, weight, 0xFFFFFFFF);
+        small.Flush();
+        var dots = new List<(float X, float Y)>();
+        for (var y = step / 2; y * fine < small.Height; y += step)
+        {
+            for (var x = step / 2; x * fine < small.Width; x += step)
+            {
+                if (small._pixels[(int)(y * fine) * small.Stride + (int)(x * fine) * 4 + 3] > 130)
+                {
+                    dots.Add(((float)(x - 2), (float)(y - middle)));
+                }
+            }
+        }
+
+        return _textDots[key] = [.. dots];
+    }
+
+    /// <summary>
+    /// Viele kleine Punkte direkt in den Speicher malen. Über GDI+ wäre jeder ein eigener Aufruf, das kostet bei tausend Stück zu viel.
+    /// Beachtet Lage, Größe und Deckkraft, aber keinen Ausschnitt und keine Drehung.
+    /// </summary>
+    public void Dots(IEnumerable<ToastDot> dots)
+    {
+        GdipFlush(_graphics, 1);
+        var scale = MatrixScale;
+        foreach (var d in dots)
+        {
+            var half = d.Size * scale / 2;
+            var at = Vector2.Transform(new Vector2((float)d.X, (float)d.Y), _matrix);
+            var alpha = (d.Color >> 24) / 255.0 * Math.Clamp(Alpha, 0, 1);
+            if (alpha <= 0.004 || half <= 0)
+            {
+                continue;
+            }
+
+            var (left, right, top, bottom) = (at.X - half, at.X + half, at.Y - half, at.Y + half);
+            var (x1, y1) = (Math.Min(Width, (int)Math.Ceiling(right)), Math.Min(Height, (int)Math.Ceiling(bottom)));
+            for (var y = Math.Max(0, (int)Math.Floor(top)); y < y1; y++)
+            {
+                var high = Math.Min(bottom, y + 1) - Math.Max(top, y);
+                for (var x = Math.Max(0, (int)Math.Floor(left)); x < x1; x++)
+                {
+                    // Angeschnittene Pixel nur anteilig, sonst zittern langsame Punkte
+                    var a = (int)Math.Round(alpha * high * (Math.Min(right, x + 1) - Math.Max(left, x)) * 255);
+                    var p = _pixels + y * Stride + x * 4;
+                    var rest = 255 - a;
+                    p[0] = (byte)(((d.Color & 255) * a + p[0] * rest + 127) / 255);
+                    p[1] = (byte)(((d.Color >> 8 & 255) * a + p[1] * rest + 127) / 255);
+                    p[2] = (byte)(((d.Color >> 16 & 255) * a + p[2] * rest + 127) / 255);
+                    p[3] = (byte)(a + (p[3] * rest + 127) / 255);
+                }
+            }
+        }
+    }
 
     private double Measure(string text, IntPtr font)
     {
@@ -568,30 +668,36 @@ public sealed unsafe class ToastCanvas : IDisposable
         return bounds.W;
     }
 
-    private (IntPtr Font, double Ascent, double Middle) Font(int weight, double size)
+    private (IntPtr Font, IntPtr Family, int Style, double Ascent, double Middle) Font(int weight, double size, bool italic = false)
     {
-        var key = (weight, (int)Math.Round(size * 100));
+        var key = (weight, (int)Math.Round(size * 100), italic);
         if (_fonts.TryGetValue(key, out var known))
         {
             return known;
         }
 
-        var name = weight is >= 600 and < 700 ? "Segoe UI Semibold" : "Segoe UI";
-        var style = weight >= 700 ? 1 : 0;
+        var name = weight >= 800 ? "Segoe UI Black" : weight >= 600 && weight < 700 ? "Segoe UI Semibold" : "Segoe UI";
+        var slant = italic ? 2 : 0;
+        var style = (weight is >= 700 and < 800 ? 1 : 0) | slant;
         IntPtr family;
         fixed (char* p = name)
         {
             if (GdipCreateFontFamilyFromName(p, IntPtr.Zero, &family) != 0)
             {
                 Check(GdipGetGenericFontFamilySansSerif(&family));
-                style = weight >= 600 ? 1 : 0;
+                style = (weight >= 600 ? 1 : 0) | slant;
             }
         }
 
         int available;
         if (GdipIsStyleAvailable(family, style, &available) != 0 || available == 0)
         {
-            style = 0;
+            // Dann wenigstens so fett wie gewünscht
+            style &= 1;
+            if (GdipIsStyleAvailable(family, style, &available) != 0 || available == 0)
+            {
+                style = 0;
+            }
         }
 
         ushort em, up, down;
@@ -600,11 +706,15 @@ public sealed unsafe class ToastCanvas : IDisposable
         GdipGetCellDescent(family, style, &down);
         IntPtr font;
         var status = GdipCreateFont(family, (float)size, style, 2, &font);
-        GdipDeleteFontFamily(family);
+        if (status != 0)
+        {
+            GdipDeleteFontFamily(family);
+        }
+
         Check(status);
         var ascent = size * up / Math.Max(1, (int)em);
         var middle = size * 0.5 * (up - down) / Math.Max(1, up + down);
-        return _fonts[key] = (font, ascent, middle);
+        return _fonts[key] = (font, family, style, ascent, middle);
     }
 
     // ---------- Pinsel ----------
@@ -829,6 +939,7 @@ public sealed unsafe class ToastCanvas : IDisposable
         foreach (var f in _fonts.Values)
         {
             GdipDeleteFont(f.Font);
+            GdipDeleteFontFamily(f.Family);
         }
 
         _fonts.Clear();

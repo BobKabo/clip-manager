@@ -1072,7 +1072,7 @@ public partial class ToastSettings : UserControl
 
     /// <summary>Zeitpunkt, an dem das Design ganz zu sehen ist.</summary>
     private static double Rest(ToastDesign design, double duration) =>
-        design.Gif is not null ? duration * 0.4 : Math.Min(design.StillFrom > 100 ? 1 : design.StillFrom + 0.05, duration * 0.6);
+        design.Gif is not null ? duration * 0.4 : Math.Min(design.StillFrom > 100 ? 1.4 : design.StillFrom + 0.05, duration * 0.6);
 
     private static void Show(ToastRenderer renderer, WriteableBitmap bitmap, double seconds)
     {

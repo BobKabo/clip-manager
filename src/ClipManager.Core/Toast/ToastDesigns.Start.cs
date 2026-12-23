@@ -3,6 +3,7 @@ namespace ClipManager.Core.Toast;
 /// <summary>
 /// Designs für „Recording: Spiel“ (Kev, 22.12.2026: 1, 2, 3, 7, 8 und 15 aus https://claude.ai/artifact/BgqcQ8dJqHzS1p14xdAYcY).
 /// Übertragen aus <c>rec.js</c>/<c>rec2.js</c> der Vorschau. <see cref="ToastScene.Text"/> = „Recording“, <see cref="ToastScene.Sub"/> = Spiel.
+/// Die zehn vom 23.12.2026 stehen in <c>ToastDesigns.Start2.cs</c>.
 /// Kasten, Schriftfarbe und Punkt sind einstellbar (<see cref="ToastBox"/>). Die Kästen sind so breit wie der Text.
 /// </summary>
 public static partial class ToastDesigns
@@ -23,14 +24,24 @@ public static partial class ToastDesigns
         new("recwolf", "Mini-Wolf", "Clippy ploppt rein und sagt, was er aufnimmt.", 480, 112, true, true, false, 0, 0, PulseEnd, 0.25, 60, RecWolf),
         new("recglitch", "Glitch", "Zuckt ins Bild wie eine alte Kassette, dann steht der Name da.", 430, 70, true, true, false, 40, 0, 1.8, 0.3, 30, RecGlitch),
         new("recmodul", "Spielmodul", "Clippys Spielmodul rutscht in die Konsole, klick, Lampe an.", 260, 158, true, true, false, 0, 40, 1.2, 0.28, 60, RecCartridge),
+        new("reclinie", "Linie", "Ein feiner Strich zieht sich auf, der Name steigt dahinter hoch.", 364, 96, true, true, false, 0, 0, 1.15, 0.7, 60, RecLine),
+        new("recring", "Ring", "Ein dünner Ring zeichnet sich um den Aufnahmepunkt und läuft leise ab.", 380, 78, true, true, false, 0, 0, double.MaxValue, 0, 60, RecRing),
+        new("reckante", "Kante", "Eine schmale Farbkante wächst hoch, die Schrift gleitet dahinter hervor.", 360, 78, true, true, false, 0, 0, 1, 0.6, 60, RecEdge),
+        new("rectippen", "Tippen", "Ein Cursor tippt den Namen und löscht ihn am Ende wieder.", 380, 78, true, true, false, 0, 0, double.MaxValue, 0, 30, RecTyping),
+        new("recwechsel", "Wechsel", "Eine Zeile: „Recording“ rollt weg und wird zum Namen.", 364, 60, true, true, false, 0, 0, 2.15, 0.55, 60, RecSwap),
+        new("reckontur", "Kontur", "Die Umrisse der Buchstaben zeichnen sich, dann füllen sie sich.", 390, 90, true, true, false, 0, 0, 1.35, 0.65, 60, RecOutline),
+        new("recstaub", "Feiner Staub", "Feine Punkte setzen sich zum Namen und wehen am Ende leise davon.", 390, 88, true, true, false, 30, 10, 1.3, 1.15, 60, RecDust),
+        new("reclicht", "Lichtstreif", "Ein Lichtschein wandert durch und lässt nur die Schrift zurück.", 390, 86, true, true, false, 0, 0, 1.15, 0.75, 60, RecLight),
+        new("recsturm", "Partikelsturm", "Hunderte Lichtpunkte wirbeln rein und bauen den Namen, am Ende weht der Wind ihn weg.", 460, 120, true, true, false, 130, 60, 1.7, 0.85, 60, RecStorm),
+        new("recfinale", "Finale", "Wie im E-Sport-Finale: Streifen peitschen rein, jeder Buchstabe schlägt einzeln ein.", 500, 128, true, true, false, 60, 20, 2.05, 0.45, 60, RecFinal),
     ];
 
     /// <summary>Deckkraft des Kastens, die das Design selbst vorsieht (0…1).</summary>
     public static double StartBoxOpacity(string design) => design switch
     {
-        "recwolf" or "recmodul" => 1,
-        "recglitch" => 0,
-        _ => 0.94,
+        "recwolf" or "recmodul" or "recfinale" => 1,
+        "recneon" or "recpille" or "reclasche" => 0.94,
+        _ => 0,
     };
 
     private const uint RecDark = 0xFF0F0C13, RecInk = 0xFF1B1722;
