@@ -80,14 +80,14 @@ public static partial class ToastDesigns
     }
 
     /// <summary>Schrift, ohne Kasten dahinter mit weichem Schatten.</summary>
-    private static void Soft(ToastCanvas c, RecLook look, string text, double x, double y, double size, int weight, uint color, double max = 0)
+    private static void Soft(ToastCanvas c, RecLook look, string text, double x, double y, double size, int weight, uint color, double max = 0, bool shadowOnly = false)
     {
         if (look.Loose)
         {
             c.Shadow(9, 0xD0000000, 1);
         }
 
-        c.Text(text, x, y, size, weight, color, maxWidth: max);
+        c.Text(text, x, y, size, weight, color, maxWidth: max, shadowOnly: shadowOnly);
         c.NoShadow();
     }
 
@@ -322,8 +322,8 @@ public static partial class ToastDesigns
                 return;
             }
 
-            // Erst mit Schatten, dann nochmal ohne: Der eines Buchstabens liegt sonst grau auf dem Nachbarn
-            for (var n = 0; n < (look.Loose ? 2 : 1) * letters.Count; n++)
+            // Erst alle Schatten: Der eines Buchstabens läge sonst grau auf dem Nachbarn
+            for (var n = look.Loose ? 0 : letters.Count; n < 2 * letters.Count; n++)
             {
                 var i = n % letters.Count;
                 var up = Settle(Part(t, start + i * into, 0.5));
@@ -331,7 +331,7 @@ public static partial class ToastDesigns
                 if (up > 0 && off < 1)
                 {
                     c.Alpha = before * Limit(up * 1.4) * (1 - off);
-                    Soft(c, look with { Loose = look.Loose && n < letters.Count }, letters[i].Text, left + gap + letters[i].X, 30 + (1 - up - off) * 26, textSize, 600, look.Text);
+                    Soft(c, look with { Loose = look.Loose && n < letters.Count }, letters[i].Text, left + gap + letters[i].X, 30 + (1 - up - off) * 26, textSize, 600, look.Text, shadowOnly: n < letters.Count);
                 }
             }
 
@@ -414,17 +414,18 @@ public static partial class ToastDesigns
                     c.Alpha = before * Limit((front - m) / 26 + 0.5) * (away > 0 ? Limit((m - back) / 26 + 0.5) : 1);
                     if (c.Alpha > 0)
                     {
-                        Soft(c, look with { Loose = look.Loose && shadow }, letter, x + at, 54, size, 600, Blend(look.Text, s.A, Limit(hot) * 0.75));
+                        Soft(c, look with { Loose = look.Loose && shadow }, letter, x + at, 54, size, 600, Blend(look.Text, s.A, Limit(hot) * 0.75), shadowOnly: shadow);
                     }
                 }
             }
 
-            Pass(true);
+            // Erst alle Schatten: Der eines Buchstabens läge sonst grau auf dem Nachbarn
             if (look.Loose)
             {
-                // Nochmal ohne Schatten: Der eines Buchstabens liegt sonst grau auf dem Nachbarn
-                Pass(false);
+                Pass(true);
             }
+
+            Pass(false);
 
             c.Alpha = before;
         }
@@ -675,15 +676,15 @@ public static partial class ToastDesigns
             c.NoShadow();
         }
 
-        // Zwei Durchgänge: Der Schatten eines Buchstabens läge sonst grau auf dem Nachbarn
+        // Erst alle Schatten: Der Schatten eines Buchstabens läge sonst grau auf dem Nachbarn
         for (var n = 0; n < 2 * letters.Count && !settled; n++)
         {
             var i = n % letters.Count;
-            var again = n >= letters.Count;
+            var shadow = n < letters.Count;
             var (letter, at, width) = letters[i];
             var hit = Part(t, 0.4 + i * step, 0.12);
             var gone = Part(end, i / (double)letters.Count * 0.3, 0.3);
-            if (hit <= 0 || gone >= 1 || (again && hit < 1))
+            if (hit <= 0 || gone >= 1)
             {
                 continue;
             }
@@ -691,10 +692,10 @@ public static partial class ToastDesigns
             c.Alpha = before * Part(hit, 0, 0.5) * (1 - gone);
             c.At(text + at + width / 2 - EaseIn(gone) * 120, y + h / 2 + 1, Mix(3.2, 1, EaseIn(hit)), 0, () =>
             {
-                c.Shadow(8, again ? 0 : 0xCC000000, 3);
-                c.Text(letter, -width / 2, 0, size, 900, look.Text, italic: true);
+                c.Shadow(8, shadow ? 0xCC000000 : 0, 3);
+                c.Text(letter, -width / 2, 0, size, 900, look.Text, italic: true, shadowOnly: shadow);
                 var flash = 1 - Part(t, 0.52 + i * step, 0.25);
-                if (again && flash > 0)
+                if (!shadow && hit >= 1 && flash > 0)
                 {
                     c.Alpha *= flash;
                     c.Shadow(24, s.A, 0);

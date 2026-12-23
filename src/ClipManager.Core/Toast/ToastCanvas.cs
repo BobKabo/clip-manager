@@ -522,7 +522,9 @@ public sealed unsafe class ToastCanvas : IDisposable
     /// <summary>
     /// Text, senkrecht mittig auf y. weight 400–500 normal, 600–650 halbfett, 700 fett, ab 800 sehr fett. Zu langer Text endet mit „…“.
     /// </summary>
-    public void Text(string text, double x, double y, double size, int weight, Paint paint, bool centered = false, double maxWidth = 0, bool italic = false)
+    /// <param name="shadowOnly">Nur den Schatten zeichnen, die Schrift kommt extra danach (Buchstaben einzeln: erst alle Schatten).</param>
+    public void Text(string text, double x, double y, double size, int weight, Paint paint, bool centered = false, double maxWidth = 0, bool italic = false,
+        bool shadowOnly = false)
     {
         if (text.Length == 0)
         {
@@ -564,7 +566,10 @@ public sealed unsafe class ToastCanvas : IDisposable
         }
 
         CastShadow(paint.MaxAlpha, TransformBounds(x - 2, top - 2, width + 4, size * 1.6 + 4), Draw);
-        WithBrush(paint, brush => Draw(_graphics, brush));
+        if (!shadowOnly)
+        {
+            WithBrush(paint, brush => Draw(_graphics, brush));
+        }
     }
 
     /// <summary>So breit wird der Text.</summary>
