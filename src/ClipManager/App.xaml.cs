@@ -5,6 +5,7 @@ using ClipManager.Core;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
 using ClipManager.Core.Settings;
+using ClipManager.Core.Splash;
 
 namespace ClipManager;
 
@@ -288,7 +289,7 @@ public partial class App : Application
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
-        if (!SingleInstance.TryStart(() => SingleInstance.BringToFront(MainWindow is ClipManager.MainWindow main ? main : null)))
+        if (!SingleInstance.TryStart(() => SingleInstance.BringToFront(MainWindow is ClipManager.MainWindow { IsLoaded: true } main ? main : null)))
         {
             Log.Info("Clippy läuft schon, das offene Fenster wird nach vorne geholt");
             Shutdown();
@@ -297,28 +298,54 @@ public partial class App : Application
 
         Log.Info($"Start, Version {AppUpdater.CurrentVersionText}, Ordner {AppDirectory} (BaseDirectory {AppContext.BaseDirectory})");
 
-        // Startbildschirm zuerst zeigen, dann im Hintergrund laden.
-        SplashWindow? splash = null;
+        // Einstellungen zuerst (geht schnell): da steht drin, welcher Startbildschirm kommt.
+        LoadSettings();
+        var splash = ShowSplash();
+        _ = StartAsync(splash, localDir);
+    }
+
+    private static string DataFolder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager");
+
+    private static void LoadSettings()
+    {
+        SettingsStore = new SettingsStore(Path.Combine(DataFolder, "settings.json"));
         try
         {
-            splash = new SplashWindow();
-            splash.Show();
+            Settings = SettingsStore.Load();
+        }
+        catch (Exception ex)
+        {
+            // Wird in StartAsync nochmal versucht, dort mit Meldung.
+            Log.Error("Einstellungen konnten nicht gelesen werden", ex);
+        }
+    }
+
+    private static Splash.SplashHost? ShowSplash()
+    {
+        try
+        {
+            var settings = Settings?.Splash ?? new SplashSettings();
+            var design = SplashDesigns.Pick(settings, Random.Shared);
+            if (settings.IsRandom && Settings != null)
+            {
+                settings.LastRandom = design.Id;
+                SaveSettings();
+            }
+
+            return Splash.SplashHost.Start(design.Id, settings.ColorsFor(design).ToList(), AppUpdater.CurrentVersionText);
         }
         catch (Exception ex)
         {
             // Ohne Startbildschirm geht es auch.
             Log.Error("Startbildschirm konnte nicht angezeigt werden", ex);
-            splash = null;
+            return null;
         }
-
-        _ = StartAsync(splash, localDir);
     }
 
     /// <summary>Lädt alles Nötige, zeigt dabei die Schritte im Startbildschirm und öffnet dann das Hauptfenster.</summary>
-    private async Task StartAsync(SplashWindow? splash, string localDir)
+    private async Task StartAsync(Splash.SplashHost? splash, string localDir)
     {
-        var started = DateTime.UtcNow;
-
         // Kurz warten, damit der Startbildschirm gezeichnet wird, bevor gearbeitet wird.
         async Task Step(string text, double percent)
         {
@@ -329,16 +356,14 @@ public partial class App : Application
         try
         {
             await Step("Einstellungen laden …", 12);
-            var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager");
-            SettingsStore = new SettingsStore(Path.Combine(dataDir, "settings.json"));
-            Settings = SettingsStore.Load();
+            Settings ??= SettingsStore.Load();
             if (Settings.NewClipsSince == null)
             {
                 // Erster Start mit "NEU"-Markierung: nur Clips ab jetzt gelten als neu.
                 Settings.NewClipsSince = DateTime.UtcNow;
                 SaveSettings();
             }
-            Db = new LibraryDb(Path.Combine(dataDir, "library.db"));
+            Db = new LibraryDb(Path.Combine(DataFolder, "library.db"));
 
             await Step("Zwischenspeicher vorbereiten …", 25);
             DefaultCacheRoot = localDir;
@@ -362,26 +387,21 @@ public partial class App : Application
 
             await Step("Fertig", 100);
 
-            // Mindestens so lange zeigen, bis die Einblend-Animation durch ist.
-            var shown = DateTime.UtcNow - started;
-            var rest = SplashWindow.IntroDuration + TimeSpan.FromSeconds(0.4) - shown;
-            if (splash != null && rest > TimeSpan.Zero)
+            // Animation zu Ende spielen lassen, dann verschwindet sie über dem Hauptfenster.
+            if (splash != null)
             {
-                await Task.Delay(rest);
+                await splash.WaitUntilFinishedAsync();
             }
 
             MainWindow = window;
             window.Show();
             window.Activate();
-            if (splash != null)
-            {
-                await splash.FadeOutAsync();
-                splash.Close();
-            }
+            splash?.BeginExit();
         }
         catch (Exception ex)
         {
             Log.Error("Fehler beim Start", ex);
+            splash?.Close();
             MessageBox.Show(
                 $"Clippy konnte nicht starten:\n\n{ex.Message}",
                 "Clippy",

@@ -565,7 +565,7 @@
                 <!-- Design -->
                 <StackPanel x:Name="SecDesign" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Design" />
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Farbverlauf hinter dem Programm und Akzentfarbe." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Farbverlauf hinter dem Programm, Akzentfarbe und Startbildschirm." />
                     <!-- Design -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -627,6 +627,8 @@
                             <WrapPanel x:Name="AccentColorList" />
                         </StackPanel>
                     </Border>
+                    <!-- Startbildschirm (eigene Datei: SplashSettingsCard) -->
+                    <views:SplashSettingsCard x:Name="SplashCard" />
                 </StackPanel>
 
                 <!-- Programm -->

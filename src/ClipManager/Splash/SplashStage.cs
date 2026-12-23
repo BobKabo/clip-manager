@@ -1,0 +1,218 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Media;
+using ClipManager.Core.Splash;
+
+namespace ClipManager.Splash;
+
+/// <summary>
+/// Fläche, auf der ein Startbildschirm läuft. Im Startfenster kommt der Ladestand von außen (<see cref="SetStep"/>),
+/// in den Einstellungen spielt <see cref="Demo"/> einen ausgedachten Ladevorgang in Schleife.
+/// </summary>
+internal sealed class SplashStage : FrameworkElement
+{
+    /// <summary>So lange dauert das Verschwinden.</summary>
+    private const double ExitSeconds = 0.65;
+
+    /// <summary>Fertig: kurz stehen lassen, damit man das ganze Bild sieht.</summary>
+    private const double HoldSeconds = 0.35;
+
+    /// <summary>Höchstens so viel Ladestand pro Sekunde: lädt Clippy schneller, wäre die Animation sonst nicht zu sehen.</summary>
+    private const double MaxSpeed = 0.62;
+
+    private readonly SplashPainter _painter = new();
+    private readonly Stopwatch _clock = new();
+    private readonly bool _animate = SystemParameters.ClientAreaAnimation;
+    private bool _ticking;
+    private double _last;
+    private double _target;
+    private double _shown;
+    private double _doneAt = -1;
+    private double _exitAt = -1;
+    private string _step = "Startet …";
+
+    public string Design { get; private set; } = SplashDesigns.Default;
+
+    public IReadOnlyList<string> Colors { get; private set; } = SplashDesigns.Find(null).Colors;
+
+    public string Version { get; set; } = "";
+
+    /// <summary>Vorschau: Ladevorgang vorspielen, in Schleife, solange die Fläche zu sehen ist.</summary>
+    public bool Demo { get; init; }
+
+    /// <summary>Standbild: fertig geladen, keine Bewegung (kleine Kacheln in den Einstellungen).</summary>
+    public bool Still { get; init; }
+
+    /// <summary>Alles geladen und kurz gezeigt.</summary>
+    public event Action? Finished;
+
+    /// <summary>Komplett verschwunden.</summary>
+    public event Action? Gone;
+
+    public SplashStage()
+    {
+        IsHitTestVisible = false;
+        IsVisibleChanged += (_, _) => UpdateTicking();
+        Loaded += (_, _) => UpdateTicking();
+        Unloaded += (_, _) => Tick(false);
+    }
+
+    public void Show(string design, IReadOnlyList<string> colors)
+    {
+        var restart = design != Design;
+        Design = design;
+        Colors = colors;
+        _painter.Forget();
+        if (restart)
+        {
+            Restart();
+        }
+
+        InvalidateVisual();
+    }
+
+    /// <summary>Von vorne abspielen.</summary>
+    public void Restart()
+    {
+        _clock.Restart();
+        _last = _shown = _target = 0;
+        _doneAt = _exitAt = -1;
+        InvalidateVisual();
+    }
+
+    public void SetStep(string text, double percent)
+    {
+        _step = text;
+        _target = Math.Clamp(percent / 100, 0, 1);
+        if (!_animate)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    public void Exit()
+    {
+        if (_exitAt < 0)
+        {
+            _exitAt = _clock.Elapsed.TotalSeconds;
+        }
+    }
+
+    private void UpdateTicking() => Tick(IsVisible && IsLoaded && !Still && (_animate || !Demo));
+
+    private void Tick(bool on)
+    {
+        if (on == _ticking)
+        {
+            return;
+        }
+
+        _ticking = on;
+        if (on)
+        {
+            if (!_clock.IsRunning)
+            {
+                _clock.Start();
+            }
+
+            CompositionTarget.Rendering += OnFrame;
+        }
+        else
+        {
+            CompositionTarget.Rendering -= OnFrame;
+        }
+    }
+
+    private void OnFrame(object? sender, EventArgs e)
+    {
+        var now = _clock.Elapsed.TotalSeconds;
+        // Nach einem Hänger nicht springen
+        var dt = Math.Min(0.1, now - _last);
+        if (dt < 0.004)
+        {
+            return;
+        }
+
+        _last = now;
+        if (Demo)
+        {
+            DemoSteps(now);
+        }
+
+        _shown = _animate
+            ? Math.Min(_target, _shown + Math.Min(MaxSpeed * dt, Math.Max(0.12 * dt, (_target - _shown) * (1 - Math.Exp(-dt * 7)))))
+            : _target;
+        if (_shown >= 1 && _doneAt < 0)
+        {
+            _doneAt = now;
+        }
+
+        if (_doneAt >= 0 && now - _doneAt >= (_animate ? HoldSeconds : 0.1))
+        {
+            Finished?.Invoke();
+            Finished = null;
+        }
+
+        if (_exitAt >= 0 && now - _exitAt >= ExitSeconds)
+        {
+            Gone?.Invoke();
+            Gone = null;
+        }
+
+        if (_animate || _exitAt >= 0)
+        {
+            InvalidateVisual();
+        }
+    }
+
+    private void DemoSteps(double now)
+    {
+        (_step, _target) = now switch
+        {
+            < 0.4 => ("Einstellungen laden …", 0.12),
+            < 0.9 => ("FFmpeg suchen …", 0.4),
+            < 1.5 => ("Grafikkarte prüfen …", 0.55),
+            < 2.4 => ("Clips einlesen …", 0.8),
+            _ => ("Fertig", 1.0),
+        };
+        if (_doneAt >= 0 && now - _doneAt > 1.4)
+        {
+            Exit();
+        }
+
+        if (_exitAt >= 0 && now - _exitAt > ExitSeconds + 0.4)
+        {
+            Restart();
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        var scale = Math.Min(ActualWidth / SplashScenes.Width, ActualHeight / SplashScenes.Height);
+        if (scale <= 0 || Colors.Count == 0)
+        {
+            return;
+        }
+
+        var now = _clock.Elapsed.TotalSeconds;
+        // Ohne Windows-Animationen (und als Kachel) gleich alles fertig aufgebaut zeigen
+        var fixedView = Still || !_animate;
+        var frame = new SplashFrame(
+            fixedView ? 6 : now,
+            Still || (Demo && !_animate) ? 1 : _shown,
+            _exitAt < 0 || fixedView ? 0 : Math.Clamp((now - _exitAt) / ExitSeconds, 0, 1),
+            Colors,
+            Still || (Demo && !_animate) ? "Fertig" : _step,
+            Version);
+        if (_exitAt >= 0 && now - _exitAt >= ExitSeconds)
+        {
+            return;
+        }
+
+        _painter.Begin(dc, scale * VisualTreeHelper.GetDpi(this).DpiScaleX);
+        using (_painter.At(ActualWidth / 2, ActualHeight / 2, scale))
+        {
+            SplashScenes.Draw(_painter, Design, frame);
+        }
+    }
+}

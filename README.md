@@ -66,3 +66,5 @@ Ausführliche Übergabe für Agents und Entwickler: [CLAUDE.md](CLAUDE.md).
 - `src/ClipManager.Core`: Logik ohne Oberfläche (läuft auch unter Linux, hat Tests).
 - `src/ClipManager`: WPF-Oberfläche (nur Windows).
 - Tests: `dotnet test tests/ClipManager.Core.Tests`
+
+Fonts "Pacifico" (The Pacifico Project Authors) and "Anton" (The Anton Project Authors), SIL Open Font License 1.1, https://openfontlicense.org
