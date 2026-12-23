@@ -6,6 +6,17 @@ namespace ClipManager.Core.Tests;
 public class SplashTests
 {
     [Fact]
+    public void Default_IsVollgetankt_AlsoAfterFirstBeta()
+    {
+        Assert.Equal(SplashDesigns.Fill, SplashDesigns.Pick(new SplashSettings(), new Random(1)).Id);
+
+        // Die erste Beta hat ihren Standard mitgespeichert, ohne dass jemand gewählt hat.
+        var old = System.Text.Json.JsonSerializer.Deserialize<SplashSettings>("""{ "Design": "baukasten", "Colors": { "neon": ["#112233"] } }""")!;
+        Assert.Equal(SplashDesigns.Fill, SplashDesigns.Pick(old, new Random(1)).Id);
+        Assert.Equal("#112233", Assert.Single(old.ColorsFor(SplashDesigns.Find(SplashDesigns.Neon))));
+    }
+
+    [Fact]
     public void Find_UnknownFallsBackToDefault()
     {
         Assert.Equal(SplashDesigns.Default, SplashDesigns.Find(null).Id);
@@ -99,7 +110,7 @@ public class SplashTests
         Assert.Equal(new[] { "#112233", "#445566" }, loaded.Splash.ColorsFor(SplashDesigns.Find(SplashDesigns.Fill)));
 
         File.WriteAllText(store.FilePath, "{ \"PreviewVolume\": 0.5 }");
-        Assert.Equal(SplashDesigns.Default, store.Load().Splash.Design);
+        Assert.Equal(SplashDesigns.Default, SplashDesigns.Find(store.Load().Splash.Design).Id);
     }
 
     // ---------- Kaputte oder leere Werte in settings.json ----------
@@ -107,9 +118,9 @@ public class SplashTests
     [Theory]
     [InlineData("null")]
     [InlineData("{}")]
-    [InlineData("{ \"Design\": null, \"Colors\": null, \"LastRandom\": null }")]
-    [InlineData("{ \"Design\": \"\", \"Colors\": {} }")]
-    [InlineData("{ \"Design\": \"gibtsnichtmehr\", \"Colors\": { \"gibtsnichtmehr\": [ \"#112233\" ] } }")]
+    [InlineData("{ \"Chosen\": null, \"Colors\": null, \"LastRandom\": null }")]
+    [InlineData("{ \"Chosen\": \"\", \"Colors\": {} }")]
+    [InlineData("{ \"Chosen\": \"gibtsnichtmehr\", \"Colors\": { \"gibtsnichtmehr\": [ \"#112233\" ] } }")]
     [InlineData("{ \"Colors\": { \"baukasten\": null } }")]
     [InlineData("{ \"Colors\": { \"baukasten\": [] } }")]
     [InlineData("{ \"Colors\": { \"baukasten\": [ null, \"\", \"rot\", \"#12345\", \"#GG0000\", \"#11223344\" ] } }")]

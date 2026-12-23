@@ -8,8 +8,10 @@ public sealed class SplashSettings
     public const int MinColors = 1;
     public const int MaxColors = 8;
 
-    /// <summary>Kennung aus <see cref="SplashDesigns"/> oder <see cref="SplashDesigns.Random"/>.</summary>
-    public string? Design { get; set; } = SplashDesigns.Default;
+    /// <summary>Kennung aus <see cref="SplashDesigns"/> oder <see cref="SplashDesigns.Random"/>, null = nie gewählt, dann gilt der Standard.</summary>
+    /// <remarks>Heißt in der Datei anders als in der ersten Beta: die hat dort den alten Standard (Baukasten) festgeschrieben.</remarks>
+    [System.Text.Json.Serialization.JsonPropertyName("Chosen")]
+    public string? Design { get; set; }
 
     /// <summary>Eigene Farben je Design ("#RRGGBB", oben nach unten). Fehlt eins, gelten seine Standardfarben.</summary>
     public Dictionary<string, List<string>> Colors { get; set; } = new();

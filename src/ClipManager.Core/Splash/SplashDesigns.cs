@@ -21,7 +21,7 @@ public static class SplashDesigns
     /// <summary>Statt einer Kennung: bei jedem Start ein anderer.</summary>
     public const string Random = "zufall";
 
-    public const string Default = Build;
+    public const string Default = Fill;
 
     private static readonly string[] Clippy = { "#8B6CFF", "#C564CB", "#FF5C9A" };
 
