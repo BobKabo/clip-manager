@@ -39,6 +39,12 @@
                     <ui:SymbolIcon Symbol="Rename24" />
                 </MenuItem.Icon>
             </MenuItem>
+            <MenuItem Header="In Discord senden" SubmenuOpened="MenuDiscord_SubmenuOpened">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Send24" />
+                </MenuItem.Icon>
+                <MenuItem Header="…" IsEnabled="False" />
+            </MenuItem>
             <MenuItem Click="MenuCopy_Click" Header="Kopie erstellen">
                 <MenuItem.Icon>
                     <ui:SymbolIcon Symbol="Copy24" />
