@@ -86,6 +86,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         Player.Source = new Uri(clip.Path);
         SetTracksCollapsed(App.Settings.TracksCollapsed, animate: false);
+        SizeChanged += (_, e) => ShortenBottomBar(e.NewSize.Width < 1150);
         Loaded += (_, _) =>
         {
             WatchMonitor(true);
@@ -1607,6 +1608,14 @@ public partial class EditorView : System.Windows.Controls.UserControl
         }
 
         OpenExport(saveMode: true, quickReplace: true);
+    }
+
+    /// <summary>Schmales Fenster: Knöpfe unten rechts kürzer, sonst stapeln sich die Schnitt-Knöpfe links und das Video wird winzig.</summary>
+    private void ShortenBottomBar(bool narrow)
+    {
+        DiscordButton.Content = narrow ? "Discord" : "In Discord senden";
+        SaveButton.Content = narrow ? "Speichern …" : "Speichern unter …";
+        QuickSaveButton.Content = narrow ? "Überschreiben" : "Original überschreiben";
     }
 
     private void Discord_Click(object sender, RoutedEventArgs e) => OpenExport(saveMode: false, discord: true);
