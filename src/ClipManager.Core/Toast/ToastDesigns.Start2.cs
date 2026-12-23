@@ -309,21 +309,29 @@ public static partial class ToastDesigns
         var b = Math.Max(from, to) + gap;
         var x = Left(s, 364, b);
         // Bei kurzer Dauer früher wechseln, sonst bliebe für den Namen keine Zeit
-        var swap = word.Length == 0 ? 0 : Math.Min(1, d * 0.3);
+        var swap = word.Length == 0 ? 0 : Math.Clamp(d - 2.4, 0.45, 1);
         var left = x + (b - gap - Mix(from, to, word.Length == 0 ? 1 : Ease(Part(t, swap + 0.05, 0.5)))) * s.AlignX;
         void Roll(string text, double textSize, double start, double leave)
         {
             var letters = Spread(c, text, textSize, 600);
-            var (into, away) = (Math.Min(0.022, 0.4 / Math.Max(1, letters.Count)), Math.Min(0.018, 0.17 / Math.Max(1, letters.Count)));
+            var (into, away) = (Math.Min(0.022, d * 0.1 / Math.Max(1, letters.Count)), Math.Min(0.018, 0.17 / Math.Max(1, letters.Count)));
             var before = c.Alpha;
-            for (var i = 0; i < letters.Count; i++)
+            if (t >= start + 0.5 + letters.Count * into && t <= leave)
             {
+                Soft(c, look, text, left + gap, 30, textSize, 600, look.Text);
+                return;
+            }
+
+            // Erst mit Schatten, dann nochmal ohne: Der eines Buchstabens liegt sonst grau auf dem Nachbarn
+            for (var n = 0; n < (look.Loose ? 2 : 1) * letters.Count; n++)
+            {
+                var i = n % letters.Count;
                 var up = Settle(Part(t, start + i * into, 0.5));
                 var off = Ease(Part(t, leave + i * away, 0.36));
                 if (up > 0 && off < 1)
                 {
                     c.Alpha = before * Limit(up * 1.4) * (1 - off);
-                    Soft(c, look, letters[i].Text, left + gap + letters[i].X, 30 + (1 - up - off) * 26, textSize, 600, look.Text);
+                    Soft(c, look with { Loose = look.Loose && n < letters.Count }, letters[i].Text, left + gap + letters[i].X, 30 + (1 - up - off) * 26, textSize, 600, look.Text);
                 }
             }
 
@@ -363,10 +371,14 @@ public static partial class ToastDesigns
         if (fill < 1 && line > 0.001)
         {
             using var edge = c.TextPath(name, x, 57, size, 700);
+            // Geht weg, während die Füllung kommt, sonst verschwände der farbige Rand auf einen Schlag
+            var before = c.Alpha;
+            c.Alpha *= 1 - Part(fill, 0.5, 0.5);
             c.Shadow(3, look.Loose ? 0x99000000 : 0, 0);
             // Der längste Umriss eines Buchstabens ist gut fünfmal so lang wie die Schrift hoch
             c.Stroke(edge, Blend(s.A, look.Text, 0.35), 1.5, drawn: size * 5.2 * line);
             c.NoShadow();
+            c.Alpha = before;
         }
 
         Within(c, x - 10, 14 + 70 * (1 - fill), b + 20, 70 * fill, () => Soft(c, look, name, x, 57, size, 700, look.Text));
@@ -392,15 +404,26 @@ public static partial class ToastDesigns
         else
         {
             var before = c.Alpha;
-            foreach (var (letter, at, width) in Spread(c, name, size, 600))
+            var letters = Spread(c, name, size, 600);
+            void Pass(bool shadow)
             {
-                var m = x + at + width / 2;
-                var hot = Math.Max(into < 1 ? 1 - Math.Abs(front - m) / 46 : 0, away > 0 ? 1 - Math.Abs(back - m) / 46 : 0);
-                c.Alpha = before * Limit((front - m) / 26 + 0.5) * (away > 0 ? Limit((m - back) / 26 + 0.5) : 1);
-                if (c.Alpha > 0)
+                foreach (var (letter, at, width) in letters)
                 {
-                    Soft(c, look, letter, x + at, 54, size, 600, Blend(look.Text, s.A, Limit(hot) * 0.75));
+                    var m = x + at + width / 2;
+                    var hot = Math.Max((1 - Math.Abs(front - m) / 46) * (1 - Part(into, 0.85, 0.15)), (1 - Math.Abs(back - m) / 46) * Part(away, 0, 0.15));
+                    c.Alpha = before * Limit((front - m) / 26 + 0.5) * (away > 0 ? Limit((m - back) / 26 + 0.5) : 1);
+                    if (c.Alpha > 0)
+                    {
+                        Soft(c, look with { Loose = look.Loose && shadow }, letter, x + at, 54, size, 600, Blend(look.Text, s.A, Limit(hot) * 0.75));
+                    }
                 }
+            }
+
+            Pass(true);
+            if (look.Loose)
+            {
+                // Nochmal ohne Schatten: Der eines Buchstabens liegt sonst grau auf dem Nachbarn
+                Pass(false);
             }
 
             c.Alpha = before;
@@ -438,6 +461,7 @@ public static partial class ToastDesigns
         // Bei kurzer Dauer weht es schneller weg
         var tail = Math.Min(1.15, d * 0.34);
         var wind = Math.Max(0, (t - d + tail) * 1.15 / tail);
+        var (from, to) = (x - 6 + (wide + 12) * Part(wind, 0, 0.45), x - 6 + (wide + 12) * Part(t, 0.5, 0.6));
         Plate(c, look, x, 6, b, 76, PlateShow(t, d));
         if (t < 1.25 || wind > 0)
         {
@@ -463,6 +487,11 @@ public static partial class ToastDesigns
                     // Liegt der Punkt, übernimmt gleich die richtige Schrift
                     a = Part(k, 0, 0.6) * (1 - Part(t, 0.48 + u * 0.55, 0.2));
                 }
+                else if (px < from)
+                {
+                    // Die Schrift ist hier schon weg, der Punkt aber noch nicht losgeflogen
+                    a = 1;
+                }
 
                 if (a > 0)
                 {
@@ -473,7 +502,6 @@ public static partial class ToastDesigns
             c.Dots(list);
         }
 
-        var (from, to) = (x - 6 + (wide + 12) * Part(wind, 0, 0.45), x - 6 + (wide + 12) * Part(t, 0.5, 0.6));
         Within(c, from, 24, to - from, 58, () => Soft(c, look, name, x, y, size, 600, look.Text));
         Caption(c, s, look, word, x + 1, 24, EaseOut(Part(t, 0.8, 0.4)) * (1 - Part(wind, 0, 0.35)), max);
     }
@@ -491,6 +519,8 @@ public static partial class ToastDesigns
         var tail = Math.Min(0.85, d * 0.34);
         var wind = Math.Max(0, (t - d + tail) * 0.85 / tail);
         var solid = Part(t, 1.02, 0.25);
+        // Bis hierhin ist die Schrift schon verweht (samt Leuchten drumherum)
+        var from = x - 40 + (wide + 80) * Part(wind, 0, 0.3);
         if (look.Opacity > 0)
         {
             Plate(c, look, x, 16, b, 96, PlateShow(t, d));
@@ -527,7 +557,11 @@ public static partial class ToastDesigns
                 {
                     var e = v * v;
                     list.Add(new ToastDot(x + tx + e * (520 + r1 * 700), y + ty + Math.Sin(v * 9 + r2 * 9) * 26 * v - e * 160 * (r2 - 0.2),
-                        Mix(1.5, 2.3, Part(v, 0, 0.2)), Fade(color, 1 - Part(v, 0.1, 0.35))));
+                        Mix(1.7, 2.3, Part(v, 0, 0.2)), Fade(color, 1 - Part(v, 0.1, 0.35))));
+                }
+                else if (wind > 0 && x + tx < from)
+                {
+                    list.Add(new ToastDot(x + tx, y + ty, 1.7, color));
                 }
                 else if (wind <= 0)
                 {
@@ -542,9 +576,8 @@ public static partial class ToastDesigns
             c.Dots(list);
         }
 
-        if (solid > 0 && wind < 0.5)
+        if (solid > 0 && wind < 0.3)
         {
-            var from = wind > 0 ? x - 6 + wide * Part(wind, 0, 0.28) : x - 40;
             Within(c, from, 20, x + wide + 40 - from, 110, () =>
             {
                 var before = c.Alpha;
@@ -574,7 +607,7 @@ public static partial class ToastDesigns
         var b = Math.Max(Math.Max(letters.Sum(l => l.Width), tab - 20), 130) + 88;
         var x = 8 + (500 - 16 - slant - 6 - b) * s.AlignX;
         var end = Part(t, d - 0.45, 0.45);
-        var step = Math.Min(0.05, 0.8 / Math.Max(1, letters.Count));
+        var step = Math.Min(0.05, Math.Min(0.8, d * 0.2) / Math.Max(1, letters.Count));
         double In(double q) => Math.Min(EaseOut(Part(t, q, 0.3)), 1 - EaseIn(Part(end, 0.3 - q, 0.6)));
         ToastPath Slab(double left, double w, double top, double high) => new ToastPath()
             .Move(left + slant * high / h, top).Line(left + w + slant * high / h, top).Line(left + w, top + high).Line(left, top + high).Close();
@@ -642,12 +675,15 @@ public static partial class ToastDesigns
             c.NoShadow();
         }
 
-        for (var i = 0; i < letters.Count && !settled; i++)
+        // Zwei Durchgänge: Der Schatten eines Buchstabens läge sonst grau auf dem Nachbarn
+        for (var n = 0; n < 2 * letters.Count && !settled; n++)
         {
+            var i = n % letters.Count;
+            var again = n >= letters.Count;
             var (letter, at, width) = letters[i];
             var hit = Part(t, 0.4 + i * step, 0.12);
             var gone = Part(end, i / (double)letters.Count * 0.3, 0.3);
-            if (hit <= 0 || gone >= 1)
+            if (hit <= 0 || gone >= 1 || (again && hit < 1))
             {
                 continue;
             }
@@ -655,10 +691,10 @@ public static partial class ToastDesigns
             c.Alpha = before * Part(hit, 0, 0.5) * (1 - gone);
             c.At(text + at + width / 2 - EaseIn(gone) * 120, y + h / 2 + 1, Mix(3.2, 1, EaseIn(hit)), 0, () =>
             {
-                c.Shadow(8, 0xCC000000, 3);
+                c.Shadow(8, again ? 0 : 0xCC000000, 3);
                 c.Text(letter, -width / 2, 0, size, 900, look.Text, italic: true);
                 var flash = 1 - Part(t, 0.52 + i * step, 0.25);
-                if (hit >= 1 && flash > 0)
+                if (again && flash > 0)
                 {
                     c.Alpha *= flash;
                     c.Shadow(24, s.A, 0);
@@ -675,6 +711,8 @@ public static partial class ToastDesigns
         {
             var left = x + 26 - (1 - label) * 60;
             c.Alpha = before * label;
+            var bright = (0.299 * (s.A >> 16 & 255) + 0.587 * (s.A >> 8 & 255) + 0.114 * (s.A & 255)) / 255;
+            var ink = bright > 0.7 ? RecInk : White;
             using (var flag = Slab(left, tab, 16, 24))
             {
                 c.Shadow(14, Fade(s.A, 0.8), 0);
@@ -685,10 +723,10 @@ public static partial class ToastDesigns
             if (look.Dot && (t >= 2 || t * 1.6 % 1 < 0.62))
             {
                 using var dot = new ToastPath().Circle(left + 21, 28, 5);
-                c.Fill(dot, White);
+                c.Fill(dot, ink);
             }
 
-            c.Text(word, left + (look.Dot ? 32 : 20), 28, wordSize, 700, White, italic: true);
+            c.Text(word, left + (look.Dot ? 32 : 20), 28, wordSize, 700, ink, italic: true);
             c.Alpha = before;
         }
 

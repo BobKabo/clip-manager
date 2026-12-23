@@ -359,6 +359,286 @@ public partial class ToastEdgeTests
         }
     }
 
+    // ---------- Bild für Bild (echtes GDI+, nur unter Windows) ----------
+
+    private const string RedDead = "Red Dead Redemption 2";
+
+    private static byte[] Pixels(ToastCanvas c)
+    {
+        c.Flush();
+        var pixels = new byte[c.Stride * c.Height];
+        System.Runtime.InteropServices.Marshal.Copy(c.Pixels, pixels, 0, pixels.Length);
+        return pixels;
+    }
+
+    private static ToastRenderer StartRenderer(ToastDesign d, string extra, string game = RedDead)
+    {
+        var config = ToastConfig.Parse($"startdesign={d.Id}\n{extra}").ForStart();
+        var (a, b) = config.Colors();
+        return new ToastRenderer(config, ToastLayout.Compute(config, d, FullHd), new ToastScene(a, b, config.DisplayText, game, null, null, "", 0, 0));
+    }
+
+    /// <summary>Genau die Sekunde <paramref name="t"/> zeichnen, auch wenn das Programm dort das stehende Bild behält.</summary>
+    private static byte[] Moving(ToastRenderer r, double t)
+    {
+        var (c, l) = (r.Canvas, r.Layout);
+        c.Clear();
+        c.Unit = l.Scale;
+        c.Translate(l.Box.X - l.Window.X, l.Box.Y - l.Window.Y);
+        c.Scale(l.Scale, l.Scale);
+        r.Design.Draw(c, t, r.Seconds, r.Scene);
+        return Pixels(c);
+    }
+
+    /// <summary>So viele Pixel sehen deutlich anders aus.</summary>
+    private static int Different(byte[] a, byte[] b, int more = 24) =>
+        Enumerable.Range(0, a.Length / 4).Count(i => Enumerable.Range(i * 4, 4).Any(k => Math.Abs(a[k] - b[k]) > more));
+
+    /// <summary>Punkte am Rand werden abgeschnitten, Punkte außerhalb schreiben nicht neben den Speicher (daneben liegt eine Schutzzone).</summary>
+    [Fact]
+    public void Canvas_Dots_AtAndBeyondTheEdge()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const int size = 10, bytes = size * size * 4, guard = 4096;
+        var memory = new byte[bytes + 2 * guard];
+        Array.Fill(memory, (byte)0xAB);
+        using var graphics = new ToastGraphics();
+        var pin = System.Runtime.InteropServices.GCHandle.Alloc(memory, System.Runtime.InteropServices.GCHandleType.Pinned);
+        try
+        {
+            using var c = new ToastCanvas(size, size, pin.AddrOfPinnedObject() + guard);
+            byte[] Drawn(params ToastDot[] dots)
+            {
+                c.Clear();
+                c.Dots(dots);
+                return Pixels(c);
+            }
+
+            const uint white = 0xFFFFFFFF;
+            Assert.All(Drawn(), b => Assert.Equal(0, b));
+            Assert.All(Drawn(new(-3, 5, 4, white), new(13, 5, 4, white), new(5, -3, 4, white), new(5, 13, 4, white),
+                new(-1e6, -1e6, 2, white), new(1e6, 1e6, 2, white), new(1e12, 5, 2, white), new(5, 5, 0, white), new(5, 5, 4, 0x00FFFFFF)), b => Assert.Equal(0, b));
+
+            // In jeder Ecke bleibt genau ein Viertel übrig: 2 × 2 Pixel
+            foreach (var (x, y) in new[] { (0, 0), (size, 0), (0, size), (size, size) })
+            {
+                var corner = Drawn(new ToastDot(x, y, 4, white));
+                Assert.Equal(4 * 4, corner.Count(b => b == 255));
+                Assert.Equal(4 * 4, corner.Count(b => b != 0));
+            }
+
+            // Halb auf dem Pixel = halbe Deckkraft, Farbe vormultipliziert (B, G, R, A)
+            var half = Drawn(new ToastDot(5, 5.5, 1, 0xFFFF0000));
+            Assert.Equal(new byte[] { 0, 0, 128, 128, 0, 0, 128, 128 }, half[((5 * size + 4) * 4)..((5 * size + 6) * 4)]);
+            Assert.All(memory[..guard].Concat(memory[^guard..]), b => Assert.Equal(0xAB, b));
+        }
+        finally
+        {
+            pin.Free();
+        }
+    }
+
+    /// <summary>Punkte liegen auf der Schrift, lassen nichts aus und werden nur einmal gerechnet.</summary>
+    [Fact]
+    public void Canvas_TextDots_CoverTheText_ComputedOnce()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const double step = 1.5;
+        const int left = 20, middle = 40;
+        using var graphics = new ToastGraphics();
+        using var c = new ToastCanvas(840, 160);
+        foreach (var (text, size, weight) in new[] { ("Überwatch", 32.0, 600), (RedDead, 30, 900) })
+        {
+            c.Clear();
+            var dots = c.TextDots(text, size, weight, step);
+            Assert.Same(dots, c.TextDots(text, size, weight, step));
+            // Doppelt so groß wie der Text: Unter Wine rutschen Buchstaben sonst auf ganze Pixel
+            c.Scale(2, 2);
+            c.Text(text, left, middle, size, weight, 0xFFFFFFFF);
+            var pixels = Pixels(c);
+            int Alpha(int x, int y) => pixels[y * c.Stride + x * 4 + 3];
+
+            var on = dots.Count(d => Alpha((int)(2 * (left + d.X)), (int)(2 * (middle + d.Y))) > 60);
+            Assert.True(dots.Count > 300 && on > dots.Count * 0.95, $"{text}: {on} von {dots.Count} Punkten auf der Schrift");
+            var solid = (from y in Enumerable.Range(0, c.Height) from x in Enumerable.Range(0, c.Width) where Alpha(x, y) > 250 select (x, y)).ToList();
+            var covered = solid.Count(p => dots.Any(d => Math.Abs(left + d.X - (p.x + 0.5) / 2) <= step && Math.Abs(middle + d.Y - (p.y + 0.5) / 2) <= step));
+            Assert.True(covered > solid.Count * 0.98, $"{text}: {covered} von {solid.Count} Pixeln haben einen Punkt");
+        }
+
+        Assert.Empty(c.TextDots("", 32, 600, step));
+    }
+
+    /// <summary>Anderer Abstand = andere Punkte, auch wenn derselbe Text schon gerechnet ist.</summary>
+    [Fact]
+    public void Canvas_TextDots_OtherStep_IsNotTheOldResult()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var graphics = new ToastGraphics();
+        using var c = new ToastCanvas(10, 10);
+        var fine = c.TextDots("Rust", 32, 600, 1.5).Count;
+        var coarse = c.TextDots("Rust", 32, 600, 3).Count;
+        Assert.True(coarse < fine / 2, $"Abstand 1,5: {fine} Punkte, Abstand 3: {coarse}");
+    }
+
+    /// <summary>Umriss nur zum Teil ziehen und eine Form aussparen; danach gilt beides nicht mehr.</summary>
+    [Fact]
+    public void Canvas_PartialStroke_AndClipOut()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var graphics = new ToastGraphics();
+        using var c = new ToastCanvas(100, 100);
+        using var box = new ToastPath().Box(20, 20, 60, 60);
+        int Count(Action draw)
+        {
+            c.Clear();
+            draw();
+            var pixels = Pixels(c);
+            return Enumerable.Range(0, pixels.Length / 4).Count(i => pixels[i * 4 + 3] > 127);
+        }
+
+        int Stroke(double drawn) => Count(() => c.Stroke(box, 0xFFFFFFFF, 2, drawn: drawn));
+        var whole = Stroke(-1);
+        Assert.InRange(whole, 460, 500);
+        Assert.InRange(Stroke(240 + 10), whole - 4, whole);
+        Assert.InRange(Stroke(120), whole * 0.45, whole * 0.55);
+        Assert.InRange(Stroke(0), 0, 4);
+
+        using var all = new ToastPath().Box(0, 0, 100, 100);
+        Assert.Equal(100 * 100 - 60 * 60, Count(() =>
+        {
+            c.Save();
+            c.ClipOut(box);
+            c.Fill(all, 0xFFFFFFFF);
+            c.Restore();
+        }));
+        Assert.Equal(100 * 100, Count(() => c.Fill(all, 0xFFFFFFFF)));
+    }
+
+    /// <summary>
+    /// Im stehenden Teil hält das Programm ein Bild fest. Bewegt sich da im Design noch etwas, springt es am Ende. Auch die
+    /// Nachbarbilder davor und danach dürfen nur wenig anders sein (nur „Glitch“ zuckt mit Absicht).
+    /// </summary>
+    [Fact]
+    public void Start_StandingPart_DoesNotJump()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const double duration = 4, frame = 1 / 60.0;
+        using var graphics = new ToastGraphics();
+        var jumps = new List<string>();
+        foreach (var d in ToastDesigns.Start.Where(d => d.StillFrom < duration))
+        foreach (var game in new[] { "Rust", "Warhammer 40.000: Space Marine 2 – Ultimate Edition" })
+        {
+            using var r = StartRenderer(d, $"startdauer={duration}", game);
+            var end = duration - d.StillTail;
+            var still = Moving(r, d.StillFrom);
+            foreach (var t in new[] { d.StillFrom + 0.02, (d.StillFrom + end) / 2, end })
+            {
+                var moved = Different(still, Moving(r, t), 3);
+                if (moved > 0)
+                {
+                    jumps.Add($"{d.Id} {game} bewegt sich noch bei {t:0.00} s: {moved} Pixel");
+                }
+            }
+
+            // Kurzer Name: Bei langen verschiebt schon die kleinste Bewegung viele Kanten
+            if (d.Id == "recglitch" || game != "Rust")
+            {
+                continue;
+            }
+
+            var visible = Different(still, new byte[still.Length]);
+            foreach (var t in new[] { d.StillFrom - frame, end + frame })
+            {
+                var share = Different(still, Moving(r, t)) / (double)visible;
+                if (share > 0.15)
+                {
+                    jumps.Add($"{d.Id} springt bei {t:0.00} s: {share:P0} der Pixel");
+                }
+            }
+        }
+
+        Assert.True(jumps.Count == 0, string.Join("\n", jumps));
+    }
+
+    /// <summary>Kürzeste Dauer: Es gibt einen Moment, in dem der ganze Name dasteht (verglichen mit dem stehenden Bild bei 8 s).</summary>
+    [Fact]
+    public void Start_ShortestDuration_WholeNameIsSeen()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        const string look = "startkasten=#000000\nstartkastendeckkraft=100\nstartschrift=#FFFFFF\n";
+        static bool White(byte[] p, int i, int from) => p[i * 4] > from && p[i * 4 + 1] > from && p[i * 4 + 2] > from;
+        using var graphics = new ToastGraphics();
+        foreach (var d in ToastDesigns.Start)
+        foreach (var game in new[] { "Rust", RedDead, "Warhammer 40.000: Space Marine 2 – Ultimate Edition" })
+        {
+            using var brief = StartRenderer(d, look + $"startdauer={ToastDesigns.StartShortest}", game);
+            using var calm = StartRenderer(d, look + "startdauer=8", game);
+            // Zwei Zeitpunkte, damit der ablaufende Ring nicht mitzählt
+            var (early, late) = (Moving(calm, 2.4), Moving(calm, 6.5));
+            var name = Enumerable.Range(0, early.Length / 4).Where(i => White(early, i, 235) && White(late, i, 235)).ToList();
+            Assert.True(name.Count > 50, $"{d.Id} {game}: Name nicht gefunden");
+            var best = Enumerable.Range(10, 25).Select(k => k * 0.05).Max(t =>
+            {
+                var p = Moving(brief, t);
+                return name.Count(i => White(p, i, 170)) / (double)name.Count;
+            });
+            Assert.True(best > 0.9, $"{d.Id} {game}: höchstens {best:P0} vom Namen zu sehen");
+        }
+    }
+
+    /// <summary>Kasten und Punkt aus den Einstellungen kommen bei jedem Design an.</summary>
+    [Fact]
+    public void Start_BoxAndDot_AreUsedByEveryDesign()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var graphics = new ToastGraphics();
+        foreach (var d in ToastDesigns.Start)
+        {
+            byte[] Shot(int opacity, int dot)
+            {
+                using var r = StartRenderer(d, $"startkasten=#00FF00\nstartkastendeckkraft={opacity}\nstartpunkt={dot}");
+                return Moving(r, 2.4);
+            }
+
+            static int Green(byte[] p) => Enumerable.Range(0, p.Length / 4).Count(i => p[i * 4] < 40 && p[i * 4 + 1] > 220 && p[i * 4 + 2] < 40);
+            var full = Shot(100, 1);
+            Assert.True(Green(full) > 3000, $"{d.Id}: Kasten fehlt, nur {Green(full)} Pixel");
+            Assert.Equal(0, Green(Shot(0, 1)));
+
+            // Diese drei haben von sich aus keinen Punkt, der Strich bzw. Cursor bleibt
+            var changed = Different(full, Shot(100, 0));
+            Assert.True(d.Id is "reclinie" or "reckante" or "rectippen" ? changed == 0 : changed > 100, $"{d.Id}: Punkt ändert {changed} Pixel");
+        }
+    }
+
     [Fact]
     public void Start_Signal_RoundTrip()
     {

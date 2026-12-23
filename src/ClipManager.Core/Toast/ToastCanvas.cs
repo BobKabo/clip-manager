@@ -237,7 +237,7 @@ public sealed unsafe class ToastCanvas : IDisposable
 
     private readonly Stack<State> _states = new();
     private readonly Dictionary<(int Weight, int Size, bool Italic), (IntPtr Font, IntPtr Family, int Style, double Ascent, double Middle)> _fonts = new();
-    private readonly Dictionary<(string Text, int Size, int Weight), (float X, float Y)[]> _textDots = new();
+    private readonly Dictionary<(string Text, int Size, int Weight, double Step), (float X, float Y)[]> _textDots = new();
     private readonly bool _ownsPixels;
     private readonly byte* _pixels;
     private readonly byte* _shadowPixels;
@@ -590,7 +590,7 @@ public sealed unsafe class ToastCanvas : IDisposable
     /// </summary>
     public IReadOnlyList<(float X, float Y)> TextDots(string text, double size, int weight, double step)
     {
-        var key = (text, (int)Math.Round(size * 100), weight);
+        var key = (text, (int)Math.Round(size * 100), weight, step);
         if (_textDots.TryGetValue(key, out var known))
         {
             return known;
