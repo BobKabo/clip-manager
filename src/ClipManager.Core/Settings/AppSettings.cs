@@ -244,6 +244,9 @@ public sealed class AppSettings
     /// <summary>Discord-Channels, an die Clips direkt gesendet werden können.</summary>
     public List<Discord.DiscordChannel> DiscordChannels { get; set; } = new();
 
+    /// <summary>Name, der in Discord über den gesendeten Clips steht (leer = „Clippy“).</summary>
+    public string? DiscordName { get; set; }
+
     /// <summary>Zuletzt benutzter Channel (<see cref="Discord.DiscordChannel.Id"/>), beim nächsten Senden vorausgewählt.</summary>
     public string? LastDiscordChannel { get; set; }
 

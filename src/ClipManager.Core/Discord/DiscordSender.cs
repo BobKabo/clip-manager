@@ -34,6 +34,11 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
     /// <summary>So lang darf eine Nachricht bei Discord sein.</summary>
     public const int MaxTextLength = 2000;
 
+    /// <summary>So lang darf der Absender-Name sein.</summary>
+    public const int MaxNameLength = 80;
+
+    private const string BadName = "Discord erlaubt deinen Absender-Namen nicht. Ändere ihn in den Einstellungen unter Export → Discord-Channels.";
+
     private const int MaxTitleLength = 100;
     private const int MaxRateLimitRetries = 3;
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(60);
@@ -54,6 +59,20 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
         return client;
     }
 
+    /// <summary>Absender-Name aufgeräumt (eine Zeile, höchstens 80 Zeichen), <paramref name="fallback"/> wenn nichts übrig bleibt.</summary>
+    public static string SenderName(string? name, string fallback)
+    {
+        var clean = string.Join(' ', (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return clean.Length == 0 ? fallback : Cut(clean, MaxNameLength)!.TrimEnd();
+    }
+
+    /// <summary>Discord lehnt Namen ab, in denen „discord“ oder „clyde“ steckt, und „everyone“/„here“.</summary>
+    public static bool IsNameAllowed(string name) =>
+        !name.Contains("discord", StringComparison.OrdinalIgnoreCase)
+        && !name.Contains("clyde", StringComparison.OrdinalIgnoreCase)
+        && !name.Equals("everyone", StringComparison.OrdinalIgnoreCase)
+        && !name.Equals("here", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Prüft, ob der Link funktioniert. Schreibt nichts in den Channel.</summary>
     public async Task<DiscordWebhookInfo> CheckAsync(DiscordWebhook webhook, CancellationToken ct = default)
     {
@@ -67,6 +86,12 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
     /// <summary>Lädt den Clip hoch. <paramref name="progress"/> läuft von 0 bis 1.</summary>
     public async Task<DiscordSendResult> SendAsync(DiscordWebhook webhook, DiscordPost post, IProgress<double>? progress = null, CancellationToken ct = default)
     {
+        if (post.Username != null && !IsNameAllowed(post.Username))
+        {
+            // Gleich sagen statt erst nach dem Hochladen.
+            throw new DiscordException(BadName);
+        }
+
         var forum = post.Forum && webhook.ThreadId == null;
         var body = await PostAsync(webhook, post, forum, progress, ct).ConfigureAwait(false);
 
@@ -258,6 +283,7 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
             HttpStatusCode.NotFound when code == 10003 => "Den Thread oder Channel gibt es nicht mehr.",
             HttpStatusCode.NotFound or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
                 "Discord nimmt den Link nicht mehr an. Wahrscheinlich wurde der Webhook gelöscht. Leg in Discord einen neuen an und trag ihn hier ein.",
+            HttpStatusCode.BadRequest when IsNameError(answer.Text) => BadName,
             HttpStatusCode.TooManyRequests => "Gerade zu viel an Discord geschickt. Warte kurz und versuch es nochmal.",
             >= HttpStatusCode.InternalServerError => "Discord hat gerade Probleme. Versuch es gleich nochmal.",
             _ => $"Discord hat den Clip nicht angenommen (Fehler {(int)answer.Status}{(code == null ? string.Empty : $"/{code}")}).",
@@ -265,6 +291,13 @@ public sealed class DiscordSender(HttpClient http, Func<TimeSpan, CancellationTo
     }
 
     private const string TooLarge = "Der Clip ist für diesen Server zu groß. Stell beim Channel ein kleineres Limit ein.";
+
+    private static bool IsNameError(string body)
+    {
+        using var json = ParseJson(body);
+        return json != null && json.RootElement.TryGetProperty("errors", out var errors)
+            && errors.ValueKind == JsonValueKind.Object && errors.TryGetProperty("username", out _);
+    }
 
     private static long? ErrorCode(string body)
     {

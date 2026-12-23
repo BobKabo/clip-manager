@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using ClipManager.Core;
+using ClipManager.Core.Discord;
 using ClipManager.Core.Media;
 using ClipManager.Core.Media.Ai;
 using ClipManager.Core.Obs;
@@ -111,6 +112,7 @@ public partial class SettingsView : UserControl
             BasicLimitBox.Text = s.LimitFor(DiscordTier.NitroBasic).ToString();
             NitroLimitBox.Text = s.LimitFor(DiscordTier.Nitro).ToString();
             FillTierCombo();
+            DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
             FillTrackNames();
             ShowObs();
@@ -174,6 +176,18 @@ public partial class SettingsView : UserControl
             DiscordList.Children.Add(row);
         }
     }
+
+    private void DiscordName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_loading)
+        {
+            App.Settings.DiscordName = string.IsNullOrWhiteSpace(DiscordNameBox.Text) ? null : DiscordNameBox.Text.Trim();
+        }
+
+        DiscordNameHint.Visibility = DiscordSender.IsNameAllowed(DiscordChannels.SenderName) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void DiscordName_LostFocus(object sender, RoutedEventArgs e) => DiscordChannels.Save();
 
     private void AddDiscord_Click(object sender, RoutedEventArgs e)
     {

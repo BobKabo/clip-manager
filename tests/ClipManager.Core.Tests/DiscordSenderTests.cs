@@ -129,6 +129,7 @@ public class DiscordSenderTests
     [InlineData(HttpStatusCode.Unauthorized, """{ "code": 50027 }""", "neuen an")]
     [InlineData(HttpStatusCode.BadGateway, "<html>", "Probleme")]
     [InlineData(HttpStatusCode.BadRequest, """{ "code": 50035 }""", "400/50035")]
+    [InlineData(HttpStatusCode.BadRequest, """{ "code": 50035, "errors": { "username": { "_errors": [] } } }""", "Absender-Namen")]
     [InlineData(HttpStatusCode.OK, "[]", "Schau kurz im Channel")]
     public async Task Send_ExplainsErrors_WithoutLeakingTheLink(HttpStatusCode status, string body, string expected)
     {
@@ -137,6 +138,38 @@ public class DiscordSenderTests
         Assert.Contains(expected, error.Message);
         Assert.DoesNotContain(Token, error.ToString());
         Assert.Single(server.Requests);
+    }
+
+    [Theory]
+    [InlineData(null, "Clippy")]
+    [InlineData("  ", "Clippy")]
+    [InlineData("  Kev \n der  Große ", "Kev der Große")]
+    public void SenderName_IsTidiedUp(string? name, string expected) => Assert.Equal(expected, DiscordSender.SenderName(name, "Clippy"));
+
+    [Fact]
+    public void SenderName_IsCutWithoutBreakingEmoji()
+    {
+        var name = DiscordSender.SenderName(new string('a', 79) + "😀", "Clippy");
+        Assert.Equal(new string('a', 79), name);
+    }
+
+    [Theory]
+    [InlineData("Kev", true)]
+    [InlineData("Everyone hier", true)]
+    [InlineData("Mein DISCORD", false)]
+    [InlineData("clyde2", false)]
+    [InlineData("Everyone", false)]
+    [InlineData("here", false)]
+    public async Task Send_ForbiddenName_IsRefusedBeforeUploading(string name, bool allowed)
+    {
+        Assert.Equal(allowed, DiscordSender.IsNameAllowed(name));
+        if (!allowed)
+        {
+            var server = new FakeDiscord();
+            var error = await Assert.ThrowsAsync<DiscordException>(() => server.Sender.SendAsync(server.Webhook, new DiscordPost("egal.mp4", null, "x", Username: name)));
+            Assert.Contains("Absender-Namen", error.Message);
+            Assert.Empty(server.Requests);
+        }
     }
 
     [Theory]

@@ -413,12 +413,28 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="Discord-Channels" />
-                            <TextBlock Style="{StaticResource Hint}" Text="In diese Channels kannst du Clips direkt senden, aus dem Editor oder per Rechtsklick in der Bibliothek." />
+                            <TextBlock Style="{StaticResource Hint}" Text="In diese Channels kannst du Clips direkt senden, nach dem Exportieren oder per Rechtsklick in der Bibliothek." />
                             <StackPanel x:Name="DiscordList" />
                             <ui:Button
                                 Click="AddDiscord_Click"
                                 Content="Channel hinzufügen"
                                 Icon="{ui:SymbolIcon Add24}" />
+                            <TextBlock Margin="0,16,0,6" Style="{StaticResource Label}" Text="Dein Name (steht in Discord über dem Clip)" />
+                            <Grid Width="260" HorizontalAlignment="Left">
+                                <ui:TextBox
+                                    x:Name="DiscordNameBox"
+                                    LostFocus="DiscordName_LostFocus"
+                                    MaxLength="80"
+                                    PlaceholderText="Clippy"
+                                    TextChanged="DiscordName_TextChanged" />
+                            </Grid>
+                            <TextBlock
+                                x:Name="DiscordNameHint"
+                                Margin="0,6,0,0"
+                                Foreground="{DynamicResource SystemFillColorCriticalBrush}"
+                                Text="Diesen Namen erlaubt Discord nicht (z. B. darf „Discord“ nicht drin vorkommen)."
+                                TextWrapping="Wrap"
+                                Visibility="Collapsed" />
                         </StackPanel>
                     </Border>
 
