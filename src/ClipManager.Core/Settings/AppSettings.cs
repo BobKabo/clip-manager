@@ -241,6 +241,12 @@ public sealed class AppSettings
     /// <summary>GitHub-Schlüssel zum Starten von Kombi-Builds, verschlüsselt (Windows-DPAPI, nur dieser Benutzer).</summary>
     public string? GitHubTokenProtected { get; set; }
 
+    /// <summary>Discord-Channels, an die Clips direkt gesendet werden können.</summary>
+    public List<Discord.DiscordChannel> DiscordChannels { get; set; } = new();
+
+    /// <summary>Zuletzt benutzter Channel (<see cref="Discord.DiscordChannel.Id"/>), beim nächsten Senden vorausgewählt.</summary>
+    public string? LastDiscordChannel { get; set; }
+
     /// <summary>Welche Kombi zuletzt bei GitHub bestellt wurde (<see cref="Updates.BetaChoice.Signature"/>) und wann.</summary>
     public string? KombiRequestSignature { get; set; }
 
