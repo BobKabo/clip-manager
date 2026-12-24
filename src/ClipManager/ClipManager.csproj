@@ -35,6 +35,9 @@
     <Resource Include="Assets\clippy-silhouette.png" />
     <Resource Include="Assets\clippy-large.png" />
     <Resource Include="Assets\soggy.jpg" />
+    <!-- Schriften für Startbildschirme (beide SIL Open Font License) -->
+    <Resource Include="Assets\Fonts\Pacifico.ttf" />
+    <Resource Include="Assets\Fonts\Anton.ttf" />
     <!-- Wird im GitHub-Build aus Editor\Shaders\VideoLevels.fx übersetzt (fxc gibt es nur unter Windows). -->
     <Resource Include="Editor\Shaders\VideoLevels.ps" Condition="Exists('Editor\Shaders\VideoLevels.ps')" />
   </ItemGroup>

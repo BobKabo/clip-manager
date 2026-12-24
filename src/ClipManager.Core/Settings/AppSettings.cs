@@ -111,6 +111,11 @@ public sealed class AppSettings
     /// <summary>Eigenes Design mit Farbverlauf (standardmäßig aus).</summary>
     public ThemeSettings Theme { get; set; } = new();
 
+    /// <summary>Startbildschirm: welcher und in welchen Farben.</summary>
+    public SplashSettings Splash { get => _splash; set => _splash = value ?? new(); }
+
+    private SplashSettings _splash = new();
+
     /// <summary>
     /// Akzentfarbe (Reiter, Ränder, Knöpfe): <see cref="AccentColors.Auto"/> = passend zum Farbverlauf
     /// (ohne Farbverlauf die Windows-Farbe), <see cref="AccentColors.Windows"/> = Windows-Farbe, sonst "#RRGGBB".

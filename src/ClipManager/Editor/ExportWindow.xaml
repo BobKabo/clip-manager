@@ -64,11 +64,8 @@
             <!-- Fortschritt -->
             <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
                 <TextBlock x:Name="ProgressText" Text="Exportiere …" />
-                <ProgressBar
-                    x:Name="ProgressBarControl"
-                    Height="6"
-                    Margin="0,10,0,0"
-                    Maximum="1" />
+                <!-- Clip als kleine Zeitleiste, der Wolf läuft mit -->
+                <editor:ClipProgressBar x:Name="ProgressBarControl" Margin="-4,2,-4,0" />
                 <ui:Button
                     Margin="0,16,0,0"
                     HorizontalAlignment="Right"

@@ -135,6 +135,8 @@ public partial class ExportWindow : FluentWindow
                 await ExportAndSendAsync(SetupSend);
             }
         };
+        // Sonst hält FFmpeg den Clip noch fest und man kann ihn nicht gleich löschen
+        Closed += (_, _) => _progressClipCts.Cancel();
         Closing += (_, e) =>
         {
             _closing = true;
@@ -247,6 +249,40 @@ public partial class ExportWindow : FluentWindow
         }
     }
 
+    private bool _progressClipShown;
+    private readonly CancellationTokenSource _progressClipCts = new();
+
+    /// <summary>Filmstreifen und Ton-Balken des Clips in den Ladebalken (nur Zierde, darf fehlen).</summary>
+    private async Task ShowClipInProgressAsync(string ffmpeg)
+    {
+        if (_progressClipShown)
+        {
+            return;
+        }
+
+        _progressClipShown = true;
+        try
+        {
+            // Tonspuren nur, wenn der Editor sie schon ausgelesen hat: der Export soll nicht warten.
+            var wav = _audio.Select(a => App.AudioTracks.PathFor(_clip, a.Index)).FirstOrDefault(File.Exists);
+            if (wav != null)
+            {
+                ProgressBarControl.SetClip(null, await Task.Run(() => Waveform.ReadPeaks(wav, 240)));
+            }
+
+            var strip = await App.Filmstrips.GetOrCreateAsync(ffmpeg, _clip, _timeline.Duration, _progressClipCts.Token);
+            ProgressBarControl.SetClip(await Task.Run(() => ClipProgressBar.LoadStrip(strip)), null);
+        }
+        catch (OperationCanceledException)
+        {
+            // Fenster zu
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Vorschau im Ladebalken", ex);
+        }
+    }
+
     /// <param name="sendLimitMb">Export fürs direkte Senden mit diesem Limit: klappt er, wird nicht erst „Fertig!“ gezeigt.</param>
     /// <returns>True, wenn der Clip fertig ist und ins Limit passt.</returns>
     private async Task<bool> RunExportAsync(double? sendLimitMb = null)
@@ -282,7 +318,9 @@ public partial class ExportWindow : FluentWindow
         FrameworkElement back = _outputPath != null ? DonePanel : SetupPanel;
         StopPreview();
         SetupPanel.Visibility = DonePanel.Visibility = SentPanel.Visibility = Visibility.Collapsed;
+        ProgressBarControl.Value = 0;
         ProgressPanel.Visibility = Visibility.Visible;
+        _ = ShowClipInProgressAsync(ffmpeg.Ffmpeg);
         _cts = new CancellationTokenSource();
         var progress = new Progress<ExportProgress>(p =>
         {

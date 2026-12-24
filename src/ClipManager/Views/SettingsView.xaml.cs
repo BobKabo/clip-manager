@@ -30,6 +30,7 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SectionList.SelectedIndex = _lastSection;
+        SplashCard.OpenColorWheel = OpenColorWheel;
         ToastSettings.OpenColorWheel = (anchor, start, changed, closed) => OpenColorWheel(anchor, start, changed, closed);
         AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
     }
