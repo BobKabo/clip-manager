@@ -775,7 +775,7 @@ public partial class ToastSettings : UserControl
         }
 
         var status = GameAudioStatus.Read(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName), DateTimeOffset.Now);
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, GameAudioStatus.FileName), DateTimeOffset.Now);
         var loaded = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
         var (good, text, button) = (false, "", false);
         if (!ToastMini.IsAvailable)

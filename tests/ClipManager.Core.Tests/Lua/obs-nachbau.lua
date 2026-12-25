@@ -38,7 +38,7 @@ end
 
 local user32 = {
     FindWindowW = function(class, title)
-        if class ~= nil and narrow(class) == "ClippyMini" then return ffi.cast("void*", mini and 1 or 0) end
+        if class ~= nil and narrow(class) == "ClippyEytMini" then return ffi.cast("void*", mini and 1 or 0) end
         return ffi.cast("void*", pid ~= 0 and (window_title == nil or window_title == narrow(title)) and 2 or 0)
     end,
     GetWindowThreadProcessId = function(_, out)
@@ -175,4 +175,4 @@ script_load(settings)
 dofile(arg[2])
 
 for path in pairs(files) do emit("file", path) end
-emit("status", disk["C:\\AppData\\ClipManager\\obs-spiel.txt"] or "")
+emit("status", disk["C:\\AppData\\Clippy-eyt\\obs-spiel.txt"] or "")

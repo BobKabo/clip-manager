@@ -100,7 +100,7 @@ internal static unsafe class Program
         _once = once;
         for (var i = 0; ; i++)
         {
-            var mutex = CreateMutexW(IntPtr.Zero, 0, "Local\\ClippyMini");
+            var mutex = CreateMutexW(IntPtr.Zero, 0, AppIdentity.MiniMutex);
             if (Marshal.GetLastPInvokeError() != 183)
             {
                 break;

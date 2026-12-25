@@ -9,7 +9,7 @@
 --   * im Skript-Protokoll (jeder Wechsel mit Uhrzeit),
 --   * Warnton, wenn ein Programm aus der Warnliste erfasst wird (z.B. Clippy),
 --   * in Clippy oben (grüner Punkt + Programm / grauer Punkt "Nimmt kein Game-Audio auf").
---     Dafür schreibt das Skript den Stand nach %AppData%\ClipManager\obs-spiel.txt.
+--     Dafür schreibt das Skript den Stand nach %AppData%\Clippy-eyt\obs-spiel.txt.
 --   * Clips nach Spiel benennen: Ein gespeicherter Replay-Clip wird von „Replay 2026-12-11 20-15-03“
 --     in „Valorant 2026-12-11 20-15-03“ umbenannt, wenn gerade ein Spiel erfasst wird (oder vor
 --     Kurzem noch, innerhalb der Replaypuffer-Länge). Ohne Spiel bleibt der Name wie er ist.
@@ -310,7 +310,7 @@ end
 
 -- ---------------------------------------------------------------- Clip-Einblendung
 
-local MINI_CLASS = "ClippyMini"        -- Fensterklasse von ClippyMini.exe
+local MINI_CLASS = "ClippyEytMini"        -- Fensterklasse von ClippyMini.exe
 local COPYDATA_ID = 0x434C4950         -- "CLIP"
 local WM_COPYDATA, SMTO_ABORTIFHUNG = 0x004A, 0x0002
 
@@ -699,7 +699,7 @@ function script_load(settings)
     local appdata = os.getenv("APPDATA")
     if appdata ~= nil and appdata ~= "" then
         -- Ordner legt Clippy selbst an (Einstellungen); gibt's ihn nicht, wird einfach nichts geschrieben
-        status_file = appdata .. "\\ClipManager\\obs-spiel.txt"
+        status_file = appdata .. "\\Clippy-eyt\\obs-spiel.txt"
     end
     local ok = pcall(function()
         libobs = ffi.load("obs")               -- schon geladen, das ist OBS selbst

@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.IO;
 using ClipManager.Core;
 using ClipManager.Core.Audio;
@@ -25,7 +26,7 @@ public sealed class VstHost
 
     private VstHost()
     {
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager");
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder);
         Library = new VstLibrary(folder);
         CrashedPlugin = Library.RecoverAfterCrash();
         if (CrashedPlugin != null)

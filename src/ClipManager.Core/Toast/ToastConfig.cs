@@ -9,7 +9,7 @@ public sealed record ToastLook(string Design, double X, double Y, double Margin,
 
 /// <summary>
 /// Einstellungen der Clip-Einblendung (kleine Animation auf dem Monitor, wenn OBS einen Clip gespeichert hat).
-/// Liegt als eigene kleine Textdatei <c>%AppData%\ClipManager\einblendung.txt</c> (Zeilen <c>schluessel=wert</c>), weil
+/// Liegt als eigene kleine Textdatei <c>%AppData%\Clippy-eyt\einblendung.txt</c> (Zeilen <c>schluessel=wert</c>), weil
 /// zwei Programme sie benutzen: Clippy (Einstellungen) und das Mini-Programm im Tray (<c>ClippyMini.exe</c>), das ohne
 /// JSON und Datenbank auskommen soll. Diese Datei wird in beide Programme eingebaut.
 /// </summary>
@@ -142,7 +142,7 @@ public sealed class ToastConfig
     public string Ffmpeg { get; set; } = "";
 
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", FileName);
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, FileName);
 
     /// <summary>Erste und zweite Farbe der Animation.</summary>
     public (uint A, uint B) Colors()

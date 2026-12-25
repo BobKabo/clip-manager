@@ -395,7 +395,19 @@ public partial class ToastEdgeTests
         var lua = File.ReadAllText(RepoFile("obs", Script));
         Assert.Equal(ToastSignal.WindowClass, Regex.Match(lua, "MINI_CLASS = \"([^\"]+)\"").Groups[1].Value);
         Assert.Equal(ToastSignal.CopyDataId, int.Parse(Regex.Match(lua, "COPYDATA_ID = 0x([0-9A-Fa-f]+)").Groups[1].Value, NumberStyles.HexNumber));
-        Assert.Contains("\\\\ClipManager\\\\" + GameAudioStatus.FileName, lua);
+        Assert.Contains("\\\\" + AppIdentity.DataFolder + "\\\\" + GameAudioStatus.FileName, lua);
+    }
+
+    /// <summary>Beim Deinstallieren löscht der Installer Ordner: Es müssen die eigenen sein, nie die vom Original.</summary>
+    [Fact]
+    public void Installer_UsesSameNamesAsProgram()
+    {
+        var iss = File.ReadAllText(RepoFile("installer", "Clippy.iss"));
+        Assert.Contains($"#define DataFolder \"{AppIdentity.DataFolder}\"", iss);
+        Assert.Contains($"AppMutex={AppIdentity.InstanceMutex.Replace(@"Local\", "")}", iss);
+        Assert.Contains($"'{AppIdentity.MiniAutostart}'", iss);
+        Assert.DoesNotContain(@"appdata}\ClipManager", iss);
+        Assert.DoesNotContain("7CFDA170", iss);
     }
 
     /// <summary>Normalfall: erst umbenennen, dann melden, mit neuem Pfad, damit das Vorschaubild die Datei findet.</summary>

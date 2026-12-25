@@ -8,7 +8,7 @@ namespace ClipManager.Core.Toast;
 /// </summary>
 public static class ToastAutostart
 {
-    public const string ValueName = "Clippy Einblendung";
+    public const string ValueName = AppIdentity.MiniAutostart;
     private const string Key = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private static readonly IntPtr CurrentUser = unchecked((IntPtr)(int)0x80000001);
 

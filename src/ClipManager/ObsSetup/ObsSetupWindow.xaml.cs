@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -624,7 +625,7 @@ public partial class ObsSetupWindow : FluentWindow
             ObsScripts.Sync(Path.Combine(App.AppDirectory, "obs"), ObsScripts.DefaultTarget);
             Directory.CreateDirectory(_clipFolder);
 
-            var backupRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", "OBS-Sicherung");
+            var backupRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, "OBS-Sicherung");
             var result = ObsConfigWriter.Write(ObsConfigWriter.DefaultConfigRoot, options, backupRoot, DateTime.Now);
 
             var startProblem = _obs.ApplyStartOptions(options);

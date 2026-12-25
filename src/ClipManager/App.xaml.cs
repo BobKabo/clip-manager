@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -23,13 +24,13 @@ public partial class App : Application
     public static AudioTrackCache AudioTracks { get; private set; } = null!;
 
     /// <summary>Hier landen Exporte, bis man sie speichert (Reinziehen/Kopieren braucht keine zweite Datei).</summary>
-    public static string ExportTempFolder => Path.Combine(Path.GetTempPath(), "ClipManager", "Export");
+    public static string ExportTempFolder => Path.Combine(Path.GetTempPath(), AppIdentity.DataFolder, "Export");
 
     public static IProcessRunner ProcessRunner { get; } = new ProcessRunner();
 
     public static AppSettings Settings { get; private set; } = null!;
 
-    /// <summary>Standard-Ort des Zwischenspeichers: %LocalAppData%\ClipManager.</summary>
+    /// <summary>Standard-Ort des Zwischenspeichers: %LocalAppData%\Clippy-eyt.</summary>
     public static string DefaultCacheRoot { get; private set; } = "";
 
     /// <summary>Aktueller Ort des Zwischenspeichers (Tonspuren in "audio", Bilder in "thumbs").</summary>
@@ -88,7 +89,7 @@ public partial class App : Application
 
     /// <summary>Hier landet SAM 2, wenn man es einschaltet (fester Ort, nicht im verschiebbaren Zwischenspeicher).</summary>
     public static string Sam2Folder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager", "ki", "sam2");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder, "ki", "sam2");
 
     private static Task<FfmpegStatus>? _ffmpegStatus;
 
@@ -188,7 +189,7 @@ public partial class App : Application
             args.SetObserved();
         };
 
-        var localDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager");
+        var localDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder);
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
@@ -208,7 +209,7 @@ public partial class App : Application
     }
 
     private static string DataFolder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder);
 
     private static void LoadSettings()
     {

@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -67,7 +68,7 @@ public partial class EditorView
 
     /// <summary>Ordner für Bilder, die als Objekt eingefügt wurden.</summary>
     private static string OverlayImageFolder =>
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", "Objekt-Bilder");
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, "Objekt-Bilder");
 
     private void InitOverlays()
     {

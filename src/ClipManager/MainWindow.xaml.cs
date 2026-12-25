@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.Windows;
 using Wc = System.Windows.Controls;
 using System.Windows.Input;
@@ -167,7 +168,7 @@ public partial class MainWindow : FluentWindow
 
     private readonly DispatcherTimer _gameAudioTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private static readonly string GameAudioFile = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName);
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, GameAudioStatus.FileName);
     private static readonly Brush GameAudioOn = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
     private static readonly Brush GameAudioOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
     private GameAudioStatus? _gameAudio;

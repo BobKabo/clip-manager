@@ -18,18 +18,20 @@
   #define SourceDir "..\publish"
 #endif
 
-#define AppName "Clippy"
+#define AppName "Clippy eyt"
+; Muss zu src/ClipManager.Core/Toast/AppIdentity.cs passen (anders als beim Original, damit beide nebeneinander gehen)
+#define DataFolder "Clippy-eyt"
 #define AppExe "ClipManager.exe"
 #define MiniExe "ClippyMini.exe"
 #define RepoUrl "https://github.com/BobKabo/clip-manager"
 
 [Setup]
 ; Nie ändern: daran erkennt Windows (und der Installer bei Updates) die bestehende Installation.
-AppId={{7CFDA170-CA07-4BE1-9736-51909BF275F5}
+AppId={{71D7D7C5-0AC6-4C61-AC9C-D7EF3A7E2C95}
 AppName={#AppName}
 AppVersion={#AppVersionText}
 AppVerName={#AppName} {#AppVersionText}
-AppPublisher=KevOnFire
+AppPublisher=eyt
 AppPublisherURL={#RepoUrl}
 AppSupportURL={#RepoUrl}/issues
 AppUpdatesURL={#RepoUrl}/releases
@@ -57,7 +59,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 
 ; Läuft Clippy noch, fragt der Installer, ob er es schließen soll (Mutex aus SingleInstance.cs).
-AppMutex=Clippy.ClipManager.SingleInstance
+AppMutex=Clippy.Eyt.SingleInstance
 CloseApplications=yes
 RestartApplications=no
 
@@ -169,7 +171,7 @@ begin
   begin
     StopMini;
     // Autostart-Eintrag des Mini-Programms (ToastAutostart.cs)
-    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy Einblendung');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Einblendung');
     DeleteUserData := (not UninstallSilent) and (MsgBox(
       'Sollen auch deine Einstellungen, Favoriten, Schnitte und der Zwischenspeicher gelöscht werden?' + #13#10#13#10 +
       'Deine Clips bleiben auf jeden Fall liegen. Nimm "Nein", wenn du Clippy später wieder installieren willst.',
@@ -179,8 +181,8 @@ begin
   if (CurUninstallStep = usPostUninstall) and DeleteUserData then
   begin
     // Einstellungen, Bibliothek (Favoriten, Schnitte, Kategorien), Objekt-Bilder, OBS-Skripte
-    DelTree(ExpandConstant('{userappdata}\ClipManager'), True, True, True);
+    DelTree(ExpandConstant('{userappdata}\{#DataFolder}'), True, True, True);
     // Vorschaubilder, Tonspuren, Log
-    DelTree(ExpandConstant('{localappdata}\ClipManager'), True, True, True);
+    DelTree(ExpandConstant('{localappdata}\{#DataFolder}'), True, True, True);
   end;
 end;

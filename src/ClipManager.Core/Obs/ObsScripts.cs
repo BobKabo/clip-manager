@@ -1,8 +1,10 @@
+using ClipManager.Core.Toast;
+
 namespace ClipManager.Core.Obs;
 
 /// <summary>
 /// Die OBS-Skripte (clip-ton.lua, spiel-erfassung.lua, toene/) kommen mit Clippy im Ordner „obs“ neben der exe.
-/// OBS bekommt aber einen festen Ort unter %AppData%\ClipManager\obs: Der bleibt gleich, auch wenn Clippy
+/// OBS bekommt aber einen festen Ort unter %AppData%\Clippy-eyt\obs: Der bleibt gleich, auch wenn Clippy
 /// woanders liegt, und wird bei jedem Start auf den Stand der mitgelieferten Dateien gebracht.
 /// </summary>
 public static class ObsScripts
@@ -10,7 +12,7 @@ public static class ObsScripts
     public const string ClipSoundFile = "0 Clippy.wav";
 
     public static string DefaultTarget =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", "obs");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, "obs");
 
     /// <summary>Standard-Ton beim Clippen im Zielordner.</summary>
     public static string ClipSound(string target) => Path.Combine(target, "toene", ClipSoundFile);

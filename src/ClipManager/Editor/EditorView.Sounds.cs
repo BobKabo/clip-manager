@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -23,7 +24,7 @@ public partial class EditorView
 
     /// <summary>Ordner für die WAV-Kopien der eingefügten Sounds.</summary>
     private static string OverlaySoundFolder =>
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager", "Objekt-Sounds");
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder, "Objekt-Sounds");
 
     private void InitSounds()
     {

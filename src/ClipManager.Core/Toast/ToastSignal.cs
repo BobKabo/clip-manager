@@ -29,7 +29,7 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     public const string StartTest = "starttest";
 
     /// <summary>Fensterklasse des Mini-Programms, darüber finden es OBS-Skript, Clippy und der Installer.</summary>
-    public const string WindowClass = "ClippyMini";
+    public const string WindowClass = AppIdentity.MiniWindowClass;
 
     /// <summary>Kennzahl in COPYDATASTRUCT.dwData („CLIP“), damit fremde Nachrichten nicht stören.</summary>
     public const int CopyDataId = 0x434C4950;

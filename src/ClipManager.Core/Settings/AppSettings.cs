@@ -177,7 +177,7 @@ public sealed class AppSettings
     /// <summary>Standardfarben wiederherstellen (eigene Farben weg).</summary>
     public void ResetAccentChoices() => AccentChoices = null;
 
-    /// <summary>Eigener Ordner für den Zwischenspeicher (Tonspuren, Vorschaubilder). Null = %LocalAppData%\ClipManager.</summary>
+    /// <summary>Eigener Ordner für den Zwischenspeicher (Tonspuren, Vorschaubilder). Null = %LocalAppData%\Clippy-eyt.</summary>
     public string? CacheFolder { get; set; }
 
     /// <summary>Höchstens so viele GB Tonspuren zwischenspeichern (1–100).</summary>

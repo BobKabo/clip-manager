@@ -1,7 +1,7 @@
 namespace ClipManager.Core.Storage;
 
 /// <summary>
-/// Zwischenablage für Exporte (%TEMP%\ClipManager\Export): Videos, GIFs und Standbilder liegen dort, bis man sie
+/// Zwischenablage für Exporte (%TEMP%\Clippy-eyt\Export): Videos, GIFs und Standbilder liegen dort, bis man sie
 /// speichert oder reinzieht. Alles, was älter ist, kommt beim Start weg, auch liegen gebliebene Arbeitsordner
 /// (Objekt-Bilder, GIF-Zwischenvideos nach einem Absturz).
 /// </summary>

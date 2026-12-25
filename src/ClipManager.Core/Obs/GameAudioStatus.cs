@@ -32,7 +32,7 @@ public enum MicState
 
 /// <summary>
 /// Liest die kleine Datei, die das OBS-Skript <c>spiel-erfassung.lua</c> schreibt
-/// (<c>%AppData%\ClipManager\obs-spiel.txt</c>). Format: Zeilen <c>schluessel=wert</c>:
+/// (<c>%AppData%\Clippy-eyt\obs-spiel.txt</c>). Format: Zeilen <c>schluessel=wert</c>:
 /// <c>state</c> (capturing / idle / closed), <c>exe</c>, <c>title</c>, <c>time</c> (Unix-Sekunden, Herzschlag), <c>signal</c> (1 = kann die Clip-Einblendung auslösen),
 /// <c>start</c> (1 = kann „Recording: Spiel“ auslösen), <c>mic</c> (idle / ok / silent / none / unknown).
 /// </summary>

@@ -24,7 +24,10 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   Einstellungen genauso, Bereiche unten statt links.
 - **Startbildschirm:** eigener „eyt.to“ (Standard), nimmt die Farbe des Programms.
 - **Updates** kommen aus diesem Fork (`UpdateChecker.Owner`), sonst würde der Update-Knopf das Original drüberinstallieren. SAM 2 lädt weiter vom Original.
-- **Noch geteilt mit dem Original:** `AppId` des Installers, Mutex und Datenordner. Beide nebeneinander installieren geht also nicht.
+- **Getrennt vom Original** (beide laufen nebeneinander): Namen in `Core/Toast/AppIdentity.cs`, dieselben Werte in `installer/Clippy.iss`,
+  `obs/spiel-erfassung.lua` und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
+  wird als „Clippy eyt“ mit eigener `AppId`. Pfade und Kennungen weiter unten im Text entsprechend lesen.
+  Geteilt bleiben OBS-Profil und Szenensammlung „Clippy“, der OBS-Autostart und der Export-Ordner in „Videos“.
 
 ## Ziel
 
