@@ -1,68 +1,73 @@
-# Erzeugt die Bilder für den Installations-Assistenten aus dem Clippy-Logo.
+# Erzeugt alle Bilder mit dem Logo von eyt.to: Programm-Icon, Einblendung, README und Installations-Assistent.
 # Aufruf (einmalig, Ergebnis liegt im Repo): python installer/bilder-erzeugen.py
-import math
+import random
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
-
-# Schrift für den Schriftzug (Inter Bold, unter Linux z.B. Paket fonts-inter)
-FONT = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parent
-logo = Image.open(root.parent / "src/ClipManager/Assets/clippy-large.png").convert("RGBA")
+repo = root.parent
+assets = repo / "src/ClipManager/Assets"
+FONT = assets / "Fonts/Nozzle-900.ttf"
 
-def lerp(a, b, t):
-    return tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3))
+INK, SIDE, SIGNAL = (17, 18, 20), (80, 99, 13), (200, 255, 0)
 
-def seitenbild(w, h):
-    # Dunkler Hintergrund mit Verlauf in den Logo-Farben (lila oben, weinrot unten)
-    img = Image.new("RGBA", (w, h))
-    px = img.load()
-    top, mid, bottom = (34, 26, 66), (52, 22, 48), (20, 20, 24)
-    for y in range(h):
-        t = y / (h - 1)
-        c = lerp(top, mid, t / 0.55) if t < 0.55 else lerp(mid, bottom, (t - 0.55) / 0.45)
-        for x in range(w):
-            # leichte Abdunklung zum Rand hin
-            d = abs(x - w / 2) / (w / 2)
-            f = 1 - 0.25 * d * d
-            px[x, y] = (round(c[0] * f), round(c[1] * f), round(c[2] * f), 255)
-    # Leuchten hinter dem Logo
-    glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    cx, cy, r = w // 2, int(h * 0.40), int(w * 0.42)
-    gd.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(170, 110, 255, 150))
-    glow = glow.filter(ImageFilter.GaussianBlur(w * 0.12))
-    img = Image.alpha_composite(img, glow)
-    # Filmstreifen-Löcher links und rechts
-    holes = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(holes)
-    hole, gap = max(6, w // 30), max(10, w // 18)
-    for y in range(gap // 2, h, hole + gap):
-        for x in (w // 22, w - w // 22 - hole):
-            d.rounded_rectangle((x, y, x + hole, y + hole * 1.4), radius=hole // 4, fill=(255, 255, 255, 26))
-    img = Image.alpha_composite(img, holes)
-    # Logo
-    size = int(w * 0.78)
-    l = logo.resize((size, size), Image.LANCZOS)
-    img.alpha_composite(l, (cx - size // 2, cy - size // 2))
-    # Schriftzug "Clippy" unter dem Logo
-    text = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    td = ImageDraw.Draw(text)
-    font = ImageFont.truetype(FONT, int(w * 0.17))
-    box = td.textbbox((0, 0), "Clippy", font=font)
-    tx = (w - (box[2] - box[0])) // 2 - box[0]
-    ty = int(h * 0.70)
-    td.text((tx, ty), "Clippy", font=font, fill=(255, 255, 255, 235))
-    img = Image.alpha_composite(img, text)
-    return img.convert("RGB")
+# Wie eyt.to/favicon.svg, Feld 16 x 16: (x, y, Breite, Höhe). Auch in EytLogo.cs und SiteStyles.xaml.
+PIXELS = [(4, 1, 4, 2), (2, 3, 2, 4), (8, 3, 2, 4), (4, 7, 4, 2), (2, 9, 2, 4), (8, 9, 2, 4), (4, 13, 4, 2), (12, 13, 3, 2)]
+TILE = [(0, 0), (13, 0), (16, 3), (16, 16), (0, 16)]
 
-def kleinbild(s):
-    return logo.resize((s, s), Image.LANCZOS)
+
+def tile(size, edge=0):
+    """Kachel mit Acht. edge = Rand in Logo-Pixeln, damit sie sich auch von Dunklem abhebt."""
+    k = 64
+    img = Image.new("RGBA", (16 * k, 16 * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.polygon([(x * k, y * k) for x, y in TILE], fill=(SIDE if edge else INK) + (255,))
+    if edge:
+        # Innere Kachel gleichmäßig eingerückt, an der Schräge um edge * (2 - Wurzel 2)
+        e, s = edge, edge * (2 - 2 ** 0.5)
+        inner = [(e, e), (13 - e + s, e), (16 - e, 3 + e - s), (16 - e, 16 - e), (e, 16 - e)]
+        d.polygon([(x * k, y * k) for x, y in inner], fill=INK + (255,))
+    digit(d, 0, 0, k)
+    return img.resize((size, size), Image.BOX if size <= 16 * k else Image.NEAREST)
+
+
+def digit(d, left, top, k):
+    for x, y, w, h in PIXELS:
+        d.rectangle((left + x * k, top + y * k, left + (x + w) * k - 1, top + (y + h) * k - 1), fill=SIGNAL)
+
+
+def side(w, h):
+    """Hohes Bild links im Assistenten: Zeichen-Raster wie auf der Webseite, Logo und Name."""
+    img = Image.new("RGB", (w, h), INK)
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(8)
+    cell = w / 12
+    for row in range(int(h / cell) + 1):
+        for column in range(12):
+            y = (row + 0.5) * cell / h
+            if 0.22 < y < 0.75:
+                continue
+            level = rnd.random() ** 3
+            r = cell * (0.06 + 0.22 * level)
+            color = tuple(round(a + (b - a) * (0.18 + 0.3 * level)) for a, b in zip(INK, SIGNAL))
+            cx, cy = (column + 0.5) * cell, (row + 0.5) * cell
+            d.rectangle((cx - r, cy - r, cx + r, cy + r), fill=color)
+    k = max(1, round(w * 0.6 / 14))
+    digit(d, round((w - 13 * k) / 2) - 2 * k, round(h * 0.26), k)
+    font = ImageFont.truetype(str(FONT), round(w * 0.17))
+    d.text((w / 2, h * 0.67), "CLIPPY", font=font, fill=(236, 234, 226), anchor="mm")
+    return img
+
+
+sizes = [16, 20, 24, 32, 48, 64, 128, 256]
+icons = [tile(s) for s in sizes]
+icons[-1].save(assets / "eyt.ico", sizes=[(s, s) for s in sizes], append_images=icons[:-1])
+tile(256).save(assets / "eyt.png", optimize=True)
+tile(512).save(repo / "docs/logo.png", optimize=True)
+tile(416, edge=0.5).save(repo / "src/ClippyMini/logo.png", optimize=True)
 
 # Inno Setup wählt die passende Größe selbst (100 %, 150 %, 200 %)
 for scale in (100, 150, 200):
-    w, h = round(164 * scale / 100), round(314 * scale / 100)
-    seitenbild(w, h).save(root / f"seite-{scale}.png", optimize=True)
-    s = round(55 * scale / 100)
-    kleinbild(s).save(root / f"logo-{scale}.png", optimize=True)
+    side(round(164 * scale / 100), round(314 * scale / 100)).save(root / f"seite-{scale}.png", optimize=True)
+    tile(round(55 * scale / 100), edge=0.5).save(root / f"logo-{scale}.png", optimize=True)
 print("fertig")

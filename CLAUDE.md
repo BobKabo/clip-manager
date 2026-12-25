@@ -19,7 +19,12 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
 - **Bauteile in `Theme/`:** `Backdrop` (Lichtflecken + wanderndes Zeichen-Raster, gerechnet in `Core/Theme/GlyphField`, weicht Elementen mit
   `Backdrop.Calm` aus, steht nach 12 s ohne Eingabe, im Editor und ohne Windows-Animationen still), `SegmentBar` (Strich-Balken),
   `CornerBrackets` (Hover, Auswahl, Tastatur-Fokus), `AspectBox`. Symbole auf im Code gebauten Knöpfen: `SiteTheme.Icon` (ein `SymbolIcon` blieb dort schwarz).
-- **Schrift:** Nozzle (von eyt.to, Lizenz noch zu klären), JetBrains Mono als Ersatz. Festbreite, rund 20 % breiter als Segoe.
+- **Logo:** Pixel-Acht „8.“ von eyt.to statt Wolf mit Filmstreifen (eyt 25.12.2026). Als Bild: `installer/bilder-erzeugen.py` erzeugt Icon (`Assets/eyt.ico`),
+  `eyt.png` (Absender-Bild in Discord), `ClippyMini/logo.png` (Einblendungen), README-Logo und Installer-Bilder. Als Form: `Core/Splash/EytLogo` (Startbildschirme,
+  Export-Balken) und Stil `SiteLogo` im XAML (nimmt die Signalfarbe). Wo unten „Wolf“, „Clippy-Kopf“, `ClippyLogo` oder `clippy.ico` steht, ist jetzt dieses Logo gemeint;
+  die Kennungen der Einblendungen (`miniwolf`, `mikrowolf`, `recwolf`, `blendeclippy`) heißen weiter so, weil sie in gespeicherten Einstellungen stehen.
+  Der Programmname bleibt Clippy.
+- **Schrift:** Nozzle (von eyt.to, eyt darf sie benutzen, 25.12.2026), JetBrains Mono als Ersatz. Festbreite, rund 20 % breiter als Segoe.
 - **Bibliothek:** scrollt samt Riesen-Überschrift, unten feste Leiste mit Suche als Eingabezeile, Seiten und Reitern. Kacheln füllen die Breite (`Views/TilePanel`).
   Einstellungen genauso, Bereiche unten statt links.
 - **Startbildschirm:** eigener „eyt.to“ (Standard), nimmt die Farbe des Programms.
@@ -103,7 +108,7 @@ src/ClipManager.Core/     Logik ohne Oberfläche (net10.0, läuft auch unter Lin
   Export/                 ExportPlanner (Bitrate/Auflösung aus Limit), ExportCommand (FFmpeg-Filtergraph), Exporter (Lauf, Fortschritt, Größen-Check + Wiederholung), StillExporter (Standbild), GifExporter + GifPlanner + GifEstimate (GIF rechnen, verkleinern, Größe schätzen), SnapshotTexts
   Obs/                    GameAudioStatus, IniFile (OBS-INI ohne Verluste ändern), ObsSetupPlan (Spuren, Qualitätsstufen, Encoder-IDs, Browser), ObsHotkeys (WPF-Taste → OBS-Tastenname), ObsConfigWriter (Profil/Szenen schreiben, Tray), ObsConfigReader (Einrichtung aus OBS zurücklesen), ObsScripts (Skripte an festen Ort kopieren)
   Toast/                  Clip-Einblendung (Einstellungen, Platz, Designs, GDI+-Zeichenfläche); wird auch in ClippyMini eingebaut, siehe „Clip-Einblendung“
-  Splash/                 ClippyLogo (Logo als Vektor-Teile), SplashDesigns (Liste, Farb-Mischungen, Zufall)
+  Splash/                 EytLogo (Logo als Vektor-Teile), SplashDesigns (Liste, Farb-Mischungen, Zufall)
   Discord/                DiscordWebhook (Link prüfen/zerlegen), DiscordChannel (Einstellungen), DiscordSender (hochladen, prüfen, löschen)
   Updates/                UpdateChecker (GitHub-API), UpdateScript (cmd zum Ersetzen + Neustart), Changelog, BetaChoice + GitHubBetas (Betas per Häkchen, Kombi bestellen)
   Storage/                DiskUsage (freier Speicher der Laufwerke mit Clip-Ordnern, Anzeige oben + Warnung ab DiskWarningPercent, Standard 95 %),

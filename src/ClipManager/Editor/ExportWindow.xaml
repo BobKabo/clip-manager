@@ -5,7 +5,7 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:editor="clr-namespace:ClipManager.Editor"
-    Icon="pack://application:,,,/Assets/clippy.ico"
+    Icon="pack://application:,,,/Assets/eyt.ico"
     Title="Exportieren"
     Width="692"
     MinHeight="0"
@@ -72,7 +72,7 @@
                     Style="{StaticResource SiteLitNumber}"
                     Text="{Binding Value, ElementName=ProgressBarControl, StringFormat={}{0:P0}}" />
                 <TextBlock x:Name="ProgressText" Margin="0,2,0,8" FontWeight="Bold" Text="Exportiere …" TextWrapping="Wrap" />
-                <!-- Clip als kleine Zeitleiste, der Wolf läuft mit -->
+                <!-- Clip als kleine Zeitleiste, das Logo läuft mit -->
                 <editor:ClipProgressBar x:Name="ProgressBarControl" Margin="-24,2,-24,0" />
                 <ui:Button
                     Margin="0,16,0,0"

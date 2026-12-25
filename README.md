@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/clippy-logo.png" alt="Clippy Logo" width="200" />
+  <img src="docs/logo.png" alt="Logo von eyt.to" width="200" />
 </p>
 
 <h1 align="center">Clippy</h1>
@@ -137,7 +137,7 @@ Wer OBS lieber selbst einstellt: Aufnahmeformat **Hybrid MP4** oder **MKV**, Rep
 
 Programm und Idee: [KevOnFire](https://github.com/KevOnFire/clip-manager). Design dieser Version: [eyt](https://eyt.to).
 
-Credits to Yippie for the Logo and the Name.
+Der Name Clippy stammt von Yippie, das Logo von [eyt.to](https://eyt.to).
 
 "Sneaky Snitch" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
 

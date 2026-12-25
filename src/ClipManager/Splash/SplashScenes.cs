@@ -34,10 +34,12 @@ internal static class SplashScenes
     private static readonly Brush TextMain = Solid("#D9D3E6");
     private static readonly Brush TextSoft = Solid("#9F97B3");
     private static readonly Brush Plate = Solid("#100D17", 0.94);
-    private static readonly ImageSource Logo = LoadLogo();
 
-    // Baukasten: Gesicht und Ohren früh, damit man schnell etwas erkennt; Kopfhörer zum Schluss
-    private static readonly (Geometry Shape, ClippyLogo.Part Part, bool Film)[] BuildOrder = MakeBuildOrder();
+    // Baukasten: erst die Kachel, dann die Acht von unten nach oben, zum Schluss der Punkt
+    private static readonly (Geometry Shape, EytLogo.Part Part, bool Tile)[] BuildOrder =
+        new[] { (LogoTile, EytLogo.Tile, true) }
+            .Concat(new[] { 6, 4, 5, 3, 1, 2, 0, EytLogo.Dot }.Select(i => (LogoParts[i], EytLogo.Parts[i], false)))
+            .ToArray();
 
     public static void Draw(SplashPainter p, string design, SplashFrame f)
     {
@@ -140,7 +142,7 @@ internal static class SplashScenes
         {
             for (var i = 0; i < BuildOrder.Length; i++)
             {
-                var (shape, part, isFilm) = BuildOrder[i];
+                var (shape, part, isTile) = BuildOrder[i];
                 var start = (double)i / BuildOrder.Length * 0.86;
                 var k = Seg(f.Progress, start, start + 0.13);
                 if (k <= 0)
@@ -160,7 +162,7 @@ internal static class SplashScenes
                 var alpha = Seg(k, 0, 0.35) * (1 - q);
                 using (p.Transform(m))
                 {
-                    p.Fill(shape, isFilm ? Solid("#2B2638", alpha) : WolfBrush(f.Colors, alpha: alpha));
+                    p.Fill(shape, isTile ? Solid(SiteColors.Ink, alpha) : LogoBrush(f.Colors, alpha: alpha));
                     var flash = k >= 1 ? 1 - Seg(f.Progress, start + 0.13, start + 0.22) : 0;
                     if (flash > 0 && q <= 0)
                     {
@@ -179,7 +181,7 @@ internal static class SplashScenes
 
     private static void Neon(SplashPainter p, SplashFrame f)
     {
-        const double x = 0, y = -62, size = 270;
+        const double x = 0, y = -68, size = 250;
         var (t, q) = (f.Time, f.Exit);
         double On(int i, double at)
         {
@@ -198,29 +200,23 @@ internal static class SplashScenes
         using (p.Opacity(EaseOut(Seg(t, 0, 0.3)) * (1 - Seg(q, 0.7, 1))))
         {
             LogoPlate(p, x, y, size, 60, "#0B0910");
-            var tubes = new (int Part, double At, string Color)[]
-            {
-                (ClippyLogo.Ear, 0.06, f.First), (ClippyLogo.Mane, 0.18, f.At(0.25)), (ClippyLogo.Band, 0.32, "#FFFFFF"),
-                (ClippyLogo.Face, 0.44, f.Last), (ClippyLogo.Headphone, 0.6, "#FFFFFF"), (ClippyLogo.Arrow, 0.68, f.At(0.6)),
-            };
             using (p.Logo(x, y, size))
             {
-                p.Line(AllFilm, Solid("#4A4560", 0.2 + (0.7 * Seg(f.Progress, 0, 0.4))), 5);
-                p.Line(AllWolf, Solid("#CFC8DD", 0.13), 6.6);
+                p.Line(LogoShape, Solid("#CFC8DD", 0.13), 6.6);
             }
 
-            for (var i = 0; i < tubes.Length; i++)
+            for (var i = 0; i < LogoParts.Length; i++)
             {
-                var (part, at, color) = tubes[i];
-                using (p.Opacity(On(i, at)))
+                var color = i == EytLogo.Dot ? "#FFFFFF" : f.At((EytLogo.Parts[i].Y - EytLogo.Top) / (EytLogo.Bottom - EytLogo.Top));
+                using (p.Opacity(On(i, 0.06 + (i * 0.09))))
                 {
-                    Tube(p, $"neon{part}{color}", Wolf[part], color, x, y, size);
+                    Tube(p, $"neon{i}{color}", LogoParts[i], color, x, y, size);
                 }
             }
 
             p.Rect(-160, 66, 320, 82, 41, Solid("#0B0910", 0.94));
             p.Write("Clippy", 0, 121, 62, Solid("#D2C8E1", 0.12), font: Script, align: TextAlignment.Center);
-            using (p.Opacity(On(8, 0.78)))
+            using (p.Opacity(On(LogoParts.Length, 0.78)))
             {
                 var color = f.Last;
                 void Name(SplashPainter s, Brush brush) => s.Write("Clippy", 0, 14, 62, brush, font: Script, align: TextAlignment.Center);
@@ -262,20 +258,19 @@ internal static class SplashScenes
             LogoPlate(p, x, y, size, 34, "#100D17");
             using (p.Logo(x, y, size))
             {
-                p.Fill(AllFilm, Solid("#241F30"));
-                p.Fill(AllWolf, Solid("#1B1726"));
-                using (p.Clip(AllWolf))
+                p.Fill(LogoShape, Solid("#1B1726"));
+                using (p.Clip(LogoShape))
                 {
-                    var level = Lerp(650, -20, f.Progress) + (EaseIn(q) * 720);
+                    var level = Lerp(EytLogo.Bottom + 20, EytLogo.Top - 20, f.Progress) + (EaseIn(q) * 760);
                     var wave = (14 * (1 - (0.6 * f.Progress))) + (10 * Math.Sin(f.Progress * Math.PI));
                     p.Fill(Wave(level - 16, wave, t, -1.7), Solid(f.At(0.3), 0.55));
                     // Farben über die ganze Füllung verteilt: erste an der Oberfläche, letzte ganz unten.
-                    p.Fill(Wave(level, wave, t, 2.3), Vertical(level, Math.Max(level + 120, 650), f.Colors.Select(c => Rgb(c)).ToArray()));
+                    p.Fill(Wave(level, wave, t, 2.3), Vertical(level, Math.Max(level + 120, EytLogo.Bottom), f.Colors.Select(c => Rgb(c)).ToArray()));
                     var bubble = Stroke(Solid(White(0.55)), 2.5);
                     for (var i = 0; i < 26; i++)
                     {
                         var u = ((t * (0.25 + (Rnd(i) * 0.3))) + Rnd(i + 2)) % 1;
-                        var by = Lerp(660, level + 16, u);
+                        var by = Lerp(EytLogo.Bottom + 10, level + 16, u);
                         if (by >= level + 14)
                         {
                             p.Circle(90 + (Rnd(i + 7) * 600) + (Math.Sin((t * 3) + i) * 8), by, 4 + (Rnd(i + 5) * 9), null, bubble);
@@ -283,7 +278,7 @@ internal static class SplashScenes
                     }
                 }
 
-                p.Line(AllWolf, Solid(White(0.4)), 5);
+                p.Line(LogoShape, Solid(White(0.4)), 5);
             }
 
             var percent = Math.Round(f.Progress * 100).ToString("0");
@@ -316,20 +311,20 @@ internal static class SplashScenes
 
     private static void Sticker(SplashPainter p, SplashFrame f)
     {
-        const double size = 300, box = 440;
+        const double size = 250, box = 400;
         var (t, q) = (f.Time, f.Exit);
         var angle = -0.62;
         var n = new Vector(Math.Cos(angle), Math.Sin(angle));
         // Falzlinie: links davon klebt der Sticker schon, rechts ist er noch umgeklappt.
         // Beim Ablösen nur so weit, dass er im Fenster bleibt (sonst abgeschnitten), dabei ausblenden.
-        var fold = q > 0 ? Lerp(210, -90, Smooth(q)) : Lerp(-170, 230, (EaseOut(Seg(t, 0.1, 0.6)) * 0.35) + (f.Progress * 0.65));
+        var fold = q > 0 ? Lerp(195, -90, Smooth(q)) : Lerp(-195, 200, (EaseOut(Seg(t, 0.1, 0.6)) * 0.35) + (f.Progress * 0.65));
 
         void Form(SplashPainter s, Brush brush)
         {
             using (s.Logo(0, 0, size))
             {
-                s.Line(Outline, brush, 46);
-                s.Fill(Outline, brush);
+                s.Line(LogoTile, brush, 56);
+                s.Fill(LogoTile, brush);
             }
         }
 
@@ -341,13 +336,14 @@ internal static class SplashScenes
                 p.Sprite("stickerweiss", 0, 0, box, box, new Layer(s => Form(s, Brushes.White), Shadow(12, 0.55, 3)));
                 using (p.Logo(0, 0, size))
                 {
-                    p.Fill(AllWolf, WolfBrush(f.Colors));
+                    p.Fill(LogoTile, Solid(SiteColors.Ink));
+                    p.Fill(LogoShape, LogoBrush(f.Colors));
                     // Glitzerfolie: schräger Regenbogen, der langsam durchläuft
-                    p.Fill(AllWolf, Holo(t));
+                    p.Fill(LogoShape, Holo(t));
                 }
             }
 
-            if (fold < 215)
+            if (fold < 195)
             {
                 // Umgeklappter Teil = Rückseite, an der Falzlinie gespiegelt
                 var mirror = new Matrix(1 - (2 * n.X * n.X), -2 * n.X * n.Y, -2 * n.X * n.Y, 1 - (2 * n.Y * n.Y), 2 * fold * n.X, 2 * fold * n.Y);
@@ -422,26 +418,19 @@ internal static class SplashScenes
                 var line = PartOf(OutlinePoints, from, end);
                 p.Line(line, Solid("#08060E", 0.4), 40);
                 p.Line(line, Solid("#08060E", 0.75), 22);
-                p.Line(line, WolfBrush(f.Colors, 0.2), 9);
+                p.Line(line, LogoBrush(f.Colors, 0.2), 9);
             }
 
-            var clip = Seg(f.Progress, 0.88, 1);
-            if (clip > 0 && q < 1)
+            // Zum Schluss blenden die beiden Löcher und der Punkt ein
+            var rest = Seg(f.Progress, 0.88, 1);
+            if (rest > 0 && q < 1)
             {
-                using (p.Opacity(1 - q))
+                using (p.Opacity(rest * (1 - q)))
                 {
-                    using (p.At(ClippyLogo.HeadphoneX, ClippyLogo.HeadphoneY, 3.3, degrees: -20))
-                    {
-                        var wire = PartOf(PaperclipPoints, 0, PaperclipLength * clip);
-                        p.Line(wire, Solid("#08060E", 0.75), 9);
-                        p.Line(wire, Brushes.White, 3);
-                    }
-
-                    using (p.Opacity(clip))
-                    {
-                        p.Line(Eye, Solid("#08060E", 0.8), 14);
-                        p.Fill(Eye, Brushes.White);
-                    }
+                    p.Line(LogoHoles, Solid("#08060E", 0.75), 22);
+                    p.Line(LogoHoles, LogoBrush(f.Colors, 0.2), 9);
+                    p.Line(LogoParts[EytLogo.Dot], Solid("#08060E", 0.8), 14);
+                    p.Fill(LogoParts[EytLogo.Dot], Brushes.White);
                 }
             }
 
@@ -449,7 +438,7 @@ internal static class SplashScenes
             {
                 var spark = PointAt(OutlinePoints, end);
                 var r = 46 + (8 * Math.Sin(t * 20));
-                var glow = f.At(spark.Y / 640);
+                var glow = f.At(spark.Y / EytLogo.Bottom);
                 p.Circle(spark.X, spark.Y, r, Radial(spark.X, spark.Y, r, Colors.White, Rgb(glow, 0.8), Rgb(glow, 0)));
             }
         }
@@ -478,14 +467,26 @@ internal static class SplashScenes
             using (p.Opacity(0.08))
             using (p.At(150, 43 - (4 * (1 - Math.Cos(t * Math.PI / 4))), degrees: -6 - (2 * Math.Cos(t * Math.PI / 4))))
             {
-                p.Dc.DrawImage(Logo, new Rect(-150, -150, 300, 300));
+                using (p.Logo(0, 0, 300))
+                {
+                    p.Fill(LogoShape, LogoBrush(f.Colors));
+                }
             }
 
             var pop = Spring(Seg(t, 0.15, 0.95));
             using (p.Opacity(EaseOut(Seg(t, 0.15, 0.55))))
             using (p.At(left + 74, top + 74, Lerp(0.6, 1, pop), degrees: -12 * (1 - pop)))
             {
-                p.Sprite("kartenlogo" + f.First, 0, 0, 150, 150, new Layer(s => s.Dc.DrawImage(Logo, new Rect(-48, -48, 96, 96)), Glow(Rgb(f.First), 18, 0.4, 6)));
+                p.Sprite("kartenlogo" + f.Key, 0, 0, 150, 150, new Layer(
+                    s =>
+                    {
+                        using (s.Logo(0, 0, 96))
+                        {
+                            s.Fill(LogoTile, Solid(SiteColors.Ink));
+                            s.Fill(LogoShape, LogoBrush(f.Colors));
+                        }
+                    },
+                    Glow(Rgb(f.First), 18, 0.4, 6)));
             }
 
             Rise(p, t, 0.45, () => p.Write("Clippy", left + 140, top + 75, 40, Solid("#F1EEF8"), FontWeights.SemiBold));
@@ -500,7 +501,7 @@ internal static class SplashScenes
                 p.Write(f.Step, x, y + 27, 12, TextMain);
                 p.Write(Percent(f), x + width, y + 27, 12, TextMain, align: TextAlignment.Right);
                 p.Write("Version " + f.Version, x, y + 58, 11, TextSoft);
-                p.Write("Von Kev · Logo & Name: Yippie", x + width, y + 58, 11, TextSoft, align: TextAlignment.Right);
+                p.Write("Von KevOnFire · Design: eyt", x + width, y + 58, 11, TextSoft, align: TextAlignment.Right);
             });
         }
     }
@@ -532,13 +533,8 @@ internal static class SplashScenes
                 using (s.Logo(0, 0, size))
                 {
                     var brush = Solid(color);
-                    foreach (var shape in new[] { AllFilm, AllWolf })
-                    {
-                        s.Line(shape, brush, border);
-                        s.Fill(shape, brush);
-                    }
-
-                    s.Fill(Outline, brush);
+                    s.Line(LogoTile, brush, border);
+                    s.Fill(LogoTile, brush);
                 }
             },
             Shadow(26, 0.65, 8)));
@@ -560,26 +556,8 @@ internal static class SplashScenes
         p.Write(f.Step, left, line, 14, TextMain);
         p.Write(Percent(f), left + inner, line, 14, TextMain, FontWeights.SemiBold, align: TextAlignment.Right);
         p.Write("Version " + f.Version, left, line + 19, 11.5, TextSoft);
-        p.Write(width < 300 ? "Kev & Yippie" : "Von Kev · Logo & Name: Yippie", left + inner, line + 19, 11.5, TextSoft, align: TextAlignment.Right);
+        p.Write(width < 300 ? "KevOnFire & eyt" : "Von KevOnFire · Design: eyt", left + inner, line + 19, 11.5, TextSoft, align: TextAlignment.Right);
     }
 
     private static string Percent(SplashFrame f) => $"{Math.Round(f.Progress * 100):0} %";
-
-    private static (Geometry, ClippyLogo.Part, bool)[] MakeBuildOrder()
-    {
-        (Geometry, ClippyLogo.Part, bool) W(int i) => (Wolf[i], ClippyLogo.Wolf[i], false);
-        IEnumerable<(Geometry, ClippyLogo.Part, bool)> F(int from, int to) => Enumerable.Range(from, to - from).Select(i => (Film[i], ClippyLogo.Film[i], true));
-        return F(0, 1).Append(W(ClippyLogo.Face)).Concat(F(1, 5)).Append(W(ClippyLogo.Ear)).Concat(F(5, 8)).Append(W(ClippyLogo.Mane))
-            .Concat(F(8, 12)).Append(W(ClippyLogo.Band)).Concat(F(12, Film.Length)).Append(W(ClippyLogo.Headphone)).Append(W(ClippyLogo.Arrow)).ToArray();
-    }
-
-    private static ImageSource LoadLogo()
-    {
-        var image = new System.Windows.Media.Imaging.BitmapImage();
-        image.BeginInit();
-        image.UriSource = new Uri("pack://application:,,,/Assets/clippy-large.png");
-        image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-        image.EndInit();
-        return Frozen(image);
-    }
 }

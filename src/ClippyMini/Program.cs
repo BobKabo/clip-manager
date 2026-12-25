@@ -45,7 +45,7 @@ internal static unsafe class Program
     private static long _lastClip, _lastStart;
     private static string _lastGame = "";
     private static ToastGraphics? _graphics;
-    private static ToastImage? _wolf, _shot;
+    private static ToastImage? _logo, _shot;
     private static ClipPicture? _picture;
 
     /// <summary>Angekommen, aber noch nicht dran. Clip und Mikro können sich gleichzeitig melden.</summary>
@@ -289,9 +289,9 @@ internal static unsafe class Program
         try
         {
             _graphics = new ToastGraphics();
-            _wolf = LoadWolf();
+            _logo = LoadLogo();
             var (a, b) = config.Colors();
-            var scene = new ToastScene(a, b, config.DisplayText, sub, _wolf, null, "", 0, 0);
+            var scene = new ToastScene(a, b, config.DisplayText, sub, _logo, null, "", 0, 0);
             foreach (var monitor in Monitors.Pick(config.Monitor, title))
             {
                 Popups.Add(new Popup(config, monitor, scene));
@@ -504,9 +504,9 @@ internal static unsafe class Program
         }
     }
 
-    private static ToastImage LoadWolf()
+    private static ToastImage LoadLogo()
     {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("wolf.png")!;
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream("logo.png")!;
         var data = new byte[stream.Length];
         stream.ReadExactly(data);
         return new ToastImage(data);
@@ -528,8 +528,8 @@ internal static unsafe class Program
         _picture = null;
         _shot?.Dispose();
         _shot = null;
-        _wolf?.Dispose();
-        _wolf = null;
+        _logo?.Dispose();
+        _logo = null;
         _graphics.Dispose();
         _graphics = null;
         if (trim)

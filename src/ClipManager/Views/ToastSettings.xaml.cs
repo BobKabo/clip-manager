@@ -83,7 +83,7 @@ public partial class ToastSettings : UserControl
     private bool _stageDirty;
     private bool _tilesDirty;
     private ToastGraphics? _graphics;
-    private ToastImage? _wolf;
+    private ToastImage? _logo;
     private ToastImage? _shot;
     private ToastRenderer? _stage;
     private WriteableBitmap? _stageBitmap;
@@ -454,7 +454,7 @@ public partial class ToastSettings : UserControl
         if (_tab == Tab.Mic)
         {
             TextCard.Visibility = Visibility.Collapsed;
-            // Der Wolf ist immer gleich bunt, die Farbe hat dann nur das Symbol danach
+            // Das Logo hat immer dieselbe Farbe, die Farbe hat dann nur das Symbol danach
             ColorCard.Visibility = _mic.Design == "mikrowolf" && !_config.MicSymbol ? Visibility.Collapsed : Visibility.Visible;
             return;
         }
@@ -913,10 +913,10 @@ public partial class ToastSettings : UserControl
         try
         {
             _graphics = new ToastGraphics();
-            using var stream = typeof(ToastRenderer).Assembly.GetManifestResourceStream("wolf.png")!;
+            using var stream = typeof(ToastRenderer).Assembly.GetManifestResourceStream("logo.png")!;
             var data = new byte[stream.Length];
             stream.ReadExactly(data);
-            _wolf = new ToastImage(data);
+            _logo = new ToastImage(data);
         }
         catch (Exception ex)
         {
@@ -960,8 +960,8 @@ public partial class ToastSettings : UserControl
         _stage = null;
         _shot?.Dispose();
         _shot = null;
-        _wolf?.Dispose();
-        _wolf = null;
+        _logo?.Dispose();
+        _logo = null;
         _graphics?.Dispose();
         _graphics = null;
     }
@@ -1018,7 +1018,7 @@ public partial class ToastSettings : UserControl
         var (a, b) = look.Colors();
         var game = _clipGame.Length > 0 ? _clipGame : "Dein Spiel";
         var start = ToastDesigns.Start.Any(d => d.Id == look.Design);
-        return new ToastScene(a, b, look.DisplayText, start ? game : _config.SubLine(game, DateTime.Now), _wolf, _shot, "0:30", 0, 0);
+        return new ToastScene(a, b, look.DisplayText, start ? game : _config.SubLine(game, DateTime.Now), _logo, _shot, "0:30", 0, 0);
     }
 
     private double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;

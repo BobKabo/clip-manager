@@ -8,7 +8,7 @@ using ClipManager.Core.Splash;
 namespace ClipManager.Splash;
 
 /// <summary>
-/// Zeichen-Helfer für Startbildschirme und den Wolf-Ladebalken: Verschieben, Verblassen, Logo-Teile, Text und
+/// Zeichen-Helfer für Startbildschirme und den Ladebalken beim Export: Verschieben, Verblassen, Logo-Teile, Text und
 /// einmal gezeichnete Bilder (Leuchten und Schatten sind teuer, die werden pro Farbe und Größe nur einmal gerechnet).
 /// Gehört immer zu einem Thread.
 /// </summary>
@@ -19,17 +19,12 @@ internal sealed class SplashPainter
     public static readonly FontFamily Site = Theme.SiteTheme.Font;
     public static readonly FontFamily Heavy = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Anton, Impact");
 
-    public static readonly Geometry[] Wolf = ClippyLogo.Wolf.Select(p => Parse(p.Data)).ToArray();
-    public static readonly Geometry[] Film = ClippyLogo.Film.Select(p => Parse(p.Data)).ToArray();
-    public static readonly Geometry AllWolf = Group(Wolf);
-    public static readonly Geometry AllFilm = Group(Film);
-    public static readonly Geometry Eye = Parse(ClippyLogo.Eye);
-    public static readonly Geometry Paperclip = Parse(ClippyLogo.Paperclip);
-    public static readonly IReadOnlyList<Point> OutlinePoints = ClippyLogo.Outline.Append(ClippyLogo.Outline[0]).Select(p => new Point(p.X, p.Y)).ToList();
-    public static readonly IReadOnlyList<Point> PaperclipPoints = Flatten(Paperclip);
+    public static readonly Geometry[] LogoParts = EytLogo.Parts.Select(p => Parse(p.Data)).ToArray();
+    public static readonly Geometry LogoShape = Group(LogoParts);
+    public static readonly Geometry LogoHoles = Group(EytLogo.Holes.Select(p => Parse(p.Data)).ToArray());
+    public static readonly Geometry LogoTile = Parse(EytLogo.Tile.Data);
+    public static readonly IReadOnlyList<Point> OutlinePoints = EytLogo.Outline.Append(EytLogo.Outline[0]).Select(p => new Point(p.X, p.Y)).ToList();
     public static readonly double OutlineLength = Length(OutlinePoints);
-    public static readonly double PaperclipLength = Length(PaperclipPoints);
-    public static readonly Geometry Outline = PartOf(OutlinePoints, 0, double.MaxValue, close: true);
 
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
@@ -138,9 +133,9 @@ internal sealed class SplashPainter
         return Frozen(pen);
     }
 
-    /// <summary>Farbverlauf des Wolfs von den Ohren bis zum Kinn (in Logo-Koordinaten).</summary>
-    public static Brush WolfBrush(IReadOnlyList<string> colors, double lighter = 0, double alpha = 1) =>
-        Vertical(0, 640, colors.Select(c => Rgb(Mix(c, "#FFFFFF", lighter), alpha)).ToArray());
+    /// <summary>Farbverlauf der Acht von oben nach unten (in Logo-Koordinaten).</summary>
+    public static Brush LogoBrush(IReadOnlyList<string> colors, double lighter = 0, double alpha = 1) =>
+        Vertical(EytLogo.Top, EytLogo.Bottom, colors.Select(c => Rgb(Mix(c, "#FFFFFF", lighter), alpha)).ToArray());
 
     // ---------- Zustand ----------
 
@@ -183,8 +178,8 @@ internal sealed class SplashPainter
     public IDisposable Logo(double x, double y, double size, double degrees = 0)
     {
         var m = Matrix.Identity;
-        m.Translate(-ClippyLogo.CenterX, -ClippyLogo.CenterY);
-        m.Scale(size / ClippyLogo.Size, size / ClippyLogo.Size);
+        m.Translate(-EytLogo.Center, -EytLogo.Center);
+        m.Scale(size / EytLogo.Size, size / EytLogo.Size);
         m.Rotate(degrees);
         m.Translate(x, y);
         return Transform(m);

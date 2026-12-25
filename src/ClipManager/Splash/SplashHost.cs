@@ -58,7 +58,7 @@ internal sealed class SplashHost
             _window = new Window
             {
                 Title = "Clippy",
-                Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/clippy.ico")),
+                Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/eyt.ico")),
                 Width = SplashScenes.Width,
                 Height = SplashScenes.Height,
                 WindowStyle = WindowStyle.None,

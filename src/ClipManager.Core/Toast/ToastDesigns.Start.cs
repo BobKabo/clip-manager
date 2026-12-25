@@ -21,9 +21,9 @@ public static partial class ToastDesigns
         new("recneon", "Neon-Glas", "Dunkles Glas mit leuchtendem Rand und pulsierendem Punkt.", 420, 66, true, true, false, 90, 50, PulseEnd, 0.35, 60, RecNeon),
         new("recpille", "Punkt klappt auf", "Erst nur der Punkt, dann zieht er sich zur Pille auf und am Ende wieder zu.", 410, 60, true, true, false, 0, 0, PulseEnd, 0.75, 60, RecPill),
         new("reclasche", "Seiten-Lasche", "Schiebt sich vom Bildschirmrand rein.", 410, 60, true, true, true, 0, 0, PulseEnd, 0.35, 60, RecTab),
-        new("recwolf", "Mini-Wolf", "Clippy ploppt rein und sagt, was er aufnimmt.", 480, 112, true, true, false, 0, 0, PulseEnd, 0.25, 60, RecWolf),
+        new("recwolf", "Mini-Logo", "Das Logo ploppt rein und sagt, was aufgenommen wird.", 480, 112, true, true, false, 0, 0, PulseEnd, 0.25, 60, RecLogo),
         new("recglitch", "Glitch", "Zuckt ins Bild wie eine alte Kassette, dann steht der Name da.", 430, 70, true, true, false, 40, 0, 1.8, 0.3, 30, RecGlitch),
-        new("recmodul", "Spielmodul", "Clippys Spielmodul rutscht in die Konsole, klick, Lampe an.", 260, 158, true, true, false, 0, 40, 1.2, 0.28, 60, RecCartridge),
+        new("recmodul", "Spielmodul", "Ein Spielmodul rutscht in die Konsole, klick, Lampe an.", 260, 158, true, true, false, 0, 40, 1.2, 0.28, 60, RecCartridge),
         new("reclinie", "Linie", "Ein feiner Strich zieht sich auf, der Name steigt dahinter hoch.", 364, 96, true, true, false, 0, 0, 1.15, 0.7, 60, RecLine),
         new("recring", "Ring", "Ein dünner Ring zeichnet sich um den Aufnahmepunkt und läuft leise ab.", 380, 78, true, true, false, 0, 0, double.MaxValue, 0, 60, RecRing),
         new("reckante", "Kante", "Eine schmale Farbkante wächst hoch, die Schrift gleitet dahinter hervor.", 360, 78, true, true, false, 0, 0, 1, 0.6, 60, RecEdge),
@@ -204,7 +204,7 @@ public static partial class ToastDesigns
         Line(c, s, look, x + pad + shift, 30, 18, line);
     }
 
-    private static void RecWolf(ToastCanvas c, double t, double d, ToastScene s)
+    private static void RecLogo(ToastCanvas c, double t, double d, ToastScene s)
     {
         var look = Look(s, "recwolf", White);
         var pad = look.Dot ? 43 : 21;
@@ -215,7 +215,7 @@ public static partial class ToastDesigns
         var pop = Limit(Bounce(Part(t, 0, 0.4), 2.2) * stay, 0, 1.3);
         var nod = Part(t, 0.95, 0.7);
         c.Shadow(14, 0x8C000000, 4);
-        c.At(x + w + 56, 58, pop, Math.Sin(nod * Tau * 2) * 0.1 * (1 - nod), () => Wolf(c, s, 0, 0, 96));
+        c.At(x + w + 56, 58, pop, Math.Sin(nod * Tau * 2) * 0.1 * (1 - nod), () => Logo(c, s, 0, 0, 96));
         c.NoShadow();
         if (t <= 0.38)
         {
@@ -345,7 +345,7 @@ public static partial class ToastDesigns
                 c.Fill(label, Paint.Line(90, y, 170, y + 70, s.B, s.A));
             }
 
-            Wolf(c, s, 130, y + 39, 52);
+            Logo(c, s, 130, y + 39, 52);
             c.Restore();
             c.Alpha = before;
         }

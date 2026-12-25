@@ -66,7 +66,7 @@ RestartApplications=no
 WizardStyle=modern dark
 WizardImageFile=seite-100.png,seite-150.png,seite-200.png
 WizardSmallImageFile=logo-100.png,logo-150.png,logo-200.png
-SetupIconFile=..\src\ClipManager\Assets\clippy.ico
+SetupIconFile=..\src\ClipManager\Assets\eyt.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 

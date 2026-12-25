@@ -665,16 +665,15 @@
                     <Path Data="M0,0 L6,6 L0,12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.4" />
                 </Button>
             </StackPanel>
-            <Image
+            <ContentControl
+                Style="{StaticResource SiteLogo}"
                 Width="30"
                 Height="30"
                 Margin="0,0,12,0"
                 VerticalAlignment="Center"
                 LostMouseCapture="Logo_LostMouseCapture"
                 MouseLeftButtonDown="Logo_MouseLeftButtonDown"
-                MouseLeftButtonUp="Logo_MouseLeftButtonUp"
-                RenderOptions.BitmapScalingMode="HighQuality"
-                Source="pack://application:,,,/Assets/clippy.png" />
+                MouseLeftButtonUp="Logo_MouseLeftButtonUp" />
             <TextBlock x:Name="Prompt" VerticalAlignment="Center">
                 <Run Foreground="{DynamicResource SiteBoneBrush}" Text="clippy" /><Run x:Name="PromptPath" Foreground="{DynamicResource SiteMutedBrush}" Text="/clips" /><Run Foreground="{DynamicResource SiteSignalBrush}" Text=" &gt;" />
             </TextBlock>

@@ -355,7 +355,7 @@
         <Border x:Name="BoxCard" Style="{StaticResource Card}" Visibility="Collapsed">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="KASTEN UND SCHRIFT" />
-                <TextBlock Style="{StaticResource Hint}" Text="Der Kasten ist das Feld hinter dem Text, beim Mini-Wolf die Sprechblase und beim Spielmodul die Anzeige." />
+                <TextBlock Style="{StaticResource Hint}" Text="Der Kasten ist das Feld hinter dem Text, beim Mini-Logo die Sprechblase und beim Spielmodul die Anzeige." />
                 <WrapPanel x:Name="BoxColorList" />
                 <DockPanel Margin="0,4,0,10" Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Deckkraft" />

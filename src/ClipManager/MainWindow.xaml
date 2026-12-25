@@ -5,7 +5,7 @@
     xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Clippy"
-    Icon="pack://application:,,,/Assets/clippy.ico"
+    Icon="pack://application:,,,/Assets/eyt.ico"
     Width="1280"
     Height="800"
     MinWidth="900"
@@ -45,11 +45,10 @@
             VerticalAlignment="Center"
             IsHitTestVisible="False"
             Orientation="Horizontal">
-            <Image
+            <ContentControl
+                Style="{StaticResource SiteLogo}"
                 Width="28"
-                Height="28"
-                RenderOptions.BitmapScalingMode="HighQuality"
-                Source="pack://application:,,,/Assets/clippy.png" />
+                Height="28" />
             <TextBlock
                 Margin="10,0,0,0"
                 VerticalAlignment="Center"

@@ -15,6 +15,25 @@
     <CornerRadius x:Key="PopupCornerRadius">8</CornerRadius>
 
     <!-- Tastatur-Fokus: Ecken statt Rahmen -->
+    <!-- Logo von eyt.to (Acht mit Punkt) in der Signalfarbe, dieselbe Form wie Core/Splash/EytLogo -->
+    <Geometry x:Key="SiteLogoShape">M4 1h4v2h-4z M2 3h2v4h-2z M8 3h2v4h-2z M4 7h4v2h-4z M2 9h2v4h-2z M8 9h2v4h-2z M4 13h4v2h-4z M12 13h3v2h-3z</Geometry>
+    <Style x:Key="SiteLogo" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Border Background="Transparent">
+                        <Path
+                            Data="{StaticResource SiteLogoShape}"
+                            Fill="{DynamicResource SiteSignalBrush}"
+                            SnapsToDevicePixels="True"
+                            Stretch="Uniform" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="SiteFocus">
         <Setter Property="Control.Template">
             <Setter.Value>

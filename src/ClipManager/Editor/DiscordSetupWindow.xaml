@@ -7,7 +7,7 @@
     Title="Channel hinzufügen"
     Width="560"
     ExtendsContentIntoTitleBar="True"
-    Icon="pack://application:,,,/Assets/clippy.ico"
+    Icon="pack://application:,,,/Assets/eyt.ico"
     ResizeMode="NoResize"
     ShowInTaskbar="False"
     SizeToContent="Height"

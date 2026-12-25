@@ -189,15 +189,15 @@ public class ToastTests
         }
 
         using var graphics = new ToastGraphics();
-        using var stream = typeof(ToastDesigns).Assembly.GetManifestResourceStream("wolf.png")!;
+        using var stream = typeof(ToastDesigns).Assembly.GetManifestResourceStream("logo.png")!;
         var data = new byte[stream.Length];
         stream.ReadExactly(data);
-        using var wolf = new ToastImage(data);
+        using var logo = new ToastImage(data);
         foreach (var design in ToastDesigns.All)
         foreach (var x in new[] { 0, 0.5, 1 })
         {
             var config = new ToastConfig { Design = design.Id, X = x };
-            var scene = new ToastScene(0xFFF0203A, 0xFFB41FD6, "Clip gespeichert mit viel zu langem Text", "Valorant · 18:52", wolf, null, "0:30", 0, 0);
+            var scene = new ToastScene(0xFFF0203A, 0xFFB41FD6, "Clip gespeichert mit viel zu langem Text", "Valorant · 18:52", logo, null, "0:30", 0, 0);
             using var r = new ToastRenderer(config, ToastLayout.Compute(config, design, FullHd), scene);
             int Visible()
             {
