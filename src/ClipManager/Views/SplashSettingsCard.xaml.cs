@@ -72,7 +72,7 @@ public partial class SplashSettingsCard : UserControl
 
         foreach (var design in SplashDesigns.All)
         {
-            _tiles[design.Id].Picture.Show(design.Id, Settings.ColorsFor(design));
+            _tiles[design.Id].Picture.Show(design.Id, App.SplashColors(design));
         }
 
         ShowChoice();
@@ -150,7 +150,7 @@ public partial class SplashSettingsCard : UserControl
     // ---------- Farben ----------
     private void ShowColors()
     {
-        var colors = Settings.ColorsFor(_shown);
+        var colors = App.SplashColors(_shown);
         ColorTitle.Text = $"Farben von „{_shown.Name}“";
         ColorList.Children.Clear();
         for (var i = 0; i < colors.Count; i++)
@@ -163,7 +163,7 @@ public partial class SplashSettingsCard : UserControl
             var add = new Button { Height = 40, Margin = new Thickness(0, 0, 10, 12), Content = "+ Farbe", Style = (Style)FindResource("ChipButtonAdd"), ToolTip = "Weitere Farbe unten anhängen" };
             add.Click += (_, _) =>
             {
-                var current = Settings.ColorsFor(_shown);
+                var current = App.SplashColors(_shown);
                 Apply(current.Append(current[^1]));
                 ShowColors();
                 // Neue Farbe gleich im Farbkreis aussuchen lassen
@@ -259,14 +259,14 @@ public partial class SplashSettingsCard : UserControl
     /// <summary>Vorschau und Kachel in den aktuellen Farben.</summary>
     private void Paint()
     {
-        var colors = Settings.ColorsFor(_shown);
+        var colors = App.SplashColors(_shown);
         _preview.Show(_shown.Id, colors);
         _tiles[_shown.Id].Picture.Show(_shown.Id, colors);
     }
 
     private void EditColor(int index)
     {
-        var colors = Settings.ColorsFor(_shown).ToList();
+        var colors = App.SplashColors(_shown).ToList();
         if (index < 0 || index >= colors.Count || ColorList.Children[index] is not Button swatch)
         {
             return;
@@ -303,13 +303,13 @@ public partial class SplashSettingsCard : UserControl
 
     private void MoveColor(int from, int to)
     {
-        Apply(SplashSettings.Move(Settings.ColorsFor(_shown), from, to));
+        Apply(SplashSettings.Move(App.SplashColors(_shown), from, to));
         ShowColors();
     }
 
     private void RemoveColor(int index)
     {
-        var colors = Settings.ColorsFor(_shown).ToList();
+        var colors = App.SplashColors(_shown).ToList();
         if (index >= 0 && index < colors.Count && colors.Count > SplashSettings.MinColors)
         {
             colors.RemoveAt(index);
@@ -364,7 +364,7 @@ public partial class SplashSettingsCard : UserControl
             ColorList.Children.RemoveAt(from);
             ColorList.Children.Insert(to, _pressed);
             ColorList.UpdateLayout();
-            Apply(SplashSettings.Move(Settings.ColorsFor(_shown), from, to), save: false);
+            Apply(SplashSettings.Move(App.SplashColors(_shown), from, to), save: false);
         }
 
         e.Handled = true;
@@ -407,7 +407,7 @@ public partial class SplashSettingsCard : UserControl
         try
         {
             var design = Settings.IsRandom ? SplashDesigns.Pick(Settings, Random.Shared) : _shown;
-            _onScreen = SplashHost.Start(design.Id, Settings.ColorsFor(design).ToList(), AppUpdater.CurrentVersionText);
+            _onScreen = SplashHost.Start(design.Id, App.SplashColors(design).ToList(), AppUpdater.CurrentVersionText);
             foreach (var (text, percent) in new[] { ("Einstellungen laden …", 12), ("FFmpeg suchen …", 40), ("Grafikkarte prüfen …", 55), ("Clips einlesen …", 75), ("Fertig", 100) })
             {
                 _onScreen.SetStep(text, percent);

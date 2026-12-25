@@ -224,6 +224,15 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Farben eines Startbildschirms. Der von eyt.to nimmt die Farbe des Programms, solange man ihm keine eigene gegeben hat.</summary>
+    public static IReadOnlyList<string> SplashColors(SplashDesign design)
+    {
+        var settings = Settings?.Splash ?? new SplashSettings();
+        return design.Id == SplashDesigns.Eyt && Settings != null && !settings.HasOwnColors(design)
+            ? new[] { SiteColors.From(AccentColors.PaletteOf(AccentColors.Stops(Settings, WindowsAccent())).Main.Primary).Signal }
+            : settings.ColorsFor(design);
+    }
+
     private static Splash.SplashHost? ShowSplash()
     {
         try
@@ -244,7 +253,7 @@ public partial class App : Application
                 }
             }
 
-            return Splash.SplashHost.Start(design.Id, settings.ColorsFor(design).ToList(), AppUpdater.CurrentVersionText);
+            return Splash.SplashHost.Start(design.Id, SplashColors(design).ToList(), AppUpdater.CurrentVersionText);
         }
         catch (Exception ex)
         {
