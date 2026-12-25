@@ -14,7 +14,7 @@ internal static class Dialogs
         var box = new UiMessageBox
         {
             Title = title,
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
             PrimaryButtonText = primaryButton,
             CloseButtonText = "Abbrechen",
             IsSecondaryButtonEnabled = false,
@@ -27,7 +27,7 @@ internal static class Dialogs
         var box = new UiMessageBox
         {
             Title = title,
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
             CloseButtonText = "OK",
             IsPrimaryButtonEnabled = false,
             IsSecondaryButtonEnabled = false,
@@ -40,7 +40,7 @@ internal static class Dialogs
         var box = new UiMessageBox
         {
             Title = "Das hat nicht geklappt",
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
+            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
             CloseButtonText = "OK",
             IsPrimaryButtonEnabled = false,
             IsSecondaryButtonEnabled = false,
@@ -90,13 +90,16 @@ internal static class Dialogs
                 header += $"  ·  {date.ToLocalTime():dd.MM.yyyy}";
             }
 
-            panel.Children.Add(new TextBlock
+            var heading = new TextBlock
             {
                 Text = header,
                 FontSize = 15,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, panel.Children.Count == 0 ? 0 : 18, 0, 6),
-            });
+                FontWeight = FontWeights.Bold,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, panel.Children.Count == 0 ? 0 : 20, 0, 6),
+            };
+            heading.SetResourceReference(TextBlock.ForegroundProperty, "SiteSignalBrush");
+            panel.Children.Add(heading);
 
             var lines = entry.Lines.Count > 0 ? entry.Lines : new[] { "Kleine Verbesserungen." };
             foreach (var line in lines)
@@ -107,7 +110,7 @@ internal static class Dialogs
                     Text = line,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(bullet ? 8 : 0, 2, 0, 2),
-                    Opacity = bullet ? 0.9 : 1,
+                    LineHeight = 20,
                 });
             }
         }
@@ -119,8 +122,8 @@ internal static class Dialogs
             {
                 Content = panel,
                 MaxHeight = 460,
-                // Feste Breite, die sicher in den Dialog passt (480 wurde rechts abgeschnitten)
-                Width = 440,
+                // Feste Breite, damit die Zeilen im Dialog umbrechen (eigene Vorlage in SiteStyles.xaml, höchstens 620 breit)
+                Width = 540,
                 // Ohne waagerechtes Scrollen bekommen die Zeilen die echte Breite und brechen um, statt abgeschnitten zu werden
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,

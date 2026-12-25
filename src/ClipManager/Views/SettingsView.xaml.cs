@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using ClipManager.Core;
 using ClipManager.Core.Discord;
 using ClipManager.Core.Media;
@@ -49,7 +51,7 @@ public partial class SettingsView : UserControl
         }
 
         _lastSection = SectionList.SelectedIndex;
-        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp })
+        foreach (var section in new Panel[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp })
         {
             var show = section.Name == name;
             var wasVisible = section.Visibility == Visibility.Visible;
@@ -69,7 +71,7 @@ public partial class SettingsView : UserControl
 
     private void Library_Click(object sender, RoutedEventArgs e) => LibraryRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Überschrift so groß wie möglich, ohne unter die Anzeige rechts oben zu laufen (wie in der Bibliothek).</summary>
+    /// <summary>Passt Überschrift und Leiste unten an die Breite an (wie in der Bibliothek).</summary>
     private void FitToWidth()
     {
         var width = ActualWidth - BottomBar.Margin.Left - BottomBar.Margin.Right;
@@ -79,13 +81,23 @@ public partial class SettingsView : UserControl
             PageTitle.FontSize = Math.Clamp(room / (0.6 * Math.Max(1, PageTitle.Text.Length)), 34, 112);
             PageTitle.LineHeight = PageTitle.FontSize * 1.05;
             Prompt.Visibility = width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+
+            // Leiste unten: in schmalen Fenstern kleinere Knöpfe, damit alle sieben Bereiche hineinpassen
+            var narrow = width < 940;
+            var tight = width < 780;
+            foreach (var item in SectionList.Items.OfType<ListBoxItem>().Cast<Control>().Append(LibraryButton))
+            {
+                item.FontSize = tight ? 12 : narrow ? 13 : 14;
+                item.Padding = new Thickness(tight ? 6 : narrow ? 9 : 15, 0, tight ? 6 : narrow ? 9 : 15, 0);
+                item.Margin = new Thickness(tight ? 5 : narrow ? 6 : 8, 0, 0, 4);
+            }
         }
     }
 
     /// <summary>Überschrift und Karten des gewählten Bereichs erscheinen kurz nacheinander (beim Öffnen der Einstellungen).</summary>
     public void AnimateIn()
     {
-        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp })
+        foreach (var section in new Panel[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp })
         {
             if (section.Visibility == Visibility.Visible)
             {
@@ -95,7 +107,7 @@ public partial class SettingsView : UserControl
     }
 
     /// <summary>Überschrift und Karten erscheinen kurz nacheinander und gleiten dabei leicht hoch.</summary>
-    private static void AnimateSection(StackPanel section)
+    private static void AnimateSection(Panel section)
     {
         var delay = 0;
         foreach (UIElement child in section.Children)
@@ -174,7 +186,7 @@ public partial class SettingsView : UserControl
         DiscordList.Children.Clear();
         foreach (var channel in DiscordChannels.All)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             var remove = new Wpf.Ui.Controls.Button { Content = "Entfernen", Margin = new Thickness(8, 0, 0, 0) };
             remove.Click += async (_, _) =>
             {
@@ -200,7 +212,7 @@ public partial class SettingsView : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis,
             };
-            text.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+            text.SetResourceReference(TextBlock.ForegroundProperty, "SiteBoneBrush");
             row.Children.Add(text);
             DiscordList.Children.Add(row);
         }
@@ -832,7 +844,15 @@ public partial class SettingsView : UserControl
     private void ShowBetaState()
     {
         var hasToken = AppUpdater.GetToken() != null;
-        BetaBuildPanel.Visibility = AppUpdater.KombiBuilding ? Visibility.Visible : Visibility.Collapsed;
+        var building = AppUpdater.KombiBuilding;
+        if (building != (BetaBuildPanel.Visibility == Visibility.Visible))
+        {
+            BetaBuildPanel.Visibility = building ? Visibility.Visible : Visibility.Collapsed;
+            BetaBuildShift.BeginAnimation(TranslateTransform.XProperty, building
+                ? new DoubleAnimation(-120, 720, TimeSpan.FromSeconds(2.4)) { RepeatBehavior = RepeatBehavior.Forever }
+                : null);
+        }
+
         if (AppUpdater.KombiBuilding)
         {
             var since = App.Settings.KombiRequestedAt is { } at ? (int)Math.Max(0, (DateTimeOffset.Now - at).TotalMinutes) : 0;
@@ -1097,17 +1117,17 @@ public partial class SettingsView : UserControl
         }
 
         var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var swatches = new WrapPanel { Width = 6 * 32 };
+        var swatches = new WrapPanel { Width = 6 * 42 };
         foreach (var hex in AppSettings.Palette)
         {
             var swatch = new Button
             {
-                Width = 26,
-                Height = 26,
-                Margin = new Thickness(3),
+                Width = 28,
+                Height = 28,
+                Margin = new Thickness(7),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 ToolTip = hex,
-                Template = SwatchTemplate(ToBrush(hex), hex == row.CurrentColor),
+                Template = Swatches.Template(ToBrush(hex), hex == row.CurrentColor),
             };
             swatch.Click += (_, _) =>
             {
@@ -1189,7 +1209,7 @@ public partial class SettingsView : UserControl
         return timer;
     }
 
-    /// <summary>Auswahl der Akzentfarbe: passend zum Design, Windows-Farbe oder eine feste/eigene Farbe.</summary>
+    /// <summary>Auswahl der Farbe: passend zum Design (Lime, mit Verlauf dessen kräftigste Farbe), Windows-Farbe oder eine feste/eigene Farbe.</summary>
     private void ShowAccent()
     {
         var current = App.Settings.AccentColor?.Trim() ?? AccentColors.Auto;
@@ -1199,8 +1219,8 @@ public partial class SettingsView : UserControl
 
         AccentModeList.Children.Clear();
         AccentModeList.Children.Add(AccentChip("Passend zum Design", isAuto, AccentColors.Auto,
-            App.Settings.Theme.Enabled ? "Knöpfe in der kräftigsten Farbe deines Designs, Ränder mit seinem Farbverlauf" : "Ohne eigenes Design wird die Windows-Farbe genommen"));
-        AccentModeList.Children.Add(AccentChip("Windows-Farbe", isWindows, AccentColors.Windows, "Akzentfarbe aus den Windows-Einstellungen"));
+            App.Settings.Theme.Enabled ? "Die kräftigste Farbe deines Farbverlaufs" : "Das Lime von eyt.to"));
+        AccentModeList.Children.Add(AccentChip("Windows-Farbe", isWindows, AccentColors.Windows, "Die Akzentfarbe aus den Windows-Einstellungen"));
 
         AccentColorList.Children.Clear();
         var choices = App.Settings.AccentChoiceList();
@@ -1218,15 +1238,15 @@ public partial class SettingsView : UserControl
         var custom = new Button
         {
             Height = 36,
-            Margin = new Thickness(4, 0, 0, 8),
+            Margin = new Thickness(0, 0, 10, 12),
             Content = "+ Farbe",
             Style = (Style)FindResource("ChipButtonAdd"),
-            ToolTip = "Eigene Akzentfarbe im Farbkreis aussuchen. Sie bleibt in der Auswahl gespeichert.",
+            ToolTip = "Eigene Farbe im Farbkreis aussuchen. Sie bleibt in der Auswahl gespeichert.",
         };
         custom.Click += (_, _) =>
         {
             var before = App.Settings.AccentColor;
-            var start = AppSettings.IsHexColor(before) ? before : AccentColors.PaletteOf(AccentColors.Stops(App.Settings, "#3DA5FF")).Main.Primary;
+            var start = AppSettings.IsHexColor(before) ? before : AccentColors.PaletteOf(AccentColors.Stops(App.Settings, SiteColors.DefaultSignal)).Main.Primary;
             var picked = (string?)null;
             OpenColorWheel(
                 custom,
@@ -1258,7 +1278,7 @@ public partial class SettingsView : UserControl
             var reset = new Button
             {
                 Height = 36,
-                Margin = new Thickness(4, 0, 0, 8),
+                Margin = new Thickness(0, 0, 10, 12),
                 Content = "Standardfarben",
                 Style = (Style)FindResource("ChipButton"),
                 ToolTip = "Auswahl auf die Standardfarben zurücksetzen (eigene Farben fallen weg)",
@@ -1277,8 +1297,8 @@ public partial class SettingsView : UserControl
     {
         var chip = new Button
         {
-            Height = 32,
-            Margin = new Thickness(0, 0, 8, 0),
+            Height = 36,
+            Margin = new Thickness(0, 0, 10, 10),
             Content = text,
             ToolTip = tip,
             Style = (Style)FindResource(active ? "ChipButtonActive" : "ChipButton"),
@@ -1293,10 +1313,10 @@ public partial class SettingsView : UserControl
         {
             Width = 36,
             Height = 36,
-            Margin = new Thickness(0, 0, 8, 8),
+            Margin = new Thickness(0, 0, 12, 12),
             Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = $"{hex} (Rechtsklick: entfernen)",
-            Template = RoundSwatchTemplate(ToBrush(hex), selected),
+            Template = Swatches.Template(ToBrush(hex), selected),
         };
         swatch.Click += (_, _) => SetAccent(hex);
 
@@ -1335,21 +1355,6 @@ public partial class SettingsView : UserControl
         ThemeChanged(saveNow: true);
     }
 
-    /// <summary>Runder Farbknopf; gewählt = weißer Ring mit Abstand.</summary>
-    private static ControlTemplate RoundSwatchTemplate(System.Windows.Media.Brush brush, bool selected)
-    {
-        var ring = new FrameworkElementFactory(typeof(Border));
-        ring.SetValue(Border.CornerRadiusProperty, new CornerRadius(18));
-        ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
-        ring.SetValue(Border.PaddingProperty, new Thickness(selected ? 3 : 0));
-        ring.SetValue(Border.BorderBrushProperty, selected ? System.Windows.Media.Brushes.White : System.Windows.Media.Brushes.Transparent);
-        var dot = new FrameworkElementFactory(typeof(Border));
-        dot.SetValue(Border.BackgroundProperty, brush);
-        dot.SetValue(Border.CornerRadiusProperty, new CornerRadius(selected ? 13 : 16));
-        ring.AppendChild(dot);
-        return new ControlTemplate(typeof(Button)) { VisualTree = ring };
-    }
-
     private void ShowTheme()
     {
         ShowAccent();
@@ -1365,7 +1370,7 @@ public partial class SettingsView : UserControl
                 Margin = new Thickness(0, 0, 8, 8),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 ToolTip = preset.Name,
-                Template = PresetTemplate(ThemeBrush.Create(preset.Colors, preset.Angle), preset.Name),
+                Template = Swatches.Named(ThemeBrush.Create(preset.Colors, preset.Angle), preset.Name, 96, 40),
             };
             button.Click += (_, _) =>
             {
@@ -1391,7 +1396,7 @@ public partial class SettingsView : UserControl
                 Margin = new Thickness(0, 0, 8, 8),
                 Cursor = System.Windows.Input.Cursors.Hand,
                 ToolTip = colors[i],
-                Template = SwatchTemplate(ToBrush(colors[i]), false),
+                Template = Swatches.Template(ToBrush(colors[i])),
             };
             swatch.Click += (_, _) => OpenThemeColorWheel(swatch, colors, index);
             ThemeColorList.Children.Add(swatch);
@@ -1447,7 +1452,7 @@ public partial class SettingsView : UserControl
             {
                 colors[index] = hex;
                 theme.Colors = colors;
-                swatch.Template = SwatchTemplate(ToBrush(hex), false);
+                swatch.Template = Swatches.Template(ToBrush(hex));
                 swatch.ToolTip = hex;
                 ThemePreview.Background = ThemeBrush.Create(theme);
                 (Window.GetWindow(this) as MainWindow)?.ApplyTheme(updateAccent: false);
@@ -1476,10 +1481,7 @@ public partial class SettingsView : UserControl
             PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.Fade,
             Child = new Border
             {
-                Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0xF5, 0x1D, 0x1A, 0x22)),
-                BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
+                Style = (Style)FindResource("SitePanel"),
                 Padding = new Thickness(14),
                 Child = content,
             },
@@ -1490,7 +1492,7 @@ public partial class SettingsView : UserControl
         {
             var removeButton = new Wpf.Ui.Controls.Button
             {
-                Margin = new Thickness(0, 10, 0, 0),
+                Margin = new Thickness(0, 12, 0, 4),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Content = "Farbe entfernen",
                 Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Delete24 },
@@ -1536,43 +1538,9 @@ public partial class SettingsView : UserControl
 
     private System.Windows.Threading.DispatcherTimer? _accentTimer;
 
-    /// <summary>Vorlage: kleines Feld mit dem Verlauf und dem Namen darunter.</summary>
-    private static ControlTemplate PresetTemplate(System.Windows.Media.Brush brush, string name)
+    private static SolidColorBrush ToBrush(string hex)
     {
-        var panel = new FrameworkElementFactory(typeof(StackPanel));
-        var swatch = new FrameworkElementFactory(typeof(Border));
-        swatch.SetValue(Border.BackgroundProperty, brush);
-        swatch.SetValue(Border.WidthProperty, 96.0);
-        swatch.SetValue(Border.HeightProperty, 40.0);
-        swatch.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-        swatch.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        swatch.SetValue(Border.BorderBrushProperty, new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
-        var label = new FrameworkElementFactory(typeof(TextBlock));
-        label.SetValue(TextBlock.TextProperty, name);
-        label.SetValue(TextBlock.FontSizeProperty, 11.0);
-        label.SetValue(TextBlock.MarginProperty, new Thickness(0, 3, 0, 0));
-        label.SetValue(TextBlock.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        label.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        panel.AppendChild(swatch);
-        panel.AppendChild(label);
-        return new ControlTemplate(typeof(Button)) { VisualTree = panel };
-    }
-
-    private static ControlTemplate SwatchTemplate(System.Windows.Media.Brush brush, bool selected)
-    {
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.BackgroundProperty, brush);
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
-        border.SetValue(Border.BorderThicknessProperty, new Thickness(selected ? 2 : 1));
-        border.SetValue(
-            Border.BorderBrushProperty,
-            selected ? System.Windows.Media.Brushes.White : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
-    }
-
-    private static System.Windows.Media.SolidColorBrush ToBrush(string hex)
-    {
-        var brush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         brush.Freeze();
         return brush;
     }
@@ -1595,7 +1563,7 @@ public partial class SettingsView : UserControl
 
         public string CurrentColor => Color ?? AppSettings.DefaultTrackColor(Index);
 
-        public System.Windows.Media.Brush ColorBrush => ToBrush(CurrentColor);
+        public Brush ColorBrush => ToBrush(CurrentColor);
 
         public int Index { get; }
 
@@ -1669,8 +1637,10 @@ public partial class SettingsView : UserControl
             foreach (var (label, value) in ObsSetupPlan.Summary(setup))
             {
                 ObsSummaryGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                var l = new TextBlock { Text = label, Opacity = 0.65, Margin = new Thickness(0, 3, 16, 3) };
-                var v = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) };
+                var l = new TextBlock { Text = label, Margin = new Thickness(0, 4, 20, 4) };
+                l.SetResourceReference(TextBlock.ForegroundProperty, "SiteMutedBrush");
+                var v = new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) };
+                v.SetResourceReference(TextBlock.ForegroundProperty, "SiteBoneBrush");
                 Grid.SetRow(l, row);
                 Grid.SetRow(v, row);
                 Grid.SetColumn(v, 1);
@@ -1791,12 +1761,12 @@ public partial class SettingsView : UserControl
             Opacity = 0.75,
             Margin = new Thickness(0, 0, 0, 14),
         });
-        panel.Children.Add(new TextBlock { Text = "Profil", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = "Profil", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
         var profileCombo = new ComboBox { ItemsSource = profiles, Margin = new Thickness(0, 0, 0, 12) };
         profileCombo.SelectedItem = profiles.FirstOrDefault(p => string.Equals(p.Id, profileId, StringComparison.OrdinalIgnoreCase)
             || string.Equals(p.Name, profileId, StringComparison.OrdinalIgnoreCase)) ?? profiles[0];
         panel.Children.Add(profileCombo);
-        panel.Children.Add(new TextBlock { Text = "Szenensammlung", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        panel.Children.Add(new TextBlock { Text = "Szenensammlung", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
         var scenesCombo = new ComboBox { ItemsSource = collections };
         scenesCombo.SelectedItem = collections.FirstOrDefault(c => string.Equals(c.Id, scenesId, StringComparison.OrdinalIgnoreCase)
             || string.Equals(c.Name, scenesId, StringComparison.OrdinalIgnoreCase)) ?? collections[0];
