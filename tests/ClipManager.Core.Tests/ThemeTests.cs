@@ -129,12 +129,12 @@ public class AccentColorTests
         s.Theme.Colors = new List<string> { "#fc466b", "#3F5EFB" };
         Assert.Equal(new[] { "#FC466B", "#3F5EFB" }, AccentColors.Stops(s, "#FF72BE"));
 
-        // Ohne eigenes Design oder mit „Windows“: Windows-Farbe
+        // Mit „Windows“: Windows-Farbe, ohne eigenes Design: Lime von eyt.to
         s.AccentColor = AccentColors.Windows;
         Assert.Equal(new[] { "#FF72BE" }, AccentColors.Stops(s, "#ff72be"));
         s.AccentColor = AccentColors.Auto;
         s.Theme.Enabled = false;
-        Assert.Equal(new[] { "#FF72BE" }, AccentColors.Stops(s, "#FF72BE"));
+        Assert.Equal(new[] { SiteColors.DefaultSignal }, AccentColors.Stops(s, "#FF72BE"));
 
         // Eigene Farbe = eine Farbe, kein Verlauf
         s.Theme.Enabled = true;

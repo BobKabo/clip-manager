@@ -5,21 +5,12 @@ using System.Windows.Media;
 
 namespace ClipManager.Views;
 
-/// <summary>Gelber Stern für Favoriten, weißer sonst.</summary>
+/// <summary>Stern im Signal für Favoriten, sonst ganz leise.</summary>
 public sealed class FavoriteBrushConverter : IValueConverter
 {
-    private static readonly Brush Gold = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)));
-    private static readonly Brush White = Freeze(new SolidColorBrush(Colors.White));
-
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true ? Gold : White;
+        Application.Current.TryFindResource(value is true ? "SiteSignalBrush" : "SiteFaintBrush") ?? Brushes.White;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         DependencyProperty.UnsetValue;
-
-    private static Brush Freeze(Brush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
 }

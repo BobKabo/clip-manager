@@ -8,9 +8,10 @@ public sealed record SplashDesign(string Id, string Name, string Hint, IReadOnly
 /// <summary>Eine fertige Farbmischung zum Anklicken.</summary>
 public sealed record SplashPreset(string Name, IReadOnlyList<string> Colors);
 
-/// <summary>Alle Startbildschirme (Auswahl von Kev, 23.12.2026).</summary>
+/// <summary>Alle Startbildschirme (Auswahl von Kev, 23.12.2026, dazu der im Design von eyt.to).</summary>
 public static class SplashDesigns
 {
+    public const string Eyt = "eyt";
     public const string Build = "baukasten";
     public const string Neon = "neon";
     public const string Fill = "tank";
@@ -21,12 +22,13 @@ public static class SplashDesigns
     /// <summary>Statt einer Kennung: bei jedem Start ein anderer.</summary>
     public const string Random = "zufall";
 
-    public const string Default = Fill;
+    public const string Default = Eyt;
 
     private static readonly string[] Clippy = { "#8B6CFF", "#C564CB", "#FF5C9A" };
 
     public static readonly IReadOnlyList<SplashDesign> All = new SplashDesign[]
     {
+        new(Eyt, "eyt.to", "Der Name lädt Streifen für Streifen, dahinter das Zeichen-Raster der Webseite.", new[] { SiteColors.DefaultSignal }),
         new(Build, "Baukasten", "Das Logo fliegt in Einzelteilen rein und rastet Stück für Stück ein.", Clippy),
         new(Neon, "Neonschild", "Leuchtröhren gehen flackernd an, eine nach der anderen.", Clippy),
         new(Fill, "Vollgetankt", "Der Wolf ist aus Glas und füllt sich beim Laden mit leuchtender Flüssigkeit.", new[] { "#7CF5D9", "#19B8E0", "#2456E8" }),
@@ -37,6 +39,7 @@ public static class SplashDesigns
 
     public static readonly IReadOnlyList<SplashPreset> Presets = new SplashPreset[]
     {
+        new("eyt.to", new[] { SiteColors.DefaultSignal }),
         new("Clippy", Clippy),
         new("Ozean", new[] { "#7CF5D9", "#19B8E0", "#2456E8" }),
         new("Lava", new[] { "#FFD23F", "#FF7A18", "#D7263D" }),

@@ -6,13 +6,13 @@ namespace ClipManager.Core.Tests;
 public class SplashTests
 {
     [Fact]
-    public void Default_IsVollgetankt_AlsoAfterFirstBeta()
+    public void Default_IsEytDesign_AlsoAfterFirstBeta()
     {
-        Assert.Equal(SplashDesigns.Fill, SplashDesigns.Pick(new SplashSettings(), new Random(1)).Id);
+        Assert.Equal(SplashDesigns.Eyt, SplashDesigns.Pick(new SplashSettings(), new Random(1)).Id);
 
         // Die erste Beta hat ihren Standard mitgespeichert, ohne dass jemand gewählt hat.
         var old = System.Text.Json.JsonSerializer.Deserialize<SplashSettings>("""{ "Design": "baukasten", "Colors": { "neon": ["#112233"] } }""")!;
-        Assert.Equal(SplashDesigns.Fill, SplashDesigns.Pick(old, new Random(1)).Id);
+        Assert.Equal(SplashDesigns.Eyt, SplashDesigns.Pick(old, new Random(1)).Id);
         Assert.Equal("#112233", Assert.Single(old.ColorsFor(SplashDesigns.Find(SplashDesigns.Neon))));
     }
 
@@ -231,7 +231,7 @@ public class SplashTests
     public void HasOwnColors_IgnoresCase_ButNotOrder()
     {
         var settings = new SplashSettings();
-        var design = SplashDesigns.Find(null);
+        var design = SplashDesigns.Find(SplashDesigns.Fill);
         settings.SetColors(design, design.Colors.Select(c => c.ToLowerInvariant()));
         Assert.False(settings.HasOwnColors(design));
         settings.SetColors(design, design.Colors.Reverse());

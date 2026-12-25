@@ -23,19 +23,24 @@ public partial class SettingsView : UserControl
     // Zuletzt offener Bereich (bleibt beim Hin- und Herwechseln erhalten).
     private static int _lastSection;
 
+    /// <summary>Zurück zu den Clips (Knopf unten).</summary>
+    public event EventHandler? LibraryRequested;
+
     /// <summary>„Alle als gelesen markieren“ geklickt (die Clips kennt die Bibliothek).</summary>
     public event EventHandler? MarkAllSeenRequested;
 
     public SettingsView()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => FitToWidth();
+        StatusHost.SizeChanged += (_, _) => FitToWidth();
         SectionList.SelectedIndex = _lastSection;
         SplashCard.OpenColorWheel = OpenColorWheel;
         ToastSettings.OpenColorWheel = (anchor, start, changed, closed) => OpenColorWheel(anchor, start, changed, closed);
         AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
     }
 
-    /// <summary>Links einen Bereich gewählt: nur diesen rechts anzeigen.</summary>
+    /// <summary>Unten einen Bereich gewählt: nur diesen anzeigen.</summary>
     private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (SectionList.SelectedItem is not ListBoxItem { Tag: string name })
@@ -55,7 +60,26 @@ public partial class SettingsView : UserControl
             }
         }
 
+        var title = (SectionList.SelectedItem as ListBoxItem)?.Content as string ?? string.Empty;
+        PageTitle.Text = title.ToUpperInvariant();
+        PromptPath.Text = "/" + title;
+        FitToWidth();
         SectionScroller.ScrollToTop();
+    }
+
+    private void Library_Click(object sender, RoutedEventArgs e) => LibraryRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Überschrift so groß wie möglich, ohne unter die Anzeige rechts oben zu laufen (wie in der Bibliothek).</summary>
+    private void FitToWidth()
+    {
+        var width = ActualWidth - BottomBar.Margin.Left - BottomBar.Margin.Right;
+        if (width > 0)
+        {
+            var room = width - StatusHost.ActualWidth - 32;
+            PageTitle.FontSize = Math.Clamp(room / (0.6 * Math.Max(1, PageTitle.Text.Length)), 34, 112);
+            PageTitle.LineHeight = PageTitle.FontSize * 1.05;
+            Prompt.Visibility = width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+        }
     }
 
     /// <summary>Überschrift und Karten des gewählten Bereichs erscheinen kurz nacheinander (beim Öffnen der Einstellungen).</summary>

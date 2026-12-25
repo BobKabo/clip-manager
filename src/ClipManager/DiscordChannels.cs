@@ -16,7 +16,7 @@ internal static class DiscordChannels
     /// <summary>So heißt der Absender im Channel: eigener Name aus den Einstellungen, sonst „Clippy“.</summary>
     public static string SenderName => DiscordSender.SenderName(App.Settings.DiscordName, "Clippy");
 
-    public const string SenderPicture = "https://raw.githubusercontent.com/KevOnFire/clip-manager/main/src/ClipManager/Assets/clippy.png";
+    public const string SenderPicture = "https://raw.githubusercontent.com/BobKabo/clip-manager/main/src/ClipManager/Assets/clippy.png";
 
     private static readonly Lazy<HttpClient> Http = new(DiscordSender.CreateClient);
 

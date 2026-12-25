@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="clr-namespace:ClipManager.Views"
+    xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
@@ -94,7 +95,7 @@
                     x:Name="Line"
                     Height="1"
                     Margin="-6,0,-6,8"
-                    Background="#24FFFFFF"
+                    Background="{DynamicResource SiteLineBrush}"
                     DockPanel.Dock="Top"
                     Visibility="Collapsed" />
                 <TextBlock
@@ -121,272 +122,198 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- Glas-Pinsel und Knopf-Stile kommen aus Views/GlassStyles.xaml (App-weit) -->
+        <!-- Pinsel und Knopf-Stile kommen aus Theme/SiteTheme.cs und Theme/SiteStyles.xaml (App-weit) -->
 
+        <!--
+            Kachel wie ein Film auf eyt.to: scharfkantiges Bild, darunter Name, Infos und ein Balken aus Strichen für die Länge.
+            Drüberfahren = Ecken in Signalfarbe, stumme Vorschau im Bild und der Balken zeigt, wie weit sie ist.
+        -->
         <DataTemplate x:Key="TileTemplate" DataType="{x:Type local:ClipTileViewModel}">
             <Grid
                 x:Name="TileRoot"
-                Width="296"
-                Height="192"
-                Margin="0,0,16,16"
                 Background="Transparent"
                 ContextMenu="{StaticResource TileMenu}"
                 Cursor="Hand"
                 Loaded="TileRoot_Loaded"
                 MouseEnter="Tile_MouseEnter"
                 MouseLeftButtonDown="Tile_MouseDown"
-                MouseLeftButtonUp="Tile_Click"
-                RenderTransformOrigin="0.5,0.5">
-                <Grid.RenderTransform>
-                    <ScaleTransform />
-                </Grid.RenderTransform>
-                <Border
-                    Background="#FF0E0E12"
-                    BorderBrush="{StaticResource GlassEdgeBrush}"
-                    BorderThickness="1"
-                    CornerRadius="14">
-                    <!-- Bild füllt die ganze Kachel, Infos liegen auf einem Glasstreifen unten. Inhalt rund abgeschnitten. -->
+                MouseLeftButtonUp="Tile_Click">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <theme:AspectBox>
                     <Grid
-                        local:RoundClip.Radius="13"
-                        Background="Transparent"
+                        Background="{DynamicResource SiteWellBrush}"
+                        ClipToBounds="True"
                         MouseEnter="Thumb_MouseEnter"
                         MouseLeave="Thumb_MouseLeave">
                         <!-- [0] Platzhalter, [1] Vorschaubild; die Hover-Vorschau wird im Code an Stelle 2 eingefügt -->
                         <ui:SymbolIcon
-                            Margin="0,0,0,46"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             FontSize="36"
-                            Foreground="#55FFFFFF"
+                            Foreground="{DynamicResource SiteSideBrush}"
                             Symbol="VideoClip24" />
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
 
                         <!-- Oben links: "NEU" (noch nicht angeschaut) und Schere (Schnitte gespeichert) -->
                         <StackPanel
-                            Margin="8"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Top"
                             Orientation="Horizontal">
                             <Border
-                                Margin="0,0,5,0"
-                                Padding="7,1"
-                                Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                CornerRadius="8"
+                                Height="24"
+                                Padding="8,0"
+                                Background="{DynamicResource SiteSignalBrush}"
                                 ToolTip="Neuer Clip, noch nicht angeschaut"
                                 Visibility="{Binding IsNew, Converter={StaticResource BoolToVis}}">
                                 <TextBlock
-                                    FontSize="10"
-                                    FontWeight="Bold"
-                                    Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"
+                                    VerticalAlignment="Center"
+                                    FontSize="13"
+                                    FontWeight="Black"
+                                    Foreground="{DynamicResource SiteInkBrush}"
                                     Text="NEU" />
                             </Border>
                             <Border
-                                Padding="6,2"
-                                Background="#99000000"
-                                CornerRadius="8"
+                                Width="28"
+                                Height="24"
+                                Background="{DynamicResource SiteInkBrush}"
                                 ToolTip="Geschnitten (Original unverändert)"
                                 Visibility="{Binding IsEdited, Converter={StaticResource BoolToVis}}">
                                 <ui:SymbolIcon
-                                    FontSize="12"
-                                    Foreground="#FFFFC83D"
+                                    FontSize="14"
+                                    Foreground="{DynamicResource SiteSignalBrush}"
                                     Symbol="Cut24" />
                             </Border>
                         </StackPanel>
 
-                        <!-- Dauer oben rechts -->
+                        <!-- Hover-Vorschau läuft (ohne Ton) -->
                         <Border
-                            Margin="8"
-                            Padding="7,1"
+                            Width="28"
+                            Height="24"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Background="{DynamicResource SiteInkBrush}"
+                            IsHitTestVisible="False"
+                            Visibility="{Binding IsPreviewing, Converter={StaticResource BoolToVis}}">
+                            <ui:SymbolIcon
+                                FontSize="14"
+                                Foreground="{DynamicResource SiteMutedBrush}"
+                                Symbol="SpeakerMute20" />
+                        </Border>
+
+                        <!-- Auswahl-Modus: leeres oder gefülltes Kästchen -->
+                        <Border
+                            Width="32"
+                            Height="32"
+                            Margin="12"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
-                            Background="#99000000"
-                            CornerRadius="8"
-                            Visibility="{Binding HasDuration, Converter={StaticResource BoolToVis}}">
-                            <TextBlock
-                                FontSize="11"
-                                FontWeight="SemiBold"
-                                Foreground="White"
-                                Text="{Binding DurationText}" />
-                        </Border>
-
-                        <!-- Hover-Vorschau läuft: "Vorschau" (stumm) + dünner Fortschrittsbalken über dem Glasstreifen -->
-                        <Border
-                            Margin="8,0,0,54"
-                            Padding="6,1,7,1"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Bottom"
-                            Background="#8C000000"
-                            CornerRadius="8"
+                            Background="{DynamicResource SiteInkBrush}"
+                            BorderBrush="{DynamicResource SiteBoneBrush}"
+                            BorderThickness="2"
+                            CornerRadius="6"
                             IsHitTestVisible="False"
-                            Visibility="{Binding IsPreviewing, Converter={StaticResource BoolToVis}}">
-                            <StackPanel Orientation="Horizontal">
-                                <ui:SymbolIcon
-                                    Margin="0,0,4,0"
-                                    FontSize="11"
-                                    Foreground="#FFE8E2EA"
-                                    Symbol="SpeakerMute20" />
-                                <TextBlock FontSize="10" Foreground="#FFE8E2EA" Text="Vorschau" />
-                            </StackPanel>
-                        </Border>
-                        <Grid
-                            Height="3"
-                            Margin="0,0,0,46"
-                            VerticalAlignment="Bottom"
-                            IsHitTestVisible="False"
-                            Visibility="{Binding IsPreviewing, Converter={StaticResource BoolToVis}}">
-                            <Border Background="#2EFFFFFF" />
-                            <Border Background="{DynamicResource AccentFillColorDefaultBrush}" RenderTransformOrigin="0,0.5">
-                                <Border.RenderTransform>
-                                    <ScaleTransform ScaleX="{Binding PreviewProgress}" />
-                                </Border.RenderTransform>
-                            </Border>
-                        </Grid>
-
-                        <!-- Auswahl (nur im Auswahl-Modus), links über dem Glasstreifen -->
+                            Visibility="{Binding ShowSelectCircle, Converter={StaticResource BoolToVis}}" />
                         <Border
-                            Width="28"
-                            Height="28"
-                            Margin="8,0,0,54"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Bottom"
-                            Background="#99000000"
-                            CornerRadius="14"
-                            IsHitTestVisible="False"
-                            Visibility="{Binding ShowSelectCircle, Converter={StaticResource BoolToVis}}">
-                            <ui:SymbolIcon FontSize="20" Foreground="White" Symbol="Circle24" />
-                        </Border>
-                        <Border
-                            Width="28"
-                            Height="28"
-                            Margin="8,0,0,54"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Bottom"
-                            Background="White"
-                            CornerRadius="14"
+                            Width="32"
+                            Height="32"
+                            Margin="12"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Background="{DynamicResource SiteSignalBrush}"
+                            CornerRadius="6"
                             IsHitTestVisible="False"
                             Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
                             <ui:SymbolIcon
-                                FontSize="28"
-                                Filled="True"
-                                Foreground="{DynamicResource AccentFillColorDefaultBrush}"
-                                Symbol="CheckmarkCircle24" />
-                        </Border>
-
-                        <!-- Glasstreifen unten: Name, Infos, Stern, Menü -->
-                        <Border
-                            Height="46"
-                            VerticalAlignment="Bottom"
-                            Background="#A60E0810"
-                            BorderBrush="#1AFFFFFF"
-                            BorderThickness="0,1,0,0">
-                            <Grid Margin="10,0,2,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock
-                                        FontSize="13"
-                                        FontWeight="SemiBold"
-                                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                        Text="{Binding Name}"
-                                        TextTrimming="CharacterEllipsis"
-                                        ToolTip="{Binding ToolTipText}" />
-                                    <TextBlock
-                                        Margin="0,1,0,0"
-                                        FontSize="11"
-                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                        Text="{Binding MetaText}"
-                                        TextTrimming="CharacterEllipsis"
-                                        ToolTip="{Binding MetaToolTip}" />
-                                </StackPanel>
-                                <Button
-                                    Grid.Column="1"
-                                    Width="30"
-                                    Height="30"
-                                    Padding="0"
-                                    VerticalAlignment="Center"
-                                    Background="Transparent"
-                                    BorderBrush="Transparent"
-                                    Click="Star_Click"
-                                    Cursor="Hand"
-                                    Style="{StaticResource GlassIconButton}"
-                                    ToolTip="Favorit">
-                                    <ui:SymbolIcon
-                                        FontSize="17"
-                                        Filled="{Binding IsFavorite}"
-                                        Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteBrush}}"
-                                        Symbol="Star24" />
-                                </Button>
-                                <Button
-                                    Grid.Column="2"
-                                    Width="28"
-                                    Height="30"
-                                    Margin="0"
-                                    VerticalAlignment="Center"
-                                    Background="Transparent"
-                                    BorderBrush="Transparent"
-                                    Click="MoreButton_Click"
-                                    Style="{StaticResource GlassIconButton}"
-                                    ToolTip="Mehr">
-                                    <ui:SymbolIcon FontSize="17" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Symbol="MoreVertical24" />
-                                </Button>
-                            </Grid>
+                                FontSize="20"
+                                Foreground="{DynamicResource SiteInkBrush}"
+                                Symbol="Checkmark24" />
                         </Border>
                     </Grid>
-                </Border>
+                </theme:AspectBox>
 
-                <!-- Maus drüber: Rand leuchtet in der Akzentfarbe (blendet weich ein, Kachel wächst leicht) -->
-                <Grid
-                    x:Name="HoverRing"
-                    IsHitTestVisible="False"
-                    Opacity="0"
-                    Visibility="Collapsed">
-                    <Border
-                        BorderBrush="{DynamicResource AccentFrameBrush}"
-                        BorderThickness="3"
-                        CornerRadius="14"
-                        Opacity="0.7">
-                        <Border.Effect>
-                            <BlurEffect Radius="14" />
-                        </Border.Effect>
-                    </Border>
-                    <Border
-                        BorderBrush="{DynamicResource AccentFrameBrush}"
-                        BorderThickness="1.5"
-                        CornerRadius="14" />
+                <!-- Unter dem Bild: Name, Infos, Länge; rechts Stern und Menü -->
+                <Grid Grid.Row="1" Margin="0,11,0,0">
+                    <StackPanel theme:Backdrop.Calm="True">
+                        <TextBlock
+                            FontSize="15"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource SiteBoneBrush}"
+                            Text="{Binding Name}"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTip="{Binding ToolTipText}" />
+                        <TextBlock
+                            Margin="0,5,0,0"
+                            FontSize="13"
+                            Foreground="{DynamicResource SiteMutedBrush}"
+                            Text="{Binding MetaText}"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTip="{Binding MetaToolTip}" />
+                        <StackPanel
+                            Margin="0,9,0,0"
+                            Orientation="Horizontal"
+                            Visibility="{Binding HasDuration, Converter={StaticResource BoolToVis}}">
+                            <theme:SegmentBar
+                                x:Name="Length"
+                                Width="118"
+                                VerticalAlignment="Center"
+                                ToolTip="Länge, ein Strich = 3 Sekunden"
+                                Value="{Binding LengthShare}" />
+                            <TextBlock
+                                Margin="10,0,0,0"
+                                FontSize="14"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource SiteSignalBrush}"
+                                Text="{Binding DurationText}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel
+                        Margin="0,0,-6,-6"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal">
+                        <Button
+                            Click="Star_Click"
+                            Style="{StaticResource SiteGhostButton}"
+                            ToolTip="Favorit">
+                            <ui:SymbolIcon
+                                FontSize="18"
+                                Filled="{Binding IsFavorite}"
+                                Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteBrush}}"
+                                Symbol="Star24" />
+                        </Button>
+                        <Button
+                            Click="MoreButton_Click"
+                            Style="{StaticResource SiteGhostButton}"
+                            ToolTip="Mehr">
+                            <ui:SymbolIcon FontSize="18" Symbol="MoreVertical24" />
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
+                <!-- Ecken: beim Drüberfahren und wenn ausgewählt -->
+                <theme:CornerBrackets x:Name="Brackets" Margin="-8" Visibility="Collapsed" />
                 <!-- Neue Clips leuchten beim Anzeigen ein paar Sekunden lang auf, ebenso der Clip, aus dem man gerade zurückkommt -->
-                <Grid
-                    IsHitTestVisible="False"
-                    Opacity="0"
-                    Visibility="Collapsed">
-                    <!-- Nur während des Aufleuchtens sichtbar (der weiche Schein kostet sonst bei jeder Kachel Rechenzeit) -->
-                    <Grid.Style>
-                        <Style TargetType="Grid">
+                <theme:CornerBrackets Margin="-8">
+                    <theme:CornerBrackets.Style>
+                        <Style TargetType="theme:CornerBrackets">
+                            <Setter Property="Opacity" Value="0" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsNew}" Value="True">
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:4" Value="{x:Static Visibility.Collapsed}" />
-                                                </ObjectAnimationUsingKeyFrames>
                                                 <DoubleAnimation
                                                     AutoReverse="True"
                                                     BeginTime="0:0:0.3"
+                                                    FillBehavior="Stop"
                                                     RepeatBehavior="3x"
                                                     Storyboard.TargetProperty="Opacity"
                                                     From="0"
                                                     To="1"
-                                                    Duration="0:0:0.6">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <SineEase EasingMode="EaseInOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
+                                                    Duration="0:0:0.6" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
@@ -395,266 +322,97 @@
                                     <DataTrigger.EnterActions>
                                         <BeginStoryboard>
                                             <Storyboard>
-                                                <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
-                                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
-                                                    <DiscreteObjectKeyFrame KeyTime="0:0:2.8" Value="{x:Static Visibility.Collapsed}" />
-                                                </ObjectAnimationUsingKeyFrames>
                                                 <DoubleAnimation
                                                     AutoReverse="True"
                                                     BeginTime="0:0:0.3"
+                                                    FillBehavior="Stop"
                                                     RepeatBehavior="2x"
                                                     Storyboard.TargetProperty="Opacity"
                                                     From="0"
                                                     To="1"
-                                                    Duration="0:0:0.6">
-                                                    <DoubleAnimation.EasingFunction>
-                                                        <SineEase EasingMode="EaseInOut" />
-                                                    </DoubleAnimation.EasingFunction>
-                                                </DoubleAnimation>
+                                                    Duration="0:0:0.6" />
                                             </Storyboard>
                                         </BeginStoryboard>
                                     </DataTrigger.EnterActions>
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
-                    </Grid.Style>
-                    <Border
-                        BorderBrush="{DynamicResource AccentFrameBrush}"
-                        BorderThickness="3"
-                        CornerRadius="14">
-                        <Border.Effect>
-                            <BlurEffect Radius="12" />
-                        </Border.Effect>
-                    </Border>
-                    <Border
-                        BorderBrush="{DynamicResource AccentFrameBrush}"
-                        BorderThickness="2"
-                        CornerRadius="14" />
-                </Grid>
-                <!-- Rahmen, wenn ausgewählt: liegt genau auf dem Kachelrand, dazu ein weicher Schein -->
-                <Grid IsHitTestVisible="False" Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
-                    <Border
-                        BorderBrush="{DynamicResource AccentFrameBrush}"
-                        BorderThickness="3"
-                        CornerRadius="14"
-                        Opacity="0.8">
-                        <Border.Effect>
-                            <BlurEffect Radius="10" />
-                        </Border.Effect>
-                    </Border>
-                    <Border
-                        BorderBrush="{DynamicResource AccentFrameBrush}"
-                        BorderThickness="2"
-                        CornerRadius="14" />
-                </Grid>
+                    </theme:CornerBrackets.Style>
+                </theme:CornerBrackets>
             </Grid>
             <DataTemplate.Triggers>
                 <Trigger SourceName="TileRoot" Property="IsMouseOver" Value="True">
-                    <Trigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HoverRing" Storyboard.TargetProperty="Visibility">
-                                    <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Visible}" />
-                                </ObjectAnimationUsingKeyFrames>
-                                <DoubleAnimation Storyboard.TargetName="HoverRing" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15" />
-                                <DoubleAnimation Storyboard.TargetName="TileRoot" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1.025" Duration="0:0:0.22">
-                                    <DoubleAnimation.EasingFunction>
-                                        <CubicEase EasingMode="EaseOut" />
-                                    </DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                                <DoubleAnimation Storyboard.TargetName="TileRoot" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1.025" Duration="0:0:0.22">
-                                    <DoubleAnimation.EasingFunction>
-                                        <CubicEase EasingMode="EaseOut" />
-                                    </DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.EnterActions>
-                    <Trigger.ExitActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HoverRing" Storyboard.TargetProperty="Visibility">
-                                    <DiscreteObjectKeyFrame KeyTime="0:0:0.25" Value="{x:Static Visibility.Collapsed}" />
-                                </ObjectAnimationUsingKeyFrames>
-                                <DoubleAnimation Storyboard.TargetName="HoverRing" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.25" />
-                                <DoubleAnimation Storyboard.TargetName="TileRoot" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.25">
-                                    <DoubleAnimation.EasingFunction>
-                                        <CubicEase EasingMode="EaseOut" />
-                                    </DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                                <DoubleAnimation Storyboard.TargetName="TileRoot" Storyboard.TargetProperty="RenderTransform.ScaleY" To="1" Duration="0:0:0.25">
-                                    <DoubleAnimation.EasingFunction>
-                                        <CubicEase EasingMode="EaseOut" />
-                                    </DoubleAnimation.EasingFunction>
-                                </DoubleAnimation>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.ExitActions>
+                    <Setter TargetName="Brackets" Property="Visibility" Value="Visible" />
                 </Trigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Brackets" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsPreviewing}" Value="True">
+                    <Setter TargetName="Length" Property="Value" Value="{Binding PreviewProgress}" />
+                </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
-
-        <!-- Logo groß und dunkel mittig im Hintergrund, nur leicht zu erkennen -->
-        <Image
-            Grid.Row="0"
-            Grid.RowSpan="4"
-            Margin="40"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            IsHitTestVisible="False"
-            Opacity="0.3"
-            RenderOptions.BitmapScalingMode="HighQuality"
-            Source="pack://application:,,,/Assets/clippy-silhouette.png"
-            Stretch="Uniform" />
-
-        <!-- Glas-Leiste oben: Logo, Reiter, Suche, Knöpfe. Leuchtrand in der Akzentfarbe -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <Border
-                BorderBrush="{DynamicResource AccentLineBrush}"
-                BorderThickness="2"
-                CornerRadius="16"
-                IsHitTestVisible="False"
-                Opacity="0.7">
-                <Border.Effect>
-                    <BlurEffect Radius="18" />
-                </Border.Effect>
-            </Border>
-            <Border
-                Height="60"
-                Padding="14,0,12,0"
-                BorderBrush="{DynamicResource AccentLineBrush}"
-                BorderThickness="1"
-                CornerRadius="16">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Offset="0" Color="#1FFFFFFF" />
-                        <GradientStop Offset="0.4" Color="#0DFFFFFF" />
-                        <GradientStop Offset="1" Color="#0DFFFFFF" />
-                    </LinearGradientBrush>
-                </Border.Background>
-                <DockPanel>
-                    <Image
-                        Width="32"
-                        Height="32"
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Left"
-                        LostMouseCapture="Logo_LostMouseCapture"
-                        MouseLeftButtonDown="Logo_MouseLeftButtonDown"
-                        MouseLeftButtonUp="Logo_MouseLeftButtonUp"
-                        RenderOptions.BitmapScalingMode="HighQuality"
-                        Source="pack://application:,,,/Assets/clippy.png" />
+        <!-- Alles scrollt wie auf der Webseite, nur die Leiste unten bleibt stehen -->
+        <ScrollViewer
+            x:Name="TileScroller"
+            Focusable="False"
+            FocusVisualStyle="{x:Null}"
+            HorizontalScrollBarVisibility="Disabled"
+            VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="40,0,40,104">
+                <!-- Riesige Überschrift; rechts oben Game-Audio, Speicher, Update, Version (kommen aus dem Hauptfenster) -->
+                <Grid x:Name="Header">
                     <TextBlock
-                        Margin="10,0,14,0"
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Left"
-                        FontSize="16"
-                        FontWeight="Bold"
-                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                        Text="Clippy" />
-                    <StackPanel
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Right"
-                        Orientation="Horizontal">
-                        <ui:TextBox
-                            x:Name="SearchBox"
-                            Width="230"
-                            VerticalAlignment="Center"
-                            Icon="{ui:SymbolIcon Search24}"
-                            PlaceholderText="Suchen …"
-                            TextChanged="SearchBox_TextChanged" />
-                        <Button
-                            Margin="10,0,0,0"
-                            Click="SelectMode_Click"
-                            Style="{StaticResource GlassIconButton}"
-                            ToolTip="Mehrere Clips auswählen">
-                            <ui:SymbolIcon FontSize="18" Symbol="CheckboxUnchecked24" />
-                        </Button>
-                        <Button
-                            Click="Refresh_Click"
-                            Style="{StaticResource GlassIconButton}"
-                            ToolTip="Aktualisieren">
-                            <ui:SymbolIcon FontSize="18" Symbol="ArrowClockwise24" />
-                        </Button>
-                        <Button
-                            Click="AddFolder_Click"
-                            Style="{StaticResource GlassIconButton}"
-                            ToolTip="Ordner hinzufügen">
-                            <ui:SymbolIcon FontSize="18" Symbol="FolderAdd24" />
-                        </Button>
-                        <Button
-                            Click="Settings_Click"
-                            Style="{StaticResource GlassIconButton}"
-                            ToolTip="Einstellungen">
-                            <ui:SymbolIcon FontSize="18" Symbol="Settings24" />
-                        </Button>
-                    </StackPanel>
-                    <!-- Reiter: Alle, Favoriten, Geschnitten, Ungeschnitten, Versteckt (im Code gefüllt, mit Anzahl) -->
-                    <Border
-                        Margin="0,0,12,0"
-                        Padding="3"
+                        x:Name="PageTitle"
+                        Margin="-4,22,0,0"
                         HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        Background="{StaticResource GlassDarkBrush}"
-                        CornerRadius="10">
-                        <StackPanel x:Name="ShowTabs" Orientation="Horizontal" />
-                    </Border>
-                </DockPanel>
-            </Border>
-        </Grid>
+                        Style="{StaticResource SiteTitle}"
+                        Text="CLIPS" />
+                    <ContentControl
+                        x:Name="StatusHost"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Focusable="False"
+                        IsTabStop="False" />
+                </Grid>
 
-        <!-- Zweite Zeile: Kategorien als Chips, rechts Ordner und Sortierung -->
-        <DockPanel
-            x:Name="FilterBar"
-            Grid.Row="1"
-            Margin="2,0,0,12">
-            <StackPanel
-                VerticalAlignment="Center"
-                DockPanel.Dock="Right"
-                Orientation="Horizontal">
-                <!-- Spiel-Auswahl (ersetzt „Alle Ordner“): Knopf wie ein Dropdown, klappt eine Liste mit Suche auf -->
-                <Grid Margin="8,0,0,0">
-                    <Button
-                        x:Name="GameButton"
-                        MinWidth="190"
-                        MaxWidth="280"
-                        Padding="12,5,10,5"
-                        HorizontalContentAlignment="Stretch"
-                        Click="GameButton_Click"
-                        FontSize="12"
-                        ToolTip="Clips nach Spiel (oder Ordner) anzeigen">
-                        <DockPanel>
-                            <ui:SymbolIcon
-                                Margin="10,0,0,0"
-                                DockPanel.Dock="Right"
-                                FontSize="12"
-                                Symbol="ChevronDown24" />
-                            <TextBlock
-                                x:Name="GameButtonCount"
-                                Margin="10,0,0,0"
-                                VerticalAlignment="Center"
-                                DockPanel.Dock="Right"
-                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                            <ui:SymbolIcon
-                                Margin="0,0,8,0"
-                                DockPanel.Dock="Left"
-                                FontSize="14"
-                                Symbol="Games24" />
-                            <TextBlock
-                                x:Name="GameButtonText"
-                                VerticalAlignment="Center"
-                                Text="Alle Spiele"
-                                TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                    </Button>
+                <DockPanel Margin="0,10,0,0">
+                    <StackPanel theme:Backdrop.Calm="True" DockPanel.Dock="Right" Orientation="Horizontal">
+                        <!-- Spiel-Auswahl: Knopf wie ein Dropdown, klappt eine Liste mit Suche auf -->
+                        <Grid>
+                            <Button
+                                x:Name="GameButton"
+                                Height="44"
+                                MinWidth="170"
+                                MaxWidth="260"
+                                Padding="14,0"
+                                HorizontalContentAlignment="Stretch"
+                                Click="GameButton_Click"
+                                ToolTip="Clips nach Spiel (oder Ordner) anzeigen">
+                                <DockPanel>
+                                    <Path
+                                        Margin="12,1,0,0"
+                                        VerticalAlignment="Center"
+                                        Data="M0,0 L5,5 L10,0"
+                                        DockPanel.Dock="Right"
+                                        Stroke="{DynamicResource SiteBoneBrush}"
+                                        StrokeThickness="2.4" />
+                                    <TextBlock
+                                        x:Name="GameButtonCount"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Center"
+                                        DockPanel.Dock="Right"
+                                        Foreground="{DynamicResource SiteFaintBrush}" />
+                                    <TextBlock
+                                        x:Name="GameButtonText"
+                                        VerticalAlignment="Center"
+                                        Text="Alle Spiele"
+                                        TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Button>
                     <Popup
                         x:Name="GamePopup"
                         AllowsTransparency="True"
@@ -667,15 +425,12 @@
                         VerticalOffset="6">
                         <Border
                             Width="320"
-                            Margin="0,0,14,14"
+                            Margin="0,2,0,0"
                             Padding="8"
-                            Background="#F516121A"
-                            BorderBrush="{DynamicResource AccentLineBrush}"
+                            Background="{DynamicResource SiteInkBrush}"
+                            BorderBrush="{DynamicResource SiteSideBrush}"
                             BorderThickness="1"
-                            CornerRadius="12">
-                            <Border.Effect>
-                                <DropShadowEffect BlurRadius="22" Opacity="0.55" ShadowDepth="6" />
-                            </Border.Effect>
+                            CornerRadius="8">
                             <DockPanel>
                                 <ui:TextBox
                                     x:Name="GameSearch"
@@ -716,28 +471,18 @@
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="ListBoxItem">
                                                         <Grid>
-                                                            <Border x:Name="Bg" Background="Transparent" CornerRadius="8" />
-                                                            <Border
-                                                                x:Name="Bar"
-                                                                Width="3"
-                                                                Height="16"
-                                                                Margin="1,0,0,0"
-                                                                HorizontalAlignment="Left"
-                                                                Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                                                CornerRadius="2"
-                                                                Visibility="Collapsed" />
+                                                            <Border x:Name="Bg" Background="Transparent" CornerRadius="5" />
                                                             <ContentPresenter Margin="{TemplateBinding Padding}" />
                                                         </Grid>
                                                         <ControlTemplate.Triggers>
                                                             <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource GlassHoverBrush}" />
+                                                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SiteFaceHoverBrush}" />
                                                             </Trigger>
                                                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                                                <Setter TargetName="Bg" Property="Background" Value="{StaticResource GlassHoverBrush}" />
+                                                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SiteFaceHoverBrush}" />
                                                             </Trigger>
                                                             <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                                                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                                                                <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource SiteSignalBrush}" />
                                                             </DataTrigger>
                                                             <DataTrigger Binding="{Binding IsHeader}" Value="True">
                                                                 <Setter Property="IsEnabled" Value="False" />
@@ -755,43 +500,210 @@
                             </DockPanel>
                         </Border>
                     </Popup>
-                </Grid>
-                <ComboBox
-                    x:Name="SortCombo"
-                    MinWidth="170"
-                    Margin="8,0,0,0"
-                    FontSize="12"
-                    SelectedIndex="0"
-                    SelectionChanged="Filter_Changed">
-                    <ComboBoxItem Content="Neueste zuerst" />
-                    <ComboBoxItem Content="Älteste zuerst" />
-                    <ComboBoxItem Content="Längste zuerst" />
-                    <ComboBoxItem Content="Größte zuerst" />
-                    <ComboBoxItem Content="Name A–Z" />
-                    <ComboBoxItem Content="Geschnittene zuerst" />
-                </ComboBox>
+                        </Grid>
+                        <ComboBox
+                            x:Name="SortCombo"
+                            Height="44"
+                            MinWidth="180"
+                            Margin="12,0,0,0"
+                            SelectedIndex="0"
+                            SelectionChanged="Filter_Changed">
+                            <ComboBoxItem Content="Neueste zuerst" />
+                            <ComboBoxItem Content="Älteste zuerst" />
+                            <ComboBoxItem Content="Längste zuerst" />
+                            <ComboBoxItem Content="Größte zuerst" />
+                            <ComboBoxItem Content="Name A–Z" />
+                            <ComboBoxItem Content="Geschnittene zuerst" />
+                        </ComboBox>
+                        <Button
+                            Width="44"
+                            Height="44"
+                            Margin="12,0,0,0"
+                            Click="SelectMode_Click"
+                            Style="{StaticResource GlassIconButton}"
+                            ToolTip="Mehrere Clips auswählen">
+                            <ui:SymbolIcon FontSize="18" Symbol="CheckboxChecked24" />
+                        </Button>
+                        <Button
+                            Width="44"
+                            Height="44"
+                            Margin="12,0,0,0"
+                            Click="Refresh_Click"
+                            Style="{StaticResource GlassIconButton}"
+                            ToolTip="Aktualisieren">
+                            <ui:SymbolIcon FontSize="18" Symbol="ArrowClockwise24" />
+                        </Button>
+                        <Button
+                            Height="44"
+                            Margin="12,0,0,0"
+                            Padding="16,0"
+                            Click="AddFolder_Click"
+                            Style="{StaticResource SiteSolidButton}"
+                            ToolTip="Ordner mit Clips hinzufügen">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon FontSize="18" Symbol="FolderAdd24" />
+                                <TextBlock x:Name="AddFolderText" Margin="8,0,0,0" VerticalAlignment="Center" Text="Ordner hinzufügen" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock
+                        x:Name="SummaryText"
+                        Margin="0,0,20,0"
+                        VerticalAlignment="Center"
+                        theme:Backdrop.Calm="True"
+                        FontSize="16"
+                        Foreground="{DynamicResource SiteBoneBrush}"
+                        TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+
+                <!-- Kategorien; danach "+" und das Menü der gewählten Kategorie (im Code gefüllt) -->
+                <WrapPanel x:Name="CategoryChips" theme:Backdrop.Calm="True" Margin="0,24,0,0" Orientation="Horizontal" />
+
+                <!-- Leerer Zustand -->
+                <StackPanel x:Name="EmptyState" Margin="0,40,0,0" HorizontalAlignment="Left" theme:Backdrop.Calm="True">
+                    <TextBlock
+                        Margin="-6,0,0,0"
+                        FontSize="200"
+                        Style="{StaticResource SiteLitNumber}"
+                        Text="0" />
+                    <TextBlock
+                        x:Name="EmptyTitle"
+                        FontSize="28"
+                        Style="{StaticResource SiteHeading}"
+                        Text="Noch keine Clip-Ordner"
+                        TextWrapping="Wrap" />
+                    <TextBlock
+                        x:Name="EmptyHint"
+                        Margin="0,10,0,0"
+                        FontSize="16"
+                        Foreground="{DynamicResource SiteMutedBrush}"
+                        Text="Füge den Ordner hinzu, in den OBS deine Clips speichert."
+                        TextWrapping="Wrap" />
+                    <ui:Button
+                        x:Name="EmptyObsButton"
+                        Margin="0,24,0,0"
+                        Appearance="Primary"
+                        Click="EmptyObs_Click"
+                        Content="OBS mit Clippy einrichten …"
+                        Icon="{ui:SymbolIcon Wand24}"
+                        Visibility="Collapsed" />
+                </StackPanel>
+
+                <ItemsControl
+                    x:Name="TileList"
+                    Margin="0,22,0,0"
+                    ItemTemplate="{StaticResource TileTemplate}"
+                    Visibility="Collapsed">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <local:TilePanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
             </StackPanel>
-            <TextBlock
-                Margin="0,0,10,0"
+        </ScrollViewer>
+
+        <!-- Unten: Inhalt läuft weich in den Hintergrund aus, darauf Eingabezeile (= Suche), Seiten und Menü -->
+        <Rectangle
+            Height="118"
+            VerticalAlignment="Bottom"
+            Fill="{DynamicResource SiteFadeBrush}"
+            IsHitTestVisible="False" />
+        <DockPanel x:Name="BottomBar" Margin="40,0,40,18" VerticalAlignment="Bottom">
+            <StackPanel x:Name="ShowTabs" DockPanel.Dock="Right" Orientation="Horizontal" />
+            <!-- Seiten -->
+            <StackPanel
+                x:Name="Pager"
+                Margin="12,0,4,0"
                 VerticalAlignment="Center"
-                FontSize="11"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                Text="KATEGORIEN" />
-            <!-- Chips werden im Code gefüllt; danach "+" und das Menü der gewählten Kategorie -->
-            <WrapPanel x:Name="CategoryChips" VerticalAlignment="Center" Orientation="Horizontal" />
+                DockPanel.Dock="Right"
+                Orientation="Horizontal"
+                Visibility="Collapsed">
+                <Button
+                    x:Name="PrevButton"
+                    Width="32"
+                    Height="44"
+                    Click="PrevPage_Click"
+                    Style="{StaticResource SiteGhostButton}"
+                    ToolTip="Vorherige Seite">
+                    <Path Data="M6,0 L0,6 L6,12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.4" />
+                </Button>
+                <TextBox
+                    x:Name="PageBox"
+                    Width="40"
+                    MinWidth="0"
+                    MinHeight="0"
+                    Padding="2,6"
+                    VerticalAlignment="Center"
+                    HorizontalContentAlignment="Center"
+                    FontWeight="Bold"
+                    GotKeyboardFocus="PageBox_GotFocus"
+                    KeyDown="PageBox_KeyDown"
+                    LostKeyboardFocus="PageBox_LostFocus"
+                    ToolTip="Seitenzahl eingeben und Enter drücken" />
+                <TextBlock
+                    x:Name="PageText"
+                    Margin="8,0,2,0"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource SiteMutedBrush}" />
+                <Button
+                    x:Name="NextButton"
+                    Width="32"
+                    Height="44"
+                    Click="NextPage_Click"
+                    Style="{StaticResource SiteGhostButton}"
+                    ToolTip="Nächste Seite">
+                    <Path Data="M0,0 L6,6 L0,12" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.4" />
+                </Button>
+            </StackPanel>
+            <Image
+                Width="30"
+                Height="30"
+                Margin="0,0,12,0"
+                VerticalAlignment="Center"
+                LostMouseCapture="Logo_LostMouseCapture"
+                MouseLeftButtonDown="Logo_MouseLeftButtonDown"
+                MouseLeftButtonUp="Logo_MouseLeftButtonUp"
+                RenderOptions.BitmapScalingMode="HighQuality"
+                Source="pack://application:,,,/Assets/clippy.png" />
+            <TextBlock x:Name="Prompt" VerticalAlignment="Center">
+                <Run Foreground="{DynamicResource SiteBoneBrush}" Text="clippy" /><Run x:Name="PromptPath" Foreground="{DynamicResource SiteMutedBrush}" Text="/clips" /><Run Foreground="{DynamicResource SiteSignalBrush}" Text=" &gt;" />
+            </TextBlock>
+            <!-- Eingabezeile wie auf der Webseite, hier zum Suchen -->
+            <Grid Margin="8,0,0,0" VerticalAlignment="Center">
+                <TextBlock
+                    Margin="9,0,0,0"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource SiteFaintBrush}"
+                    IsHitTestVisible="False"
+                    Text="clips suchen"
+                    TextTrimming="CharacterEllipsis">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBox
+                    x:Name="SearchBox"
+                    Style="{StaticResource SitePromptBox}"
+                    TextChanged="SearchBox_TextChanged"
+                    ToolTip="Clips nach Namen durchsuchen" />
+            </Grid>
         </DockPanel>
 
-        <!-- Auswahlleiste: ersetzt die Kategorie-Zeile, solange Clips ausgewählt werden -->
+        <!-- Auswahlleiste: ersetzt die Leiste unten, solange Clips ausgewählt werden -->
         <Border
             x:Name="SelectionBar"
-            Grid.Row="1"
-            Margin="0,0,0,12"
-            Padding="16,8,8,8"
-            Background="#D9140E16"
-            BorderBrush="{DynamicResource AccentLineBrush}"
-            BorderThickness="1"
-            CornerRadius="14"
+            Margin="40,0,40,14"
+            Padding="16,8,10,10"
+            VerticalAlignment="Bottom"
+            Style="{StaticResource SitePanel}"
             Visibility="Collapsed">
             <DockPanel>
                 <ui:Button
@@ -801,240 +713,68 @@
                     DockPanel.Dock="Right"
                     Icon="{ui:SymbolIcon Checkmark24}"
                     ToolTip="Auswahl beenden (Esc)" />
-                <WrapPanel VerticalAlignment="Center">
+                <WrapPanel VerticalAlignment="Center" ToolTip="Tipp: gedrückt halten und über Clips ziehen">
                     <TextBlock
                         x:Name="SelectionText"
                         Margin="0,0,16,0"
                         VerticalAlignment="Center"
-                        FontSize="15"
-                        FontWeight="SemiBold"
+                        FontWeight="Bold"
                         Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                     <ui:Button
                         x:Name="AddToCategoryButton"
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Click="AddToCategory_Click"
                         Content="Zu Kategorie hinzufügen"
                         Icon="{ui:SymbolIcon TagMultiple24}" />
                     <ui:Button
                         x:Name="RemoveFromCategoryButton"
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Click="RemoveFromCategory_Click"
                         Content="Aus Kategorie entfernen"
                         Icon="{ui:SymbolIcon TagDismiss24}"
                         Visibility="Collapsed" />
                     <ui:Button
                         x:Name="GameSelectedButton"
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Click="GameSelected_Click"
                         Content="Spiel zuordnen"
                         Icon="{ui:SymbolIcon Games24}"
                         ToolTip="Ausgewählte Clips einem Spiel zuordnen (nur in Clippy gemerkt, Datei bleibt)" />
                     <ui:Button
                         x:Name="HideSelectedButton"
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Click="HideSelected_Click"
                         Content="Verstecken"
                         Icon="{ui:SymbolIcon EyeOff24}"
                         ToolTip="Ausgewählte Clips verstecken (Reiter „Versteckt“ zeigt sie wieder)" />
                     <ui:Button
                         x:Name="DeleteSelectedButton"
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Appearance="Danger"
                         Click="DeleteSelected_Click"
                         Content="Löschen"
                         Icon="{ui:SymbolIcon Delete24}"
                         ToolTip="Ausgewählte Clips in den Papierkorb verschieben" />
                     <ui:Button
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Click="SelectPage_Click"
                         Content="Ganze Seite"
                         Icon="{ui:SymbolIcon SelectAllOn24}"
                         ToolTip="Alle Clips auf dieser Seite auswählen" />
                     <ui:Button
-                        Margin="0,0,8,0"
+                        Margin="0,4,8,6"
                         Appearance="Transparent"
                         Click="SelectNone_Click"
                         Content="Nichts"
                         Icon="{ui:SymbolIcon SelectAllOff24}"
                         ToolTip="Auswahl leeren" />
-                    <TextBlock
-                        VerticalAlignment="Center"
-                        FontSize="12"
-                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                        Text="Tipp: gedrückt halten und über Clips ziehen" />
                 </WrapPanel>
             </DockPanel>
         </Border>
 
-        <!-- Leerer Zustand -->
-        <StackPanel
-            x:Name="EmptyState"
-            Grid.Row="2"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center">
-            <ui:SymbolIcon
-                HorizontalAlignment="Center"
-                FontSize="56"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                Symbol="VideoClip24" />
-            <TextBlock
-                x:Name="EmptyTitle"
-                Margin="0,12,0,0"
-                HorizontalAlignment="Center"
-                FontSize="18"
-                FontWeight="SemiBold"
-                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                Text="Noch keine Clip-Ordner" />
-            <TextBlock
-                x:Name="EmptyHint"
-                Margin="0,6,0,0"
-                HorizontalAlignment="Center"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                Text="Füge den Ordner hinzu, in den OBS deine Clips speichert." />
-            <ui:Button
-                x:Name="EmptyObsButton"
-                Margin="0,16,0,0"
-                HorizontalAlignment="Center"
-                Appearance="Primary"
-                Click="EmptyObs_Click"
-                Content="OBS mit Clippy einrichten …"
-                Icon="{ui:SymbolIcon Wand24}"
-                Visibility="Collapsed" />
-        </StackPanel>
-
-        <!-- Kacheln. Die Liste ragt links/oben etwas raus (und ist innen um genauso viel eingerückt), damit der
-             Leucht-Rand und das Wachsen der Kacheln am Rand nicht abgeschnitten werden -->
-        <ScrollViewer
-            x:Name="TileScroller"
-            Grid.Row="2"
-            Margin="-14,-10,0,0"
-            Focusable="False"
-            FocusVisualStyle="{x:Null}"
-            HorizontalScrollBarVisibility="Disabled"
-            VerticalScrollBarVisibility="Auto"
-            Visibility="Collapsed">
-            <ItemsControl
-                x:Name="TileList"
-                Padding="14,14,0,14"
-                ItemTemplate="{StaticResource TileTemplate}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <!-- Freier Platz rechts wird gleichmäßig auf die Abstände zwischen den Kacheln verteilt; 18 px Rand rechts für die Bildlaufleiste -->
-                        <local:SpreadWrapPanel RightGutter="18" SlotWidth="312" TileWidth="296" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-        </ScrollViewer>
-
-        <!-- Dock unten: links Anzahl, Mitte Seiten + Status (Game-Audio, Speicher, Update, Version kommen aus dem Hauptfenster) -->
-        <Grid Grid.Row="3" Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock
-                x:Name="SummaryText"
-                Margin="4,0,12,0"
-                VerticalAlignment="Center"
-                FontSize="12"
-                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                TextTrimming="CharacterEllipsis" />
-            <Grid Grid.Column="1">
-                <!-- Weicher dunkler Schatten, damit die Leiste vom Hintergrund absticht -->
-                <Border
-                    Margin="-4,0,-4,-6"
-                    Background="#8C000000"
-                    CornerRadius="26"
-                    IsHitTestVisible="False">
-                    <Border.Effect>
-                        <BlurEffect Radius="14" />
-                    </Border.Effect>
-                </Border>
-                <Border
-                    BorderBrush="{DynamicResource AccentLineBrush}"
-                    BorderThickness="2"
-                    CornerRadius="22"
-                    IsHitTestVisible="False"
-                    Opacity="0.5">
-                    <Border.Effect>
-                        <BlurEffect Radius="16" />
-                    </Border.Effect>
-                </Border>
-                <Border
-                    MinHeight="44"
-                    Padding="8,4"
-                    Background="{StaticResource GlassDockBrush}"
-                    BorderBrush="{DynamicResource AccentLineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="22">
-                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                        <!-- Seiten -->
-                        <StackPanel
-                            x:Name="Pager"
-                            VerticalAlignment="Center"
-                            Orientation="Horizontal"
-                            Visibility="Collapsed">
-                            <Button
-                                x:Name="PrevButton"
-                                Click="PrevPage_Click"
-                                Style="{StaticResource DockRoundButton}"
-                                ToolTip="Vorherige Seite">
-                                <ui:SymbolIcon FontSize="14" Symbol="ChevronLeft24" />
-                            </Button>
-                            <TextBlock
-                                Margin="10,0,6,0"
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                Text="Seite" />
-                            <TextBox
-                                x:Name="PageBox"
-                                Width="52"
-                                MinHeight="0"
-                                Padding="4,3"
-                                VerticalAlignment="Center"
-                                HorizontalContentAlignment="Center"
-                                FontSize="12"
-                                GotKeyboardFocus="PageBox_GotFocus"
-                                KeyDown="PageBox_KeyDown"
-                                LostKeyboardFocus="PageBox_LostFocus"
-                                ToolTip="Seitenzahl eingeben und Enter drücken" />
-                            <TextBlock
-                                x:Name="PageText"
-                                Margin="6,0,10,0"
-                                VerticalAlignment="Center"
-                                FontSize="12"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
-                            <Button
-                                x:Name="NextButton"
-                                Click="NextPage_Click"
-                                Style="{StaticResource DockRoundButton}"
-                                ToolTip="Nächste Seite">
-                                <ui:SymbolIcon FontSize="14" Symbol="ChevronRight24" />
-                            </Button>
-                            <Border
-                                Width="1"
-                                Height="20"
-                                Margin="12,0,6,0"
-                                Background="#26FFFFFF" />
-                        </StackPanel>
-                        <!-- Hier setzt das Hauptfenster Game-Audio, Speicher, Update und Version ein -->
-                        <ContentControl
-                            x:Name="StatusHost"
-                            VerticalAlignment="Center"
-                            Focusable="False"
-                            IsTabStop="False" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-        </Grid>
-
         <!-- Kleines Geheimnis: Logo 5 s gedrückt halten -->
         <Grid
             x:Name="SecretLayer"
-            Grid.Row="0"
-            Grid.RowSpan="4"
             Panel.ZIndex="100"
             ClipToBounds="True"
             Visibility="Collapsed">
@@ -1043,16 +783,13 @@
                 Margin="40,20,40,40"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                Background="#E0101018"
-                BorderBrush="{DynamicResource AccentLineBrush}"
-                BorderThickness="2"
-                CornerRadius="18">
+                Background="{DynamicResource SiteInkBrush}"
+                BorderBrush="{DynamicResource SiteSideBrush}"
+                BorderThickness="1,1,1,5"
+                CornerRadius="10">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="SecretShift" />
                 </Border.RenderTransform>
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="40" Opacity="0.7" ShadowDepth="0" />
-                </Border.Effect>
                 <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*" />

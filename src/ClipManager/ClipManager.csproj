@@ -38,6 +38,9 @@
     <!-- Schriften für Startbildschirme (beide SIL Open Font License) -->
     <Resource Include="Assets\Fonts\Pacifico.ttf" />
     <Resource Include="Assets\Fonts\Anton.ttf" />
+    <!-- Schrift der Webseite eyt.to; JetBrains Mono (SIL Open Font License) springt für fehlende Zeichen ein -->
+    <Resource Include="Assets\Fonts\Nozzle-*.ttf" />
+    <Resource Include="Assets\Fonts\JetBrainsMono-*.ttf" />
     <!-- Wird im GitHub-Build aus Editor\Shaders\VideoLevels.fx übersetzt (fxc gibt es nur unter Windows). -->
     <Resource Include="Editor\Shaders\VideoLevels.ps" Condition="Exists('Editor\Shaders\VideoLevels.ps')" />
   </ItemGroup>

@@ -14,7 +14,7 @@ public static class AccentColors
     /// <summary>Kräftige Farben zur Auswahl in den Einstellungen.</summary>
     public static readonly IReadOnlyList<string> Choices = new[]
     {
-        "#FF4D5E", "#FF7A3D", "#FFC83D", "#3DDC84", "#2BD4C8", "#3DA5FF", "#6C7BFF", "#A66BFF", "#FF5FB0", "#E8E8F0",
+        SiteColors.DefaultSignal, "#FF4D5E", "#FF7A3D", "#FFC83D", "#3DDC84", "#2BD4C8", "#3DA5FF", "#6C7BFF", "#A66BFF", "#FF5FB0", "#E8E8F0",
     };
 
     /// <summary>Abstufungen für WPF-UI: System (dunkelste) … Tertiary (hellste, für Text). Secondary ist die meistgenutzte.</summary>
@@ -41,7 +41,7 @@ public static class AccentColors
 
     /// <summary>
     /// Grundfarben: bei „passend zum Design“ alle Farben des Verlaufs (Ränder bekommen dann einen Farbverlauf wie im
-    /// Hintergrund, Knöpfe die bunteste davon), sonst eine Farbe. <paramref name="windowsHex"/> = Akzentfarbe von Windows.
+    /// Hintergrund, Knöpfe die bunteste davon), ohne Verlauf das Lime von eyt.to, sonst eine Farbe. <paramref name="windowsHex"/> = Akzentfarbe von Windows.
     /// </summary>
     public static IReadOnlyList<string> Stops(AppSettings settings, string windowsHex)
     {
@@ -54,6 +54,11 @@ public static class AccentColors
         if (!string.Equals(mode, Windows, StringComparison.OrdinalIgnoreCase) && settings.Theme.Enabled)
         {
             return settings.Theme.ValidColors().Select(c => c.ToUpperInvariant()).ToList();
+        }
+
+        if (!string.Equals(mode, Windows, StringComparison.OrdinalIgnoreCase))
+        {
+            return new[] { SiteColors.DefaultSignal };
         }
 
         return new[] { AppSettings.IsHexColor(windowsHex) ? windowsHex.ToUpperInvariant() : "#3DA5FF" };

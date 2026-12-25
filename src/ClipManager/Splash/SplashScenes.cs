@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Media;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Splash;
+using ClipManager.Core.Theme;
 using static ClipManager.Splash.SplashPainter;
 
 namespace ClipManager.Splash;
@@ -41,12 +43,87 @@ internal static class SplashScenes
     {
         switch (design)
         {
+            case SplashDesigns.Eyt: EytTo(p, f); break;
             case SplashDesigns.Neon: Neon(p, f); break;
             case SplashDesigns.Fill: Tank(p, f); break;
             case SplashDesigns.Sticker: Sticker(p, f); break;
             case SplashDesigns.Line: OneLine(p, f); break;
             case SplashDesigns.Card: Card(p, f); break;
             default: Build(p, f); break;
+        }
+    }
+
+    private static readonly Geometry[] SiteGlyphs = GlyphField.Glyphs.Select(g => Frozen(Geometry.Parse(g.Path).Clone())).ToArray();
+
+    /// <summary>
+    /// Kleines Fenster wie eine Seite von eyt.to: Zeichen-Raster, riesiger Name, der sich beim Laden von unten mit
+    /// leuchtenden Streifen füllt, darunter Eingabezeile und Strich-Balken.
+    /// </summary>
+    private static void EytTo(SplashPainter p, SplashFrame f)
+    {
+        const double w = 648, h = 336, cell = 24, titleSize = 168, titleBase = 34;
+        var (t, q) = (f.Time, f.Exit);
+        var c = SiteColors.From(f.First);
+        var enter = EaseOut(Seg(t, 0, 0.35));
+        using (p.Opacity(enter * (1 - EaseIn(q))))
+        using (p.At(0, 14 * (1 - enter)))
+        {
+            // Wie eine Karte der Webseite, mit dicker Unterkante
+            p.Rect(-w / 2, (-h / 2) + 12, w, h - 4, 14, Solid(c.Side));
+            p.Rect(-w / 2, -h / 2, w, h, 14, Solid(SiteColors.Ink), Stroke(Solid(c.Side), 1.5));
+            using (p.Clip(Frozen(new RectangleGeometry(new Rect((-w / 2) + 2, (-h / 2) + 2, w - 4, h - 4), 12, 12))))
+            {
+                p.Circle(-w * 0.2, -h * 0.4, w * 0.62, Radial(-w * 0.2, -h * 0.4, w * 0.62, Rgb(c.Signal, 0.15), Rgb(c.Signal, 0.06), Rgb(c.Signal, 0)));
+
+                // Raster: weicht dem Namen und der Zeile unten aus
+                var field = new GlyphField((int)(w / cell), (int)(h / cell), GlyphField.StartTime + (t * 6));
+                field.Calm(1, 5.6, 26, 13);
+                field.Step(0);
+                foreach (var (column, row, glyph) in field.Changes)
+                {
+                    var i = glyph - 1;
+                    var brush = Solid(SiteColors.Mix(SiteColors.Ink, c.Signal, 0.3 + (0.36 * Math.Min(1, (double)i / GlyphField.Levels))));
+                    using (p.At((-w / 2) + (column * cell) + 4, (-h / 2) + (row * cell) + 4))
+                    {
+                        var line = GlyphField.Glyphs[i].Line;
+                        p.Dc.DrawGeometry(line > 0 ? null : brush, line > 0 ? new Pen(brush, line) : null, SiteGlyphs[i]);
+                    }
+                }
+
+                // Name: gefüllter Teil in Streifen, der Rest nur als dunkle Fläche
+                var title = p.Text("CLIPPY", titleSize, Solid(c.Line), FontWeights.Black, Site);
+                var shape = title.BuildGeometry(new Point(-title.WidthIncludingTrailingWhitespace / 2, titleBase - title.Baseline));
+                p.Fill(shape, Solid(c.Line));
+                var box = shape.Bounds;
+                var level = box.Bottom - (box.Height * Math.Max(Smooth(f.Progress), Seg(q, 0, 0.1)));
+                using (p.Clip(shape))
+                {
+                    var paint = Vertical(box.Top, box.Bottom, Rgb(c.Signal), Rgb(c.Shade));
+                    for (var y = box.Bottom - 8; y > level - 10; y -= 10)
+                    {
+                        // Oberster Streifen wird erst dünn und dann voll
+                        var top = Math.Max(y, level);
+                        p.Rect(box.Left, top, box.Width, y + 7.5 - top, 0, paint);
+                    }
+                }
+
+                const double left = (-w / 2) + 30;
+                var x = left + p.Write("clippy", left, 112, 15, Solid(SiteColors.Bone), font: Site);
+                x += p.Write(" > ", x, 112, 15, Solid(c.Signal), font: Site);
+                x += p.Write(f.Step.TrimEnd('…', ' ').ToLowerInvariant(), x, 112, 15, Solid(SiteColors.Muted), font: Site);
+                if (t % 1 < 0.6)
+                {
+                    p.Rect(x + 4, 99, 9, 17, 0, Solid(c.Signal));
+                }
+
+                p.Write(f.Version, (w / 2) - 30, 112, 13, Solid(SiteColors.Faint), font: Site, align: TextAlignment.Right);
+                const int ticks = 98;
+                var lit = (int)Math.Round(Clamp01(f.Progress) * ticks);
+                for (var i = 0; i < ticks; i++)
+                {
+                    p.Rect(left + (i * 6), 130, 4, 12, 0, Solid(i < lit ? c.Signal : c.Line));
+                }
+            }
         }
     }
 

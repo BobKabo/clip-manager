@@ -57,7 +57,7 @@
                         <Border
                             x:Name="Frame"
                             Background="#33000000"
-                            BorderBrush="{StaticResource GlassEdgeBrush}"
+                            BorderBrush="{DynamicResource GlassEdgeBrush}"
                             BorderThickness="2"
                             CornerRadius="12">
                             <ContentPresenter />
@@ -131,7 +131,7 @@
             Margin="0,0,0,12"
             Padding="3"
             HorizontalAlignment="Left"
-            Background="{StaticResource GlassDarkBrush}"
+            Background="{DynamicResource GlassDarkBrush}"
             CornerRadius="10">
             <StackPanel Orientation="Horizontal">
                 <Button
@@ -211,7 +211,7 @@
                     <Border
                         Margin="0,14,0,0"
                         Padding="14,10"
-                        Background="{StaticResource GlassBrush}"
+                        Background="{DynamicResource GlassBrush}"
                         CornerRadius="10">
                         <DockPanel>
                             <Ellipse
@@ -245,7 +245,7 @@
                 <Border
                     Margin="0,14,0,0"
                     Padding="14,10"
-                    Background="{StaticResource GlassBrush}"
+                    Background="{DynamicResource GlassBrush}"
                     CornerRadius="10">
                     <DockPanel>
                         <ui:Button

@@ -114,6 +114,9 @@ public sealed class ClipTileViewModel : INotifyPropertyChanged
 
     public string DurationText => _info is { } i && i.Duration > TimeSpan.Zero ? FormatDuration(i.Duration) : string.Empty;
 
+    /// <summary>Füllung des Strich-Balkens: voll ab einer Minute.</summary>
+    public double LengthShare => _info is { } i ? Math.Min(1, i.Duration.TotalSeconds / 60) : 0;
+
     public bool HasDuration => DurationText.Length > 0;
 
     public bool IsFavorite
@@ -248,6 +251,7 @@ public sealed class ClipTileViewModel : INotifyPropertyChanged
             _info = value;
             OnPropertyChanged(nameof(DurationText));
             OnPropertyChanged(nameof(HasDuration));
+            OnPropertyChanged(nameof(LengthShare));
             OnPropertyChanged(nameof(Details));
             OnPropertyChanged(nameof(MetaText));
             OnPropertyChanged(nameof(MetaToolTip));

@@ -16,6 +16,7 @@ internal sealed class SplashPainter
 {
     public static readonly FontFamily Ui = new("Segoe UI Variable Display, Segoe UI");
     public static readonly FontFamily Script = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Pacifico, Segoe Script");
+    public static readonly FontFamily Site = Theme.SiteTheme.Font;
     public static readonly FontFamily Heavy = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Anton, Impact");
 
     public static readonly Geometry[] Wolf = ClippyLogo.Wolf.Select(p => Parse(p.Data)).ToArray();

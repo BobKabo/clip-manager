@@ -118,7 +118,7 @@ public sealed class AppSettings
 
     /// <summary>
     /// Akzentfarbe (Reiter, Ränder, Knöpfe): <see cref="AccentColors.Auto"/> = passend zum Farbverlauf
-    /// (ohne Farbverlauf die Windows-Farbe), <see cref="AccentColors.Windows"/> = Windows-Farbe, sonst "#RRGGBB".
+    /// (ohne Farbverlauf das Lime von eyt.to), <see cref="AccentColors.Windows"/> = Windows-Farbe, sonst "#RRGGBB".
     /// </summary>
     public string AccentColor { get; set; } = AccentColors.Auto;
 
