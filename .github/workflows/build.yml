@@ -79,8 +79,10 @@ jobs:
           exit 0
 
       # PRs aus diesem Repository: Beta-Version zum Testen (nur wer "Beta-Versionen bekommen" an hat, sieht sie).
+      # In diesem Fork aus: Betas sind für alle sichtbar. Zum Einschalten in den Repository-Einstellungen die
+      # Actions-Variable BETA_VERSIONEN auf "an" setzen. Die Test-.exe gibt es immer unter "Artifacts" am Lauf.
       - name: Beta-Version erstellen
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        if: vars.BETA_VERSIONEN == 'an' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
