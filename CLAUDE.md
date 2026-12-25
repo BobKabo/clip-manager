@@ -4,6 +4,28 @@ Diese Datei ist der Einstieg für jeden Agent (oder Menschen), der hier weiterar
 Sie beschreibt Ziel, Entscheidungen, Aufbau, Build und den Fahrplan. Bitte aktuell halten,
 wenn sich etwas Wichtiges ändert (Status-Tabelle, neue Entscheidungen).
 
+## Dieser Fork (seit 25.12.2026)
+
+`BobKabo/clip-manager` ist ein Fork von `KevOnFire/clip-manager` für eyt, mit eigenem Design wie die Webseite eyt.to.
+Alles unten stammt aus dem Original (Kev = dessen Besitzer) und gilt weiter, **außer beim Aussehen**: Beschreibungen von Glas,
+Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt, dafür gilt dieser Abschnitt.
+
+- **Farben:** Alles mischt `Core/Settings/SiteColors` aus einer Signalfarbe (Standard Lime `#C8FF00`, Einstellungen → Design → Farbe),
+  gerechnet wie das `color-mix` der Webseite. `Theme/SiteTheme.cs` macht daraus alle Pinsel (`Site…Brush`, die alten `Accent…`/`Glass…`-Namen und die
+  grauen Pinsel von WPF-UI). Im XAML immer `DynamicResource`, im Code `App.Colors`. „Passend zum Design“ = Lime, mit eigenem Farbverlauf dessen bunteste Farbe.
+  Eigene Farben mit Bedeutung in der Zeitleiste stehen gesammelt in `Editor/EditorColors.cs`.
+- **Stile:** `Theme/SiteStyles.xaml` (ersetzt `Views/GlassStyles.xaml`): Knöpfe mit dicker Unterkante (`Look.Edge`/`Look.Depth`, ragt 4 px unter den Knopf),
+  pro Ansicht höchstens einer in Signalfarbe, aktiv = Rand, Kante und Schrift im Signal, Bilder scharfkantig, keine Pillen, kein Leuchten.
+- **Bauteile in `Theme/`:** `Backdrop` (Lichtflecken + wanderndes Zeichen-Raster, gerechnet in `Core/Theme/GlyphField`, weicht Elementen mit
+  `Backdrop.Calm` aus, steht nach 12 s ohne Eingabe, im Editor und ohne Windows-Animationen still), `SegmentBar` (Strich-Balken),
+  `CornerBrackets` (Hover, Auswahl, Tastatur-Fokus), `AspectBox`. Symbole auf im Code gebauten Knöpfen: `SiteTheme.Icon` (ein `SymbolIcon` blieb dort schwarz).
+- **Schrift:** Nozzle (von eyt.to, Lizenz noch zu klären), JetBrains Mono als Ersatz. Festbreite, rund 20 % breiter als Segoe.
+- **Bibliothek:** scrollt samt Riesen-Überschrift, unten feste Leiste mit Suche als Eingabezeile, Seiten und Reitern. Kacheln füllen die Breite (`Views/TilePanel`).
+  Einstellungen genauso, Bereiche unten statt links.
+- **Startbildschirm:** eigener „eyt.to“ (Standard), nimmt die Farbe des Programms.
+- **Updates** kommen aus diesem Fork (`UpdateChecker.Owner`), sonst würde der Update-Knopf das Original drüberinstallieren. SAM 2 lädt weiter vom Original.
+- **Noch geteilt mit dem Original:** `AppId` des Installers, Mutex und Datenordner. Beide nebeneinander installieren geht also nicht.
+
 ## Ziel
 
 Windows-Programm für OBS-Clips: Clips aus einem oder mehreren Ordnern als Kacheln anzeigen,
@@ -101,7 +123,7 @@ src/ClipManager/          WPF-Oberfläche (net10.0-windows)
                           Verstecken (Rechtsklick oder Auswahl): nur gemerkt in Tabelle `hidden`, Datei bleibt liegen; normal ausgeblendet,
                           Filter „Versteckt“ (`LibraryFilter.HiddenOnly`) zeigt nur diese, „Wieder anzeigen“ = alter Platz in der Liste
                           Auswahlrahmen liegt genau auf dem Kachelrand, Inhalt per `Views/RoundClip` rund abgeschnitten.
-                          Kacheln per `Views/SpreadWrapPanel`: freier Platz rechts geht stufenlos in die Abstände (`LibraryQuery.SpreadColumns`), 18 px rechts frei für die Bildlaufleiste
+                          Kacheln per `Views/TilePanel`: freier Platz rechts geht stufenlos in die Abstände (`LibraryQuery.FillColumns`), 18 px rechts frei für die Bildlaufleiste
                           Neue Clips (gespeichert nach `NewClipsSince`, noch nie im Editor geöffnet, Tabelle `seen`): „NEU“ + kurzes Aufleuchten;
                           Einstellungen → Allgemein → „Alle als gelesen markieren“ setzt `NewClipsSince` auf jetzt (`MarkAllSeen`)
                           Logo oben links 5 s halten = Bild `Assets/soggy.jpg` rutscht von oben rein und `Assets/snitch.mp3` läuft (MediaPlayer, Schleife, Credit im README), Pfeil schiebt es weg und stoppt den Song (`LibraryView.Secret.cs`, Kev 14.12.: Easter Egg, nicht in Changelog/„Was ist neu“)

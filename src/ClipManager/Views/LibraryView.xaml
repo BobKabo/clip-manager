@@ -8,7 +8,6 @@
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
-        <local:FavoriteBrushConverter x:Key="FavoriteBrush" />
 
         <ContextMenu x:Key="TileMenu" x:Shared="False">
             <MenuItem Click="MenuSelect_Click" Header="Auswählen (mehrere Clips)">
@@ -80,7 +79,7 @@
                     <ui:SymbolIcon Symbol="Eye24" />
                 </MenuItem.Icon>
             </MenuItem>
-            <MenuItem Click="MenuDelete_Click" Header="Löschen (Papierkorb)">
+            <MenuItem Click="MenuDelete_Click" Foreground="{DynamicResource SiteDangerBrush}" Header="Löschen (Papierkorb)">
                 <MenuItem.Icon>
                     <ui:SymbolIcon Symbol="Delete24" />
                 </MenuItem.Icon>
@@ -281,8 +280,18 @@
                             <ui:SymbolIcon
                                 FontSize="18"
                                 Filled="{Binding IsFavorite}"
-                                Foreground="{Binding IsFavorite, Converter={StaticResource FavoriteBrush}}"
-                                Symbol="Star24" />
+                                Symbol="Star24">
+                                <ui:SymbolIcon.Style>
+                                    <Style TargetType="ui:SymbolIcon">
+                                        <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource SiteSignalBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:SymbolIcon.Style>
+                            </ui:SymbolIcon>
                         </Button>
                         <Button
                             Click="MoreButton_Click"
@@ -370,7 +379,8 @@
                         Margin="-4,22,0,0"
                         HorizontalAlignment="Left"
                         Style="{StaticResource SiteTitle}"
-                        Text="CLIPS" />
+                        Text="CLIPS"
+                        TextTrimming="CharacterEllipsis" />
                     <ContentControl
                         x:Name="StatusHost"
                         HorizontalAlignment="Right"
@@ -582,7 +592,6 @@
                     <ui:Button
                         x:Name="EmptyObsButton"
                         Margin="0,24,0,0"
-                        Appearance="Primary"
                         Click="EmptyObs_Click"
                         Content="OBS mit Clippy einrichten …"
                         Icon="{ui:SymbolIcon Wand24}"

@@ -1578,6 +1578,7 @@ public partial class LibraryView : UserControl
         var room = width - StatusHost.ActualWidth - 32;
         PageTitle.FontSize = Math.Clamp(room / (0.6 * Math.Max(1, PageTitle.Text.Length)), 34, 112);
         PageTitle.LineHeight = PageTitle.FontSize * 1.05;
+        PageTitle.MaxWidth = Math.Max(120, room);
 
         var wide = width >= 1240;
         var narrow = width < 1000;

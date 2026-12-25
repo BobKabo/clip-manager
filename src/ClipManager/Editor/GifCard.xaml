@@ -210,14 +210,14 @@
                     <ui:Button
                         HorizontalAlignment="Stretch"
                         Click="SaveAs_Click"
-                        Content="Speichern unter …"
+                        Content="Speichern …"
                         Icon="{ui:SymbolIcon Save24}"
                         Style="{StaticResource SnapButton}" />
                     <ui:Button
                         Grid.Column="2"
                         HorizontalAlignment="Stretch"
                         Click="Explorer_Click"
-                        Content="Im Explorer zeigen"
+                        Content="Im Explorer"
                         Icon="{ui:SymbolIcon Folder24}"
                         Style="{StaticResource SnapButton}" />
                 </Grid>

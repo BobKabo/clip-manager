@@ -21,7 +21,7 @@
 #define AppName "Clippy"
 #define AppExe "ClipManager.exe"
 #define MiniExe "ClippyMini.exe"
-#define RepoUrl "https://github.com/KevOnFire/clip-manager"
+#define RepoUrl "https://github.com/BobKabo/clip-manager"
 
 [Setup]
 ; Nie ändern: daran erkennt Windows (und der Installer bei Updates) die bestehende Installation.

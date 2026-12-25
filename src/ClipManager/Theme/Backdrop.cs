@@ -24,7 +24,8 @@ public sealed class Backdrop : FrameworkElement
     public static readonly DependencyProperty CalmProperty = DependencyProperty.RegisterAttached(
         "Calm", typeof(bool), typeof(Backdrop), new PropertyMetadata(false, OnCalmChanged));
 
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(60) };
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
+    private readonly DispatcherTimer _restTimer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(12) };
     private GlyphField? _field;
     private WriteableBitmap? _image;
     private byte[][] _glyphs = Array.Empty<byte[]>();
@@ -41,6 +42,12 @@ public sealed class Backdrop : FrameworkElement
     {
         IsHitTestVisible = false;
         _timer.Tick += (_, _) => Step();
+        // Ohne Maus oder Tastatur kommt das Raster zur Ruhe, sonst rechnet Clippy die ganze Zeit nebenher
+        _restTimer.Tick += (_, _) =>
+        {
+            _restTimer.Stop();
+            _timer.Stop();
+        };
         Loaded += (_, _) => Attach(Window.GetWindow(this));
         Unloaded += (_, _) => Attach(null);
         IsVisibleChanged += (_, _) => UpdateTimer();
@@ -58,6 +65,16 @@ public sealed class Backdrop : FrameworkElement
         {
             _moving = value;
             UpdateTimer();
+            // Auch das Standbild muss der neuen Seite ausweichen, sobald sie steht
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_field != null && !_moving)
+                {
+                    MarkCalm();
+                    _field.Step(0);
+                    Copy();
+                }
+            }), DispatcherPriority.ContextIdle);
         }
     }
 
@@ -99,6 +116,8 @@ public sealed class Backdrop : FrameworkElement
             _window.Activated -= OnWindowActive;
             _window.Deactivated -= OnWindowActive;
             _window.PreviewMouseMove -= OnMouseMove;
+            _window.PreviewKeyDown -= OnWindowActive;
+            _window.PreviewMouseWheel -= OnWindowActive;
         }
 
         _window = window;
@@ -107,6 +126,8 @@ public sealed class Backdrop : FrameworkElement
             window.Activated += OnWindowActive;
             window.Deactivated += OnWindowActive;
             window.PreviewMouseMove += OnMouseMove;
+            window.PreviewKeyDown += OnWindowActive;
+            window.PreviewMouseWheel += OnWindowActive;
         }
 
         UpdateTimer();
@@ -116,6 +137,7 @@ public sealed class Backdrop : FrameworkElement
 
     private void OnMouseMove(object sender, MouseEventArgs e)
     {
+        UpdateTimer();
         if (_timer.IsEnabled)
         {
             var p = e.GetPosition(this);
@@ -123,11 +145,17 @@ public sealed class Backdrop : FrameworkElement
         }
     }
 
-    /// <summary>Bewegt sich nur im aktiven Fenster und nur, wenn Windows-Animationen an sind.</summary>
+    /// <summary>Bewegt sich nur im aktiven Fenster, solange man etwas tut, und nur, wenn Windows-Animationen an sind.</summary>
     private void UpdateTimer()
     {
-        _timer.IsEnabled = _moving && IsVisible && _window is { IsActive: true } && SystemParameters.ClientAreaAnimation;
-        _lastTick = DateTime.UtcNow;
+        var run = _moving && IsVisible && _window is { IsActive: true } && SystemParameters.ClientAreaAnimation;
+        _restTimer.Stop();
+        _restTimer.IsEnabled = run;
+        if (run != _timer.IsEnabled)
+        {
+            _timer.IsEnabled = run;
+            _lastTick = DateTime.UtcNow;
+        }
     }
 
     protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)

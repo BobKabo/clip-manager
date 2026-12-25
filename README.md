@@ -15,6 +15,9 @@
   · <a href="#erste-schritte">Erste Schritte</a>
 </p>
 
+> **Fork mit eigenem Design:** Diese Version sieht aus wie die Webseite [eyt.to](https://eyt.to). Das Programm selbst stammt von
+> [KevOnFire/clip-manager](https://github.com/KevOnFire/clip-manager), die Download-Links hier führen zum Original. Video und Bilder zeigen dessen Aussehen.
+
 https://github.com/user-attachments/assets/8d4500fe-e0c5-4a80-b141-20b9b651ac55
 
 Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümmert sich um alles danach. Deine Originale bleiben dabei unberührt, außer du willst sie ausdrücklich ersetzen.

@@ -63,7 +63,7 @@ public partial class SplashSettingsCard : UserControl
 
     private static SplashSettings Settings => App.Settings.Splash;
 
-    private void Refresh()
+    public void Refresh()
     {
         if (!Settings.IsRandom)
         {

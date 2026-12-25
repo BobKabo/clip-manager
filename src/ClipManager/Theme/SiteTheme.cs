@@ -51,8 +51,9 @@ internal static class SiteTheme
         lit.Freeze();
         result["SiteLitBrush"] = lit;
         // Läuft unten von durchsichtig in den Hintergrund aus
-        var fade = new LinearGradientBrush(Color.FromArgb(0, 0x0E, 0x11, 0x0F), ColorOf(ink), 90);
-        fade.GradientStops.Insert(1, new GradientStop(Color.FromArgb(0xEE, 0x0E, 0x11, 0x0F), 0.5));
+        var floor = ColorOf(SiteColors.Mix(ink, c.Signal, 0.05));
+        var fade = new LinearGradientBrush(Color.FromArgb(0, floor.R, floor.G, floor.B), floor, 90);
+        fade.GradientStops.Insert(1, new GradientStop(Color.FromArgb(0xEE, floor.R, floor.G, floor.B), 0.5));
         fade.Freeze();
         result["SiteFadeBrush"] = fade;
         result["ContentControlThemeFontFamily"] = Font;

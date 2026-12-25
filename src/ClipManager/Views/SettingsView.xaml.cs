@@ -1187,6 +1187,7 @@ public partial class SettingsView : UserControl
     {
         ShowTheme();
         (Window.GetWindow(this) as MainWindow)?.ApplyTheme();
+        SplashCard.Refresh();
         _themeSaveTimer?.Stop();
         if (saveNow)
         {

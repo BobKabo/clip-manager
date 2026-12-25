@@ -972,9 +972,13 @@
                 BorderThickness="0"
                 DockPanel.Dock="Right"
                 ItemContainerStyle="{StaticResource GlassNavItem}"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                ScrollViewer.VerticalScrollBarVisibility="Disabled"
                 SelectionChanged="SectionList_SelectionChanged">
+                <!-- Ohne ScrollViewer, der würde Unterkante und Fokus-Ecken abschneiden -->
+                <ListBox.Template>
+                    <ControlTemplate TargetType="ListBox">
+                        <ItemsPresenter />
+                    </ControlTemplate>
+                </ListBox.Template>
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Orientation="Horizontal" />

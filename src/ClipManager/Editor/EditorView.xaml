@@ -120,6 +120,7 @@
             </StackPanel>
             <TextBlock
                 x:Name="ClipTitle"
+                theme:Backdrop.Calm="True"
                 VerticalAlignment="Center"
                 FontSize="24"
                 FontWeight="Black"
@@ -410,6 +411,7 @@
         <!-- Tinte hinter Abspielleiste, Zeitleiste und Knöpfen: sonst läuft das Hintergrund-Muster durch die Bedienung -->
         <Rectangle
             x:Name="ControlsBack"
+            theme:Backdrop.Calm="True"
             Grid.Row="2"
             Grid.RowSpan="3"
             Margin="0,-8,0,0"
@@ -564,7 +566,7 @@
 
         <!-- Zeitleiste, darunter eine Zeile pro Tonspur (links die Spur-Köpfe) -->
         <!-- Spuren lassen sich einklappen: dann bleibt nur der Filmstreifen, links kleine An/Aus-Knöpfe pro Spur -->
-        <Grid x:Name="TracksArea" Grid.Row="3" Margin="16,0,16,14">
+        <Grid x:Name="TracksArea" theme:Backdrop.Calm="True" Grid.Row="3" Margin="16,0,16,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
