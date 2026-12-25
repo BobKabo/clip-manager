@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
+using ClipManager.Core.Settings;
+using ClipManager.Theme;
 
 namespace ClipManager.Editor;
 
@@ -29,29 +31,28 @@ public sealed partial class TimelineControl : FrameworkElement
     /// <summary>Höhe einer Objekt-Reihe (Boxen, Text … als Balken).</summary>
     public const double ObjectLaneHeight = 26;
 
-    private static readonly Brush LaneBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2E)));
-    private static readonly Brush WaveBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x5A, 0xB0, 0xFF)));
-    private static readonly Brush WaveOffBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x55, 0x55, 0x5A)));
-    private static readonly Brush LaneMutedBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0x30, 0x10, 0x14)));
-    private static readonly Pen LaneMutedPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xE8, 0x40, 0x4C)), 1.5));
+    private static Brush LaneBrush => EditorColors.Brush(App.Colors.Well);
+    private static Brush WaveBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Brush WaveOffBrush => EditorColors.Brush(App.Colors.Side);
+    private static Brush LaneMutedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, SiteColors.Danger, 0.2), 0.85);
+    private static Pen LaneMutedPen => EditorColors.Pen(SiteColors.Danger, 1.5);
     private const double HandleWidth = 10;
     private const double GrabDistance = 9;
     private const double EdgeGrab = 6;
 
     // Stellen mit geänderter Lautstärke: blau = leiser, orange = lauter, Linie zeigt den Verlauf.
-    private static readonly Brush LaneDuckBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x70, 0x20, 0x40, 0x90)));
-    private static readonly Pen DuckLinePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x6C, 0xB4, 0xFF)), 2));
-    private static readonly Brush DuckGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x6C, 0xB4, 0xFF)));
-    private static readonly Brush LaneBoostBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x60, 0x90, 0x50, 0x10)));
-    private static readonly Pen BoostLinePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x50)), 2));
-    private static readonly Brush BoostGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x50)));
-    private static readonly Pen DuckMidPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)), 1) { DashStyle = DashStyles.Dash });
-    private static readonly Brush DuckTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xCF, 0xE6, 0xFF)));
+    private static Brush LaneDuckBrush => EditorColors.Brush(EditorColors.Quieter, 0.25);
+    private static Pen DuckLinePen => EditorColors.Pen(EditorColors.Quieter, 2);
+    private static Brush DuckGripBrush => EditorColors.Brush(EditorColors.Quieter);
+    private static Brush LaneBoostBrush => EditorColors.Brush(EditorColors.Louder, 0.25);
+    private static Pen BoostLinePen => EditorColors.Pen(EditorColors.Louder, 2);
+    private static Brush BoostGripBrush => EditorColors.Brush(EditorColors.Louder);
+    private static Pen DuckMidPen => EditorColors.Pen(EditorColors.Bone, 1, 0.3, dashed: true);
+    private static Brush DuckTextBrush => EditorColors.Brush(EditorColors.Bone);
     // Plugin-Bereiche (VST nur in einem Zeitraum): grün
-    private static readonly Color FxRangeColor = Color.FromRgb(0x4A, 0xD6, 0x8A);
-    private static readonly Brush FxRangeBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0x4A, 0xD6, 0x8A)));
-    private static readonly Brush FxRangeLineBrush = Frozen(new SolidColorBrush(FxRangeColor));
-    private static readonly Brush FxRangeTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xC8, 0xF5, 0xDA)));
+    private static Brush FxRangeBrush => EditorColors.Brush(EditorColors.Plugin, 0.22);
+    private static Brush FxRangeLineBrush => EditorColors.Brush(EditorColors.Plugin);
+    private static Brush FxRangeTextBrush => EditorColors.Brush(EditorColors.Bone);
     private string? _dragFxId;
     private bool _showEffectRanges = true;
 
@@ -71,28 +72,28 @@ public sealed partial class TimelineControl : FrameworkElement
     private TimeSpan _blockGrab;
     private IReadOnlyList<TimeRange> _blockMuted = Array.Empty<TimeRange>();
     private IReadOnlyList<DuckRange> _blockDucks = Array.Empty<DuckRange>();
-    private static readonly Brush MutedGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xE8, 0x40, 0x4C)));
-    private static readonly Brush RemovedGripBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0)));
-    private static readonly Pen GripOutlinePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0x10, 0x10, 0x10)), 1));
-    private static readonly Pen GripLinePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0x00, 0x00, 0x00)), 1));
-    private static readonly Brush SelectionBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xC8, 0x3D)));
-    private static readonly Pen SelectionPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)), 1.5));
+    private static Brush MutedGripBrush => EditorColors.Brush(SiteColors.Danger);
+    private static Brush RemovedGripBrush => EditorColors.Brush(EditorColors.Bone);
+    private static Pen GripOutlinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.75);
+    private static Pen GripLinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.6);
+    private static Brush SelectionBrush => EditorColors.Brush(EditorColors.Signal, 0.3);
+    private static Pen SelectionPen => EditorColors.Pen(EditorColors.Signal, 1.5);
 
     /// <summary>Rand links/rechts, damit die Griffe außerhalb des Filmstreifens Platz haben.</summary>
     private const double Pad = HandleWidth;
 
-    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20)));
-    private static readonly Brush OutsideBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC8, 0x10, 0x10, 0x10)));
-    private static readonly Brush RemovedBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xB0, 0x5A, 0x10, 0x14)));
-    private static readonly Pen RemovedPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xE8, 0x40, 0x4C)), 2));
-    private static readonly Brush AccentBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)));
-    private static readonly Pen AccentPen = Frozen(new Pen(AccentBrush, 3));
-    private static readonly Pen SplitPen = Frozen(new Pen(Brushes.White, 2));
-    private static readonly Brush PlayheadBrush = Brushes.White;
-    private static readonly Pen PlayheadPen = Frozen(new Pen(Brushes.White, 2));
-    private static readonly Pen TickPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x70, 0x70, 0x70)), 1));
-    private static readonly Brush TickTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xA0, 0xA0, 0xA0)));
-    private static readonly Typeface Font = new("Segoe UI");
+    private static Brush Background => EditorColors.Brush(EditorColors.Ink);
+    private static Brush OutsideBrush => EditorColors.Brush(EditorColors.Ink, 0.8);
+    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, SiteColors.Danger, 0.35), 0.75);
+    private static Pen RemovedPen => EditorColors.Pen(SiteColors.Danger, 2);
+    private static Brush AccentBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Pen AccentPen => EditorColors.Pen(EditorColors.Signal, 3);
+    private static Pen SplitPen => EditorColors.Pen(EditorColors.Bone, 2);
+    private static Brush PlayheadBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Pen PlayheadPen => EditorColors.Pen(EditorColors.Signal, 2);
+    private static Pen TickPen => EditorColors.Pen(App.Colors.Side, 1);
+    private static Brush TickTextBrush => EditorColors.Brush(SiteColors.Muted);
+    private static readonly Typeface Font = new(SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     private EditTimeline? _timeline;
     private ImageSource? _filmstrip;
@@ -131,10 +132,10 @@ public sealed partial class TimelineControl : FrameworkElement
     private double _thumbGrow;
     private bool _thumbAnimating;
     private TimeSpan _thumbLastFrame;
-    private static readonly Brush ThumbTrackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)));
-    private static readonly Brush ThumbBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)));
-    private static readonly Brush ZoomTextBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)));
-    private static readonly Brush ZoomTextBackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xA0, 0x10, 0x10, 0x10)));
+    private static Brush ThumbTrackBrush => EditorColors.Brush(App.Colors.Line);
+    private static Brush ThumbBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Brush ZoomTextBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Brush ZoomTextBackBrush => EditorColors.Brush(EditorColors.Ink, 0.85);
 
     // Objekt-Reihen
     private bool _showObjects;
@@ -164,6 +165,8 @@ public sealed partial class TimelineControl : FrameworkElement
         Height = LanesTop;
         Focusable = false;
         ClipToBounds = true;
+        // Akzentfarbe könnte sich geändert haben, während die Zeitleiste nicht zu sehen war
+        IsVisibleChanged += (_, _) => InvalidateVisual();
         AddVisualChild(_content);
         AddVisualChild(_playhead);
         _autoScroll.Tick += (_, _) => AutoScrollTick();
@@ -195,9 +198,9 @@ public sealed partial class TimelineControl : FrameworkElement
     // Tempo-Stellen (Zeitlupe/Zeitraffer) als Band in der Zeitskala unter dem Filmstreifen.
     private const double TempoTop = StripTop + StripHeight + 1;
     private const double TempoHeight = RulerHeight - 1;
-    private static readonly Color SlowColor = Color.FromRgb(0x2D, 0xD4, 0xBF);
-    private static readonly Color FastColor = Color.FromRgb(0xFF, 0x5C, 0x8A);
-    private static readonly Brush TempoTextBrush = Brushes.White;
+    private static readonly Color SlowColor = SiteTheme.ColorOf(EditorColors.Slow);
+    private static readonly Color FastColor = SiteTheme.ColorOf(EditorColors.Fast);
+    private static Brush TempoTextBrush => EditorColors.Brush(EditorColors.Bone);
     private int _dragSpeedIndex = -1;
     private bool _dragSpeedStart;
     private TimeSpan _dragSpeedGrab; // beim Verschieben: Abstand Maus ↔ Anfang der Stelle
@@ -292,10 +295,10 @@ public sealed partial class TimelineControl : FrameworkElement
     }
 
     private const double SiblingSize = 16;
-    private static readonly Brush SiblingBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x4D, 0xA3, 0xFF)));
-    private static readonly Pen SiblingLinePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0x4D, 0xA3, 0xFF)), 2));
-    private static readonly Pen SiblingIconPen = Frozen(new Pen(Brushes.White, 1.4));
-    private static readonly Pen SiblingOutlinePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0x00, 0x00, 0x00)), 1));
+    private static Brush SiblingBrush => EditorColors.Brush(EditorColors.Sibling);
+    private static Pen SiblingLinePen => EditorColors.Pen(EditorColors.Sibling, 2, 0.75);
+    private static Pen SiblingIconPen => EditorColors.Pen(EditorColors.Bone, 1.4);
+    private static Pen SiblingOutlinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.6);
 
     private Rect SiblingRect(SiblingClip s) =>
         new(X(s.At) - SiblingSize / 2, StripTop + 2, SiblingSize, SiblingSize);
@@ -311,7 +314,7 @@ public sealed partial class TimelineControl : FrameworkElement
             var r = SiblingRect(s);
             var cx = r.Left + r.Width / 2;
             dc.DrawLine(SiblingLinePen, new Point(cx, r.Bottom), new Point(cx, StripTop + StripHeight));
-            dc.DrawRoundedRectangle(SiblingBrush, SiblingOutlinePen, r, 4, 4);
+            dc.DrawRectangle(SiblingBrush, SiblingOutlinePen, r);
             // Kleines Kamera-/Clip-Symbol
             dc.DrawRectangle(null, SiblingIconPen, new Rect(r.Left + 3.5, r.Top + 5, 6.5, 6));
             var tri = new StreamGeometry();
@@ -323,7 +326,7 @@ public sealed partial class TimelineControl : FrameworkElement
             }
 
             tri.Freeze();
-            dc.DrawGeometry(Brushes.White, null, tri);
+            dc.DrawGeometry(EditorColors.Brush(EditorColors.Bone), null, tri);
         }
     }
 
@@ -496,9 +499,13 @@ public sealed partial class TimelineControl : FrameworkElement
 
         var lanesHeight = LanesHeight;
         var playheadBottom = lanesHeight > 0 ? LanesTop + lanesHeight - 4 : StripTop + StripHeight;
+        // Dunkler Saum, damit man ihn auf hellen Bildern und auf Wellen in Signalfarbe sieht
+        var edge = EditorColors.Pen(EditorColors.Ink, 5, 0.7);
+        dc.DrawLine(edge, new Point(px, StripTop), new Point(px, StripTop + StripHeight));
         dc.DrawLine(PlayheadPen, new Point(px, StripTop), new Point(px, StripTop + StripHeight));
         if (lanesHeight > 0)
         {
+            dc.DrawLine(edge, new Point(px, LanesTop), new Point(px, playheadBottom));
             dc.DrawLine(PlayheadPen, new Point(px, LanesTop), new Point(px, playheadBottom));
         }
 
@@ -719,9 +726,8 @@ public sealed partial class TimelineControl : FrameworkElement
         }
 
         var track = ThumbTrackRect(width);
-        var radius = track.Height / 2;
-        dc.DrawRoundedRectangle(ThumbTrackBrush, null, track, radius, radius);
-        dc.DrawRoundedRectangle(ThumbBrush, null, ThumbRect(width), radius, radius);
+        dc.DrawRectangle(ThumbTrackBrush, null, track);
+        dc.DrawRectangle(ThumbBrush, null, ThumbRect(width));
 
         var text = new FormattedText(
             $"{_zoom.Zoom:0.#}×",
@@ -732,7 +738,7 @@ public sealed partial class TimelineControl : FrameworkElement
             ZoomTextBrush,
             VisualTreeHelper.GetDpi(this).PixelsPerDip);
         var box = new Rect(width - Pad - text.Width - 8, StripTop + StripHeight - text.Height - 4, text.Width + 6, text.Height + 1);
-        dc.DrawRoundedRectangle(ZoomTextBackBrush, null, box, 3, 3);
+        dc.DrawRectangle(ZoomTextBackBrush, null, box);
         dc.DrawText(text, new Point(box.Left + 3, box.Top));
     }
 
@@ -1769,7 +1775,7 @@ public sealed partial class TimelineControl : FrameworkElement
             };
 
             brush.Freeze();
-            dc.DrawRoundedRectangle(brush, null, band, 3, 3);
+            dc.DrawRectangle(brush, null, band);
 
             var line = new Pen(new SolidColorBrush(color), 2);
             line.Freeze();
@@ -1779,7 +1785,7 @@ public sealed partial class TimelineControl : FrameworkElement
                 SpeedRange.Format(speed.Speed),
                 CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
-                new Typeface(Font.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+                new Typeface(Font.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
                 11,
                 TempoTextBrush,
                 dpi);
@@ -2002,11 +2008,11 @@ public sealed partial class TimelineControl : FrameworkElement
     private void DrawHandle(DrawingContext dc, double x, bool isIn)
     {
         // Griffe liegen außen am behaltenen Bereich, damit der Abspielkopf am Anfang
-        // innerhalb des gelben Rahmens steht und nicht unter dem Griff.
+        // innerhalb des Rahmens steht und nicht unter dem Griff.
         var left = isIn ? x - HandleWidth : x;
-        dc.DrawRoundedRectangle(AccentBrush, null, new Rect(left, StripTop, HandleWidth, StripHeight), 3, 3);
+        dc.DrawRectangle(AccentBrush, null, new Rect(left, StripTop, HandleWidth, StripHeight));
         var mid = left + HandleWidth / 2;
-        var grip = new Pen(new SolidColorBrush(Color.FromRgb(0x40, 0x30, 0x00)), 1.5);
+        var grip = EditorColors.Pen(EditorColors.Ink, 1.5);
         dc.DrawLine(grip, new Point(mid - 1.5, StripTop + 24), new Point(mid - 1.5, StripTop + StripHeight - 24));
         dc.DrawLine(grip, new Point(mid + 1.5, StripTop + 24), new Point(mid + 1.5, StripTop + StripHeight - 24));
     }
@@ -2041,7 +2047,7 @@ public sealed partial class TimelineControl : FrameworkElement
                 10,
                 TickTextBrush,
                 dpi);
-            var tx = Math.Clamp(x - text.Width / 2, 0, Math.Max(0, width - text.Width));
+            var tx = Math.Clamp(x - text.Width / 2, 3, Math.Max(3, width - text.Width - 3));
             dc.DrawText(text, new Point(tx, y + 3));
         }
     }
@@ -2099,7 +2105,9 @@ public sealed partial class TimelineControl : FrameworkElement
                 DuckTextBrush,
                 VisualTreeHelper.GetDpi(this).PixelsPerDip);
             var y = louder ? Math.Min(level + 2, lane.Bottom - text.Height) : Math.Max(level - text.Height - 1, lane.Top);
-            dc.DrawText(text, new Point(left + Math.Max(inPx, 4) + 2, y));
+            var at = new Point(left + Math.Max(inPx, 4) + 2, y);
+            dc.DrawRectangle(EditorColors.Brush(EditorColors.Ink, 0.8), null, new Rect(at.X - 3, at.Y, text.Width + 6, text.Height));
+            dc.DrawText(text, at);
         }
 
         var grip = louder ? BoostGripBrush : DuckGripBrush;
@@ -2165,7 +2173,7 @@ public sealed partial class TimelineControl : FrameworkElement
         {
             var track = tl.Tracks[i];
             var lane = new Rect(strip.Left, LanesTop + i * LaneHeight, strip.Width, LaneHeight - 4);
-            dc.DrawRoundedRectangle(LaneBrush, null, lane, 4, 4);
+            dc.DrawRectangle(LaneBrush, null, lane);
 
             if (WaveGeometry(i, strip.Width) is { } wave)
             {
@@ -2215,7 +2223,7 @@ public sealed partial class TimelineControl : FrameworkElement
             }
             else
             {
-                dc.DrawRoundedRectangle(OutsideBrush, null, lane, 4, 4);
+                dc.DrawRectangle(OutsideBrush, null, lane);
             }
 
             // Was nicht im Export landet, wie oben abdunkeln
@@ -2372,7 +2380,7 @@ public sealed partial class TimelineControl : FrameworkElement
     }
 
     /// <summary>Grün der Sound-Balken (wie in der Vorschau).</summary>
-    public static readonly Color SoundColor = Color.FromRgb(0x26, 0xB0, 0x7A);
+    public static readonly Color SoundColor = SiteTheme.ColorOf(EditorColors.Sound);
 
     /// <summary>Wellenformen der Sounds (Spitzen, <see cref="SoundPeakRate"/> pro Sekunde), nach Pfad der WAV-Kopie.</summary>
     public static readonly Dictionary<string, float[]> SoundPeaks = new(StringComparer.OrdinalIgnoreCase);
@@ -2427,14 +2435,7 @@ public sealed partial class TimelineControl : FrameworkElement
         dc.DrawGeometry(null, SoundWavePen, geometry);
     }
 
-    private static readonly Pen SoundWavePen = CreateSoundWavePen();
-
-    private static Pen CreateSoundWavePen()
-    {
-        var pen = new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xFF, 0xFF)), 1.2);
-        pen.Freeze();
-        return pen;
-    }
+    private static Pen SoundWavePen => EditorColors.Pen(EditorColors.Bone, 1.2, 0.6);
 
     /// <summary>Farbe des Balkens: Objektfarbe, zu dunkle/helle etwas angepasst, damit man sie sieht.</summary>
     public static Color BarColor(OverlayItem item)
@@ -2471,7 +2472,7 @@ public sealed partial class TimelineControl : FrameworkElement
         for (var i = 0; i < rows; i++)
         {
             var lane = new Rect(strip.Left, LanesTop + i * ObjectLaneHeight, strip.Width, ObjectLaneHeight - 4);
-            dc.DrawRoundedRectangle(LaneBrush, null, lane, 4, 4);
+            dc.DrawRectangle(LaneBrush, null, lane);
         }
 
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
@@ -2485,22 +2486,22 @@ public sealed partial class TimelineControl : FrameworkElement
             brush.Freeze();
             var selected = item.Id == _selectedOverlay;
             var hovered = item.Id == _hoverOverlay;
-            var pen = selected ? new Pen(Brushes.White, 2) : hovered ? new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF)), 1.5) : new Pen(new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), 1);
-            dc.DrawRoundedRectangle(brush, pen, rect, 4, 4);
+            var pen = selected ? EditorColors.Pen(EditorColors.Signal, 2) : hovered ? EditorColors.Pen(EditorColors.Bone, 1.5, 0.75) : EditorColors.Pen(EditorColors.Bone, 1, 0.25);
+            dc.DrawRectangle(brush, pen, rect);
             if (item.IsSound)
             {
-                dc.PushClip(new RectangleGeometry(rect, 4, 4));
+                dc.PushClip(new RectangleGeometry(rect));
                 DrawSoundWave(dc, item, rect);
                 dc.Pop();
             }
 
             var lum = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255;
-            var textBrush = lum > 0.6 && !item.IsSound ? Brushes.Black : Brushes.White;
+            var textBrush = lum > 0.6 && !item.IsSound ? EditorColors.Brush(EditorColors.Ink) : EditorColors.Brush(EditorColors.Bone);
             var text = new FormattedText(
                 item.IsSound ? $"♪  {item.Label}" : $"{count - i}  {item.Label}",
                 CultureInfo.CurrentCulture,
                 FlowDirection.LeftToRight,
-                new Typeface(Font.FontFamily, FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal),
+                new Typeface(Font.FontFamily, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal),
                 11,
                 textBrush,
                 dpi);
@@ -2511,7 +2512,7 @@ public sealed partial class TimelineControl : FrameworkElement
             // Kleine Griffe an den Enden, wenn ausgewählt
             if (selected && rect.Width >= 18)
             {
-                var grip = new Pen(new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF)), 1);
+                var grip = EditorColors.Pen(EditorColors.Bone, 1, 0.7);
                 dc.DrawLine(grip, new Point(rect.Left + 3, rect.Top + 4), new Point(rect.Left + 3, rect.Bottom - 4));
                 dc.DrawLine(grip, new Point(rect.Right - 3, rect.Top + 4), new Point(rect.Right - 3, rect.Bottom - 4));
             }
@@ -2539,14 +2540,7 @@ public sealed partial class TimelineControl : FrameworkElement
         }
     }
 
-    private static readonly Pen SnapPen = CreateSnapPen();
-
-    private static Pen CreateSnapPen()
-    {
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0xFF, 0xCC, 0x33)), 1.5) { DashStyle = new DashStyle(new double[] { 3, 2 }, 0) };
-        pen.Freeze();
-        return pen;
-    }
+    private static Pen SnapPen => EditorColors.Pen(EditorColors.Signal, 1.5, dashed: true);
 
     /// <summary>Kleiner Griff (Balken mit Rillen) an einem ziehbaren Rand.</summary>
     private static void DrawEdgeGrip(DrawingContext dc, double x, double top, double height, Brush brush)
@@ -2554,7 +2548,7 @@ public sealed partial class TimelineControl : FrameworkElement
         const double width = 8;
         var h = Math.Min(height - 4, 26);
         var rect = new Rect(x - width / 2, top + (height - h) / 2, width, h);
-        dc.DrawRoundedRectangle(brush, GripOutlinePen, rect, 3, 3);
+        dc.DrawRoundedRectangle(brush, GripOutlinePen, rect, 2, 2);
         var mid = rect.Top + rect.Height / 2;
         dc.DrawLine(GripLinePen, new Point(x - 1.5, mid - 5), new Point(x - 1.5, mid + 5));
         dc.DrawLine(GripLinePen, new Point(x + 1.5, mid - 5), new Point(x + 1.5, mid + 5));

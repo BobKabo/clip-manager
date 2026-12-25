@@ -330,8 +330,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
     {
         FavoriteIcon.Filled = _isFavorite;
         FavoriteIcon.Foreground = _isFavorite
-            ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xC8, 0x3D))
-            : TryFindResource("TextFillColorPrimaryBrush") as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.White;
+            ? EditorColors.Brush(EditorColors.Signal)
+            : EditorColors.Brush(EditorColors.Bone);
         FavoriteButton.ToolTip = _isFavorite ? "Favorit entfernen" : "Als Favorit markieren";
     }
 
@@ -552,9 +552,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
             }
 
             // Balken gleitet weich zum neuen Stand (nie rückwärts)
-            var target = Math.Max(AudioLoadingScale.ScaleX, progress);
-            AudioLoadingScale.BeginAnimation(
-                System.Windows.Media.ScaleTransform.ScaleXProperty,
+            var target = Math.Max(AudioLoadingBar.Value, progress);
+            AudioLoadingBar.BeginAnimation(
+                Theme.SegmentBar.ValueProperty,
                 new System.Windows.Media.Animation.DoubleAnimation(target, TimeSpan.FromMilliseconds(140)));
             AudioLoadingPercent.Text = $"{Math.Round(target * 100):0} %";
         };
@@ -589,7 +589,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         {
             0 => "Dieser Clip hat keinen Ton.",
             1 => "Tonspur",
-            _ => "Tonspuren · Haken = im Export · In einer Spur ziehen zum Stummschalten oder Rausschneiden",
+            _ => "Haken = im Export · In einer Spur ziehen = stumm schalten oder rausschneiden",
         };
         TracksHint.Text = _audioHint;
         UpdateTracksHint();
@@ -1231,11 +1231,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         HeaderBar.Visibility = editing;
         TracksArea.Visibility = editing;
         ToolsBar.Visibility = editing;
+        ControlsBack.Visibility = editing;
         BottomBar.Visibility = editing;
         PreviewCutsCheck.Visibility = editing;
         SeekSlider.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         VideoBorder.Margin = on ? new Thickness(0) : new Thickness(16, 4, 16, 8);
-        VideoBorder.CornerRadius = new CornerRadius(on ? 0 : 8);
         FullscreenButton.Icon = new SymbolIcon { Symbol = on ? SymbolRegular.FullScreenMinimize24 : SymbolRegular.FullScreenMaximize24 };
         UpdateSeekSlider(Position);
         GifButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
@@ -1251,12 +1251,24 @@ public partial class EditorView : System.Windows.Controls.UserControl
         foreach (var text in new[] { "Schnitte in der Vorschau überspringen", "Schnitte überspringen", "" })
         {
             PreviewCutsCheck.Content = text;
-            PreviewCutsCheck.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (PreviewCutsCheck.DesiredSize.Width <= free)
+
+            // Text selbst messen: der Haken meldet hier noch die Breite vom alten Text (30 = Kästchen + Abstand)
+            var probe = new System.Windows.Controls.TextBlock { Text = text, FontFamily = PreviewCutsCheck.FontFamily, FontSize = PreviewCutsCheck.FontSize };
+            probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (probe.DesiredSize.Width + 30 + PreviewCutsCheck.Margin.Right <= free)
             {
                 break;
             }
         }
+    }
+
+    /// <summary>Passen Schneiden- und Speichern-Knöpfe nicht nebeneinander, kommen die Speichern-Knöpfe in eine eigene Zeile darunter.</summary>
+    private void Tools_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var narrow = e.NewSize.Width < 1390;
+        System.Windows.Controls.DockPanel.SetDock(BottomBar, narrow ? System.Windows.Controls.Dock.Bottom : System.Windows.Controls.Dock.Right);
+        BottomBar.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        BottomBar.Margin = new Thickness(narrow ? 0 : 16, 0, 0, 8);
     }
 
     private void UpdateSeekSlider(TimeSpan pos)

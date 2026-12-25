@@ -21,7 +21,7 @@ public sealed class VstEditorWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.CanMinimize;
         ShowInTaskbar = false;
-        Background = new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x24));
+        Background = Theme.SiteTheme.Brush(Core.Settings.SiteColors.Ink);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _host = new PluginViewHost(view);
         Content = _host;

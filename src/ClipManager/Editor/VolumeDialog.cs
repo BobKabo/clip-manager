@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using ClipManager.Core.Editing;
-using UiMessageBox = Wpf.Ui.Controls.MessageBox;
+using ClipManager.Core.Settings;
 using UiMessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
 
 namespace ClipManager.Editor;
@@ -28,18 +28,18 @@ internal static class VolumeDialog
     private static double _lastFadeIn = DuckRange.FadeSeconds;
     private static double _lastFadeOut = DuckRange.FadeSeconds;
 
-    public static async Task<(VolumeChoice Choice, double Db, double FadeIn, double FadeOut)> ShowAsync(string title, DuckRange? current, bool muted = false)
+    public static Task<(VolumeChoice Choice, double Db, double FadeIn, double FadeOut)> ShowAsync(string title, DuckRange? current, bool muted = false)
     {
         var db = current?.Db ?? _lastDb;
         var fadeIn = current?.FadeIn ?? _lastFadeIn;
         var fadeOut = current?.FadeOut ?? _lastFadeOut;
 
-        var panel = new StackPanel { Width = 380 };
+        var panel = new StackPanel { Width = 500 };
         var dbSlider = AddDbSlider(panel, db);
         panel.Children.Add(new TextBlock
         {
             Text = "Minus = leiser, plus = lauter. −6 dB ist etwa halb so laut, −20 dB fast weg.",
-            Opacity = 0.7,
+            Foreground = EditorColors.Brush(SiteColors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 14),
@@ -49,7 +49,7 @@ internal static class VolumeDialog
         var presets = new WrapPanel { Margin = new Thickness(0, -6, 0, 16) };
         foreach (var value in new[] { -20.0, -12, -6, 6 })
         {
-            var button = new Button { Content = FormatDb(value), Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(10, 4, 10, 4) };
+            var button = new Button { Content = FormatDb(value), Margin = new Thickness(0, 0, 8, 8), Style = (Style)Application.Current.FindResource("EditorSmallButton") };
             button.Click += (_, _) => dbSlider.Value = value;
             presets.Children.Add(button);
         }
@@ -65,20 +65,12 @@ internal static class VolumeDialog
         panel.Children.Add(new TextBlock
         {
             Text = "So lange dauert es, bis die neue Lautstärke erreicht ist (und wieder zurück). 0 = sofort.",
-            Opacity = 0.7,
+            Foreground = EditorColors.Brush(SiteColors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
         });
 
-        var box = new UiMessageBox
-        {
-            Title = title,
-            Content = panel,
-            PrimaryButtonText = "Übernehmen",
-            CloseButtonText = "Abbrechen",
-            SecondaryButtonText = "Wieder normal",
-            IsSecondaryButtonEnabled = current != null || muted,
-        };
+        var box = new EditorDialog(title, panel, canReset: current != null || muted);
 
         void UpdateMute()
         {
@@ -94,26 +86,26 @@ internal static class VolumeDialog
         mute.Unchecked += (_, _) => UpdateMute();
         UpdateMute();
 
-        var result = await box.ShowDialogAsync();
+        var result = box.Ask();
         if (result == UiMessageBoxResult.Secondary)
         {
-            return (VolumeChoice.Reset, 0, 0, 0);
+            return Task.FromResult((VolumeChoice.Reset, 0.0, 0.0, 0.0));
         }
 
         if (result != UiMessageBoxResult.Primary)
         {
-            return (VolumeChoice.Cancel, 0, 0, 0);
+            return Task.FromResult((VolumeChoice.Cancel, 0.0, 0.0, 0.0));
         }
 
         if (mute.IsChecked == true)
         {
-            return (VolumeChoice.Mute, 0, 0, 0);
+            return Task.FromResult((VolumeChoice.Mute, 0.0, 0.0, 0.0));
         }
 
         _lastDb = dbSlider.Value == 0 ? _lastDb : dbSlider.Value;
         _lastFadeIn = inSlider.Value;
         _lastFadeOut = outSlider.Value;
-        return (VolumeChoice.Apply, dbSlider.Value, inSlider.Value, outSlider.Value);
+        return Task.FromResult((VolumeChoice.Apply, dbSlider.Value, inSlider.Value, outSlider.Value));
     }
 
     /// <summary>Regler für dB, daneben ein Feld zum Eintippen (z.B. „-7,5“).</summary>
@@ -127,7 +119,7 @@ internal static class VolumeDialog
             Padding = new Thickness(4, 2, 4, 2),
             ToolTip = $"dB eintippen ({DuckRange.MinDb:0} bis +{DuckRange.MaxDb:0}), Enter = übernehmen",
         };
-        var unit = new TextBlock { Text = "dB", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.SemiBold };
+        var unit = new TextBlock { Text = "dB", Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeights.Bold };
         var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         right.Children.Add(input);
         right.Children.Add(unit);
@@ -196,7 +188,7 @@ internal static class VolumeDialog
 
     private static Slider AddSlider(Panel panel, string label, double min, double max, double step, double value, Func<double, string> format)
     {
-        var valueText = new TextBlock { FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
+        var valueText = new TextBlock { FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
         DockPanel.SetDock(valueText, Dock.Right);
         header.Children.Add(valueText);

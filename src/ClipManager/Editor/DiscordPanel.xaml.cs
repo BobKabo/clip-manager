@@ -65,7 +65,7 @@ public partial class DiscordPanel : UserControl
     {
         Content = new TextBlock { Text = text, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis },
         Style = (Style)FindResource(style),
-        Margin = new Thickness(0, 0, 6, 8),
+        Margin = new Thickness(0, 0, 8, 10),
         ToolTip = tip,
     };
 

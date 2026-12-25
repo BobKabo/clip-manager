@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using ClipManager.Core;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media;
 
@@ -390,12 +391,12 @@ public partial class EditorView
 
         if (_hoverOverlay != null && _hoverOverlay != _selectedOverlay && _timeline.FindOverlay(_hoverOverlay) is { IsVisual: true } hover && hover.IsVisibleAt(Position))
         {
-            OverlayEditCanvas.Children.Add(Frame(hover, (Brush)FindResource("AccentFillColorDefaultBrush"), handles: false));
+            OverlayEditCanvas.Children.Add(Frame(hover, EditorColors.Brush(EditorColors.Bone), handles: false));
         }
 
         if (_selectedOverlay != null && _timeline.FindOverlay(_selectedOverlay) is { IsVisual: true } item && (item.IsVisibleAt(Position) || _overlayDrag != OverlayDrag.None))
         {
-            OverlayEditCanvas.Children.Add(Frame(item, Brushes.White, handles: true));
+            OverlayEditCanvas.Children.Add(Frame(item, EditorColors.Brush(EditorColors.Signal), handles: true));
         }
     }
 
@@ -415,14 +416,15 @@ public partial class EditorView
             OverlayVisuals.Place(frame, item, FrameW, FrameH);
         }
 
+        // Dunkle Linie unter den Strichen, damit man den Rahmen auf jedem Bild sieht
+        frame.Children.Add(new Rectangle { Stroke = EditorColors.Brush(EditorColors.Ink, 0.7), StrokeThickness = 4, Margin = new Thickness(-4), IsHitTestVisible = false });
         frame.Children.Add(new Rectangle
         {
             Stroke = stroke,
-            StrokeThickness = 1.5,
+            StrokeThickness = 2,
             StrokeDashArray = new DoubleCollection { 4, 3 },
             Margin = new Thickness(-3),
             IsHitTestVisible = false,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 0, BlurRadius = 3, Opacity = 0.7 },
         });
 
         if (!handles || item.Kind == OverlayKind.Pen)
@@ -438,10 +440,9 @@ public partial class EditorView
             Margin = new Thickness(0, 0, -9, -9),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Bottom,
-            Background = Brushes.White,
-            BorderBrush = (Brush)FindResource("AccentFillColorDefaultBrush"),
+            Background = EditorColors.Brush(EditorColors.Signal),
+            BorderBrush = EditorColors.Brush(EditorColors.Ink),
             BorderThickness = new Thickness(2),
-            CornerRadius = new CornerRadius(3),
             Cursor = Cursors.SizeNWSE,
             ToolTip = "Größe ändern (Shift: Seitenverhältnis behalten)",
         };
@@ -460,15 +461,16 @@ public partial class EditorView
             Margin = new Thickness(0, -15, -15, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
-            Background = Brushes.White,
-            CornerRadius = new CornerRadius(12),
+            Background = EditorColors.Brush(EditorColors.Signal),
+            BorderBrush = EditorColors.Brush(EditorColors.Ink),
+            BorderThickness = new Thickness(2),
+            CornerRadius = new CornerRadius(5),
             Cursor = Cursors.Hand,
             ToolTip = "Drehen (Shift: in 15°-Schritten)",
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { ShadowDepth = 1, BlurRadius = 4, Opacity = 0.5 },
             Child = new Path
             {
                 Data = Geometry.Parse("M20,12 A8,8 0 1 1 17.7,6.3 M20,4 V9 H15"),
-                Stroke = new SolidColorBrush(Color.FromRgb(0x6B, 0x3F, 0xD6)),
+                Stroke = EditorColors.Brush(EditorColors.Ink),
                 StrokeThickness = 2.6,
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
@@ -490,8 +492,9 @@ public partial class EditorView
             _rotationLabel = new TextBlock
             {
                 Text = $"{item.Rotation:0}°",
-                Foreground = Brushes.White,
-                Background = new SolidColorBrush(Color.FromArgb(0xE0, 0x26, 0x22, 0x2D)),
+                Foreground = EditorColors.Brush(EditorColors.Ink),
+                Background = EditorColors.Brush(EditorColors.Signal),
+                FontWeight = FontWeights.Bold,
                 Padding = new Thickness(6, 2, 6, 2),
                 FontSize = 12,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -752,7 +755,7 @@ public partial class EditorView
         _penItemId = null;
         SelectOverlay(null);
         VideoFrame.Cursor = Cursors.Pen;
-        PencilButton.Background = (Brush)FindResource("AccentFillColorDefaultBrush");
+        PencilButton.Style = (Style)FindResource("SiteSolidButton");
         OverlayHintText.Text = "Ins Video malen. Fertig: Stift-Knopf oder Esc";
         OverlayHintBar.Visibility = Visibility.Visible;
         BuildOverlayProps();
@@ -771,7 +774,7 @@ public partial class EditorView
         var id = _penItemId;
         _penItemId = null;
         VideoFrame.Cursor = null;
-        PencilButton.Background = new SolidColorBrush(Color.FromArgb(0xC0, 0x14, 0x12, 0x18));
+        PencilButton.Style = (Style)FindResource("SiteButton");
         OverlayHintBar.Visibility = Visibility.Collapsed;
         PenCanvas.Children.Clear();
         SelectOverlay(id);
@@ -837,6 +840,9 @@ public partial class EditorView
     private void OpenTools()
     {
         _toolsOpen = true;
+
+        // Der Pfeil „Vorheriger Clip“ läge sonst über den oberen Werkzeugen
+        VideoPrevButton.Visibility = Visibility.Hidden;
         OverlayToolStack.Visibility = Visibility.Visible;
         var duration = SystemParameters.ClientAreaAnimation ? TimeSpan.FromSeconds(0.22) : TimeSpan.Zero;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -852,6 +858,7 @@ public partial class EditorView
         }
 
         _toolsOpen = false;
+        VideoPrevButton.ClearValue(VisibilityProperty);
         var duration = SystemParameters.ClientAreaAnimation ? TimeSpan.FromSeconds(0.16) : TimeSpan.Zero;
         var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
         var shrink = new DoubleAnimation(0, duration) { EasingFunction = ease };
@@ -1040,7 +1047,7 @@ public partial class EditorView
                     ToolTip = c,
                     Template = SwatchTemplate(),
                     Background = new SolidColorBrush(OverlayVisuals.ParseColor(c)),
-                    BorderBrush = string.Equals(c, color, StringComparison.OrdinalIgnoreCase) ? Brushes.White : new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)),
+                    BorderBrush = string.Equals(c, color, StringComparison.OrdinalIgnoreCase) ? EditorColors.Brush(EditorColors.Signal) : EditorColors.Brush(EditorColors.Bone, 0.3),
                     BorderThickness = new Thickness(string.Equals(c, color, StringComparison.OrdinalIgnoreCase) ? 2 : 1),
                     VerticalAlignment = VerticalAlignment.Center,
                 };
@@ -1087,7 +1094,7 @@ public partial class EditorView
                 {
                     new(Colors.Red, 0), new(Colors.Yellow, 0.2), new(Colors.Lime, 0.4), new(Colors.Cyan, 0.6), new(Colors.Blue, 0.8), new(Colors.Magenta, 1),
                 }, 45),
-                BorderBrush = Brushes.White,
+                BorderBrush = EditorColors.Brush(EditorColors.Bone, 0.3),
                 BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -1100,10 +1107,8 @@ public partial class EditorView
             var fill = new Wpf.Ui.Controls.Button
             {
                 Content = item.Fill ? "Gefüllt" : "Nur Rand",
-                Padding = new Thickness(8, 3, 8, 3),
+                Style = (Style)FindResource("EditorTab"),
                 Margin = new Thickness(0, 0, 8, 0),
-                FontSize = 12,
-                Focusable = false,
                 Appearance = item.Fill ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary,
                 ToolTip = "Zwischen gefüllt und nur Rand wechseln",
             };
@@ -1117,7 +1122,7 @@ public partial class EditorView
 
         if (item is { Kind: OverlayKind.Blur })
         {
-            AddToggle("Viereck", "Unschärfe als Viereck", !item.Round, () => _timeline?.UpdateOverlay(item.Id, o => o.Round = false), new Thickness(0, 0, 2, 0));
+            AddToggle("Viereck", "Unschärfe als Viereck", !item.Round, () => _timeline?.UpdateOverlay(item.Id, o => o.Round = false), new Thickness(0, 0, 6, 0));
             AddToggle("Kreis", "Unschärfe als Kreis/Oval", item.Round, () => _timeline?.UpdateOverlay(item.Id, o => o.Round = true));
             AddSlider("Unschärfe", OverlayItem.MinBlur, OverlayItem.MaxBlur, item.Blur, v => v.ToString("0"), (o, v) => o.Blur = v, item.Id);
         }
@@ -1192,7 +1197,7 @@ public partial class EditorView
         }
         else
         {
-            OverlayPropsPanel.Children.Add(new TextBlock { Text = "Stiftfarbe", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 });
+            OverlayPropsPanel.Children.Add(new TextBlock { Text = "Stiftfarbe", Foreground = EditorColors.Brush(SiteColors.Muted), VerticalAlignment = VerticalAlignment.Center });
         }
     }
 
@@ -1200,7 +1205,7 @@ public partial class EditorView
     {
         var template = new ControlTemplate(typeof(Button));
         var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
         border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
@@ -1208,16 +1213,14 @@ public partial class EditorView
         return template;
     }
 
-    /// <summary>Umschalt-Knopf in der Eigenschaften-Leiste: eingeschaltet = Akzentfarbe.</summary>
+    /// <summary>Umschalt-Knopf in der Eigenschaften-Leiste: eingeschaltet = Rand und Schrift im Signal.</summary>
     private void AddToggle(string text, string tip, bool active, Action action, Thickness? margin = null, Wpf.Ui.Controls.SymbolRegular? icon = null)
     {
         var button = new Wpf.Ui.Controls.Button
         {
             Content = text,
-            Padding = new Thickness(8, 3, 8, 3),
+            Style = (Style)FindResource("EditorTab"),
             Margin = margin ?? new Thickness(0, 0, 8, 0),
-            FontSize = 12,
-            Focusable = false,
             Appearance = active ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary,
             ToolTip = tip,
         };
@@ -1239,10 +1242,8 @@ public partial class EditorView
         var button = new Wpf.Ui.Controls.Button
         {
             Content = text,
-            Padding = new Thickness(8, 3, 8, 3),
-            Margin = new Thickness(0, 0, 6, 0),
-            FontSize = 12,
-            Focusable = false,
+            Style = (Style)FindResource("EditorSmallUiButton"),
+            Margin = new Thickness(0, 0, 8, 0),
             IsEnabled = enabled,
             ToolTip = tip,
         };
@@ -1256,7 +1257,7 @@ public partial class EditorView
 
     private void AddSlider(string label, double min, double max, double value, Func<double, string> format, Action<OverlayItem, double> apply, string id)
     {
-        var text = new TextBlock { Text = $"{label} {format(value)}", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Width = 92 };
+        var text = new TextBlock { Text = $"{label} {format(value)}", Foreground = EditorColors.Brush(EditorColors.Bone), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0), Width = 96 };
         var slider = new Slider
         {
             Minimum = min,
@@ -1291,10 +1292,7 @@ public partial class EditorView
             AllowsTransparency = true,
             Child = new Border
             {
-                Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x1D, 0x1A, 0x22)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
+                Style = (Style)FindResource("SitePanel"),
                 Padding = new Thickness(14),
                 Child = wheel,
             },
@@ -1341,6 +1339,7 @@ public partial class EditorView
 
             BuildOverlayProps();
         };
+        System.Windows.Documents.TextElement.SetFontFamily(popup, Theme.SiteTheme.Font);
         popup.IsOpen = true;
     }
 
@@ -1401,8 +1400,8 @@ public partial class EditorView
     }
 
     private Brush LayerBorderBrush(string? id) =>
-        id == _selectedOverlay ? (Brush)FindResource("AccentFillColorDefaultBrush")
-        : id == _hoverOverlay ? new SolidColorBrush(Color.FromArgb(0x90, 0xFF, 0xFF, 0xFF))
+        id == _selectedOverlay ? EditorColors.Brush(EditorColors.Signal)
+        : id == _hoverOverlay ? EditorColors.Brush(EditorColors.Bone, 0.55)
         : Brushes.Transparent;
 
     /// <summary>Ebenen-Liste links neben den Objekt-Reihen, vorne zuerst.</summary>
@@ -1432,7 +1431,7 @@ public partial class EditorView
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Margin = new Thickness(2, 4, 8, 0),
-                Foreground = (Brush)FindResource("TextFillColorTertiaryBrush"),
+                Foreground = (Brush)FindResource("SiteFaintBrush"),
             });
             return;
         }
@@ -1446,8 +1445,7 @@ public partial class EditorView
                 Height = 22,
                 Margin = new Thickness(0, 0, 8, 3),
                 Padding = new Thickness(6, 0, 6, 0),
-                CornerRadius = new CornerRadius(5),
-                Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"),
+                Background = (Brush)FindResource("SiteFaceBrush"),
                 BorderBrush = LayerBorderBrush(item.Id),
                 BorderThickness = new Thickness(1.5),
                 Cursor = Cursors.SizeNS,
@@ -1458,7 +1456,6 @@ public partial class EditorView
             {
                 Width = 10,
                 Height = 10,
-                CornerRadius = new CornerRadius(2),
                 Margin = new Thickness(0, 0, 7, 0),
                 Background = new SolidColorBrush(TimelineControl.BarColor(item)),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1471,7 +1468,7 @@ public partial class EditorView
                 FontSize = 11,
                 Margin = new Thickness(6, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = (Brush)FindResource("TextFillColorSecondaryBrush"),
+                Foreground = (Brush)FindResource("SiteMutedBrush"),
             };
             DockPanel.SetDock(number, Dock.Right);
             dock.Children.Add(number);

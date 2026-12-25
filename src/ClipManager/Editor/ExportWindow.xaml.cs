@@ -325,7 +325,8 @@ public partial class ExportWindow : FluentWindow
         var progress = new Progress<ExportProgress>(p =>
         {
             ProgressBarControl.Value = p.Fraction;
-            ProgressText.Text = p.Text;
+            // Die Prozent stehen schon groß darüber
+            ProgressText.Text = System.Text.RegularExpressions.Regex.Replace(p.Text, @"\s*\d+\s*%$", "");
         });
 
         // Objekte (Boxen, Text, Unschärfe …) in Originalgröße als Bilder zeichnen, FFmpeg legt sie drüber.
@@ -360,7 +361,7 @@ public partial class ExportWindow : FluentWindow
                 var mixProgress = new Progress<double>(f =>
                 {
                     ProgressBarControl.Value = f;
-                    ProgressText.Text = $"Plugins rechnen den Ton … {Math.Round(f * 100)} %";
+                    ProgressText.Text = "Plugins rechnen den Ton …";
                 });
                 _editor?.CaptureEffectStates();
                 premix = await EditorView.RenderEffectsMixAsync(_clip, _timeline, _ranges[0].Start, _ranges[^1].End, mixProgress, _cts.Token);

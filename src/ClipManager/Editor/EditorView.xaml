@@ -3,90 +3,37 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:editor="clr-namespace:ClipManager.Editor"
+    xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
-        <!-- FX-Knopf an jeder Spur (VST-Plugins): grau, mit Plugins violett wie in der Vorschau -->
-        <Style x:Key="FxButton" TargetType="Button">
+        <!-- FX-Knopf an jeder Spur (VST-Plugins): mit Plugins Rand und Schrift im Signal -->
+        <Style x:Key="FxButton" BasedOn="{StaticResource EditorSmallButton}" TargetType="Button">
             <Setter Property="Height" Value="22" />
             <Setter Property="MinWidth" Value="30" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Padding" Value="5,0" />
             <Setter Property="FontSize" Value="11" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="#A5A5AD" />
-            <Setter Property="Background" Value="#2F2F35" />
-            <Setter Property="BorderBrush" Value="#3A3A42" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border
-                            x:Name="Bd"
-                            Padding="6,0"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="5">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#6A6A74" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HasFx}" Value="True">
-                    <Setter Property="Foreground" Value="#F2F2F4" />
-                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SiteSignalBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource SiteSignalBrush}" />
+                    <Setter Property="theme:Look.Edge" Value="{DynamicResource SiteSignalBrush}" />
                 </DataTrigger>
                 <Trigger Property="Tag" Value="on">
-                    <Setter Property="Foreground" Value="#F2F2F4" />
-                    <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource SiteSignalBrush}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource SiteSignalBrush}" />
+                    <Setter Property="theme:Look.Edge" Value="{DynamicResource SiteSignalBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
-        <!-- Pfeil-Knöpfe im Video (Clip wechseln): Viereck mit stark runden Ecken in den Design-Farben -->
-        <Style x:Key="VideoNavButton" TargetType="Button">
-            <Setter Property="Width" Value="52" />
-            <Setter Property="Height" Value="52" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Cursor" Value="Hand" />
+        <!-- Pfeil-Knöpfe im Video (Clip wechseln): normale Knöpfe mit dicker Kante, blenden mit der Maus ein -->
+        <Style x:Key="VideoNavButton" BasedOn="{StaticResource SiteButton}" TargetType="Button">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="Opacity" Value="0" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <!-- Fläche in den Farben des eigenen Designs (VideoNavBrush, gesetzt in MainWindow.ApplyTheme) -->
-                            <Border
-                                x:Name="Bg"
-                                Background="{DynamicResource VideoNavBrush}"
-                                CornerRadius="16"
-                                Opacity="0.8" />
-                            <Border
-                                x:Name="Edge"
-                                BorderBrush="#40FFFFFF"
-                                BorderThickness="1"
-                                CornerRadius="16" />
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Opacity" Value="1" />
-                                <Setter TargetName="Edge" Property="BorderBrush" Value="#A0FFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Opacity" Value="0.65" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
             <Style.Triggers>
                 <!-- Kein Clip in diese Richtung: Pfeil ganz weg -->
                 <Trigger Property="IsEnabled" Value="False">
@@ -112,36 +59,20 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Runde Knöpfe für die Zeichen-Werkzeuge unten links im Video -->
-        <Style x:Key="RoundToolButton" TargetType="Button">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Margin" Value="0,2" />
+        <!-- Knöpfe für die Zeichen-Werkzeuge unten links im Video: im Menü ohne eigene Fläche -->
+        <Style x:Key="ToolButton" BasedOn="{StaticResource SiteGhostButton}" TargetType="Button">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="34" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SiteBoneBrush}" />
             <Setter Property="ToolTipService.Placement" Value="Right" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bg" Background="{TemplateBinding Background}" CornerRadius="16">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
         </Style>
         <Style x:Key="ToolIcon" TargetType="Path">
             <Setter Property="Width" Value="18" />
             <Setter Property="Height" Value="18" />
             <Setter Property="Stretch" Value="Uniform" />
-            <Setter Property="Stroke" Value="White" />
+            <!-- Farbe wie die Schrift des Knopfs drumherum -->
+            <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
             <Setter Property="StrokeThickness" Value="2" />
             <Setter Property="StrokeStartLineCap" Value="Round" />
             <Setter Property="StrokeEndLineCap" Value="Round" />
@@ -158,9 +89,9 @@
         </Grid.RowDefinitions>
 
         <!-- Kopfzeile: zurück zur Bibliothek + Name des Clips -->
-        <DockPanel x:Name="HeaderBar" Grid.Row="0" Margin="16,0,16,8">
+        <DockPanel x:Name="HeaderBar" Grid.Row="0" Margin="16,0,16,12">
             <ui:Button
-                Margin="0,0,12,0"
+                Margin="0,0,18,0"
                 Click="Back_Click"
                 Content="Bibliothek"
                 DockPanel.Dock="Left"
@@ -178,7 +109,9 @@
                     ToolTip="Diesen Clip in den Papierkorb verschieben" />
                 <ui:Button
                     x:Name="FavoriteButton"
-                    Margin="0,0,12,0"
+                    Width="40"
+                    Height="36"
+                    Padding="0"
                     Click="Favorite_Click"
                     Focusable="False"
                     ToolTip="Favorit (Stern)">
@@ -188,8 +121,8 @@
             <TextBlock
                 x:Name="ClipTitle"
                 VerticalAlignment="Center"
-                FontSize="18"
-                FontWeight="SemiBold"
+                FontSize="24"
+                FontWeight="Black"
                 TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
@@ -199,7 +132,6 @@
             Grid.Row="1"
             Margin="16,4,16,8"
             Background="Black"
-            CornerRadius="8"
             MouseLeftButtonDown="Video_MouseLeftButtonDown"
             MouseRightButtonDown="Video_MouseRightButtonDown"
             MouseRightButtonUp="Video_MouseRightButtonUp"
@@ -240,109 +172,85 @@
                         MouseLeftButtonUp="ZoomEdit_MouseLeftButtonUp"
                         MouseMove="ZoomEdit_MouseMove"
                         Visibility="Collapsed">
-                        <Path x:Name="ZoomDim" Fill="#8C000000" IsHitTestVisible="False" />
+                        <Path x:Name="ZoomDim" Fill="{DynamicResource SiteInkBrush}" Opacity="0.6" IsHitTestVisible="False" />
                         <!-- Erweitert: Pfad, Punkte und aktueller Ausschnitt (gezeichnet in EditorView.Zoom.cs) -->
                         <Canvas x:Name="ZoomPathCanvas" IsHitTestVisible="False" />
                         <Rectangle
                             x:Name="ZoomTrackBox"
                             IsHitTestVisible="False"
-                            Stroke="#FF9B6A"
+                            Stroke="{StaticResource EditorTrackBrush}"
                             StrokeDashArray="4 3"
                             StrokeThickness="2"
                             Visibility="Collapsed" />
                         <Border
                             x:Name="ZoomRect"
                             Background="#01FFFFFF"
-                            BorderBrush="#B46BFF"
+                            BorderBrush="{DynamicResource SiteSignalBrush}"
                             BorderThickness="2"
-                            CornerRadius="4"
                             Cursor="SizeAll"
                             MouseLeftButtonDown="ZoomRect_MouseLeftButtonDown">
                             <Border
-                                Margin="6"
-                                Padding="6,2"
+                                Padding="8,3"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Top"
-                                Background="#B0000000"
-                                CornerRadius="4"
+                                Background="{DynamicResource SiteSignalBrush}"
                                 IsHitTestVisible="False">
-                                <TextBlock x:Name="ZoomRectLabel" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                                <TextBlock x:Name="ZoomRectLabel" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SiteInkBrush}" />
                             </Border>
                         </Border>
                         <Border
                             x:Name="ZoomGrip"
                             Width="14"
                             Height="14"
-                            Background="White"
-                            BorderBrush="#B46BFF"
+                            Background="{DynamicResource SiteSignalBrush}"
+                            BorderBrush="{DynamicResource SiteInkBrush}"
                             BorderThickness="2"
-                            CornerRadius="3"
                             Cursor="SizeNWSE"
                             MouseLeftButtonDown="ZoomGrip_MouseLeftButtonDown" />
                     </Canvas>
                     <!-- Kurzer weißer Blitz, wenn ein Bild kopiert wird -->
                     <Rectangle x:Name="StillFlash" Fill="White" IsHitTestVisible="False" Opacity="0" Visibility="Collapsed" />
                 </Grid>
-                <!-- KI verfolgt: statt der Karte unten rechts im Video ein Ladekreis mit Prozent und kurzen Infos (Kev 14.12.) -->
+                <!-- KI verfolgt: statt der Karte unten rechts im Video große Prozentzahl, Strich-Balken und kurze Infos (Kev 14.12.) -->
                 <Border
                     x:Name="ZoomTrackHud"
+                    Width="330"
                     Margin="0,0,16,16"
-                    Padding="12,10,14,10"
+                    Padding="16,6,16,16"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Bottom"
-                    Background="#E61C1A22"
-                    BorderBrush="#5B3D86"
-                    BorderThickness="1"
-                    CornerRadius="12"
+                    Style="{StaticResource SitePanel}"
                     Visibility="Collapsed">
-                    <Border.Effect>
-                        <DropShadowEffect BlurRadius="18" Opacity="0.5" ShadowDepth="2" />
-                    </Border.Effect>
-                    <StackPanel Orientation="Horizontal">
-                        <Grid Width="56" Height="56" VerticalAlignment="Center">
-                            <Ellipse Stroke="#33FFFFFF" StrokeThickness="5" />
-                            <Path
-                                x:Name="ZoomTrackRing"
-                                Stroke="#FF9B6A"
-                                StrokeEndLineCap="Round"
-                                StrokeStartLineCap="Round"
-                                StrokeThickness="5" />
+                    <StackPanel>
+                        <TextBlock
+                            x:Name="ZoomTrackHudPercent"
+                            FontSize="64"
+                            Style="{StaticResource SiteLitNumber}" />
+                        <theme:SegmentBar x:Name="ZoomTrackHudBar" Margin="0,2,0,12" />
+                        <TextBlock
+                            x:Name="ZoomTrackHudTitle"
+                            FontSize="14"
+                            FontWeight="Bold"
+                            Foreground="{DynamicResource SiteBoneBrush}"
+                            TextTrimming="CharacterEllipsis" />
+                        <TextBlock
+                            x:Name="ZoomTrackHudWhat"
+                            Margin="0,3,0,0"
+                            FontSize="12"
+                            Foreground="{DynamicResource SiteMutedBrush}" />
+                        <DockPanel Margin="0,10,0,0">
+                            <ui:Button
+                                Click="ZoomTrack_Click"
+                                Content="Abbrechen"
+                                DockPanel.Dock="Right"
+                                Style="{StaticResource EditorSmallUiButton}"
+                                ToolTip="Verfolgen abbrechen (Esc)" />
                             <TextBlock
-                                x:Name="ZoomTrackHudPercent"
-                                HorizontalAlignment="Center"
+                                x:Name="ZoomTrackHudEta"
                                 VerticalAlignment="Center"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                Foreground="White" />
-                        </Grid>
-                        <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock
-                                x:Name="ZoomTrackHudTitle"
-                                FontSize="13.5"
-                                FontWeight="SemiBold"
-                                Foreground="White" />
-                            <TextBlock
-                                x:Name="ZoomTrackHudWhat"
-                                Margin="0,2,0,0"
                                 FontSize="12"
-                                Foreground="#B9B9C2" />
-                            <DockPanel Margin="0,4,0,0">
-                                <ui:Button
-                                    Margin="12,0,0,0"
-                                    Padding="8,2"
-                                    Click="ZoomTrack_Click"
-                                    Content="Abbrechen"
-                                    DockPanel.Dock="Right"
-                                    FontSize="11.5"
-                                    Focusable="False"
-                                    ToolTip="Verfolgen abbrechen (Esc)" />
-                                <TextBlock
-                                    x:Name="ZoomTrackHudEta"
-                                    VerticalAlignment="Center"
-                                    FontSize="12"
-                                    Foreground="#F7A27D" />
-                            </DockPanel>
-                        </StackPanel>
+                                Foreground="{DynamicResource SiteSignalBrush}" />
+                        </DockPanel>
                     </StackPanel>
                 </Border>
                 <TextBlock
@@ -350,47 +258,33 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     FontSize="16"
-                    Foreground="#AAFFFFFF"
+                    Foreground="{DynamicResource SiteMutedBrush}"
                     Text="Lädt …" />
                 <!-- Beim Öffnen: Ton der Spuren wird geholt, erst danach startet der Clip von selbst -->
                 <Border
                     x:Name="AudioLoadingPill"
                     Margin="0,0,0,22"
-                    Padding="14,9,14,11"
+                    Padding="16,11,16,14"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Bottom"
-                    Background="#D9141418"
-                    BorderBrush="{DynamicResource AccentLineBrush}"
-                    BorderThickness="1"
-                    CornerRadius="12"
                     IsHitTestVisible="False"
+                    Style="{StaticResource SitePanel}"
                     Visibility="Collapsed">
-                    <StackPanel Width="190">
-                        <DockPanel Margin="0,0,0,7">
+                    <StackPanel Width="214">
+                        <DockPanel Margin="0,0,0,9">
                             <TextBlock
                                 x:Name="AudioLoadingPercent"
                                 DockPanel.Dock="Right"
-                                FontSize="12"
-                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                FontSize="13"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource SiteSignalBrush}" />
                             <TextBlock
-                                FontSize="12"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                FontSize="13"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource SiteBoneBrush}"
                                 Text="Lade Audio …" />
                         </DockPanel>
-                        <Border Height="4" Background="#26FFFFFF" CornerRadius="2">
-                            <Border
-                                x:Name="AudioLoadingBar"
-                                HorizontalAlignment="Left"
-                                Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                CornerRadius="2"
-                                RenderTransformOrigin="0,0.5"
-                                Width="190">
-                                <Border.RenderTransform>
-                                    <ScaleTransform x:Name="AudioLoadingScale" ScaleX="0" />
-                                </Border.RenderTransform>
-                            </Border>
-                        </Border>
+                        <theme:SegmentBar x:Name="AudioLoadingBar" />
                     </StackPanel>
                 </Border>
 
@@ -398,13 +292,10 @@
                 <Border
                     x:Name="OverlayPropsBar"
                     Margin="12"
-                    Padding="10,6"
+                    Padding="12,8,6,10"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Top"
-                    Background="#F01D1A22"
-                    BorderBrush="#40FFFFFF"
-                    BorderThickness="1"
-                    CornerRadius="8"
+                    Style="{StaticResource SitePanel}"
                     MouseLeftButtonDown="Swallow_MouseDown"
                     Visibility="Collapsed">
                     <WrapPanel x:Name="OverlayPropsPanel" MaxWidth="900" VerticalAlignment="Center" />
@@ -417,18 +308,17 @@
                     Padding="12,6"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Bottom"
-                    Background="#F01D1A22"
-                    CornerRadius="8"
+                    Style="{StaticResource SitePanel}"
                     IsHitTestVisible="False"
                     Visibility="Collapsed">
-                    <TextBlock x:Name="OverlayHintText" Foreground="White" />
+                    <TextBlock x:Name="OverlayHintText" Foreground="{DynamicResource SiteBoneBrush}" />
                 </Border>
 
                 <!-- Stift-Knopf unten links: öffnet schmal nach oben die Werkzeuge -->
                 <StackPanel
                     x:Name="OverlayTools"
                     Width="40"
-                    Margin="12"
+                    Margin="14"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Bottom"
                     MouseLeftButtonDown="Swallow_MouseDown">
@@ -436,35 +326,32 @@
                         x:Name="OverlayToolStack"
                         Margin="0,0,0,6"
                         Padding="0,4"
-                        Background="#F01D1A22"
-                        BorderBrush="#40FFFFFF"
-                        BorderThickness="1"
-                        CornerRadius="20"
+                        Style="{StaticResource SitePanel}"
                         RenderTransformOrigin="0.5,1"
                         Visibility="Collapsed">
                         <Border.RenderTransform>
                             <ScaleTransform x:Name="OverlayToolScale" ScaleY="0" />
                         </Border.RenderTransform>
                         <StackPanel HorizontalAlignment="Center">
-                            <Button Click="AddBox_Click" Style="{StaticResource RoundToolButton}" ToolTip="Box">
+                            <Button Click="AddBox_Click" Style="{StaticResource ToolButton}" ToolTip="Box">
                                 <Path Data="M4,5 H20 V19 H4 Z" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button Click="AddCircle_Click" Style="{StaticResource RoundToolButton}" ToolTip="Kreis">
+                            <Button Click="AddCircle_Click" Style="{StaticResource ToolButton}" ToolTip="Kreis">
                                 <Path Data="M12,4 A8,8 0 1 1 11.99,4 Z" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button Click="AddBlur_Click" Style="{StaticResource RoundToolButton}" ToolTip="Unschärfe (zum Zensieren)">
-                                <Path Data="M3,3 H8 V8 H3 Z M10,3 H15 V8 H10 Z M17,3 H21 V8 H17 Z M3,10 H8 V15 H3 Z M10,10 H15 V15 H10 Z M17,10 H21 V15 H17 Z M3,17 H8 V21 H3 Z M10,17 H15 V21 H10 Z M17,17 H21 V21 H17 Z" Fill="#B0FFFFFF" Stroke="{x:Null}" Style="{StaticResource ToolIcon}" />
+                            <Button Click="AddBlur_Click" Style="{StaticResource ToolButton}" ToolTip="Unschärfe (zum Zensieren)">
+                                <Path Data="M3,3 H8 V8 H3 Z M10,3 H15 V8 H10 Z M17,3 H21 V8 H17 Z M3,10 H8 V15 H3 Z M10,10 H15 V15 H10 Z M17,10 H21 V15 H17 Z M3,17 H8 V21 H3 Z M10,17 H15 V21 H10 Z M17,17 H21 V21 H17 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Stroke="{x:Null}" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button Click="AddText_Click" Style="{StaticResource RoundToolButton}" ToolTip="Text">
+                            <Button Click="AddText_Click" Style="{StaticResource ToolButton}" ToolTip="Text">
                                 <Path Data="M5,5 H19 M12,5 V20" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button x:Name="PenToolButton" Click="AddPen_Click" Style="{StaticResource RoundToolButton}" ToolTip="Stift (malen)">
+                            <Button x:Name="PenToolButton" Click="AddPen_Click" Style="{StaticResource ToolButton}" ToolTip="Stift (malen)">
                                 <Path Data="M3,17 C6,11 9,19 12,14 S17,8 21,10" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button Click="AddImage_Click" Style="{StaticResource RoundToolButton}" ToolTip="Bild (PNG, JPG …)">
+                            <Button Click="AddImage_Click" Style="{StaticResource ToolButton}" ToolTip="Bild (PNG, JPG …)">
                                 <Path Data="M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L16,12 L20,16 M15,8.5 A1,1 0 1 1 14.99,8.5" Style="{StaticResource ToolIcon}" />
                             </Button>
-                            <Button Click="AddSound_Click" Style="{StaticResource RoundToolButton}" ToolTip="Sound (mp3, wav, Ton aus Videos …)">
+                            <Button Click="AddSound_Click" Style="{StaticResource ToolButton}" ToolTip="Sound (mp3, wav, Ton aus Videos …)">
                                 <Path Data="M9,18 V6 L20,4 V16 M9,18 A2.5,2.5 0 1 1 8.99,18 M20,16 A2.5,2.5 0 1 1 19.99,16" Style="{StaticResource ToolIcon}" />
                             </Button>
                         </StackPanel>
@@ -473,10 +360,10 @@
                         x:Name="PencilButton"
                         Width="40"
                         Height="40"
-                        Margin="0"
-                        Background="#C0141218"
+                        Margin="0,0,0,4"
+                        Padding="0"
                         Click="Pencil_Click"
-                        Style="{StaticResource RoundToolButton}"
+                        Focusable="False"
                         ToolTip="Objekte: Box, Kreis, Unschärfe, Text, Bild">
                         <Path
                             Width="20"
@@ -494,7 +381,7 @@
                     Click="PrevClip_Click"
                     Style="{StaticResource VideoNavButton}"
                     ToolTip="Vorheriger Clip (Strg+←)">
-                    <Path Width="24" Height="24" Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M14,5 L7,12 L14,19" />
+                    <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M14,5 L7,12 L14,19" />
                 </Button>
                 <Button
                     x:Name="VideoNextButton"
@@ -503,7 +390,7 @@
                     Click="NextClip_Click"
                     Style="{StaticResource VideoNavButton}"
                     ToolTip="Nächster Clip (Strg+→)">
-                    <Path Width="24" Height="24" Stroke="White" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M10,5 L17,12 L10,19" />
+                    <Path Width="24" Height="24" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Data="M10,5 L17,12 L10,19" />
                 </Button>
             </Grid>
         </Border>
@@ -520,8 +407,18 @@
             Panel.ZIndex="30"
             Visibility="Collapsed" />
 
+        <!-- Tinte hinter Abspielleiste, Zeitleiste und Knöpfen: sonst läuft das Hintergrund-Muster durch die Bedienung -->
+        <Rectangle
+            x:Name="ControlsBack"
+            Grid.Row="2"
+            Grid.RowSpan="3"
+            Margin="0,-8,0,0"
+            Fill="{DynamicResource SiteInkBrush}"
+            IsHitTestVisible="False"
+            Opacity="0.82" />
+
         <!-- Abspielleiste -->
-        <DockPanel x:Name="TransportBar" Grid.Row="2" Margin="16,0,16,8">
+        <DockPanel x:Name="TransportBar" Grid.Row="2" Margin="16,0,16,14">
             <!-- Nur im Vollbild: Leiste zum Spulen (sonst ist die Zeitleiste dafür da) -->
             <editor:SeekBar
                 x:Name="SeekSlider"
@@ -543,15 +440,15 @@
                 <StackPanel Grid.Column="0" VerticalAlignment="Center" ClipToBounds="True">
                     <TextBlock
                         x:Name="PositionText"
-                        FontFamily="Consolas"
-                        FontSize="15"
+                        FontSize="17"
+                        FontWeight="Bold"
                         Text="0:00.0 / 0:00.0"
                         TextTrimming="CharacterEllipsis" />
                     <TextBlock
                         x:Name="ResultText"
                         Margin="0,2,0,0"
                         FontSize="12"
-                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Foreground="{DynamicResource SiteMutedBrush}"
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
 
@@ -628,7 +525,7 @@
                             Width="1"
                             Height="24"
                             Margin="12,0"
-                            Background="#4DFFFFFF" />
+                            Background="{DynamicResource SiteSideBrush}" />
                         <ui:Button
                             x:Name="StillButton"
                             Width="40"
@@ -667,7 +564,7 @@
 
         <!-- Zeitleiste, darunter eine Zeile pro Tonspur (links die Spur-Köpfe) -->
         <!-- Spuren lassen sich einklappen: dann bleibt nur der Filmstreifen, links kleine An/Aus-Knöpfe pro Spur -->
-        <Grid x:Name="TracksArea" Grid.Row="3" Margin="16,0,16,8">
+        <Grid x:Name="TracksArea" Grid.Row="3" Margin="16,0,16,14">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -682,43 +579,35 @@
                 <DockPanel Width="282" Height="98" HorizontalAlignment="Left">
                     <DockPanel Margin="0,0,0,6" DockPanel.Dock="Bottom">
                         <ui:Button
-                            Padding="6,3"
                             Click="CollapseTracks_Click"
                             DockPanel.Dock="Left"
-                            FontSize="12"
-                            Focusable="False"
+                            Style="{StaticResource EditorSmallUiButton}"
                             Icon="{ui:SymbolIcon ChevronDoubleLeft20}"
                             ToolTip="Spuren einklappen, damit das Video mehr Platz hat" />
                         <!-- Umschalter: unter dem Filmstreifen Tonspuren oder Objekte zeigen -->
                         <StackPanel x:Name="ObjectsModeSwitch" HorizontalAlignment="Right" Orientation="Horizontal">
                             <ui:Button
                                 x:Name="AudioModeButton"
-                                Padding="10,3"
                                 Appearance="Primary"
                                 Click="AudioMode_Click"
                                 Content="Ton"
-                                FontSize="12"
-                                Focusable="False"
+                                Style="{StaticResource EditorTab}"
                                 ToolTip="Tonspuren zeigen" />
                             <ui:Button
                                 x:Name="ObjectsModeButton"
-                                Margin="4,0,0,0"
-                                Padding="10,3"
+                                Margin="6,0,0,0"
                                 Appearance="Secondary"
                                 Click="ObjectsMode_Click"
                                 Content="Objekte"
-                                FontSize="12"
-                                Focusable="False"
+                                Style="{StaticResource EditorTab}"
                                 ToolTip="Objekte (Boxen, Text, Unschärfe …) zeigen, mit Ebenen" />
                             <ui:Button
                                 x:Name="ZoomModeButton"
-                                Margin="4,0,0,0"
-                                Padding="10,3"
+                                Margin="6,0,0,0"
                                 Appearance="Secondary"
                                 Click="ZoomMode_Click"
                                 Content="Zoom"
-                                FontSize="12"
-                                Focusable="False"
+                                Style="{StaticResource EditorTab}"
                                 ToolTip="Zoom-Spur: ins Bild reinzoomen, von Stelle zu Stelle fahren" />
                         </StackPanel>
                     </DockPanel>
@@ -728,16 +617,14 @@
                         Height="26"
                         Margin="0,0,0,4"
                         Padding="6,0"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                        CornerRadius="4"
+                        Background="{DynamicResource SiteFaceBrush}"
                         DockPanel.Dock="Bottom">
                         <DockPanel VerticalAlignment="Center">
                             <Border
                                 Width="4"
                                 Height="16"
                                 Margin="0,0,8,0"
-                                Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                CornerRadius="2"
+                                Background="{DynamicResource SiteSignalBrush}"
                                 DockPanel.Dock="Left" />
                             <Button
                                 x:Name="MasterFxButton"
@@ -749,6 +636,7 @@
                             <TextBlock
                                 VerticalAlignment="Center"
                                 FontSize="12"
+                                FontWeight="Bold"
                                 Text="Alle Spuren" />
                         </DockPanel>
                     </Border>
@@ -756,7 +644,7 @@
                         x:Name="TracksHint"
                         Padding="0,6,0,0"
                         FontSize="12"
-                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                        Foreground="{DynamicResource SiteFaintBrush}"
                         Text="Tonspuren werden geladen …"
                         TextTrimming="CharacterEllipsis"
                         TextWrapping="Wrap" />
@@ -785,19 +673,18 @@
                 <!-- Zoom: Keyframe setzen und einstellen -->
                 <StackPanel x:Name="ZoomPanel" Width="282" HorizontalAlignment="Left" Visibility="Collapsed">
                     <ui:Button
+                        Height="34"
                         HorizontalAlignment="Stretch"
-                        Appearance="Primary"
                         Click="AddZoom_Click"
-                        Content="+ Zoom hier"
-                        FontSize="12"
-                        Focusable="False"
+                        Content="Zoom hier"
+                        Style="{StaticResource EditorSmallUiButton}"
                         Icon="{ui:SymbolIcon ZoomIn24}"
                         ToolTip="Neuer Zoom-Keyframe am Abspielkopf" />
                     <TextBlock
                         x:Name="ZoomNoneText"
-                        Margin="0,6,0,0"
+                        Margin="0,12,0,0"
                         FontSize="12"
-                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                        Foreground="{DynamicResource SiteFaintBrush}"
                         Text="Rechtsklick in die Zoom-Spur = Zoom an der Stelle. Raute anklicken = einstellen."
                         TextWrapping="Wrap" />
                 </StackPanel>
@@ -808,8 +695,7 @@
                                 Height="30"
                                 Margin="0,0,0,4"
                                 Padding="6,0"
-                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                                CornerRadius="4">
+                                Background="{DynamicResource SiteFaceBrush}">
                                 <DockPanel VerticalAlignment="Center">
                                     <Border
                                         Width="4"
@@ -817,7 +703,6 @@
                                         Margin="0,0,6,0"
                                         VerticalAlignment="Center"
                                         Background="{Binding ColorBrush}"
-                                        CornerRadius="2"
                                         DockPanel.Dock="Left" />
                                     <CheckBox
                                         MinWidth="0"
@@ -843,11 +728,11 @@
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Right"
                                         FontSize="11"
-                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                        Foreground="{DynamicResource SiteMutedBrush}"
                                         Text="{Binding VolumeText}"
                                         TextAlignment="Right" />
                                     <Slider
-                IsMoveToPointEnabled="True"
+                                        IsMoveToPointEnabled="True"
                                         Width="52"
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Right"
@@ -859,6 +744,8 @@
                                         Value="{Binding Volume}" />
                                     <TextBlock
                                         VerticalAlignment="Center"
+                                        FontSize="13"
+                                        FontWeight="Bold"
                                         MouseLeftButtonDown="TrackName_MouseLeftButtonDown"
                                         Text="{Binding Name}"
                                         TextTrimming="CharacterEllipsis"
@@ -880,15 +767,10 @@
                         Width="420"
                         Margin="8"
                         Padding="14,10,14,12"
-                        Background="#F526262B"
-                        BorderBrush="#3A3A42"
-                        BorderThickness="1"
-                        CornerRadius="12"
+                        Style="{StaticResource SitePanel}"
+                        TextElement.FontFamily="{DynamicResource ContentControlThemeFontFamily}"
                         TextElement.FontSize="13"
-                        TextElement.Foreground="#F2F2F4">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="24" Opacity="0.55" ShadowDepth="4" />
-                        </Border.Effect>
+                        TextElement.Foreground="{DynamicResource SiteBoneBrush}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,6">
                                 <Border
@@ -896,21 +778,19 @@
                                     Width="4"
                                     Height="18"
                                     Margin="0,0,8,0"
-                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
-                                    CornerRadius="2"
+                                    Background="{DynamicResource SiteSignalBrush}"
                                     DockPanel.Dock="Left" />
                                 <ui:Button
-                                    Padding="6,4"
-                                    Appearance="Secondary"
                                     Click="FxClose_Click"
                                     DockPanel.Dock="Right"
-                                    Focusable="False"
-                                    Icon="{ui:SymbolIcon Dismiss16}"
+                                    Style="{StaticResource SnapClose}"
+                                    Icon="{ui:SymbolIcon Dismiss24}"
                                     ToolTip="Schließen" />
                                 <TextBlock
                                     x:Name="FxTitle"
                                     VerticalAlignment="Center"
-                                    FontWeight="SemiBold"
+                                    FontSize="16"
+                                    FontWeight="Black"
                                     Text="Effekte"
                                     TextTrimming="CharacterEllipsis" />
                             </DockPanel>
@@ -922,35 +802,33 @@
                                     x:Name="FxEmpty"
                                     Margin="0,6,0,0"
                                     Padding="10"
-                                    BorderBrush="#3A3A42"
-                                    BorderThickness="1"
-                                    CornerRadius="8">
+                                    Background="{DynamicResource SiteWellBrush}"
+                                    CornerRadius="6">
                                     <TextBlock
                                         HorizontalAlignment="Center"
-                                        Foreground="#A5A5AD"
+                                        Foreground="{DynamicResource SiteMutedBrush}"
                                         Text="Noch keine Plugins auf dieser Spur." />
                                 </Border>
-                                <WrapPanel Margin="0,10,0,0">
+                                <WrapPanel Margin="0,12,-8,-6">
                                     <ui:Button
+                                        Margin="0,0,8,10"
                                         Appearance="Primary"
                                         Click="FxAdd_Click"
                                         Content="+ Plugin"
-                                        Focusable="False" />
+                                        Style="{StaticResource EditorSmallUiButton}" />
                                     <ui:Button
                                         x:Name="FxCopyButton"
-                                        Margin="8,0,0,0"
-                                        Appearance="Secondary"
+                                        Margin="0,0,8,10"
                                         Click="FxCopy_Click"
                                         Content="Auf alle Spuren kopieren"
-                                        Focusable="False"
+                                        Style="{StaticResource EditorSmallUiButton}"
                                         ToolTip="Gleiche Plugins mit gleichen Einstellungen auf alle anderen Spuren (deren Plugins werden ersetzt)" />
                                     <ui:Button
                                         x:Name="FxRemoveRangeButton"
-                                        Margin="8,0,0,0"
-                                        Appearance="Secondary"
+                                        Margin="0,0,8,10"
                                         Click="FxRemoveRange_Click"
                                         Content="Bereich löschen"
-                                        Focusable="False"
+                                        Style="{StaticResource EditorSmallUiButton}"
                                         Visibility="Collapsed"
                                         ToolTip="Plugin-Bereich samt seiner Plugins entfernen" />
                                 </WrapPanel>
@@ -958,7 +836,7 @@
                                     x:Name="FxHint"
                                     Margin="0,8,0,0"
                                     FontSize="12"
-                                    Foreground="#A5A5AD"
+                                    Foreground="{DynamicResource SiteMutedBrush}"
                                     TextWrapping="Wrap" />
                             </StackPanel>
 
@@ -978,28 +856,26 @@
                                     x:Name="FxPickStatus"
                                     Margin="0,8,0,0"
                                     FontSize="12"
-                                    Foreground="#A5A5AD"
+                                    Foreground="{DynamicResource SiteMutedBrush}"
                                     TextWrapping="Wrap" />
-                                <WrapPanel Margin="0,8,0,0">
+                                <WrapPanel Margin="0,12,-8,-6">
                                     <ui:Button
-                                        Appearance="Secondary"
+                                        Margin="0,0,8,10"
                                         Click="FxBack_Click"
                                         Content="Zurück"
-                                        Focusable="False"
+                                        Style="{StaticResource EditorSmallUiButton}"
                                         Icon="{ui:SymbolIcon ArrowLeft16}" />
                                     <ui:Button
-                                        Margin="8,0,0,0"
-                                        Appearance="Secondary"
+                                        Margin="0,0,8,10"
                                         Click="FxFolder_Click"
                                         Content="Ordner hinzufügen …"
-                                        Focusable="False"
+                                        Style="{StaticResource EditorSmallUiButton}"
                                         ToolTip="Weiterer Ordner, in dem VST3-Plugins liegen" />
                                     <ui:Button
-                                        Margin="8,0,0,0"
-                                        Appearance="Secondary"
+                                        Margin="0,0,8,10"
                                         Click="FxRescan_Click"
                                         Content="Neu suchen"
-                                        Focusable="False" />
+                                        Style="{StaticResource EditorSmallUiButton}" />
                                 </WrapPanel>
                             </StackPanel>
                         </StackPanel>
@@ -1011,7 +887,6 @@
                 x:Name="TimelineHost"
                 Grid.Column="2"
                 VerticalAlignment="Top"
-                CornerRadius="6"
                 ClipToBounds="True">
                 <editor:TimelineControl x:Name="TimelineView" VerticalAlignment="Top" />
             </Border>
@@ -1031,7 +906,7 @@
                 <DockPanel Width="262" Margin="0,0,8,0" HorizontalAlignment="Left">
                     <ui:Button
                         Width="30"
-                        Margin="0,0,6,0"
+                        Margin="0,0,8,4"
                         Padding="0"
                         VerticalAlignment="Stretch"
                         Click="ExpandTracks_Click"
@@ -1048,11 +923,12 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type editor:TrackRowViewModel}">
                                 <ToggleButton
-                                    Width="108"
-                                    Height="26"
-                                    Margin="0,0,4,4"
+                                    Width="104"
+                                    Height="24"
+                                    Margin="0,0,6,5"
                                     Padding="6,0"
                                     HorizontalContentAlignment="Left"
+                                    theme:Look.Depth="0,8,0,-3"
                                     Focusable="False"
                                     IsChecked="{Binding Enabled}"
                                     ToolTip="{Binding Name}">
@@ -1063,7 +939,6 @@
                                             Margin="0,0,6,0"
                                             VerticalAlignment="Center"
                                             Background="{Binding ColorBrush}"
-                                            CornerRadius="2"
                                             DockPanel.Dock="Left" />
                                         <TextBlock
                                             VerticalAlignment="Center"
@@ -1080,7 +955,7 @@
         </Grid>
 
         <!-- Werkzeuge -->
-        <DockPanel Grid.Row="4" Margin="16,0,16,8">
+        <DockPanel Grid.Row="4" Margin="16,0,16,6" SizeChanged="Tools_SizeChanged">
         <StackPanel
             x:Name="BottomBar"
             Margin="16,0,0,8"
@@ -1115,40 +990,46 @@
         <WrapPanel x:Name="ToolsBar">
             <WrapPanel.Resources>
                 <Style BasedOn="{StaticResource {x:Type ui:Button}}" TargetType="ui:Button">
-                    <Setter Property="Margin" Value="0,0,8,8" />
+                    <Setter Property="Margin" Value="0,0,8,10" />
+                    <Setter Property="FontSize" Value="13" />
+                    <Setter Property="Padding" Value="12,8" />
                     <Setter Property="Focusable" Value="False" />
                 </Style>
             </WrapPanel.Resources>
             <ui:Button
                 Click="SetIn_Click"
-                Content="Anfang hier  (I)"
                 Icon="{ui:SymbolIcon ArrowStepIn24}"
-                ToolTip="Alles vor dem Abspielkopf fällt weg" />
+                ToolTip="Alles vor dem Abspielkopf fällt weg">
+                <TextBlock><Run Text="Anfang hier" /> <Run Foreground="{DynamicResource SiteFaintBrush}" Text="I" /></TextBlock>
+            </ui:Button>
             <ui:Button
                 Click="SetOut_Click"
-                Content="Ende hier  (O)"
                 Icon="{ui:SymbolIcon ArrowStepOut24}"
-                ToolTip="Alles nach dem Abspielkopf fällt weg" />
+                ToolTip="Alles nach dem Abspielkopf fällt weg">
+                <TextBlock><Run Text="Ende hier" /> <Run Foreground="{DynamicResource SiteFaintBrush}" Text="O" /></TextBlock>
+            </ui:Button>
             <ui:Button
                 Click="Split_Click"
-                Content="Schneiden  (S)"
                 Icon="{ui:SymbolIcon Cut24}"
-                ToolTip="Setzt einen Schnitt am Abspielkopf. Danach kann ein Teil entfernt werden." />
+                ToolTip="Setzt einen Schnitt am Abspielkopf. Danach kann ein Teil entfernt werden.">
+                <TextBlock><Run Text="Schneiden" /> <Run Foreground="{DynamicResource SiteFaintBrush}" Text="S" /></TextBlock>
+            </ui:Button>
             <ui:Button
                 x:Name="RemoveButton"
                 Click="Remove_Click"
-                Content="Teil entfernen  (Entf)"
                 Icon="{ui:SymbolIcon Delete24}"
-                ToolTip="Entfernt den Teil unter dem Abspielkopf oder holt ihn zurück" />
+                ToolTip="Entfernt den Teil unter dem Abspielkopf oder holt ihn zurück">
+                <TextBlock><Run Text="Teil entfernen" /> <Run Foreground="{DynamicResource SiteFaintBrush}" Text="Entf" /></TextBlock>
+            </ui:Button>
             <ui:Button
                 x:Name="UndoButton"
                 Click="Undo_Click"
-                Content="Rückgängig  (Strg+Z)"
-                Icon="{ui:SymbolIcon ArrowUndo24}" />
+                Icon="{ui:SymbolIcon ArrowUndo24}"
+                ToolTip="Rückgängig (Strg+Z)" />
             <ui:Button
                 Click="Reset_Click"
-                Content="Alles zurücksetzen"
-                Icon="{ui:SymbolIcon ArrowReset24}" />
+                Icon="{ui:SymbolIcon ArrowReset24}"
+                ToolTip="Alles zurücksetzen" />
         </WrapPanel>
         </DockPanel>
 
@@ -1158,84 +1039,50 @@
             <!-- Automatisch, Zeitraum fehlt noch: oranger Balken in der Zoom-Spur leuchtet + Sprechblase darüber (Kev 14.12.) -->
             <Border
                 x:Name="ZoomRangeGlow"
-                BorderBrush="#CCFF9B6A"
-                BorderThickness="2"
-                CornerRadius="9"
+                BorderBrush="{StaticResource EditorTrackBrush}"
+                BorderThickness="3"
                 IsHitTestVisible="False"
-                Visibility="Collapsed">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="18" Opacity="0.9" ShadowDepth="0" Color="#FF9B6A" />
-                </Border.Effect>
-            </Border>
+                Visibility="Collapsed" />
             <StackPanel x:Name="ZoomRangeBubble" IsHitTestVisible="False" Visibility="Collapsed">
                 <StackPanel.RenderTransform>
                     <TranslateTransform />
                 </StackPanel.RenderTransform>
                 <Border
                     Padding="12,7"
-                    Background="#FF9B6A"
-                    CornerRadius="9">
-                    <Border.Effect>
-                        <DropShadowEffect BlurRadius="14" Opacity="0.5" ShadowDepth="2" />
-                    </Border.Effect>
-                    <TextBlock FontSize="13" FontWeight="SemiBold" Foreground="#1B1B1F" Text="① Erst hier den Zeitraum festlegen: Griffe ziehen" />
+                    Background="{StaticResource EditorTrackBrush}"
+                    CornerRadius="6">
+                    <TextBlock FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SiteInkBrush}" Text="1 · Erst hier den Zeitraum festlegen: Griffe ziehen" />
                 </Border>
                 <Path
                     x:Name="ZoomRangeBubbleArrow"
                     HorizontalAlignment="Left"
                     Data="M0,0 L16,0 L8,9 Z"
-                    Fill="#FF9B6A" />
+                    Fill="{StaticResource EditorTrackBrush}" />
             </StackPanel>
             <Border
                 x:Name="ZoomCard"
                 Width="460"
                 Padding="14,10,14,12"
-                Background="#F526262B"
-                BorderBrush="#3A3A42"
-                BorderThickness="1"
-                CornerRadius="12"
+                Style="{StaticResource SitePanel}"
                 TextElement.FontSize="13"
-                TextElement.Foreground="#F2F2F4"
+                TextElement.Foreground="{DynamicResource SiteBoneBrush}"
                 Visibility="Collapsed">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="24" Opacity="0.55" ShadowDepth="4" />
-                </Border.Effect>
                 <Border.Resources>
-                    <!-- Kachel oben (Fest / Punkte / Automatisch): dunkel, gewählt = Rand in Akzentfarbe (wie Vorschau Variante B) -->
-                    <Style x:Key="ZoomTileStyle" TargetType="ToggleButton">
-                        <Setter Property="Foreground" Value="#F2F2F4" />
-                        <Setter Property="Cursor" Value="Hand" />
+                    <!-- Kachel oben (Fest / Punkte / Automatisch): großer Umschalt-Knopf, gewählt = Rand und Schrift im Signal -->
+                    <Style x:Key="ZoomTileStyle" BasedOn="{StaticResource SiteToggleButton}" TargetType="ToggleButton">
                         <Setter Property="Focusable" Value="False" />
+                        <Setter Property="FontSize" Value="13" />
+                        <Setter Property="FontWeight" Value="Normal" />
+                        <Setter Property="Padding" Value="10,9,6,9" />
+                        <Setter Property="HorizontalAlignment" Value="Stretch" />
+                        <Setter Property="VerticalAlignment" Value="Stretch" />
                         <Setter Property="HorizontalContentAlignment" Value="Left" />
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ToggleButton">
-                                    <Border
-                                        x:Name="Bd"
-                                        Padding="10,9,8,9"
-                                        Background="#1B1B1F"
-                                        BorderBrush="#3A3A42"
-                                        BorderThickness="1"
-                                        CornerRadius="10">
-                                        <ContentPresenter HorizontalAlignment="Left" />
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#5A5A64" />
-                                        </Trigger>
-                                        <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}" />
-                                            <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
-                                            <Setter TargetName="Bd" Property="Padding" Value="9,8,7,8" />
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
+                        <Setter Property="VerticalContentAlignment" Value="Top" />
                     </Style>
                     <!-- Umschalter Weich / Gleichmäßig / Sofort -->
                     <Style x:Key="ZoomSegStyle" TargetType="ToggleButton">
-                        <Setter Property="Foreground" Value="#A5A5AD" />
+                        <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
+                        <Setter Property="FontSize" Value="12" />
                         <Setter Property="Cursor" Value="Hand" />
                         <Setter Property="Focusable" Value="False" />
                         <Setter Property="Template">
@@ -1244,21 +1091,22 @@
                                     <Border
                                         x:Name="Bd"
                                         Margin="1.5,0"
-                                        Padding="8,5"
+                                        Padding="4,5"
                                         Background="Transparent"
                                         BorderBrush="Transparent"
                                         BorderThickness="1"
                                         CornerRadius="6">
-                                        <ContentPresenter HorizontalAlignment="Center" />
+                                        <ContentPresenter HorizontalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Foreground" Value="#F2F2F4" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SiteBoneBrush}" />
                                         </Trigger>
                                         <Trigger Property="IsChecked" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#2F2F35" />
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}" />
-                                            <Setter Property="Foreground" Value="#F2F2F4" />
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SiteFaceBrush}" />
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SiteSignalBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SiteSignalBrush}" />
+                                            <Setter Property="FontWeight" Value="Bold" />
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter Property="Opacity" Value="0.4" />
@@ -1276,16 +1124,16 @@
                         <Setter Property="Width" Value="46" />
                         <Setter Property="VerticalAlignment" Value="Center" />
                         <Setter Property="TextAlignment" Value="Right" />
-                        <Setter Property="Foreground" Value="#A5A5AD" />
+                        <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
                     </Style>
                     <Style x:Key="ZoomHintStyle" TargetType="TextBlock">
-                        <Setter Property="Foreground" Value="#A5A5AD" />
+                        <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
                         <Setter Property="FontSize" Value="12.5" />
                         <Setter Property="TextWrapping" Value="Wrap" />
                     </Style>
                     <Style x:Key="ZoomChipStyle" TargetType="Border">
-                        <Setter Property="Background" Value="#1B1B1F" />
-                        <Setter Property="CornerRadius" Value="999" />
+                        <Setter Property="Background" Value="{DynamicResource SiteWellBrush}" />
+                        <Setter Property="CornerRadius" Value="5" />
                         <Setter Property="Padding" Value="10,3" />
                         <Setter Property="VerticalAlignment" Value="Center" />
                     </Style>
@@ -1302,40 +1150,29 @@
                         MouseMove="ZoomCardHeader_MouseMove"
                         ToolTip="Hier anfassen und ziehen = Karte verschieben">
                         <ui:Button
-                            Width="30"
-                            Height="28"
-                            Padding="0"
                             Click="ZoomClose_Click"
                             DockPanel.Dock="Right"
-                            FontSize="12"
-                            Focusable="False"
+                            Style="{StaticResource SnapClose}"
                             Icon="{ui:SymbolIcon Dismiss24}"
                             ToolTip="Fertig (Esc)" />
                         <ui:Button
-                            Width="30"
-                            Height="28"
-                            Margin="0,0,6,0"
-                            Padding="0"
+                            Margin="0,0,2,0"
                             Click="ZoomDelete_Click"
                             DockPanel.Dock="Right"
-                            FontSize="12"
-                            Focusable="False"
+                            Style="{StaticResource SnapClose}"
                             Icon="{ui:SymbolIcon Delete24}"
                             ToolTip="Zoom löschen (Entf)" />
                         <ui:Button
                             x:Name="ZoomEditButton"
-                            Height="28"
-                            Margin="0,0,6,0"
-                            Padding="10,0"
+                            Margin="0,0,6,2"
                             Click="ZoomEdit_Click"
                             DockPanel.Dock="Right"
-                            FontSize="12"
-                            Focusable="False" />
+                            Style="{StaticResource EditorSmallUiButton}" />
                         <TextBlock
                             x:Name="ZoomKeyTitle"
                             VerticalAlignment="Center"
-                            FontSize="14"
-                            FontWeight="SemiBold"
+                            FontSize="16"
+                            FontWeight="Black"
                             TextTrimming="CharacterEllipsis" />
                     </DockPanel>
 
@@ -1343,10 +1180,10 @@
                     <TextBlock
                         Margin="0,0,0,6"
                         FontSize="12"
-                        FontWeight="SemiBold"
-                        Foreground="#B46BFF"
+                        FontWeight="Bold"
+                        Foreground="{DynamicResource SiteSignalBrush}"
                         Text="WAS SOLL DER ZOOM MACHEN?" />
-                    <UniformGrid x:Name="ZoomModeTiles" Margin="0,0,0,10" Columns="3">
+                    <UniformGrid x:Name="ZoomModeTiles" Margin="0,0,0,16" Columns="3">
                         <ToggleButton
                             x:Name="ZoomModeFixedButton"
                             Margin="0,0,5,0"
@@ -1355,11 +1192,11 @@
                             Tag="Fixed">
                             <StackPanel>
                                 <Canvas Width="26" Height="18" Margin="0,0,0,6" HorizontalAlignment="Left">
-                                    <Rectangle Canvas.Left="1" Canvas.Top="1" Width="24" Height="16" RadiusX="2" RadiusY="2" Stroke="#A5A5AD" />
-                                    <Rectangle Canvas.Left="8" Canvas.Top="5" Width="10" Height="7" RadiusX="1" RadiusY="1" Stroke="{DynamicResource AccentButtonBackground}" StrokeThickness="1.5" />
+                                    <Rectangle Canvas.Left="1" Canvas.Top="1" Width="24" Height="16" RadiusX="2" RadiusY="2" Stroke="{DynamicResource SiteMutedBrush}" />
+                                    <Rectangle Canvas.Left="8" Canvas.Top="5" Width="10" Height="7" RadiusX="1" RadiusY="1" Stroke="{DynamicResource SiteSignalBrush}" StrokeThickness="1.5" />
                                 </Canvas>
-                                <TextBlock FontWeight="SemiBold" Text="Fest" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#A5A5AD" Text="zoomt auf eine Stelle" TextWrapping="Wrap" />
+                                <TextBlock FontWeight="Bold" Text="Fest" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource SiteMutedBrush}" Text="zoomt auf eine Stelle" TextWrapping="Wrap" />
                             </StackPanel>
                         </ToggleButton>
                         <ToggleButton
@@ -1370,14 +1207,14 @@
                             Tag="Points">
                             <StackPanel>
                                 <Canvas Width="26" Height="18" Margin="0,0,0,6" HorizontalAlignment="Left">
-                                    <Path Data="M3,14 L10,6 L17,10 L23,3" Stroke="#A5A5AD" StrokeDashArray="2 2" />
-                                    <Ellipse Canvas.Left="1" Canvas.Top="12" Width="4" Height="4" Fill="{DynamicResource AccentButtonBackground}" />
-                                    <Ellipse Canvas.Left="8" Canvas.Top="4" Width="4" Height="4" Fill="{DynamicResource AccentButtonBackground}" />
-                                    <Ellipse Canvas.Left="15" Canvas.Top="8" Width="4" Height="4" Fill="{DynamicResource AccentButtonBackground}" />
-                                    <Ellipse Canvas.Left="21" Canvas.Top="1" Width="4" Height="4" Fill="{DynamicResource AccentButtonBackground}" />
+                                    <Path Data="M3,14 L10,6 L17,10 L23,3" Stroke="{DynamicResource SiteMutedBrush}" StrokeDashArray="2 2" />
+                                    <Ellipse Canvas.Left="1" Canvas.Top="12" Width="4" Height="4" Fill="{DynamicResource SiteSignalBrush}" />
+                                    <Ellipse Canvas.Left="8" Canvas.Top="4" Width="4" Height="4" Fill="{DynamicResource SiteSignalBrush}" />
+                                    <Ellipse Canvas.Left="15" Canvas.Top="8" Width="4" Height="4" Fill="{DynamicResource SiteSignalBrush}" />
+                                    <Ellipse Canvas.Left="21" Canvas.Top="1" Width="4" Height="4" Fill="{DynamicResource SiteSignalBrush}" />
                                 </Canvas>
-                                <TextBlock FontWeight="SemiBold" Text="Punkte" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#A5A5AD" Text="du klickst, wo er hin soll" TextWrapping="Wrap" />
+                                <TextBlock FontWeight="Bold" Text="Punkte" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource SiteMutedBrush}" Text="du klickst, wo er hin soll" TextWrapping="Wrap" />
                             </StackPanel>
                         </ToggleButton>
                         <ToggleButton
@@ -1388,11 +1225,11 @@
                             Tag="Auto">
                             <StackPanel>
                                 <Canvas Width="26" Height="18" Margin="0,0,0,6" HorizontalAlignment="Left">
-                                    <Rectangle Canvas.Left="7" Canvas.Top="3" Width="12" Height="12" RadiusX="2" RadiusY="2" Stroke="#B46BFF" StrokeDashArray="2 1.4" StrokeThickness="1.5" />
-                                    <Ellipse Canvas.Left="10" Canvas.Top="6" Width="6" Height="6" Fill="{DynamicResource AccentButtonBackground}" />
+                                    <Rectangle Canvas.Left="7" Canvas.Top="3" Width="12" Height="12" RadiusX="2" RadiusY="2" Stroke="{DynamicResource SiteSignalBrush}" StrokeDashArray="2 1.4" StrokeThickness="1.5" />
+                                    <Ellipse Canvas.Left="10" Canvas.Top="6" Width="6" Height="6" Fill="{DynamicResource SiteSignalBrush}" />
                                 </Canvas>
-                                <TextBlock FontWeight="SemiBold" Text="Automatisch" />
-                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="#A5A5AD" Text="KI folgt einem Objekt" TextWrapping="Wrap" />
+                                <TextBlock FontWeight="Bold" Text="Automatisch" />
+                                <TextBlock Margin="0,2,0,0" FontSize="12" Foreground="{DynamicResource SiteMutedBrush}" Text="KI folgt einem Objekt" TextWrapping="Wrap" />
                             </StackPanel>
                         </ToggleButton>
                     </UniformGrid>
@@ -1403,12 +1240,10 @@
                         <ui:Button
                             x:Name="ZoomFullButton"
                             Margin="8,0,0,0"
-                            Padding="8,2"
                             Click="ZoomFull_Click"
                             Content="1×"
                             DockPanel.Dock="Right"
-                            FontSize="12"
-                            Focusable="False"
+                            Style="{StaticResource EditorSmallUiButton}"
                             ToolTip="Ganzes Bild (zum Rauszoomen)" />
                         <TextBlock x:Name="ZoomStrengthText" DockPanel.Dock="Right" Style="{StaticResource ZoomValueStyle}" />
                         <Slider
@@ -1441,7 +1276,7 @@
                         </DockPanel>
                         <DockPanel Margin="0,0,0,4">
                             <TextBlock Style="{StaticResource ZoomLabelStyle}" Text="Bewegung" />
-                            <Border Padding="1.5,3" Background="#1B1B1F" CornerRadius="8">
+                            <Border Padding="1.5,3" Background="{DynamicResource SiteWellBrush}" CornerRadius="8">
                                 <UniformGrid Columns="3">
                                     <ToggleButton x:Name="ZoomSmoothButton" Click="ZoomMotion_Click" Content="Weich" Style="{StaticResource ZoomSegStyle}" Tag="Smooth" ToolTip="Langsam los, schneller, langsam an" />
                                     <ToggleButton x:Name="ZoomLinearButton" Click="ZoomMotion_Click" Content="Gleichmäßig" Style="{StaticResource ZoomSegStyle}" Tag="Linear" />
@@ -1466,29 +1301,27 @@
                             <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
                                 <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" Text="Abstand" />
                                 <StackPanel x:Name="ZoomStepButtons" Orientation="Horizontal">
-                                    <ui:Button Padding="10,4" Click="ZoomStep_Click" Content="0,1 s" Focusable="False" Tag="0.1" />
-                                    <ui:Button Margin="8,0,0,0" Padding="10,4" Click="ZoomStep_Click" Content="0,25 s" Focusable="False" Tag="0.25" />
-                                    <ui:Button Margin="8,0,0,0" Padding="10,4" Click="ZoomStep_Click" Content="0,5 s" Focusable="False" Tag="0.5" />
-                                    <ui:Button Margin="8,0,0,0" Padding="10,4" Click="ZoomStep_Click" Content="1 s" Focusable="False" Tag="1" />
+                                    <ui:Button Click="ZoomStep_Click" Content="0,1 s" Style="{StaticResource EditorTab}" Tag="0.1" />
+                                    <ui:Button Margin="6,0,0,0" Click="ZoomStep_Click" Content="0,25 s" Style="{StaticResource EditorTab}" Tag="0.25" />
+                                    <ui:Button Margin="6,0,0,0" Click="ZoomStep_Click" Content="0,5 s" Style="{StaticResource EditorTab}" Tag="0.5" />
+                                    <ui:Button Margin="6,0,0,0" Click="ZoomStep_Click" Content="1 s" Style="{StaticResource EditorTab}" Tag="1" />
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Margin="0,0,0,2" Orientation="Horizontal">
                                 <ui:Button
-                                    Padding="11,5"
                                     Click="ZoomStepBack_Click"
                                     Content="◀ Zurück"
-                                    Focusable="False"
+                                    Style="{StaticResource EditorSmallUiButton}"
                                     ToolTip="Video um den Abstand zurück" />
                                 <ui:Button
                                     x:Name="ZoomStepNextButton"
                                     Margin="10,0,0,0"
-                                    Padding="11,5"
                                     Appearance="Primary"
                                     Click="ZoomStepNext_Click"
-                                    Focusable="False"
+                                    Style="{StaticResource EditorSmallUiButton}"
                                     ToolTip="Video um den Abstand weiter, dann den nächsten Punkt setzen" />
                                 <Border Margin="10,0,0,0" Style="{StaticResource ZoomChipStyle}">
-                                    <TextBlock x:Name="ZoomPointsChip" FontSize="12.5" Foreground="#A5A5AD" />
+                                    <TextBlock x:Name="ZoomPointsChip" FontSize="12.5" Foreground="{DynamicResource SiteMutedBrush}" />
                                 </Border>
                             </StackPanel>
                             <CheckBox
@@ -1514,8 +1347,8 @@
                             <TextBlock
                                 x:Name="ZoomTrackStep1Title"
                                 FontSize="12"
-                                FontWeight="SemiBold"
-                                Foreground="#F7A27D"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource EditorTrackBrush}"
                                 Text="1 · ZEITRAUM FESTLEGEN" />
                             <TextBlock
                                 x:Name="ZoomStep1Text"
@@ -1523,26 +1356,24 @@
                                 FontSize="13"
                                 TextWrapping="Wrap"
                                 Visibility="Collapsed">
-                                <Run Text="Von wann bis wann soll die KI das Objekt verfolgen?" FontWeight="SemiBold" />
+                                <Run Text="Von wann bis wann soll die KI das Objekt verfolgen?" FontWeight="Bold" />
                                 <LineBreak />
-                                <Run Foreground="#C9C9D0" Text="Zieh unten in der Zoom-Spur die orangen Griffe des Balkens „Verfolgen“ auf Anfang und Ende, oder spul hin und nimm die Stelle per Knopf." />
+                                <Run Foreground="{DynamicResource SiteMutedBrush}" Text="Zieh unten in der Zoom-Spur die orangen Griffe des Balkens „Verfolgen“ auf Anfang und Ende, oder spul hin und nimm die Stelle per Knopf." />
                             </TextBlock>
                             <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
                                 <TextBlock VerticalAlignment="Center" Text="Von" />
                                 <ui:Button
                                     x:Name="ZoomTrackFromButton"
                                     Margin="10,0,0,0"
-                                    Padding="11,4"
                                     Click="ZoomTrackFrom_Click"
-                                    Focusable="False"
+                                    Style="{StaticResource EditorSmallUiButton}"
                                     ToolTip="Klick = aktuelle Stelle (Abspielkopf) als Anfang nehmen" />
                                 <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" Text="bis" />
                                 <ui:Button
                                     x:Name="ZoomTrackToButton"
                                     Margin="10,0,0,0"
-                                    Padding="11,4"
                                     Click="ZoomTrackTo_Click"
-                                    Focusable="False"
+                                    Style="{StaticResource EditorSmallUiButton}"
                                     ToolTip="Klick = aktuelle Stelle (Abspielkopf) als Ende nehmen" />
                                 <!-- KI-Abzeichen (Variante A, Kev 13.12.): eckiger Chip mit Prozessor-Symbol, rechts GPU/CPU -->
                                 <Border
@@ -1551,23 +1382,16 @@
                                     Margin="10,0,0,0"
                                     Padding="8,0,10,0"
                                     VerticalAlignment="Center"
-                                    BorderBrush="#5B3D86"
-                                    BorderThickness="1"
-                                    CornerRadius="6"
+                                    Background="{DynamicResource SiteWellBrush}"
+                                    CornerRadius="5"
                                     ToolTip="Welche KI verfolgt und ob die Grafikkarte (GPU) oder der Prozessor (CPU) rechnet. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Offset="0" Color="#2B2433" />
-                                            <GradientStop Offset="1" Color="#221D29" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
                                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                         <Canvas Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Center">
-                                            <Rectangle Canvas.Left="3.5" Canvas.Top="3.5" Width="11" Height="11" RadiusX="2" RadiusY="2" Stroke="#C9A2FF" StrokeThickness="1.4" />
-                                            <Rectangle Canvas.Left="6.5" Canvas.Top="6.5" Width="5" Height="5" RadiusX="1" RadiusY="1" Fill="{DynamicResource AccentButtonBackground}" />
+                                            <Rectangle Canvas.Left="3.5" Canvas.Top="3.5" Width="11" Height="11" RadiusX="2" RadiusY="2" Stroke="{DynamicResource SiteBoneBrush}" StrokeThickness="1.4" />
+                                            <Rectangle Canvas.Left="6.5" Canvas.Top="6.5" Width="5" Height="5" RadiusX="1" RadiusY="1" Fill="{DynamicResource SiteSignalBrush}" />
                                             <Path
                                                 Data="M6,1 L6,3.5 M9,1 L9,3.5 M12,1 L12,3.5 M6,14.5 L6,17 M9,14.5 L9,17 M12,14.5 L12,17 M1,6 L3.5,6 M1,9 L3.5,9 M1,12 L3.5,12 M14.5,6 L17,6 M14.5,9 L17,9 M14.5,12 L17,12"
-                                                Stroke="#C9A2FF"
+                                                Stroke="{DynamicResource SiteBoneBrush}"
                                                 StrokeEndLineCap="Round"
                                                 StrokeStartLineCap="Round"
                                                 StrokeThickness="1.2" />
@@ -1576,14 +1400,14 @@
                                             x:Name="ZoomEngineChip"
                                             VerticalAlignment="Center"
                                             FontSize="13"
-                                            FontWeight="SemiBold"
-                                            Foreground="#E9DCFF" />
+                                            FontWeight="Bold"
+                                            Foreground="{DynamicResource SiteBoneBrush}" />
                                         <TextBlock
                                             x:Name="ZoomEngineDevice"
                                             Margin="6,0,0,0"
                                             VerticalAlignment="Center"
                                             FontSize="11.5"
-                                            Foreground="#B9A6D6" />
+                                            Foreground="{DynamicResource SiteMutedBrush}" />
                                     </StackPanel>
                                 </Border>
                             </StackPanel>
@@ -1591,8 +1415,8 @@
                             </Border>
                             <ui:Button
                                 x:Name="ZoomRangeOkButton"
-                                Margin="0,0,0,2"
-                                Padding="11,6"
+                                Margin="0,0,0,8"
+                                Padding="11,7"
                                 HorizontalAlignment="Stretch"
                                 Appearance="Primary"
                                 Click="ZoomRangeOk_Click"
@@ -1603,13 +1427,13 @@
                                 x:Name="ZoomTrackStep2Title"
                                 Margin="0,2,0,6"
                                 FontSize="12"
-                                FontWeight="SemiBold"
-                                Foreground="#B46BFF"
+                                FontWeight="Bold"
+                                Foreground="{DynamicResource SiteSignalBrush}"
                                 Text="2 · OBJEKT MARKIEREN" />
                             <ui:Button
                                 x:Name="ZoomTrackButton"
-                                Margin="0,0,0,2"
-                                Padding="11,6"
+                                Margin="0,0,0,8"
+                                Padding="11,7"
                                 HorizontalAlignment="Stretch"
                                 Appearance="Primary"
                                 Click="ZoomTrack_Click"
@@ -1622,24 +1446,20 @@
                                         x:Name="ZoomTrackPercent"
                                         MinWidth="44"
                                         VerticalAlignment="Center"
-                                        FontWeight="SemiBold" />
+                                        FontWeight="Bold" />
                                     <TextBlock
                                         x:Name="ZoomTrackEta"
                                         Margin="10,0,0,0"
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Right"
-                                        Foreground="#A5A5AD" />
-                                    <ProgressBar
-                                        x:Name="ZoomTrackBar"
-                                        Height="6"
-                                        VerticalAlignment="Center"
-                                        Maximum="100" />
+                                        Foreground="{DynamicResource SiteMutedBrush}" />
+                                    <theme:SegmentBar x:Name="ZoomTrackBar" VerticalAlignment="Center" />
                                 </DockPanel>
                                 <TextBlock
                                     x:Name="ZoomTrackWhat"
                                     Margin="0,4,0,0"
                                     FontSize="12.5"
-                                    Foreground="#A5A5AD" />
+                                    Foreground="{DynamicResource SiteMutedBrush}" />
                             </StackPanel>
                         </StackPanel>
 
@@ -1692,62 +1512,47 @@
                 x:Name="SoundCard"
                 Width="340"
                 Padding="14,10,14,12"
-                Background="#F526262B"
-                BorderBrush="#3A3A42"
-                BorderThickness="1"
-                CornerRadius="12"
+                Style="{StaticResource SitePanel}"
                 TextElement.FontSize="13"
-                TextElement.Foreground="#F2F2F4"
+                TextElement.Foreground="{DynamicResource SiteBoneBrush}"
                 Visibility="Collapsed">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="24" Opacity="0.55" ShadowDepth="4" />
-                </Border.Effect>
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <ui:Button
-                            Width="30"
-                            Height="28"
-                            Padding="0"
                             Click="SoundClose_Click"
                             DockPanel.Dock="Right"
-                            FontSize="12"
-                            Focusable="False"
+                            Style="{StaticResource SnapClose}"
                             Icon="{ui:SymbolIcon Dismiss24}"
                             ToolTip="Fertig (Esc)" />
                         <ui:Button
-                            Width="30"
-                            Height="28"
-                            Margin="0,0,6,0"
-                            Padding="0"
+                            Margin="0,0,2,0"
                             Click="SoundDelete_Click"
                             DockPanel.Dock="Right"
-                            FontSize="12"
-                            Focusable="False"
+                            Style="{StaticResource SnapClose}"
                             Icon="{ui:SymbolIcon Delete24}"
                             ToolTip="Sound löschen (Entf)" />
                         <Border
-                            Width="30"
-                            Height="30"
-                            Margin="0,0,10,0"
-                            Background="#26B07A"
-                            CornerRadius="7"
+                            Width="32"
+                            Height="32"
+                            Margin="0,0,12,0"
+                            Background="{StaticResource EditorSoundBrush}"
                             DockPanel.Dock="Left">
                             <ui:SymbolIcon
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center"
                                 FontSize="16"
-                                Foreground="White"
+                                Foreground="{DynamicResource SiteInkBrush}"
                                 Symbol="MusicNote224" />
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock
                                 x:Name="SoundCardTitle"
-                                FontWeight="SemiBold"
+                                FontWeight="Bold"
                                 TextTrimming="CharacterEllipsis" />
                             <TextBlock
                                 x:Name="SoundCardInfo"
                                 FontSize="12"
-                                Foreground="#A5A5AD" />
+                                Foreground="{DynamicResource SiteMutedBrush}" />
                         </StackPanel>
                     </DockPanel>
                     <StackPanel x:Name="SoundCardPanel" />

@@ -75,10 +75,10 @@ internal sealed class ColorWheel : StackPanel
         Children.Add(_value);
 
         var row = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        _preview = new Border { Width = 32, Height = 28, CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 8, 0), BorderBrush = new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1) };
+        _preview = new Border { Width = 32, Height = 28, Margin = new Thickness(0, 0, 8, 0) };
         DockPanel.SetDock(_preview, Dock.Left);
         row.Children.Add(_preview);
-        _hex = new TextBox { FontFamily = new FontFamily("Consolas"), VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 7 };
+        _hex = new TextBox { VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 7 };
         _hex.TextChanged += (_, _) =>
         {
             if (_updating)

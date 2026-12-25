@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using ClipManager.Core;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media.Ai;
 
@@ -307,7 +308,7 @@ public partial class EditorView
                 {
                     var pct = TrackPercent();
                     ZoomTrackPercent.Text = $"{pct} %";
-                    ZoomTrackBar.Value = pct;
+                    ZoomTrackBar.Value = pct / 100.0;
                     ZoomTrackEta.Text = TrackEtaText() ?? string.Empty;
                     var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
                     var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
@@ -406,8 +407,8 @@ public partial class EditorView
 
         ZoomStep1Text.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         ZoomStep1Box.Padding = on ? new Thickness(12, 10, 12, 12) : new Thickness(0);
-        ZoomStep1Box.BorderBrush = on ? new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x6A)) : Brushes.Transparent;
-        ZoomStep1Box.Background = on ? new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0x9B, 0x6A)) : Brushes.Transparent;
+        ZoomStep1Box.BorderBrush = on ? EditorColors.Brush(EditorColors.Track) : Brushes.Transparent;
+        ZoomStep1Box.Background = on ? EditorColors.Brush(EditorColors.Track, 0.14) : Brushes.Transparent;
     }
 
     private bool _zoomAttention;
@@ -527,41 +528,14 @@ public partial class EditorView
 
         ZoomTrackHud.Visibility = Visibility.Visible;
         var pct = TrackPercent();
-        ZoomTrackHudPercent.Text = $"{pct} %";
-        ZoomTrackRing.Data = RingArc(pct / 100.0, 56, 5);
+        ZoomTrackHudPercent.Text = $"{pct}%";
+        ZoomTrackHudBar.Value = pct / 100.0;
         var device = DeviceShort(App.Settings.Sam2Tracking ? _lastSam2Device : _lastVitDevice);
         ZoomTrackHudTitle.Text = $"{_zoomLiveEngine} verfolgt …" + (device.Length > 0 ? $" · {device}" : string.Empty);
         var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
         var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
         ZoomTrackHudWhat.Text = $"Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}";
         ZoomTrackHudEta.Text = TrackEtaText() ?? string.Empty;
-    }
-
-    /// <summary>Bogen für den Ladekreis (oben los, im Uhrzeigersinn), Anteil 0..1.</summary>
-    private static Geometry RingArc(double part, double size, double stroke)
-    {
-        var r = (size - stroke) / 2;
-        var c = size / 2;
-        part = Math.Clamp(part, 0, 1);
-        if (part >= 0.999)
-        {
-            return new EllipseGeometry(new Point(c, c), r, r);
-        }
-
-        if (part <= 0.001)
-        {
-            return Geometry.Empty;
-        }
-
-        var angle = part * 2 * Math.PI;
-        var start = new Point(c, c - r);
-        var end = new Point(c + r * Math.Sin(angle), c - r * Math.Cos(angle));
-        var figure = new PathFigure { StartPoint = start, IsClosed = false };
-        figure.Segments.Add(new ArcSegment(end, new Size(r, r), 0, part > 0.5, SweepDirection.Clockwise, true));
-        var geometry = new PathGeometry();
-        geometry.Figures.Add(figure);
-        geometry.Freeze();
-        return geometry;
     }
 
     private static string ZoomTimeLabel(double seconds)
@@ -1149,14 +1123,17 @@ public partial class EditorView
     private void DrawZoomPath(ZoomKey key, double now, double fw, double fh)
     {
         ZoomPathCanvas.Children.Clear();
-        ZoomPathCanvas.Children.Add(new Rectangle { Width = fw, Height = fh, Fill = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)) });
-        var violet = Color.FromRgb(0xB4, 0x6B, 0xFF);
+        ZoomPathCanvas.Children.Add(new Rectangle { Width = fw, Height = fh, Fill = EditorColors.Brush(EditorColors.Ink, 0.35) });
+        var signal = EditorColors.Brush(EditorColors.Signal);
+        var ink = EditorColors.Brush(EditorColors.Ink);
+        var bone = EditorColors.Brush(EditorColors.Bone);
+        var orange = EditorColors.Brush(EditorColors.Track);
         // Automatisch, noch nicht verfolgt: keine vorgegebene Box und kein Punkt 1 (Kev 14.12.: verwirrend)
         var autoEmpty = AutoNotTracked(key);
         var pts = autoEmpty ? new List<ZoomPoint>() : key.Points;
         if (pts.Count > 1)
         {
-            var line = new Polyline { Stroke = new SolidColorBrush(violet), StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
+            var line = new Polyline { Stroke = signal, StrokeThickness = 2.5, StrokeLineJoin = PenLineJoin.Round };
             var a = pts[0].Time;
             var b = pts[^1].Time;
             var steps = Math.Clamp((int)((b - a) * 30), 20, 600);
@@ -1178,16 +1155,16 @@ public partial class EditorView
             {
                 Width = size,
                 Height = size,
-                CornerRadius = new CornerRadius(size / 2),
-                Background = new SolidColorBrush(q.Unsure ? Color.FromRgb(0xE0, 0x40, 0x40) : current ? violet : Color.FromRgb(0x2A, 0x21, 0x40)),
-                BorderBrush = new SolidColorBrush(current ? Color.FromRgb(0xFF, 0x9B, 0x6A) : Colors.White),
+                CornerRadius = new CornerRadius(3),
+                Background = q.Unsure ? EditorColors.Brush(SiteColors.Danger) : current ? signal : ink,
+                BorderBrush = current ? bone : signal,
                 BorderThickness = new Thickness(current ? 2.5 : 1.5),
                 Child = new TextBlock
                 {
                     Text = (i + 1).ToString(CultureInfo.InvariantCulture),
                     FontSize = current ? 12 : 10,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Brushes.White,
+                    FontWeight = FontWeights.Bold,
+                    Foreground = current || q.Unsure ? ink : signal,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },
@@ -1209,7 +1186,7 @@ public partial class EditorView
                 {
                     Width = fw * view.Size,
                     Height = fh * view.Size,
-                    Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x9B, 0x6A)),
+                    Stroke = orange,
                     StrokeThickness = 2,
                     StrokeDashArray = new DoubleCollection { 5, 4 },
                 };
@@ -1239,10 +1216,10 @@ public partial class EditorView
             Margin = new Thickness(8, 8, 8, 0),
             Padding = new Thickness(10, 4, 10, 4),
             CornerRadius = new CornerRadius(6),
-            Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x1C, 0x1A, 0x22)),
-            BorderBrush = new SolidColorBrush(_zoomPickBox ? Color.FromRgb(0xFF, 0x9B, 0x6A) : violet),
+            Background = EditorColors.Brush(EditorColors.Ink, 0.92),
+            BorderBrush = _zoomPickBox ? orange : signal,
             BorderThickness = new Thickness(1),
-            Child = new TextBlock { Text = text, FontSize = 12.5, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
+            Child = new TextBlock { Text = text, FontSize = 12.5, Foreground = bone, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center },
         });
         // Während die KI rechnet, steht der Stand im Ladekreis unten rechts, oben bleibt das Bild frei
         if (_zoomTrackCts == null)
@@ -1259,10 +1236,10 @@ public partial class EditorView
             return;
         }
 
-        var orange = Color.FromRgb(0xF7, 0xA2, 0x7D);
+        var orange = EditorColors.Brush(EditorColors.Track);
         var trail = new Polyline
         {
-            Stroke = new SolidColorBrush(orange),
+            Stroke = orange,
             StrokeThickness = 2,
             StrokeDashArray = new DoubleCollection { 3, 2 },
             StrokeLineJoin = PenLineJoin.Round,
@@ -1282,11 +1259,9 @@ public partial class EditorView
         {
             Width = w,
             Height = h,
-            BorderBrush = new SolidColorBrush(last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? Color.FromRgb(0xFF, 0x6B, 0x6B) : orange),
+            BorderBrush = last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? EditorColors.Brush(SiteColors.Danger) : orange,
             BorderThickness = new Thickness(2),
-            CornerRadius = new CornerRadius(3),
             IsHitTestVisible = false,
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = orange, BlurRadius = 14, ShadowDepth = 0, Opacity = 0.7 },
         };
         Canvas.SetLeft(box, last.X * fw - w / 2);
         Canvas.SetTop(box, last.Y * fh - h / 2);
@@ -1295,9 +1270,7 @@ public partial class EditorView
         {
             Width = w + 12,
             Height = h + 12,
-            RadiusX = 5,
-            RadiusY = 5,
-            Stroke = new SolidColorBrush(Color.FromArgb(0x88, orange.R, orange.G, orange.B)),
+            Stroke = EditorColors.Brush(EditorColors.Track, 0.55),
             StrokeDashArray = new DoubleCollection { 3, 3 },
             IsHitTestVisible = false,
         };
@@ -1622,11 +1595,11 @@ public partial class EditorView
         _zoomPointsSignature = signature;
         ZoomPointsList.Children.Clear();
         var canDelete = key.Points.Count > 1;
-        var dim = new SolidColorBrush(Color.FromRgb(0xA5, 0xA5, 0xAD));
-        var red = new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B));
-        var rowBack = new SolidColorBrush(Color.FromRgb(0x1D, 0x1D, 0x22));
-        var rowHover = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x31));
-        var rowCurrent = new SolidColorBrush(Color.FromArgb(0x66, 0xB4, 0x6B, 0xFF));
+        var dim = EditorColors.Brush(SiteColors.Muted);
+        var red = EditorColors.Brush(SiteColors.Danger);
+        var rowBack = EditorColors.Brush(App.Colors.Well);
+        var rowHover = EditorColors.Brush(App.Colors.FaceHover);
+        var rowCurrent = EditorColors.Brush(App.Colors.Side);
         for (var i = 0; i < key.Points.Count; i++)
         {
             var q = key.Points[i];
@@ -1646,7 +1619,7 @@ public partial class EditorView
                 Cursor = Cursors.Hand,
                 IsEnabled = canDelete,
                 ToolTip = canDelete ? "Punkt löschen" : "Der letzte Punkt bleibt (oben „Fest“ = normaler Zoom)",
-                Template = MiniButtonTemplate(),
+                Style = (Style)FindResource("SiteGhostButton"),
             };
             delete.Click += (_, _) => DeleteZoomPoint(time);
             DockPanel.SetDock(delete, Dock.Right);
@@ -1662,7 +1635,7 @@ public partial class EditorView
             DockPanel.SetDock(zoomText, Dock.Right);
             line.Children.Add(zoomText);
 
-            var dot = new Ellipse
+            var dot = new Rectangle
             {
                 Width = 8,
                 Height = 8,
@@ -1675,7 +1648,7 @@ public partial class EditorView
             }
             else
             {
-                dot.SetResourceReference(Shape.FillProperty, "AccentButtonBackground");
+                dot.SetResourceReference(Shape.FillProperty, "SiteSignalBrush");
             }
 
             DockPanel.SetDock(dot, Dock.Left);
@@ -1685,7 +1658,7 @@ public partial class EditorView
                 Text = $"P{i + 1} · {ZoomTimeLabel(q.Time)}" + (q.Unsure ? " · unsicher" : string.Empty),
                 FontSize = 12.5,
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = q.Unsure ? red : Brushes.White,
+                Foreground = q.Unsure ? red : EditorColors.Brush(EditorColors.Bone),
                 FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal,
             });
 
@@ -1712,26 +1685,6 @@ public partial class EditorView
             };
             ZoomPointsList.Children.Add(row);
         }
-    }
-
-    /// <summary>Kleiner dunkler Knopf (✕ in der Punkte-Liste).</summary>
-    private static ControlTemplate MiniButtonTemplate()
-    {
-        var border = new FrameworkElementFactory(typeof(Border), "Bd");
-        border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x35)));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(5));
-        var content = new FrameworkElementFactory(typeof(ContentPresenter));
-        content.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        content.SetValue(VerticalAlignmentProperty, VerticalAlignment.Center);
-        border.AppendChild(content);
-        var template = new ControlTemplate(typeof(Button)) { VisualTree = border };
-        var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x45, 0x45, 0x4E)), "Bd"));
-        template.Triggers.Add(hover);
-        var off = new Trigger { Property = IsEnabledProperty, Value = false };
-        off.Setters.Add(new Setter(OpacityProperty, 0.35));
-        template.Triggers.Add(off);
-        return template;
     }
 
     private void DeleteZoomPoint(double time)

@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Export;
 using ClipManager.Core.Media;
 
@@ -26,15 +27,10 @@ public enum GifStep
 /// </summary>
 public partial class GifCard : UserControl
 {
-    private static readonly Brush Good = Frozen(Color.FromRgb(0x4C, 0xD0, 0x7D));
-    private static readonly Brush Tight = Frozen(Color.FromRgb(0xF2, 0xD0, 0x4B));
-    private static readonly Brush Bad = Frozen(Color.FromRgb(0xFF, 0x6B, 0x6B));
-    private static readonly Brush ShrinkColor = Frozen(Color.FromRgb(0xFF, 0xD2, 0x7A));
-    private static readonly Brush TooBigColor = Frozen(Color.FromRgb(0xFF, 0x9A, 0x90));
-    private static readonly Brush NoteFill = Frozen(Color.FromArgb(0x29, 0x4C, 0xD0, 0x7D));
-    private static readonly Brush NoteColor = Frozen(Color.FromRgb(0xC6, 0xF3, 0xD6));
-    private static readonly Brush ProblemFill = Frozen(Color.FromArgb(0x29, 0xFF, 0x6B, 0x6B));
-    private static readonly Brush ProblemColor = Frozen(Color.FromRgb(0xFF, 0xC9, 0xC4));
+    // Passt = Signal, knapp = Knochen, zu groß oder schiefgegangen = Rot
+    private static Brush Good => EditorColors.Brush(EditorColors.Signal);
+    private static Brush Tight => EditorColors.Brush(EditorColors.Bone);
+    private static Brush Bad => EditorColors.Brush(SiteColors.Danger);
 
     // Fertiges GIF in Schleife: Windows zeigt von einem GIF sonst nur das erste Bild.
     private readonly DispatcherTimer _loop = new(DispatcherPriority.Render);
@@ -121,7 +117,7 @@ public partial class GifCard : UserControl
     }
 
     /// <summary>Bis zu dieser Größe zeigt Discord das GIF an (Text am Haken).</summary>
-    public void SetLimit(double limitMb) => FitCheck.Content = $"Immer passend für Discord machen (bis {limitMb:0.#} MB)";
+    public void SetLimit(double limitMb) => FitCheck.Content = $"Immer passend für Discord (bis {limitMb:0.#} MB)";
 
     /// <summary>Voraussichtliche Größe zeigen. <paramref name="limitMb"/> = bis hierhin zeigt Discord das GIF.</summary>
     public void SetEstimate(GifEstimate estimate, double limitMb, bool withoutNitro)
@@ -134,20 +130,20 @@ public partial class GifCard : UserControl
             GifFit.Tight => ("Knapp, passt", Tight),
             _ => ("Passt für Discord", Good),
         };
-        FitBar.Background = FitText.Foreground;
-        SetBar(FitFill, FitRest, estimate.Share);
+        FitBar.Fill = FitText.Foreground;
+        FitBar.Value = estimate.Share;
         FitDetail.Text = $"{SnapshotTexts.Dimensions(estimate.Size)} · Discord{(withoutNitro ? " ohne Nitro" : "")}: bis {limit}";
         if (estimate.Fit == GifFit.TooBig)
         {
-            ShowHint($"Zu groß für Discord ({limit}). Hilft: {(SelectedWidth is 0 or > 480 ? "kleiner (480), " : "")}weniger Bilder/s oder kürzer.", TooBigColor);
+            ShowHint($"Zu groß für Discord ({limit}). Hilft: {(SelectedWidth is 0 or > 480 ? "kleiner (480), " : "")}weniger Bilder/s oder kürzer.", Bad);
         }
         else if (estimate.Shrunk)
         {
-            ShowHint($"Wäre zu groß für {limit}. Clippy macht es von selbst kleiner: etwa {estimate.Size.Width} px, {SnapshotTexts.Fps(estimate.Size.Fps)}.", ShrinkColor);
+            ShowHint($"Wäre zu groß für {limit}. Clippy macht es von selbst kleiner: etwa {estimate.Size.Width} px, {SnapshotTexts.Fps(estimate.Size.Fps)}.", Tight);
         }
         else
         {
-            ShowHint(null, ShrinkColor);
+            ShowHint(null, Tight);
         }
 
         StartButton.IsEnabled = true;
@@ -158,9 +154,9 @@ public partial class GifCard : UserControl
     {
         SizeText.Text = title;
         FitText.Text = "";
-        SetBar(FitFill, FitRest, 0);
+        FitBar.Value = 0;
         FitDetail.Text = text;
-        ShowHint(null, ShrinkColor);
+        ShowHint(null, Tight);
         StartButton.IsEnabled = false;
     }
 
@@ -183,9 +179,9 @@ public partial class GifCard : UserControl
     {
         fraction = Math.Clamp(fraction, 0, 1);
         BusyText.Text = title;
-        PercentText.Text = $"{Math.Round(fraction * 100):0} %";
+        PercentText.Text = $"{Math.Round(fraction * 100):0}%";
         BusyDetail.Text = detail;
-        SetBar(BusyFill, BusyRest, fraction);
+        BusyBar.Value = fraction;
     }
 
     // ---------- 3. Fertig ----------
@@ -201,12 +197,12 @@ public partial class GifCard : UserControl
         SetPreview(preview, file);
     }
 
-    /// <summary>Kurze Meldung unter den Knöpfen (grün, bei <paramref name="problem"/> rot).</summary>
+    /// <summary>Kurze Meldung unter den Knöpfen (im Signal, bei <paramref name="problem"/> rot).</summary>
     public void ShowNote(string? text, bool problem = false)
     {
         NoteText.Text = text ?? "";
-        NoteText.Foreground = problem ? ProblemColor : NoteColor;
-        NoteBox.Background = problem ? ProblemFill : NoteFill;
+        NoteText.Foreground = problem ? Bad : Good;
+        NoteBox.Background = EditorColors.Brush(App.Colors.Well);
         NoteBox.Visibility = text != null ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -353,17 +349,4 @@ public partial class GifCard : UserControl
         chosen.IsChecked = true;
     }
 
-    private static void SetBar(ColumnDefinition fill, ColumnDefinition rest, double share)
-    {
-        share = Math.Clamp(share, 0, 1);
-        fill.Width = new GridLength(share, GridUnitType.Star);
-        rest.Width = new GridLength(1 - share, GridUnitType.Star);
-    }
-
-    private static Brush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
 }

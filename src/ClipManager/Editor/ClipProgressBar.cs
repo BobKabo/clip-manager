@@ -11,7 +11,7 @@ namespace ClipManager.Editor;
 
 /// <summary>
 /// Ladebalken beim Exportieren und Hochladen: der Clip als kleine Zeitleiste, der Wolf reitet auf dem Abspielkopf,
-/// hinter ihm wird alles bunt (Kev, 23.12.2026).
+/// hinter ihm leuchtet alles in Signalfarbe (Kev, 23.12.2026).
 /// </summary>
 public sealed class ClipProgressBar : FrameworkElement
 {
@@ -31,8 +31,8 @@ public sealed class ClipProgressBar : FrameworkElement
     private bool _ticking;
     private ImageSource? _strip;
     private float[]? _peaks;
-    private IReadOnlyList<string> _colors = new[] { "#8B6CFF", "#FF5C9A" };
-    private string? _wolfColors;
+    private string _color = SiteColors.DefaultSignal;
+    private string? _wolfColor;
 
     public ClipProgressBar()
     {
@@ -71,8 +71,7 @@ public sealed class ClipProgressBar : FrameworkElement
     {
         if (on)
         {
-            var palette = AccentColors.PaletteOf(AccentColors.Stops(App.Settings, App.WindowsAccent())).Secondaries;
-            _colors = palette.Count > 1 ? palette : new[] { Mix(palette[0], "#FFFFFF", 0.35), palette[0] };
+            _color = App.Colors.Signal;
         }
 
         if (on == _ticking || (on && !_animate))
@@ -133,15 +132,14 @@ public sealed class ClipProgressBar : FrameworkElement
             }
         }
 
-        p.Dc.DrawLine(Stroke(Brushes.White, 2.5), new Point(head, WolfRoom - 6), new Point(head, WolfRoom + height));
+        p.Dc.DrawLine(Stroke(Solid(SiteColors.Bone), 2.5), new Point(head, WolfRoom - 6), new Point(head, WolfRoom + height));
 
         // Der Wolf schaut nach rechts (gespiegelt) und hüpft, solange es läuft.
         var running = _animate && Value < 1;
         var hop = running ? Math.Abs(Math.Sin(t * 7)) * 7 : 0;
-        var key = string.Concat(_colors);
-        if (key != _wolfColors)
+        if (_color != _wolfColor)
         {
-            _wolfColors = key;
+            _wolfColor = _color;
             p.Forget();
         }
 
@@ -152,15 +150,14 @@ public sealed class ClipProgressBar : FrameworkElement
                 {
                     using (s.Logo(0, 0, 50))
                     {
-                        s.Line(Outline, Brushes.White, 46);
-                        s.Fill(Outline, Brushes.White);
+                        s.Line(Outline, Solid(SiteColors.Ink), 46);
+                        s.Fill(Outline, Solid(SiteColors.Ink));
                     }
-                },
-                Shadow(8, 0.6, 2)), new SplashPainter.Layer(s =>
+                }), new SplashPainter.Layer(s =>
                 {
                     using (s.Logo(0, 0, 50))
                     {
-                        s.Fill(AllWolf, WolfBrush(_colors));
+                        s.Fill(AllWolf, Solid(_color));
                     }
                 }));
         }
@@ -169,25 +166,25 @@ public sealed class ClipProgressBar : FrameworkElement
     private void Track(SplashPainter p, Rect area, double head, double t, bool colored)
     {
         var strip = new Rect(area.X, area.Y, area.Width, StripHeight);
-        using (p.Clip(Frozen(new RectangleGeometry(strip, 5, 5))))
+        using (p.Clip(Frozen(new RectangleGeometry(strip))))
         {
-            p.Dc.DrawRectangle(Solid("#1B1726"), null, strip);
+            p.Dc.DrawRectangle(Solid(App.Colors.Well), null, strip);
             if (_strip != null)
             {
                 p.Dc.DrawImage(_strip, strip);
             }
             else if (colored)
             {
-                p.Dc.DrawRectangle(Horizontal(area.Left, area.Right, _colors.Select(c => Rgb(c, 0.55)).ToArray()), null, strip);
+                p.Dc.DrawRectangle(Solid(_color, 0.55), null, strip);
             }
 
             if (!colored)
             {
-                p.Dc.DrawRectangle(Solid("#14101C", 0.78), null, strip);
+                p.Dc.DrawRectangle(Solid(SiteColors.Ink, 0.78), null, strip);
             }
         }
 
-        var brush = colored ? Horizontal(area.Left, area.Right, _colors.Select(c => Rgb(c)).ToArray()) : Solid(White(0.18));
+        var brush = Solid(colored ? _color : App.Colors.Line);
         var bars = (int)(area.Width / 4.5);
         var middle = area.Bottom - (WaveHeight / 2);
         var shape = new StreamGeometry();

@@ -1,26 +1,27 @@
 using System.Windows;
 using System.Windows.Media;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Settings;
 
 namespace ClipManager.Editor;
 
 /// <summary>
 /// Spul-Leiste im Vollbild. Zeigt wie die große Zeitleiste, was geschnitten ist:
-/// gelbe Striche an Anfang/Ende, abgeschnittene und rausgeschnittene Teile dunkel und rot schraffiert,
-/// der behaltene Teil hell. Die Maus wird im Editor ausgewertet (x / Breite = Anteil).
+/// Striche in Signalfarbe an Anfang/Ende, abgeschnittene und rausgeschnittene Teile dunkel und rot schraffiert,
+/// der behaltene Teil hell, der gespielte in Signalfarbe. Die Maus wird im Editor ausgewertet (x / Breite = Anteil).
 /// </summary>
 public sealed class SeekBar : FrameworkElement
 {
     private const double BarHeight = 6;
 
-    private static readonly Brush TrackBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)));
-    private static readonly Brush KeptBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xB0, 0xFF, 0xFF, 0xFF)));
-    private static readonly Brush PlayedBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)));
-    private static readonly Brush TrimmedBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0x00, 0x00, 0x00)));
-    private static readonly Brush RemovedBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xD0, 0xE8, 0x40, 0x4C)));
-    private static readonly Brush HandleBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)));
-    private static readonly Brush KnobBrush = Frozen(new SolidColorBrush(Colors.White));
-    private static readonly Pen KnobPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x90, 0x00, 0x00, 0x00)), 1));
+    private static Brush TrackBrush => EditorColors.Brush(EditorColors.Bone, 0.3);
+    private static Brush KeptBrush => EditorColors.Brush(EditorColors.Bone, 0.7);
+    private static Brush PlayedBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Brush TrimmedBrush => EditorColors.Brush(EditorColors.Ink, 0.4);
+    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Danger, 0.8);
+    private static Brush HandleBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Brush KnobBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Pen KnobPen => EditorColors.Pen(EditorColors.Ink, 1, 0.6);
 
     private TimeSpan _duration;
     private TimeSpan _position;
@@ -57,12 +58,6 @@ public sealed class SeekBar : FrameworkElement
         InvalidateVisual();
     }
 
-    private static T Frozen<T>(T freezable) where T : Freezable
-    {
-        freezable.Freeze();
-        return freezable;
-    }
-
     // Hintergrund durchsichtig, aber klickbar über die volle Höhe
     protected override HitTestResult? HitTestCore(PointHitTestParameters hitTestParameters) =>
         new PointHitTestResult(this, hitTestParameters.HitPoint);
@@ -81,7 +76,7 @@ public sealed class SeekBar : FrameworkElement
         var y = (h - BarHeight) / 2;
 
         // Ganze Leiste, dann behaltene Teile hell, rausgeschnittene rot
-        dc.DrawRoundedRectangle(TrackBrush, null, new Rect(0, y, w, BarHeight), 3, 3);
+        dc.DrawRectangle(TrackBrush, null, new Rect(0, y, w, BarHeight));
         if (_duration > TimeSpan.Zero)
         {
             foreach (var segment in _segments)
@@ -118,19 +113,19 @@ public sealed class SeekBar : FrameworkElement
                 }
             }
 
-            // Gelbe Griffe an Anfang und Ende (nur wenn gekürzt)
+            // Griffe an Anfang und Ende (nur wenn gekürzt)
             if (_in > TimeSpan.Zero)
             {
-                dc.DrawRoundedRectangle(HandleBrush, null, new Rect(xi - 2, y - 5, 4, BarHeight + 10), 2, 2);
+                dc.DrawRectangle(HandleBrush, null, new Rect(xi - 2, y - 5, 4, BarHeight + 10));
             }
 
             if (_out < _duration)
             {
-                dc.DrawRoundedRectangle(HandleBrush, null, new Rect(xo - 2, y - 5, 4, BarHeight + 10), 2, 2);
+                dc.DrawRectangle(HandleBrush, null, new Rect(xo - 2, y - 5, 4, BarHeight + 10));
             }
 
             // Abspielkopf
-            dc.DrawEllipse(KnobBrush, KnobPen, new Point(xp, h / 2), 7, 7);
+            dc.DrawRoundedRectangle(KnobBrush, KnobPen, new Rect(xp - 5, 1, 10, h - 2), 3, 3);
         }
     }
 }

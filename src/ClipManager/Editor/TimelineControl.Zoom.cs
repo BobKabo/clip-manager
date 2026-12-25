@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Settings;
 
 namespace ClipManager.Editor;
 
@@ -20,21 +21,20 @@ public sealed partial class TimelineControl
     /// <summary>Erst ab so vielen Pixeln wird eine Raute verschoben (Klick soll sie nicht versehentlich bewegen).</summary>
     private const double ZoomDragThreshold = 8;
 
-    private static readonly Color ZoomColor = Color.FromRgb(0xB4, 0x6B, 0xFF);
-    private static readonly Brush ZoomFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x38, 0xB4, 0x6B, 0xFF)));
-    private static readonly Pen ZoomLinePen = Frozen(new Pen(new SolidColorBrush(ZoomColor), 2) { LineJoin = PenLineJoin.Round });
-    private static readonly Brush ZoomBarBrush = Frozen(new SolidColorBrush(Color.FromArgb(0xC0, 0xB4, 0x6B, 0xFF)));
-    private static readonly Brush ZoomDiamondBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x1C, 0x18, 0x24)));
-    private static readonly Brush ZoomSelectedBrush = Frozen(new SolidColorBrush(ZoomColor));
-    private static readonly Pen ZoomDiamondPen = Frozen(new Pen(Brushes.White, 1.6));
-    private static readonly Pen ZoomHoverPen = Frozen(new Pen(new SolidColorBrush(ZoomColor), 3));
-    private static readonly Brush ZoomGlowBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x50, 0xB4, 0x6B, 0xFF)));
-    private static readonly Pen ZoomGuidePen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xA0, 0xB4, 0x6B, 0xFF)), 1.5) { DashStyle = DashStyles.Dash });
-    private static readonly Pen ZoomBandPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0x30, 0xFF, 0xFF, 0xFF)), 1));
-    private static readonly Brush ZoomPathBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x40, 0xB4, 0x6B, 0xFF)));
-    private static readonly Pen ZoomPathPen = Frozen(new Pen(new SolidColorBrush(Color.FromArgb(0xC0, 0xB4, 0x6B, 0xFF)), 1));
-    private static readonly Brush ZoomUnsureBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xFF, 0x5A, 0x5A)));
-    private static readonly Brush ZoomLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xD8, 0xD0, 0xE6)));
+    private static Brush ZoomFillBrush => EditorColors.Brush(EditorColors.Signal, 0.16);
+    private static Pen ZoomLinePen => EditorColors.Pen(EditorColors.Signal, 2);
+    private static Brush ZoomBarBrush => EditorColors.Brush(EditorColors.Signal, 0.75);
+    private static Brush ZoomDiamondBrush => EditorColors.Brush(EditorColors.Ink);
+    private static Brush ZoomSelectedBrush => EditorColors.Brush(EditorColors.Signal);
+    private static Pen ZoomDiamondPen => EditorColors.Pen(EditorColors.Signal, 1.6);
+    private static Pen ZoomHoverPen => EditorColors.Pen(EditorColors.Signal, 3);
+    private static Brush ZoomGlowBrush => EditorColors.Brush(EditorColors.Signal, 0.25);
+    private static Pen ZoomGuidePen => EditorColors.Pen(EditorColors.Signal, 1.5, 0.6, dashed: true);
+    private static Pen ZoomBandPen => EditorColors.Pen(App.Colors.Line, 1);
+    private static Brush ZoomPathBrush => EditorColors.Brush(EditorColors.Signal, 0.2);
+    private static Pen ZoomPathPen => EditorColors.Pen(EditorColors.Signal, 1, 0.75);
+    private static Brush ZoomUnsureBrush => EditorColors.Brush(SiteColors.Danger);
+    private static Brush ZoomLabelBrush => EditorColors.Brush(EditorColors.Bone);
 
     private bool _showZoom;
     private string? _selectedZoom;
@@ -44,9 +44,8 @@ public sealed partial class TimelineControl
     private bool _zoomDragArmed;
 
     // Bereich fürs automatische Verfolgen (orange, Ränder ziehbar, oben am Schild verschieben)
-    private static readonly Color TrackColor = Color.FromRgb(0xFF, 0x9B, 0x6A);
-    private static readonly Brush TrackFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x2C, 0xFF, 0x9B, 0x6A)));
-    private static readonly Brush TrackHandleBrush = Frozen(new SolidColorBrush(TrackColor));
+    private static Brush TrackFillBrush => EditorColors.Brush(EditorColors.Track, 0.17);
+    private static Brush TrackHandleBrush => EditorColors.Brush(EditorColors.Track);
 
     // Schon verfolgter Teil: schräge Streifen (wie ein Ladebalken)
     private static readonly Brush TrackDoneBrush = Frozen(new LinearGradientBrush
@@ -79,9 +78,9 @@ public sealed partial class TimelineControl
             }
         }
     }
-    private static readonly Pen TrackEdgePen = Frozen(new Pen(new SolidColorBrush(TrackColor), 1.5));
-    private static readonly Pen AttentionHandlePen = Frozen(new Pen(new SolidColorBrush(TrackColor), 2));
-    private static readonly Pen AttentionGripPen = Frozen(new Pen(new SolidColorBrush(TrackColor), 1.2));
+    private static Pen TrackEdgePen => EditorColors.Pen(EditorColors.Track, 1.5);
+    private static Pen AttentionHandlePen => EditorColors.Pen(EditorColors.Track, 2);
+    private static Pen AttentionGripPen => EditorColors.Pen(EditorColors.Track, 1.2);
     private bool _trackAttention;
 
     /// <summary>Griffe des Verfolgen-Balkens hervorheben (Zeitraum noch nicht festgelegt).</summary>
@@ -98,7 +97,7 @@ public sealed partial class TimelineControl
         }
     }
 
-    private static readonly Brush TrackLabelBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x1C, 0x18, 0x24)));
+    private static Brush TrackLabelBrush => EditorColors.Brush(EditorColors.Ink);
     private const double TrackLabelTop = 12;
     private const double TrackLabelHeight = 15;
     private const double TrackHandleTop = 44; // unter Raute + Beschriftung: dort gewinnt der Rand gegen die Raute
@@ -181,9 +180,9 @@ public sealed partial class TimelineControl
             var handle = new Rect(x - 3.5, band.Top + TrackHandleTop, 7, Math.Max(8, band.Height - TrackHandleTop - 2));
             if (_trackAttention)
             {
-                // Zeitraum fehlt noch: Griffe weiß, breiter, mit Rillen, damit sie im Leuchten auffallen (Kev 14.12.)
+                // Zeitraum fehlt noch: Griffe hell, breiter, mit Rillen, damit sie im Leuchten auffallen (Kev 14.12.)
                 handle = new Rect(x - 5.5, band.Top + TrackHandleTop - 6, 11, Math.Max(14, band.Height - TrackHandleTop + 4));
-                dc.DrawRoundedRectangle(Brushes.White, AttentionHandlePen, handle, 4, 4);
+                dc.DrawRoundedRectangle(EditorColors.Brush(EditorColors.Bone), AttentionHandlePen, handle, 2, 2);
                 var mid = handle.Top + handle.Height / 2;
                 for (var i = -1; i <= 1; i++)
                 {
@@ -192,7 +191,7 @@ public sealed partial class TimelineControl
             }
             else
             {
-                dc.DrawRoundedRectangle(TrackHandleBrush, null, handle, 3, 3);
+                dc.DrawRoundedRectangle(TrackHandleBrush, null, handle, 2, 2);
             }
         }
 
@@ -208,7 +207,7 @@ public sealed partial class TimelineControl
         if (xe - xs >= w + 8)
         {
             var box = new Rect(xs + 5, band.Top + TrackLabelTop, w, TrackLabelHeight);
-            dc.DrawRoundedRectangle(TrackHandleBrush, null, box, 4, 4);
+            dc.DrawRectangle(TrackHandleBrush, null, box);
             dc.DrawText(label, new Point(box.Left + 5, box.Top + (box.Height - label.Height) / 2));
         }
     }
@@ -321,8 +320,8 @@ public sealed partial class TimelineControl
     private void DrawZoomLane(DrawingContext dc, EditTimeline tl, Rect strip, double inX, double outX)
     {
         var lane = ZoomLaneRect(strip);
-        dc.DrawRoundedRectangle(LaneBrush, null, lane, 4, 4);
-        dc.PushClip(new RectangleGeometry(lane, 4, 4));
+        dc.DrawRectangle(LaneBrush, null, lane);
+        dc.PushClip(new RectangleGeometry(lane));
 
         // Oberes Band (Kurve + Rauten) etwas abheben, darunter ist Platz für die Karte.
         var band = new Rect(lane.Left, lane.Top, lane.Width, ZoomLaneHeight - 4);
@@ -390,7 +389,7 @@ public sealed partial class TimelineControl
             var end = X(TimeSpan.FromSeconds(ZoomPath.ArrivalTime(key)));
             if (end - c.X > 1)
             {
-                dc.DrawRoundedRectangle(ZoomBarBrush, null, new Rect(c.X, lane.Top + 4, end - c.X, 5), 2.5, 2.5);
+                dc.DrawRectangle(ZoomBarBrush, null, new Rect(c.X, lane.Top + 4, end - c.X, 5));
             }
 
             if (key.HasPath)
@@ -400,13 +399,13 @@ public sealed partial class TimelineControl
                 var bandTop = lane.Top + 2.5;
                 if (pathEnd - end > 1)
                 {
-                    dc.DrawRoundedRectangle(ZoomPathBrush, ZoomPathPen, new Rect(end, bandTop, pathEnd - end, 8), 4, 4);
+                    dc.DrawRectangle(ZoomPathBrush, ZoomPathPen, new Rect(end, bandTop, pathEnd - end, 8));
                 }
 
                 foreach (var p in key.Points)
                 {
                     var px = X(TimeSpan.FromSeconds(p.Time));
-                    dc.DrawEllipse(p.Unsure ? ZoomUnsureBrush : Brushes.White, null, new Point(px, bandTop + 4), 2.6, 2.6);
+                    dc.DrawEllipse(p.Unsure ? ZoomUnsureBrush : EditorColors.Brush(EditorColors.Bone), null, new Point(px, bandTop + 4), 2.6, 2.6);
                 }
             }
 
