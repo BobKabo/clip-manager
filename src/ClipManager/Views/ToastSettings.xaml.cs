@@ -94,6 +94,9 @@ public partial class ToastSettings : UserControl
     private string _clipPath = "";
     private string _clipGame = "";
 
+    /// <summary>Farbe des Programms, mit der die Kacheln zuletzt gezeichnet wurden.</summary>
+    private string? _signal;
+
     public ToastSettings()
     {
         // Beim Aufbau melden Regler schon Änderungen, bevor alle Felder da sind
@@ -106,6 +109,12 @@ public partial class ToastSettings : UserControl
         {
             if (IsVisible)
             {
+                // Im Bereich „Design“ kann inzwischen eine andere Farbe gewählt sein („Passend zu Clippy“)
+                if (_signal is not null && _signal != App.Colors.Signal)
+                {
+                    Refresh();
+                }
+
                 StartPreview();
             }
             else
@@ -135,6 +144,7 @@ public partial class ToastSettings : UserControl
         _loading = true;
         try
         {
+            _signal = App.Colors.Signal;
             _config = ToastMini.Load();
             ToastMini.FillFromClippy(_config);
             _mic = _config.MicLook();
@@ -703,7 +713,7 @@ public partial class ToastSettings : UserControl
         var match = new Button
         {
             Height = 36,
-            Margin = new Thickness(0, 0, 10, 8),
+            Margin = new Thickness(0, 0, 12, 12),
             Content = autoName,
             Style = (Style)FindResource(auto ? "ChipButtonActive" : "ChipButton"),
         };
@@ -719,26 +729,23 @@ public partial class ToastSettings : UserControl
         foreach (var hex in choices)
         {
             var selected = hex.Equals(current, StringComparison.OrdinalIgnoreCase);
-            var swatch = new Border
+            var swatch = new Button
             {
                 Width = 36,
                 Height = 36,
-                Margin = new Thickness(0, 0, 8, 8),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
-                BorderBrush = selected ? (Brush)FindResource("AccentFillColorDefaultBrush") : new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(selected ? 4 : 1),
-                CornerRadius = new CornerRadius(18),
+                Margin = new Thickness(0, 0, 12, 12),
                 Cursor = Cursors.Hand,
                 ToolTip = hex,
+                Template = Swatches.Template(new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)), selected),
             };
-            swatch.MouseLeftButtonUp += (_, _) => Pick(hex);
+            swatch.Click += (_, _) => Pick(hex);
             list.Children.Add(swatch);
         }
 
         var custom = new Button
         {
             Height = 36,
-            Margin = new Thickness(2, 0, 0, 8),
+            Margin = new Thickness(0, 0, 0, 12),
             Content = "Eigene …",
             Style = (Style)FindResource("ChipButton"),
         };
@@ -812,7 +819,7 @@ public partial class ToastSettings : UserControl
             };
         }
 
-        StatusDot.Fill = new SolidColorBrush(good ? Color.FromRgb(0x3F, 0xD0, 0x7A) : Color.FromRgb(0xFF, 0xB4, 0x54));
+        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
         if (StatusText.Text != text)
         {
             StatusText.Text = text;
@@ -834,7 +841,7 @@ public partial class ToastSettings : UserControl
             (_, MicState.None) => (false, "In OBS ist kein Mikro eingerichtet, deshalb gibt es nichts zu warnen."),
             _ => (false, "Das Skript in OBS kann das noch nicht. Starte OBS einmal neu. Bleibt das hier danach stehen, passt deine OBS-Version nicht."),
         };
-        MicDot.Fill = new SolidColorBrush(good ? Color.FromRgb(0x3F, 0xD0, 0x7A) : Color.FromRgb(0xFF, 0xB4, 0x54));
+        MicDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
         if (MicText.Text != text)
         {
             MicText.Text = text;

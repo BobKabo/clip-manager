@@ -19,10 +19,6 @@ namespace ClipManager.ObsSetup;
 /// </summary>
 public partial class ObsSetupWindow : FluentWindow
 {
-    private static readonly Brush Green = new SolidColorBrush(Color.FromRgb(0x43, 0xD9, 0xA3));
-    private static readonly Brush Yellow = new SolidColorBrush(Color.FromRgb(0xFF, 0xC2, 0x4A));
-    private static readonly Brush Red = new SolidColorBrush(Color.FromRgb(0xFF, 0x5C, 0x6C));
-
     private sealed record Choice<T>(T Value, string Text)
     {
         public override string ToString() => Text;
@@ -52,6 +48,7 @@ public partial class ObsSetupWindow : FluentWindow
     public ObsSetupWindow()
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height - 20;
 
         var settings = App.Settings;
         _clipFolder = _previous?.ClipFolder is { Length: > 0 } prevFolder ? prevFolder
@@ -61,35 +58,35 @@ public partial class ObsSetupWindow : FluentWindow
         // Qualität: drei Karten, „Mittel“ vorgewählt
         foreach (var preset in ObsSetupPlan.Presets)
         {
-            var content = new StackPanel { Margin = new Thickness(4, 0, 0, 0) };
-            content.Children.Add(new TextBlock { Text = preset.Label, FontWeight = FontWeights.SemiBold });
-            content.Children.Add(new TextBlock
+            var content = new StackPanel();
+            content.Children.Add(new TextBlock { Text = preset.Label, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 1, 0, 6) });
+            foreach (var line in new[] { $"{preset.Bitrate / 1000} Mbit · ~{preset.MegabytesPerMinute} MB pro Minute", preset.Description })
             {
-                Text = $"{preset.Bitrate / 1000} Mbit · ~{preset.MegabytesPerMinute} MB pro Minute",
-                FontSize = 12,
-                Opacity = 0.75,
-                TextWrapping = TextWrapping.Wrap,
-            });
-            content.Children.Add(new TextBlock { Text = preset.Description, FontSize = 12, Opacity = 0.75, TextWrapping = TextWrapping.Wrap });
+                var text = new TextBlock { Text = line, FontSize = 12, LineHeight = 17, TextWrapping = TextWrapping.Wrap };
+                text.SetResourceReference(TextBlock.ForegroundProperty, "SiteMutedBrush");
+                content.Children.Add(text);
+            }
+
             var radio = new RadioButton
             {
                 GroupName = "Quality",
                 Content = content,
                 Tag = preset.Quality,
-                IsChecked = preset.Quality == (_previous?.Quality ?? ObsQuality.Medium),
-                Margin = new Thickness(0, 0, 8, 0),
-                Padding = new Thickness(6, 8, 6, 8),
                 VerticalContentAlignment = VerticalAlignment.Top,
             };
-            _qualityButtons.Add(radio);
-            QualityGrid.Children.Add(new Border
+            var card = new Border
             {
-                Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8),
+                Style = (Style)FindResource("Row"),
+                Padding = new Thickness(12),
                 Margin = new Thickness(0, 0, 8, 0),
                 Child = radio,
-            });
+            };
+            // Gewählte Karte: Rand im Signal
+            radio.Checked += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "SiteSignalBrush");
+            radio.Unchecked += (_, _) => card.SetResourceReference(Border.BorderBrushProperty, "SiteSideBrush");
+            radio.IsChecked = preset.Quality == (_previous?.Quality ?? ObsQuality.Medium);
+            _qualityButtons.Add(radio);
+            QualityGrid.Children.Add(card);
         }
 
         EncoderCombo.ItemsSource = new[]
@@ -191,19 +188,23 @@ public partial class ObsSetupWindow : FluentWindow
         }
     }
 
+    /// <summary>Kästchen vor einer Zeile: Signal = passt, Rot = da fehlt noch was.</summary>
+    private static void SetDot(System.Windows.Shapes.Shape dot, bool good) =>
+        dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
+
     private void RefreshObsState()
     {
         _obs ??= ObsInstall.Find();
         var running = ObsInstall.IsRunning();
 
-        FoundDot.Fill = _obs is null ? Red : Green;
+        SetDot(FoundDot, _obs is not null);
         FoundTitle.Text = _obs is null ? "OBS nicht gefunden" : $"OBS Studio {_obs.VersionText}";
         FoundText.Text = _obs is null
             ? "Installier OBS kurz (kostenlos) und starte es einmal, dann geht es hier weiter."
             : _obs.Executable;
         DownloadButton.Visibility = _obs is null ? Visibility.Visible : Visibility.Collapsed;
 
-        RunningDot.Fill = running ? Yellow : Green;
+        SetDot(RunningDot, !running);
         RunningTitle.Text = running ? "OBS läuft gerade" : "OBS ist zu";
         RunningText.Text = running
             ? "OBS muss für die Einrichtung kurz zu sein, sonst überschreibt es die Einstellungen beim Beenden."
@@ -227,13 +228,12 @@ public partial class ObsSetupWindow : FluentWindow
         var panels = new[] { Step0, Step1, Step2, Step3 };
         var chips = new[] { Chip0, Chip1, Chip2, Chip3 };
         var texts = new[] { ChipText0, ChipText1, ChipText2, ChipText3 };
-        var accent = (Brush)FindResource("AccentFillColorDefaultBrush");
         for (var i = 0; i < panels.Length; i++)
         {
             panels[i].Visibility = i == step ? Visibility.Visible : Visibility.Collapsed;
-            chips[i].BorderBrush = i == step ? accent : (Brush)FindResource("ControlStrokeColorDefaultBrush");
-            texts[i].Opacity = i <= step ? 1 : 0.6;
-            texts[i].FontWeight = i == step ? FontWeights.SemiBold : FontWeights.Normal;
+            chips[i].SetResourceReference(Border.BorderBrushProperty, i == step ? "SiteSignalBrush" : "SiteSideBrush");
+            texts[i].SetResourceReference(TextBlock.ForegroundProperty, i == step ? "SiteSignalBrush" : i < step ? "SiteBoneBrush" : "SiteFaintBrush");
+            texts[i].FontWeight = FontWeights.Bold;
         }
 
         if (step == 3 && !_done)
@@ -317,9 +317,9 @@ public partial class ObsSetupWindow : FluentWindow
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new Border
             {
-                Width = 22,
-                Height = 22,
-                CornerRadius = new CornerRadius(6),
+                Width = 24,
+                Height = 24,
+                CornerRadius = new CornerRadius(4),
                 Background = new SolidColorBrush(color),
                 Margin = new Thickness(0, 0, 8, 0),
                 Child = new TextBlock
@@ -334,9 +334,8 @@ public partial class ObsSetupWindow : FluentWindow
             row.Children.Add(new TextBlock { Text = track.Name, VerticalAlignment = VerticalAlignment.Center });
             items.Add(new Border
             {
-                Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8, 6, 12, 6),
+                Style = (Style)FindResource("Row"),
+                Padding = new Thickness(8, 7, 14, 7),
                 Margin = new Thickness(0, 0, 8, 8),
                 Child = row,
             });

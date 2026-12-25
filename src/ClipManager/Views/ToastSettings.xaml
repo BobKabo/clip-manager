@@ -2,35 +2,19 @@
     x:Class="ClipManager.Views.ToastSettings"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:views="clr-namespace:ClipManager.Views"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
-        <Style x:Key="Card" BasedOn="{StaticResource GlassCard}" TargetType="Border">
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Offset="0" Color="#17FFFFFF" />
-                        <GradientStop Offset="0.5" Color="#0BFFFFFF" />
-                        <GradientStop Offset="1" Color="#08FFFFFF" />
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,4,0,12" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
+        <Style x:Key="Card" BasedOn="{StaticResource GlassCard}" TargetType="Border" />
+        <Style x:Key="CardTitle" BasedOn="{StaticResource SiteCardTitle}" TargetType="TextBlock" />
+        <Style x:Key="Hint" BasedOn="{StaticResource SiteCardHint}" TargetType="TextBlock" />
         <Style x:Key="Label" TargetType="TextBlock">
             <Setter Property="Width" Value="110" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="DockPanel.Dock" Value="Left" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SiteBoneBrush}" />
         </Style>
         <Style x:Key="ValueText" TargetType="TextBlock">
             <Setter Property="Width" Value="64" />
@@ -38,7 +22,7 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="DockPanel.Dock" Value="Right" />
             <Setter Property="TextAlignment" Value="Right" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
         </Style>
         <Style x:Key="Row" TargetType="DockPanel">
             <Setter Property="Margin" Value="0,0,0,10" />
@@ -46,32 +30,33 @@
         </Style>
         <!-- Kachel für ein Design: Bild, darunter der Name; gewählt = Rand in der Akzentfarbe -->
         <Style x:Key="DesignTile" TargetType="ListBoxItem">
-            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="Margin" Value="0,0,12,12" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="ToolTip" Value="{Binding Hint}" />
+            <Setter Property="Foreground" Value="{DynamicResource SiteBoneBrush}" />
             <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <Border
                             x:Name="Frame"
-                            Background="#33000000"
-                            BorderBrush="{DynamicResource GlassEdgeBrush}"
+                            Background="{DynamicResource SiteWellBrush}"
+                            BorderBrush="{DynamicResource SiteLineBrush}"
                             BorderThickness="2"
-                            CornerRadius="12">
+                            CornerRadius="6">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="#1FFFFFFF" />
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource SiteFaceHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="#80FFFFFF" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource SiteBoneBrush}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource SiteSignalBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource SiteSignalBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -92,9 +77,9 @@
                         Source="{Binding Picture}"
                         Stretch="Fill" />
                     <TextBlock
-                        Margin="10,2,10,8"
+                        Margin="10,4,10,9"
                         HorizontalAlignment="Center"
-                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
                         Text="{Binding Name}"
                         TextTrimming="CharacterEllipsis" />
                 </StackPanel>
@@ -125,37 +110,30 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <StackPanel>
+    <views:ColumnsPanel>
         <!-- Alle Einblendungen haben dieselben Einstellungen, der Reiter sagt, für welche sie gerade gelten -->
-        <Border
-            Margin="0,0,0,12"
-            Padding="3"
-            HorizontalAlignment="Left"
-            Background="{DynamicResource GlassDarkBrush}"
-            CornerRadius="10">
-            <StackPanel Orientation="Horizontal">
-                <Button
-                    x:Name="ClipTab"
-                    Click="Tab_Click"
-                    Content="Clip gespeichert"
-                    Style="{StaticResource TabButtonActive}" />
-                <Button
-                    x:Name="StartTab"
-                    Click="Tab_Click"
-                    Content="Spiel gestartet"
-                    Style="{StaticResource TabButton}" />
-                <Button
-                    x:Name="MicTab"
-                    Click="Tab_Click"
-                    Content="Mikro-Warnung"
-                    Style="{StaticResource TabButton}" />
-            </StackPanel>
-        </Border>
+        <WrapPanel Margin="-8,-6,0,20" views:ColumnsPanel.Wide="True">
+            <Button
+                x:Name="ClipTab"
+                Click="Tab_Click"
+                Content="Clip gespeichert"
+                Style="{StaticResource TabButtonActive}" />
+            <Button
+                x:Name="StartTab"
+                Click="Tab_Click"
+                Content="Spiel gestartet"
+                Style="{StaticResource TabButton}" />
+            <Button
+                x:Name="MicTab"
+                Click="Tab_Click"
+                Content="Mikro-Warnung"
+                Style="{StaticResource TabButton}" />
+        </WrapPanel>
 
         <!-- An/Aus -->
         <Border x:Name="ClipCard" Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Style="{StaticResource CardTitle}" Text="Beim Clippen kurz einblenden" />
+                <TextBlock Style="{StaticResource CardTitle}" Text="BEIM CLIPPEN KURZ EINBLENDEN" />
                 <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis OBS sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
                 <ui:ToggleSwitch
                     x:Name="EnabledSwitch"
@@ -168,7 +146,7 @@
         <!-- Spiel gestartet -->
         <Border x:Name="StartCard" Visibility="Collapsed" Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Style="{StaticResource CardTitle}" Text="Zeigen, welches Spiel aufgenommen wird" />
+                <TextBlock Style="{StaticResource CardTitle}" Text="ZEIGEN, WELCHES SPIEL AUFGENOMMEN WIRD" />
                 <TextBlock Style="{StaticResource Hint}" Text="Startest du ein Spiel, kommt kurz „Recording: Valorant“. Nur, wenn OBS das Spiel erfasst und dabei aufnimmt oder der Replaypuffer läuft. Beim Raus- und Reintabben kommt es nicht nochmal, beim Beenden kommt nichts." />
                 <ui:ToggleSwitch
                     x:Name="StartSwitch"
@@ -181,7 +159,7 @@
         <!-- Mikro-Warnung -->
         <Border x:Name="MicCard" Visibility="Collapsed" Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Style="{StaticResource CardTitle}" Text="Warnen, wenn das Mikro nichts aufnimmt" />
+                <TextBlock Style="{StaticResource CardTitle}" Text="WARNEN, WENN DAS MIKRO NICHTS AUFNIMMT" />
                 <TextBlock Style="{StaticResource Hint}" Text="Kommt, wenn OBS aufnimmt oder der Replaypuffer läuft und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen." />
                 <ui:ToggleSwitch
                     x:Name="MicSwitch"
@@ -211,10 +189,12 @@
                     <Border
                         Margin="0,14,0,0"
                         Padding="14,10"
-                        Background="{DynamicResource GlassBrush}"
-                        CornerRadius="10">
+                        Background="{DynamicResource SiteWellBrush}"
+                        BorderBrush="{DynamicResource SiteLineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="6">
                         <DockPanel>
-                            <Ellipse
+                            <Rectangle
                                 x:Name="MicDot"
                                 Width="10"
                                 Height="10"
@@ -224,7 +204,7 @@
                             <TextBlock
                                 x:Name="MicText"
                                 VerticalAlignment="Center"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                Foreground="{DynamicResource SiteBoneBrush}"
                                 TextWrapping="Wrap" />
                         </DockPanel>
                     </Border>
@@ -234,9 +214,9 @@
         </Border>
 
         <!-- Mini-Programm: für alle Einblendungen gleich -->
-        <Border x:Name="EnabledPanel" Style="{StaticResource Card}" Visibility="Collapsed">
+        <Border x:Name="EnabledPanel" views:ColumnsPanel.Column="1" Style="{StaticResource Card}" Visibility="Collapsed">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Mini-Programm" />
+                <TextBlock Margin="0,0,0,14" Style="{StaticResource CardTitle}" Text="MINI-PROGRAMM" />
                 <ui:ToggleSwitch
                     x:Name="AutostartSwitch"
                     Checked="Autostart_Changed"
@@ -245,8 +225,10 @@
                 <Border
                     Margin="0,14,0,0"
                     Padding="14,10"
-                    Background="{DynamicResource GlassBrush}"
-                    CornerRadius="10">
+                    Background="{DynamicResource SiteWellBrush}"
+                    BorderBrush="{DynamicResource SiteLineBrush}"
+                    BorderThickness="1"
+                    CornerRadius="6">
                     <DockPanel>
                         <ui:Button
                             x:Name="ObsButton"
@@ -257,7 +239,7 @@
                             Content="In OBS eintragen"
                             DockPanel.Dock="Right"
                             Visibility="Collapsed" />
-                        <Ellipse
+                        <Rectangle
                             x:Name="StatusDot"
                             Width="10"
                             Height="10"
@@ -267,7 +249,7 @@
                         <TextBlock
                             x:Name="StatusText"
                             VerticalAlignment="Center"
-                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                            Foreground="{DynamicResource SiteBoneBrush}"
                             TextWrapping="Wrap" />
                     </DockPanel>
                 </Border>
@@ -277,6 +259,7 @@
         <!-- Design -->
         <Border
             x:Name="DesignCard"
+            views:ColumnsPanel.Wide="True"
             AllowDrop="True"
             DragLeave="Gif_DragLeave"
             DragOver="Gif_DragOver"
@@ -291,17 +274,17 @@
                         DockPanel.Dock="Right"
                         Icon="{ui:SymbolIcon Add24}" />
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Aussehen" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="AUSSEHEN" />
                         <TextBlock
                             x:Name="GifHint"
                             Margin="0,4,12,0"
-                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Foreground="{DynamicResource SiteMutedBrush}"
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
                 <ListBox
                     x:Name="DesignList"
-                    Margin="0,0,-10,-10"
+                    Margin="0,0,-12,-8"
                     Background="Transparent"
                     BorderThickness="0"
                     FocusVisualStyle="{x:Null}"
@@ -320,12 +303,12 @@
             </StackPanel>
         </Border>
 
-        <Border x:Name="MicDesignCard" Style="{StaticResource Card}" Visibility="Collapsed">
+        <Border x:Name="MicDesignCard" views:ColumnsPanel.Wide="True" Style="{StaticResource Card}" Visibility="Collapsed">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Aussehen" />
+                <TextBlock Margin="0,0,0,14" Style="{StaticResource CardTitle}" Text="AUSSEHEN" />
                 <ListBox
                     x:Name="MicDesignList"
-                    Margin="0,0,-10,-10"
+                    Margin="0,0,-12,-8"
                     Background="Transparent"
                     BorderThickness="0"
                     FocusVisualStyle="{x:Null}"
@@ -344,12 +327,12 @@
             </StackPanel>
         </Border>
 
-        <Border x:Name="StartDesignCard" Style="{StaticResource Card}" Visibility="Collapsed">
+        <Border x:Name="StartDesignCard" views:ColumnsPanel.Wide="True" Style="{StaticResource Card}" Visibility="Collapsed">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Aussehen" />
+                <TextBlock Margin="0,0,0,14" Style="{StaticResource CardTitle}" Text="AUSSEHEN" />
                 <ListBox
                     x:Name="StartDesignList"
-                    Margin="0,0,-10,-10"
+                    Margin="0,0,-12,-8"
                     Background="Transparent"
                     BorderThickness="0"
                     FocusVisualStyle="{x:Null}"
@@ -371,7 +354,7 @@
         <!-- Kasten und Schrift von „Recording: Spiel“ -->
         <Border x:Name="BoxCard" Style="{StaticResource Card}" Visibility="Collapsed">
             <StackPanel>
-                <TextBlock Style="{StaticResource CardTitle}" Text="Kasten und Schrift" />
+                <TextBlock Style="{StaticResource CardTitle}" Text="KASTEN UND SCHRIFT" />
                 <TextBlock Style="{StaticResource Hint}" Text="Der Kasten ist das Feld hinter dem Text, beim Mini-Wolf die Sprechblase und beim Spielmodul die Anzeige." />
                 <WrapPanel x:Name="BoxColorList" />
                 <DockPanel Margin="0,4,0,10" Style="{StaticResource Row}">
@@ -387,7 +370,7 @@
                         TickFrequency="5"
                         ValueChanged="BoxOpacity_Changed" />
                 </DockPanel>
-                <TextBlock Margin="0,4,0,10" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Text="Schriftfarbe" />
+                <TextBlock Margin="0,4,0,10" Foreground="{DynamicResource SiteBoneBrush}" Text="Schriftfarbe" />
                 <WrapPanel x:Name="TextColorList" />
                 <ui:ToggleSwitch
                     x:Name="DotSwitch"
@@ -409,19 +392,18 @@
                         DockPanel.Dock="Right"
                         Icon="{ui:SymbolIcon Play24}" />
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="Wo?" />
+                        <TextBlock Style="{StaticResource CardTitle}" Text="WO?" />
                         <TextBlock
                             Margin="0,4,12,0"
-                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Foreground="{DynamicResource SiteMutedBrush}"
                             Text="Zieh die Einblendung dahin, wo du sie haben willst. An Rändern und in der Mitte rastet sie ein."
                             TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
                 <Border
                     x:Name="Stage"
-                    BorderBrush="#40FFFFFF"
+                    BorderBrush="{DynamicResource SiteSideBrush}"
                     BorderThickness="1"
-                    CornerRadius="10"
                     Cursor="SizeAll"
                     MouseLeftButtonDown="Stage_MouseDown"
                     MouseLeftButtonUp="Stage_MouseUp"
@@ -429,15 +411,7 @@
                     LostMouseCapture="Stage_LostCapture"
                     SizeChanged="Stage_SizeChanged">
                     <Grid x:Name="StageContent">
-                        <Border x:Name="StageBack" CornerRadius="9">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Offset="0" Color="#FF2C3A4A" />
-                                    <GradientStop Offset="0.55" Color="#FF4A5B55" />
-                                    <GradientStop Offset="1" Color="#FF20262C" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                        </Border>
+                        <Border x:Name="StageBack" Background="{DynamicResource SiteWellBrush}" />
                         <Canvas ClipToBounds="True">
                             <Image x:Name="StageImage" Stretch="Fill" />
                         </Canvas>
@@ -467,9 +441,9 @@
         </Border>
 
         <!-- Dauer, Größe … -->
-        <Border Style="{StaticResource Card}">
+        <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Wie lange und wie groß?" />
+                <TextBlock Margin="0,0,0,14" Style="{StaticResource CardTitle}" Text="WIE LANGE UND WIE GROSS?" />
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Dauer" />
                     <TextBlock x:Name="DurationText" Style="{StaticResource ValueText}" />
@@ -486,7 +460,7 @@
                 <TextBlock
                     x:Name="GifLengthText"
                     Margin="110,-4,0,12"
-                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Foreground="{DynamicResource SiteMutedBrush}"
                     TextWrapping="Wrap" />
                 <DockPanel Style="{StaticResource Row}">
                     <TextBlock Style="{StaticResource Label}" Text="Größe" />
@@ -531,17 +505,17 @@
         </Border>
 
         <!-- Farbe -->
-        <Border x:Name="ColorCard" Style="{StaticResource Card}">
+        <Border x:Name="ColorCard" views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Farbe" />
+                <TextBlock Margin="0,0,0,14" Style="{StaticResource CardTitle}" Text="FARBE" />
                 <WrapPanel x:Name="ColorList" />
             </StackPanel>
         </Border>
 
         <!-- Text -->
-        <Border x:Name="TextCard" Style="{StaticResource Card}">
+        <Border x:Name="TextCard" views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Margin="0,0,0,12" Style="{StaticResource CardTitle}" Text="Text" />
+                <TextBlock Margin="0,0,0,14" Style="{StaticResource CardTitle}" Text="TEXT" />
                 <Border Width="360" HorizontalAlignment="Left">
                     <ui:TextBox
                         x:Name="TextBoxInput"
@@ -569,7 +543,7 @@
         <!-- Aufnahme -->
         <Border Style="{StaticResource Card}">
             <StackPanel>
-                <TextBlock Style="{StaticResource CardTitle}" Text="In Clips zu sehen?" />
+                <TextBlock Style="{StaticResource CardTitle}" Text="IN CLIPS ZU SEHEN?" />
                 <TextBlock Style="{StaticResource Hint}" Text="Nimmt OBS das Spiel auf (Spielaufnahme), ist die Einblendung nie im Clip. Nimmst du den ganzen Bildschirm auf, kannst du sie hier verstecken. Lass das aus, wenn du es nicht brauchst: Manche Anti-Cheats mögen Fenster nicht, die sich vor Aufnahmen verstecken." />
                 <ui:ToggleSwitch
                     x:Name="HideSwitch"
@@ -578,6 +552,6 @@
                     Unchecked="Switch_Changed" />
             </StackPanel>
         </Border>
-        <TextBlock Style="{StaticResource Hint}" Text="Über Spielen im exklusiven Vollbild kann Windows keine Einblendung zeigen. Stell das Spiel dann auf „Randloses Fenster“ oder „Rahmenlos“." />
-    </StackPanel>
+        <TextBlock theme:Backdrop.Calm="True" views:ColumnsPanel.Wide="True" Style="{StaticResource Hint}" Text="Über Spielen im exklusiven Vollbild kann Windows keine Einblendung zeigen. Stell das Spiel dann auf „Randloses Fenster“ oder „Rahmenlos“." />
+    </views:ColumnsPanel>
 </UserControl>
