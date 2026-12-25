@@ -10,17 +10,26 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/KevOnFire/clip-manager/releases/latest/download/Clippy-Setup.exe"><b>Clippy herunterladen</b></a>
-  · <a href="https://github.com/KevOnFire/clip-manager/releases">Alle Versionen</a>
-  · <a href="#erste-schritte">Erste Schritte</a>
+  <b>Diese Version hat ein eigenes Design wie <a href="https://eyt.to">eyt.to</a>.</b><br />
+  Das Programm stammt von <a href="https://github.com/KevOnFire/clip-manager">KevOnFire/clip-manager</a>.
 </p>
 
-> **Fork mit eigenem Design:** Diese Version sieht aus wie die Webseite [eyt.to](https://eyt.to). Das Programm selbst stammt von
-> [KevOnFire/clip-manager](https://github.com/KevOnFire/clip-manager), die Download-Links hier führen zum Original. Video und Bilder zeigen dessen Aussehen.
+<p align="center">
+  <a href="#programm-herunterladen">Herunterladen</a>
+  · <a href="#erste-schritte">Erste Schritte</a>
+  · <a href="#unterschiede-zum-original">Unterschiede zum Original</a>
+</p>
 
-https://github.com/user-attachments/assets/8d4500fe-e0c5-4a80-b141-20b9b651ac55
+![Bibliothek mit acht Clips](docs/bibliothek.png)
 
 Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümmert sich um alles danach. Deine Originale bleiben dabei unberührt, außer du willst sie ausdrücklich ersetzen.
+
+## Unterschiede zum Original
+
+- **Design:** Farben, Schrift, Knöpfe und das wandernde Zeichen-Raster kommen von eyt.to, dazu ein eigener Startbildschirm. Die Funktionen sind dieselben.
+- **Läuft nebenher:** Installiert wird es als „Clippy eyt“ mit eigenen Einstellungen. Favoriten und Schnitte aus dem Original werden nicht übernommen.
+- **Geteilt bleibt OBS:** Der OBS-Assistent benutzt in beiden Programmen dasselbe Profil und dieselbe Szenensammlung „Clippy“. Richte OBS deshalb nur mit einem von beiden ein.
+- **Eigene Updates:** Der Update-Knopf sucht in diesem Repository, nicht im Original.
 
 ## Was Clippy kann
 
@@ -32,6 +41,8 @@ Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümm
 - **Umbenennen, kopieren, löschen:** Gelöschtes landet im Papierkorb
 
 ### Schneiden und bearbeiten
+
+![Editor mit Zeitleiste und Tonspuren](docs/editor.png)
 
 - **Schneiden:** Anfang und Ende kürzen, Stellen in der Mitte rausschneiden. Schnitte merkt sich Clippy von selbst
 - **Tonspuren einzeln:** Spiel, Mikro, Discord und Musik getrennt an/aus, lauter, leiser oder nur an einer Stelle stumm
@@ -51,12 +62,15 @@ Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümm
 ### Rund ums Aufnehmen
 
 - **OBS einrichten lassen:** Ein Assistent stellt Qualität, Tonspuren, Clip-Taste und Autostart ein. Deine bisherigen OBS-Einstellungen bleiben erhalten
-- **Game-Audio-Anzeige:** zeigt unten in der Bibliothek, welches Programm OBS gerade aufnimmt
+- **Game-Audio-Anzeige:** zeigt oben rechts in der Bibliothek, welches Programm OBS gerade aufnimmt
 - **Einblendungen auf dem Monitor:** wenn ein Clip gespeichert wurde, wenn ein Spiel aufgenommen wird („Recording: Valorant“) und wenn dein Mikro länger nichts aufnimmt. Viele Designs, für den Clip auch eigene GIFs. Alle drei sind am Anfang aus
 
 ### Aussehen
 
-- Eigener Farbverlauf, eigene Akzentfarbe und animierte Startbildschirme mit eigenen Farben
+- **Eine Farbe für alles:** Knöpfe, Karten, Ränder und Hintergrund werden aus einer Farbe gemischt. Standard ist das Lime von eyt.to, ändern kannst du es unter **Einstellungen → Design**
+- **Extras:** eigener Farbverlauf im Hintergrund und animierte Startbildschirme
+
+![Einstellungen mit blauer Farbe](docs/farbe.png)
 
 ## Spiele-Erkennung
 
@@ -73,22 +87,24 @@ Das Skript trägt der OBS-Assistent mit ein. Wer OBS selbst eingerichtet hat, f�
 
 ## Programm herunterladen
 
-1. [**Clippy-Setup.exe**](https://github.com/KevOnFire/clip-manager/releases/latest/download/Clippy-Setup.exe) herunterladen und starten.
+> **Noch keine fertige Version:** Sobald es eine gibt, liegt sie unter [Releases](https://github.com/BobKabo/clip-manager/releases).
+
+1. **Clippy-Setup.exe** bei der neuesten Version herunterladen und starten.
 2. Windows fragt beim ersten Mal evtl. nach („Der Computer wurde durch Windows geschützt“): **Weitere Informationen → Trotzdem ausführen**.
 3. Im Assistenten wählen: nur für dich oder für alle Benutzer, Zielordner, Desktop-Symbol und Startmenü-Eintrag.
 
 Du brauchst ein 64-Bit-Windows. FFmpeg ist schon dabei.
 
-**Updates** installierst du direkt im Programm: Unten erscheint **Update auf …**. Wer Neues früher testen will, schaltet unter **Einstellungen → Programm** die Beta-Versionen ein. Dort kommst du auch zu älteren Versionen zurück.
+**Updates** installierst du direkt im Programm: Oben rechts erscheint **Update auf …**. Zu älteren Versionen kommst du unter **Einstellungen → Programm** zurück.
 
 **Entfernen** geht wie bei jedem Programm über Windows-Einstellungen → Apps. Deine Clips bleiben dabei immer liegen.
 
 <details>
 <summary>Ohne Installer</summary>
 
-[`ClipManager-win-x64.zip`](https://github.com/KevOnFire/clip-manager/releases/latest/download/ClipManager-win-x64.zip) herunterladen, entpacken (nicht nach „Programme“) und `ClipManager.exe` starten. Der Ordner `ffmpeg` muss daneben liegen bleiben.
+`ClipManager-win-x64.zip` bei der neuesten Version herunterladen, entpacken (nicht nach „Programme“) und `ClipManager.exe` starten. Der Ordner `ffmpeg` muss daneben liegen bleiben.
 
-Die Datei heißt aus technischen Gründen weiter `ClipManager.exe`, damit der Update-Knopf in älteren Versionen funktioniert.
+Die Datei heißt aus technischen Gründen weiter `ClipManager.exe`, genau wie im Original.
 
 </details>
 
@@ -119,13 +135,15 @@ Wer OBS lieber selbst einstellt: Aufnahmeformat **Hybrid MP4** oder **MKV**, Rep
 
 ## Credits
 
+Programm und Idee: [KevOnFire](https://github.com/KevOnFire/clip-manager). Design dieser Version: [eyt](https://eyt.to).
+
 Credits to Yippie for the Logo and the Name.
 
 "Sneaky Snitch" Kevin MacLeod (incompetech.com), Licensed under Creative Commons: By Attribution 4.0 License, http://creativecommons.org/licenses/by/4.0/
 
 KI fürs Verfolgen: VitTrack (OpenCV Zoo) und SAM 2.1 (Meta, ONNX-Fassung von square-zero-labs), Apache License 2.0.
 
-Fonts "Pacifico" (The Pacifico Project Authors) and "Anton" (The Anton Project Authors), SIL Open Font License 1.1, https://openfontlicense.org
+Fonts "Pacifico" (The Pacifico Project Authors), "Anton" (The Anton Project Authors) and "JetBrains Mono" (The JetBrains Mono Project Authors), SIL Open Font License 1.1, https://openfontlicense.org
 
 ## Für Entwickler
 
@@ -134,6 +152,7 @@ Ausführliche Übergabe für Agents und Entwickler: [CLAUDE.md](CLAUDE.md).
 - C# / .NET 10, WPF mit [WPF-UI](https://github.com/lepoco/wpfui), NAudio für den Ton, FFmpeg als externes Programm.
 - `src/ClipManager.Core`: Logik ohne Oberfläche (läuft auch unter Linux, hat Tests).
 - `src/ClipManager`: WPF-Oberfläche (nur Windows).
+- `src/ClipManager/Theme`: das Design (Farben, Knöpfe, Hintergrund).
 - `src/ClippyMini`: kleines Tray-Programm für die Einblendungen.
 - `obs`: Skripte und Töne für OBS.
 - `installer`: Inno-Setup-Skript für `Clippy-Setup.exe`.
