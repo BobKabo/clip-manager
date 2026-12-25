@@ -1,0 +1,82 @@
+name: Testrekorder
+
+# Baut nur den Testrekorder (src/ClippyRekorder) und legt ihn als Artifact am Lauf ab. Legt nie ein Release an.
+on:
+  push:
+    branches: ['test/**']
+    paths: ['src/ClippyRekorder/**', '.github/workflows/rekorder.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Programm bauen
+        run: >
+          dotnet publish src/ClippyRekorder/ClippyRekorder.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -o Clippy-Testrekorder
+
+      - name: OBS-Kern dazulegen
+        run: |
+          ./src/ClippyRekorder/obs-kern-holen.ps1 -Ziel Clippy-Testrekorder
+          "{0:N0} MB" -f ((Get-ChildItem Clippy-Testrekorder -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+
+      # Vor dem Selbsttest: So lässt sich der Stand auch bei einem Fehler herunterladen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clippy-Testrekorder
+          path: Clippy-Testrekorder/
+          retention-days: 30
+
+      # Echte Aufnahme unter Windows: einmal der Bildschirm, einmal ein Vollbild-Programm (ffplay statt Spiel).
+      # Eine Grafikkarte oder Tongeräte gibt es hier nicht, das kann nur ein echter PC zeigen.
+      - name: Selbsttest
+        run: |
+          Invoke-WebRequest https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-tmp
+          $ff = (Get-ChildItem ffmpeg-tmp -Recurse -Directory -Filter bin | Select-Object -First 1).FullName
+          $protokoll = "$env:LOCALAPPDATA/Clippy-Testrekorder/protokoll.txt"
+          New-Item -ItemType Directory -Force test | Out-Null
+          $fehler = @()
+          $spiel = Start-Process "$ff/ffplay.exe" -PassThru -ArgumentList '-fs -an -f lavfi -i testsrc2=size=1280x720:rate=60'
+          Start-Sleep 5
+          foreach ($bild in 'Monitor', 'Game') {
+            $p = Start-Process Clippy-Testrekorder/ClippyRekorder.exe -PassThru -ArgumentList '--selbsttest', "test/$bild", $bild
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); $fehler += "${bild}: hängt" }
+            elseif ($p.ExitCode -ne 0) { $fehler += "${bild}: Code $($p.ExitCode)" }
+            if (Test-Path $protokoll) { Copy-Item $protokoll "test/$bild.txt"; Get-Content $protokoll }
+            $clip = Get-ChildItem "test/$bild" -Filter *.mp4 -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $clip) { $fehler += "${bild}: kein Clip"; continue }
+            $info = & "$ff/ffprobe.exe" -v error -show_streams -show_format -of json $clip.FullName | ConvertFrom-Json
+            $ton = @($info.streams | Where-Object codec_type -eq audio)
+            "${bild}: $($clip.Name), $($info.format.duration) s, $($ton.Count) Tonspuren: $(($ton.tags | ForEach-Object { $_.title ?? $_.handler_name }) -join ', ')"
+            if ($ton.Count -ne 5) { $fehler += "${bild}: $($ton.Count) statt 5 Tonspuren" }
+            if ([double]$info.format.duration -lt 4) { $fehler += "${bild}: zu kurz" }
+            & "$ff/ffmpeg.exe" -v error -y -sseof -2 -i $clip.FullName -frames:v 1 "test/$bild.png"
+            $hell = & "$ff/ffmpeg.exe" -v error -sseof -2 -i $clip.FullName -vf 'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-' -frames:v 1 -f null -
+            $wert = [double]("$hell" -replace '(?s).*YAVG=([\d.]+).*', '$1')
+            "${bild}: Helligkeit $wert"
+            if ($wert -lt 30) { $fehler += "${bild}: Bild ist schwarz" }
+          }
+          if (-not $spiel.HasExited) { $spiel.Kill() }
+          if ($fehler) { throw ($fehler -join '; ') }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Selbsttest
+          path: test/
+          retention-days: 7

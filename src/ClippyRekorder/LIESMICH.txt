@@ -1,0 +1,27 @@
+CLIPPY TESTREKORDER
+
+Nimmt Clips auf, ohne dass OBS installiert ist. Nur zum Ausprobieren, dein Clippy und dein OBS bleiben, wie sie sind.
+
+SO GEHT ES
+1. Das ZIP ganz entpacken (Rechtsklick, "Alle extrahieren").
+2. ClippyRekorder.exe starten. Warnt Windows, auf "Weitere Informationen" und "Trotzdem ausführen" klicken.
+   Das kommt, weil das Programm nicht signiert ist.
+3. Spiel im Vollbild starten. Im Fenster steht dann "Nimmt auf: ...".
+4. F9 drücken. Der Clip landet in "Videos\Clippy-Testrekorder".
+
+Wird das Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
+Läuft das Spiel als Administrator, muss auch der Testrekorder als Administrator laufen.
+
+WIEDER LOSWERDEN
+Den entpackten Ordner löschen, dazu "Videos\Clippy-Testrekorder" und "%LocalAppData%\Clippy-Testrekorder".
+Der OBS-Kern legt außerdem Dateien in "C:\ProgramData\obs-studio-hook" ab. Die benutzt auch ein normal installiertes OBS.
+
+LIZENZEN
+Der Testrekorder steht unter der GNU GPL Version 2 (Datei LICENSE).
+Quelltext: https://github.com/BobKabo/clip-manager (Branch test/rekorder, Ordner src/ClippyRekorder)
+
+Unverändert mitgeliefert werden Teile von OBS Studio @OBS@ (GPL-2.0-or-later) samt FFmpeg und x264:
+https://github.com/obsproject/obs-studio/tree/@OBS@
+https://github.com/obsproject/obs-deps
+
+ObsKit.NET 1.7.0 (GPL-2.0-only): https://github.com/Segergren/ObsKit.NET

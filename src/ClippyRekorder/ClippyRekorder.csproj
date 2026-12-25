@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Testrekorder: nimmt Clips ohne installiertes OBS auf. Der Aufnahme-Kern von OBS (libobs) liegt daneben,
+    siehe obs-kern-holen.ps1. Steht als eigenes Programm unter der GPL-2.0 (LICENSE in diesem Ordner), weil OBS und
+    ObsKit.NET darunter stehen. Deshalb hier keinen Code aus ClipManager/ClipManager.Core einbinden.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ClippyRekorder</RootNamespace>
+    <AssemblyName>ClippyRekorder</AssemblyName>
+    <Product>Clippy Testrekorder</Product>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>..\ClipManager\Assets\eyt.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PackageLicenseExpression>GPL-2.0-only</PackageLicenseExpression>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ObsKit.NET" Version="1.7.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="LIESMICH.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+</Project>
