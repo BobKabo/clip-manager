@@ -148,7 +148,7 @@ Start-Sleep 6
 Klick 'Clip speichern'
 Warte { (Get-Content $stand -Raw) -match 'clip=[^\r\n]+' -and @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter 'Mein Testspiel*.mp4').Count -eq 2 } 20
 $clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter 'Mein Testspiel*.mp4')
-Pruefe ($clips.Count -eq 2) "„Clip speichern“ in Clippy speichert einen Clip: $($clips.Name -join ', ')"
+Pruefe ($clips.Count -eq 2) "Knopf in Clippy speichert einen Clip: $($clips.Name -join ', ')"
 NachVorne $clippy; Start-Sleep 2; Foto '5-aufnahme-im-spiel'
 (Finde 'AutomationIdProperty' 'SectionScroller').GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1, 100)
 Start-Sleep 1; Foto '6-aufnahme-unten'

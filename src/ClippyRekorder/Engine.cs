@@ -96,7 +96,6 @@ internal sealed class Engine
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _timer.Stop();
         _applyTimer.Stop();
-        _tray.Dispose();
         try
         {
             _recorder.Dispose();
@@ -107,6 +106,7 @@ internal sealed class Engine
         }
 
         Clippy.WriteStatus(new Status("closed", _settings.ClipFolder));
+        _tray.Dispose();
     }
 
     /// <summary>Clippy hat die Einstellungen geändert.</summary>

@@ -88,7 +88,8 @@ internal static class Program
             ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => app.Dispatcher.BeginInvoke(action), null, -1, false);
         }
 
-        app.SessionEnding += (_, _) => engine.Quit();
+        // Gleich hier aufräumen: Sobald Windows eine Antwort hat, darf es das Programm jederzeit beenden
+        app.SessionEnding += (_, _) => engine.Close();
         app.Startup += (_, _) =>
         {
             if (args is not ["--tray"])
