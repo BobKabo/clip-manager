@@ -45,6 +45,11 @@
                 </MenuItem.Icon>
                 <MenuItem Header="…" IsEnabled="False" />
             </MenuItem>
+            <MenuItem Click="MenuLink_Click" Header="Link kopieren (Streamable)">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Link24" />
+                </MenuItem.Icon>
+            </MenuItem>
             <MenuItem Click="MenuCopy_Click" Header="Kopie erstellen">
                 <MenuItem.Icon>
                     <ui:SymbolIcon Symbol="Copy24" />

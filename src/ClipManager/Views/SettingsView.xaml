@@ -365,6 +365,25 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Streamable -->
+                    <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="STREAMABLE" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Lädt Clips hoch und kopiert den Link, für Chats, in die nur Links passen. Geht nach dem Exportieren oder per Rechtsklick in der Bibliothek." />
+                            <TextBlock x:Name="StreamableText" TextWrapping="Wrap" />
+                            <StackPanel Margin="0,16,0,4" Orientation="Horizontal">
+                                <ui:Button
+                                    x:Name="StreamableLoginButton"
+                                    Margin="0,0,10,0"
+                                    Click="StreamableLogin_Click" />
+                                <ui:Button
+                                    x:Name="StreamableForgetButton"
+                                    Click="StreamableForget_Click"
+                                    Content="Abmelden" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Export-Ordner -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>

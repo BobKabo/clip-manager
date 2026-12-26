@@ -48,7 +48,18 @@ public partial class LibraryView
     }
 
     /// <summary>Clip mit seinen gespeicherten Schnitten senden. Ohne Channel öffnet sich nur das Fenster zum Auswählen.</summary>
-    private async Task SendToDiscordAsync(ClipTileViewModel tile, DiscordChannel? channel)
+    private Task SendToDiscordAsync(ClipTileViewModel tile, DiscordChannel? channel) => SendAsync(tile, channel, link: false);
+
+    private async void MenuLink_Click(object sender, RoutedEventArgs e)
+    {
+        if (TileOf(sender) is { } tile)
+        {
+            await SendAsync(tile, null, link: true);
+        }
+    }
+
+    /// <param name="link">Statt an Discord zu Streamable hochladen und den Link kopieren.</param>
+    private async Task SendAsync(ClipTileViewModel tile, DiscordChannel? channel, bool link)
     {
         try
         {
@@ -73,11 +84,11 @@ public partial class LibraryView
             }
 
             StopPreviews();
-            new ExportWindow(clip, info, timeline, saveMode: false, editor: null, discord: true, sendTo: channel) { Owner = Window.GetWindow(this) }.ShowDialog();
+            new ExportWindow(clip, info, timeline, saveMode: false, editor: null, discord: !link, sendTo: channel, link: link) { Owner = Window.GetWindow(this) }.ShowDialog();
         }
         catch (Exception ex)
         {
-            Log.Error($"\"{tile.Clip.Path}\" konnte nicht an Discord gesendet werden", ex);
+            Log.Error($"\"{tile.Clip.Path}\" konnte nicht gesendet werden", ex);
             await Dialogs.ErrorAsync($"Der Clip konnte nicht gesendet werden: {ex.Message}");
         }
     }

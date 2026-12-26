@@ -58,14 +58,10 @@ public partial class ExportWindow
         DoneSend.Text = text;
         DoneSend.Select(channel);
 
-        var done = (Path: _outputPath, Title: DoneTitle.Text, Text: DoneText.Text, Name: FileNameText.Text);
-        var fits = await RunExportAsync(channel.ExportLimitMb);
-        var path = _outputPath;
-        if (done.Path != null && path != done.Path)
+        var (fits, path) = await ExportExtraAsync(channel.ExportLimitMb);
+        if (path != null && path != _outputPath)
         {
-            // Es gab schon einen fertigen Clip: Der bleibt der zum Speichern und Ersetzen, die kleine Fassung ist nur zum Senden da.
             _smallerPath = path;
-            (_outputPath, DoneTitle.Text, DoneText.Text, FileNameText.Text) = done;
             if (!fits && !_closing)
             {
                 ShowSendError($"Der Clip ist zu lang für {channel.Label} (max. {channel.ExportLimitMb} MB). Kürzer schneiden hilft.");
@@ -78,6 +74,28 @@ public partial class ExportWindow
         }
     }
 
+    /// <summary>
+    /// Export mit eigenem Limit fürs Senden. Gab es schon einen fertigen Clip, bleibt der der zum Speichern und Ersetzen,
+    /// die neue Fassung ist nur zum Senden da. Pfad null = abgebrochen oder fehlgeschlagen.
+    /// </summary>
+    private async Task<(bool Fits, string? Path)> ExportExtraAsync(double limitMb)
+    {
+        var done = (Path: _outputPath, Title: DoneTitle.Text, Text: DoneText.Text, Name: FileNameText.Text);
+        var fits = await RunExportAsync(limitMb);
+        var path = _outputPath;
+        if (path == done.Path)
+        {
+            return (false, null);
+        }
+
+        if (done.Path != null)
+        {
+            (_outputPath, DoneTitle.Text, DoneText.Text, FileNameText.Text) = done;
+        }
+
+        return (fits, path);
+    }
+
     private async Task SendAsync(DiscordChannel channel, string text, string path)
     {
         if (DiscordChannels.WebhookOf(channel) is not { } webhook)
@@ -87,8 +105,8 @@ public partial class ExportWindow
         }
 
         StopPreview();
-        SetupPanel.Visibility = DonePanel.Visibility = SentPanel.Visibility = Visibility.Collapsed;
-        SendErrorText.Visibility = Visibility.Collapsed;
+        SetupPanel.Visibility = DonePanel.Visibility = SentPanel.Visibility = LinkPanel.Visibility = Visibility.Collapsed;
+        SendErrorText.Visibility = LinkErrorText.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
         ProgressBarControl.Value = 0;
         ProgressText.Text = $"Lade hoch in {channel.Label} …";

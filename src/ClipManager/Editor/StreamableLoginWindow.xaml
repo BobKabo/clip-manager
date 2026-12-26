@@ -1,0 +1,54 @@
+<ui:FluentWindow
+    x:Class="ClipManager.Editor.StreamableLoginWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editor="clr-namespace:ClipManager.Editor"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Bei Streamable anmelden"
+    Width="560"
+    ExtendsContentIntoTitleBar="True"
+    Icon="pack://application:,,,/Assets/eyt.ico"
+    ResizeMode="NoResize"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    FontFamily="{DynamicResource ContentControlThemeFontFamily}"
+    Foreground="{DynamicResource SiteBoneBrush}"
+    WindowBackdropType="None"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterOwner">
+    <StackPanel Background="{DynamicResource SiteInkBrush}">
+        <editor:DialogTitleBar Title="Bei Streamable anmelden" />
+        <StackPanel Margin="24,6,24,24">
+            <TextBlock Text="Mit einem kostenlosen Konto von streamable.com. Das musst du nur einmal machen." TextWrapping="Wrap" />
+            <ui:Button
+                Margin="0,10,0,4"
+                Click="Website_Click"
+                Content="Konto anlegen"
+                Icon="{ui:SymbolIcon Open24}" />
+            <TextBlock Margin="0,14,0,6" Text="E-Mail" />
+            <ui:TextBox x:Name="UserBox" TextChanged="UserBox_TextChanged" />
+            <TextBlock Margin="0,12,0,6" Text="Passwort" />
+            <PasswordBox x:Name="SecretBox" PasswordChanged="SecretBox_PasswordChanged" />
+            <TextBlock
+                x:Name="StatusText"
+                Margin="0,8,0,0"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+            <ui:Button
+                x:Name="SaveButton"
+                Margin="0,18,0,0"
+                HorizontalAlignment="Stretch"
+                Appearance="Primary"
+                Click="Save_Click"
+                Content="Anmelden"
+                IsDefault="True"
+                IsEnabled="False" />
+            <TextBlock
+                Margin="0,16,0,0"
+                FontSize="12"
+                Foreground="{DynamicResource SiteMutedBrush}"
+                Text="Nimm ein Passwort, das du nirgendwo sonst benutzt. Clippy speichert es verschlüsselt auf diesem PC und schickt es nur an Streamable. Meldest du dich dort mit Google oder Facebook an, brauchst du erst ein eigenes Passwort bei Streamable. Das Hochladen aus Programmen unterstützt Streamable nicht offiziell, es kann also irgendwann aufhören zu gehen."
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </StackPanel>
+</ui:FluentWindow>

@@ -121,6 +121,53 @@
                 </StackPanel>
             </Border>
 
+            <!-- Als Link hochgeladen -->
+            <Border
+                x:Name="LinkPanel"
+                Margin="0,0,0,14"
+                Style="{StaticResource GlassCard}"
+                Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock
+                        x:Name="LinkTitle"
+                        FontSize="16"
+                        FontWeight="Bold"
+                        Foreground="{DynamicResource SiteSignalBrush}"
+                        TextWrapping="Wrap" />
+                    <TextBox
+                        x:Name="LinkBox"
+                        Margin="0,10,0,0"
+                        IsReadOnly="True" />
+                    <TextBlock
+                        x:Name="LinkStatus"
+                        Margin="0,8,0,0"
+                        FontSize="12"
+                        Foreground="{DynamicResource SiteMutedBrush}"
+                        TextWrapping="Wrap" />
+                    <WrapPanel Margin="0,12,0,-10">
+                        <ui:Button
+                            Margin="0,0,10,12"
+                            Appearance="Primary"
+                            Click="SentClose_Click"
+                            Content="Fertig" />
+                        <ui:Button
+                            Margin="0,0,10,12"
+                            Click="LinkCopy_Click"
+                            Content="Link kopieren"
+                            Icon="{ui:SymbolIcon Copy24}" />
+                        <ui:Button
+                            Margin="0,0,10,12"
+                            Click="LinkOpen_Click"
+                            Content="Im Browser öffnen"
+                            Icon="{ui:SymbolIcon Open24}" />
+                        <ui:Button
+                            Margin="0,0,10,12"
+                            Click="LinkMore_Click"
+                            Content="Zurück zum Clip" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Fertig -->
             <StackPanel x:Name="DonePanel" Visibility="Collapsed">
                 <TextBlock
@@ -214,6 +261,12 @@
                     Text="Direkt senden an" />
                 <editor:DiscordPanel x:Name="DoneSend" />
                 <TextBlock
+                    x:Name="LinkErrorText"
+                    Margin="0,8,0,0"
+                    Foreground="{DynamicResource SiteDangerBrush}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+                <TextBlock
                     x:Name="SendErrorText"
                     Margin="0,8,0,0"
                     Foreground="{DynamicResource SiteDangerBrush}"
@@ -232,6 +285,13 @@
                         Click="CopyFile_Click"
                         Content="Kopieren (in Discord Strg+V)"
                         Icon="{ui:SymbolIcon Copy24}" />
+                    <!-- Für Chats, in die man nur Links einfügen kann -->
+                    <ui:Button
+                        Margin="0,0,10,12"
+                        Click="GetLink_Click"
+                        Content="Hochladen und Link kopieren"
+                        Icon="{ui:SymbolIcon Link24}"
+                        ToolTip="Lädt den Clip zu Streamable hoch. Jeder mit dem Link kann ihn sehen." />
                     <ui:Button
                         x:Name="ShowInExplorerButton"
                         Margin="0,0,10,12"
