@@ -25,7 +25,7 @@ const MAX_WAIT_SECONDS = 5;
 
 const WEBHOOK_PATTERN = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/;
 
-function createWorker({ send = (...args) => fetch(...args), now = Date.now, wait = sleep } = {}) {
+function createWorker({ send = (url, init) => fetch(url, init), now = Date.now, wait = sleep } = {}) {
   const seen = new Map();
 
   function allowed(key, limit) {
@@ -119,8 +119,7 @@ function createWorker({ send = (...args) => fetch(...args), now = Date.now, wait
     }
   }
 
-  // create: nur für die Tests. Ein eigener Export daneben könnte Cloudflare stören.
-  return { fetch: handle, create: createWorker };
+  return { fetch: handle };
 }
 
 /** Prüft alles selbst nach, denn schicken kann hier jeder etwas. Ergebnis ist die Nachricht oder ein Fehlerkürzel. */
@@ -214,4 +213,5 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Nur „fetch“ rausgeben: Mit einer zusätzlichen Eigenschaft hat Cloudflare den Code nicht angenommen (26.12.2026)
 export default createWorker();

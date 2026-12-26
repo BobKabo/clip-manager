@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import standard from "./worker.js";
 
-const createWorker = standard.create;
+// Der Worker darf nach außen nur „fetch“ haben, deshalb holen sich die Tests createWorker aus dem Quelltext
+const source = readFileSync(new URL("./worker.js", import.meta.url), "utf8");
+const { createWorker } = await import("data:text/javascript," + encodeURIComponent(source + "\nexport { createWorker };"));
 const TOKEN = "geheim-geheim_123";
 const WEBHOOK = `https://discord.com/api/webhooks/42/${TOKEN}`;
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -45,6 +47,11 @@ async function expectError(response, status, code) {
   assert.equal(response.status, status);
   assert.deepEqual(await response.json(), { ok: false, fehler: code });
 }
+
+test("gibt nur fetch nach außen", async () => {
+  assert.deepEqual(Object.keys(await import("./worker.js")), ["default"]);
+  assert.deepEqual(Object.keys(standard), ["fetch"]);
+});
 
 test("schickt Wunsch mit Name und PC-Infos an den Webhook", async () => {
   const { sent, post } = setup();

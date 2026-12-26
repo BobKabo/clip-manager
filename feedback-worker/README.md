@@ -8,9 +8,10 @@ geheime Webhook-Link dazu. Er steht also weder in der exe noch hier im Repo.
 **Den Webhook-Link nie in einen Chat, ein Issue oder diese Dateien schreiben.** Er kommt nur in Schritt 4 bei Cloudflare rein.
 
 1. Auf <https://dash.cloudflare.com/sign-up> ein kostenloses Konto anlegen und die E-Mail bestätigen.
-2. Links auf **Workers & Pages** (manchmal unter „Compute“), dann einen neuen Worker mit der Vorlage **Hello World** anlegen.
+2. Links auf **Workers & Pages** (manchmal unter „Compute“), dann **Create application** → **Create Worker**.
    Name: `clippy-feedback`, dann **Deploy**.
 3. **Edit code** öffnen, alles löschen, den ganzen Inhalt von [`worker.js`](worker.js) einfügen und oben rechts auf **Deploy**.
+   Zum Kopieren auf GitHub bei der Datei auf **Raw** gehen, dann Strg+A und Strg+C. Aus anderen Vorschauen kopiert ging der Text schon kaputt.
 4. Zurück beim Worker: **Settings** → **Variables and Secrets** → **Add**. Typ **Secret**, Name `WEBHOOK`,
    bei Value den Webhook-Link aus Discord einfügen, dann **Deploy**.
    (In Discord: Channel-Einstellungen → Integrationen → Webhooks → Neuer Webhook → Webhook-URL kopieren.)
