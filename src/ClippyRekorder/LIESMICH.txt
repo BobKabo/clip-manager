@@ -6,15 +6,19 @@ SO GEHT ES
 1. Das ZIP ganz entpacken (Rechtsklick, "Alle extrahieren").
 2. ClippyRekorder.exe starten. Warnt Windows, auf "Weitere Informationen" und "Trotzdem ausführen" klicken.
    Das kommt, weil das Programm nicht signiert ist.
-3. Spiel im Vollbild starten. Im Fenster steht dann "Nimmt auf: ...".
-4. F9 drücken. Der Clip landet in "Videos\Clippy-Testrekorder".
+3. Normales OBS schließen, falls es läuft. Pro Spiel kommt nur eins von beiden an das Bild.
+4. Spiel im Vollbild starten. Im Fenster steht dann "Nimmt auf: ...".
+5. F9 drücken. Der Clip landet in "Videos\Clippy-Testrekorder".
 
 Wird das Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
+Steht dort das falsche Programm, auf "Falsches Programm? Neu suchen" klicken.
 Läuft das Spiel als Administrator, muss auch der Testrekorder als Administrator laufen.
+Laptop mit zwei Grafikkarten und kein Bild? Windows-Einstellungen, Bildschirm, Grafik: ClippyRekorder.exe auf "Höchstleistung".
 
 WIEDER LOSWERDEN
 Den entpackten Ordner löschen, dazu "Videos\Clippy-Testrekorder" und "%LocalAppData%\Clippy-Testrekorder".
-Der OBS-Kern legt außerdem Dateien in "C:\ProgramData\obs-studio-hook" ab. Die benutzt auch ein normal installiertes OBS.
+Der OBS-Kern legt außerdem Dateien in "C:\ProgramData\obs-studio-hook" ab und trägt
+sie für Vulkan-Spiele in der Registry ein (Khronos\Vulkan\ImplicitLayers). Beides benutzt auch ein normal installiertes OBS.
 
 LIZENZEN
 Der Testrekorder steht unter der GNU GPL Version 2 (Datei LICENSE).

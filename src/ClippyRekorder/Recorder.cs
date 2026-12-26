@@ -1,4 +1,5 @@
 using ObsKit.NET;
+using ObsKit.NET.Core;
 using ObsKit.NET.Encoders;
 using ObsKit.NET.Hotkeys;
 using ObsKit.NET.Native.Types;
@@ -19,8 +20,10 @@ public sealed class Recorder : IDisposable
     private const int MaxVideoWidth = 4096;
     private const int Fps = 60;
     private const int AudioBitrate = 160;
+    private const string FilePrefix = "Replay";
+    private static readonly TimeSpan SaveTimeout = TimeSpan.FromSeconds(30);
 
-    private static readonly string[] MediaApps = ["Spotify.exe", "chrome.exe", "firefox.exe", "opera.exe", "brave.exe"];
+    private static readonly string[] MediaApps = ["Spotify.exe", "chrome.exe", "firefox.exe", "opera.exe", "brave.exe", "msedge.exe"];
 
     /// <summary>OBS 31+: NVENC-Encoder, der das Bild direkt auf der Grafikkarte lässt.</summary>
     private const string NvencH264 = "obs_nvenc_h264_tex";
@@ -33,6 +36,14 @@ public sealed class Recorder : IDisposable
     private GameCapture? _game;
     private ReplayBuffer? _buffer;
     private Size _canvas;
+    private int _clipSeconds;
+
+    // Fürs Benennen: Wer nach dem Beenden des Spiels noch schnell clippt, hat das Spiel trotzdem im Clip
+    private string? _lastGame;
+    private DateTime _lastGameEnd;
+
+    /// <summary>Meldet einen Schreibfehler aus dem OBS-Protokoll an den laufenden Speichervorgang, OBS schickt dafür kein Signal.</summary>
+    private volatile TaskCompletionSource<string?>? _saveFailed;
 
     /// <summary>Clip-Taste gedrückt. Kommt von einem OBS-Thread.</summary>
     public event Action? HotkeyPressed;
@@ -56,28 +67,30 @@ public sealed class Recorder : IDisposable
             throw new FileNotFoundException("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten.");
         }
 
-        _canvas = new Size(monitor.Width & ~1, monitor.Height & ~1);
-        var output = _canvas;
-        if (output.Width > MaxVideoWidth)
-        {
-            output = new Size(MaxVideoWidth, (int)((long)_canvas.Height * MaxVideoWidth / _canvas.Width) & ~1);
-        }
+        _canvas = Even(monitor);
 
-        _obs = Obs.Initialize(config => config
-            .WithDataPath(Path.Combine(folder, "data", "libobs"))
-            .WithModulePath(Path.Combine(folder, "core", "%module%"), Path.Combine(folder, "core", "%module%", "data"))
-            .WithModuleConfigPath(Path.Combine(RecorderSettings.DataFolder, "module"))
-            .WithVideo(v => v
-                .BaseResolution((uint)_canvas.Width, (uint)_canvas.Height)
-                .OutputResolution((uint)output.Width, (uint)output.Height)
-                .Fps(Fps))
-            .WithAudio(a => a.WithSampleRate(48000))
-            .WithLogging((level, message) => Log.Write($"[OBS {level}] {message}"))
-            .WithCrashHandler(message => Log.Write($"[OBS ABSTURZ] {message}")));
+        // OBS sucht die Dateien für Vulkan-Spiele beim Laden unter „..\..\core“, weil obs64.exe sonst in bin\64bit läuft
+        var before = Environment.CurrentDirectory;
+        Environment.CurrentDirectory = Path.Combine(folder, "data", "libobs");
+        try
+        {
+            _obs = Obs.Initialize(config => config
+                .WithDataPath(Path.Combine(folder, "data", "libobs"))
+                .WithModulePath(Path.Combine(folder, "core", "%module%"), Path.Combine(folder, "core", "%module%", "data"))
+                .WithModuleConfigPath(Path.Combine(RecorderSettings.DataFolder, "module"))
+                .WithVideo(SetVideo)
+                .WithAudio(a => a.WithSampleRate(48000))
+                .WithLogging((level, message) => OnObsLog($"[OBS {level}] {message}"))
+                .WithCrashHandler(message => Log.Write($"[OBS ABSTURZ] {message}")));
+        }
+        finally
+        {
+            Environment.CurrentDirectory = before;
+        }
 
         // Sonst räumt ObsKit den Puffer beim Anhalten selbst weg, während wir ihn noch halten
         Obs.AutoDispose = false;
-        Log.Write($"OBS-Kern {Obs.Version}, Bild {_canvas.Width}x{_canvas.Height}, Video {output.Width}x{output.Height}");
+        Log.Write($"OBS-Kern {Obs.Version}");
 
         _hotkey = Obs.RegisterHotkey("clippy_clip", "Clip speichern", pressed =>
         {
@@ -88,8 +101,34 @@ public sealed class Recorder : IDisposable
         });
     }
 
+    private void SetVideo(VideoSettings video)
+    {
+        var output = _canvas;
+        if (output.Width > MaxVideoWidth)
+        {
+            output = Even(new Size(MaxVideoWidth, (int)((long)_canvas.Height * MaxVideoWidth / _canvas.Width)));
+        }
+
+        video.BaseResolution((uint)_canvas.Width, (uint)_canvas.Height)
+            .OutputResolution((uint)output.Width, (uint)output.Height)
+            .Fps(Fps);
+        Log.Write($"Bild {_canvas.Width}x{_canvas.Height}, Video {output.Width}x{output.Height}");
+    }
+
+    private static Size Even(Size size) => new(size.Width & ~1, size.Height & ~1);
+
+    private void OnObsLog(string message)
+    {
+        Log.Write(message);
+        if (_saveFailed is { } failed && (message.Contains("Could not write packet") || message.Contains("Could not write headers")
+            || message.Contains("Failed to create process pipe")))
+        {
+            failed.TrySetException(new IOException("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?"));
+        }
+    }
+
     /// <summary>Übernimmt die Einstellungen und startet den Puffer neu. Was bis dahin im Puffer war, ist weg.</summary>
-    public void Apply(RecorderSettings settings)
+    public void Apply(RecorderSettings settings, Size monitor)
     {
         // Nicht mitten im Speichern den Puffer wegziehen
         if (!_saving.Wait(TimeSpan.FromSeconds(30)))
@@ -101,6 +140,13 @@ public sealed class Recorder : IDisposable
         {
             TearDown();
             Directory.CreateDirectory(settings.ClipFolder);
+            if (Even(monitor) != _canvas)
+            {
+                _canvas = Even(monitor);
+                Obs.SetVideo(SetVideo);
+            }
+
+            _clipSeconds = settings.ClipSeconds;
             _hotkey!.Bind(new ObsKeyCombination(Enum.Parse<ObsKey>(settings.Hotkey)));
             BuildSources(settings);
             StartBuffer(settings);
@@ -127,18 +173,58 @@ public sealed class Recorder : IDisposable
         try
         {
             var buffer = _buffer ?? throw new InvalidOperationException("Der Rekorder läuft nicht.");
-            var path = await buffer.SaveAsync(TimeSpan.FromSeconds(60)).ConfigureAwait(false);
-            if (path is null || !File.Exists(path))
+            var game = CurrentGame ?? (DateTime.UtcNow - _lastGameEnd < TimeSpan.FromSeconds(_clipSeconds) ? _lastGame : null);
+            _saveFailed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            string? path;
+            try
             {
-                throw new IOException("OBS hat keine Datei geschrieben.");
+                path = await (await Task.WhenAny(buffer.SaveAsync(SaveTimeout), _saveFailed.Task).ConfigureAwait(false)).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Eine verspätete Fertig-Meldung würde sonst zum nächsten Clip zählen. Der Puffer muss neu gestartet werden.
+                buffer.ForceStop();
+                throw new TimeoutException("Das Speichern hat zu lange gedauert. Der Puffer startet neu.");
+            }
+            finally
+            {
+                _saveFailed = null;
             }
 
-            Log.Write($"Clip gespeichert: {Path.GetFileName(path)}, {new FileInfo(path).Length / 1024} KB, Spiel: {CurrentGame ?? "keins"}");
+            if (path is null || !Mp4File.IsComplete(path))
+            {
+                throw new IOException("Die Datei ist unvollständig. Ist der Datenträger voll?");
+            }
+
+            path = NameAfterGame(path, game);
+            Log.Write($"Clip gespeichert: {Path.GetFileName(path)}, {new FileInfo(path).Length / 1024} KB, Spiel: {game ?? "keins"}");
             return path;
         }
         finally
         {
             _saving.Release();
+        }
+    }
+
+    /// <summary>„Replay 2026-12-26 …“ wird zu „RocketLeague 2026-12-26 …“. Clippy sortiert danach die Bibliothek nach Spielen.</summary>
+    private static string NameAfterGame(string path, string? exe)
+    {
+        if (exe is null)
+        {
+            return path;
+        }
+
+        var game = Path.GetFileNameWithoutExtension(exe).Replace("-Win64-Shipping", "", StringComparison.OrdinalIgnoreCase).Replace('_', ' ');
+        var target = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(path).Replace(FilePrefix, game));
+        try
+        {
+            File.Move(path, target);
+            return target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Clip behält seinen Namen: {ex.Message}");
+            return path;
         }
     }
 
@@ -164,8 +250,16 @@ public sealed class Recorder : IDisposable
         if (game)
         {
             _game = new GameCapture("Spiel", GameCapture.CaptureMode.AnyFullscreen).SetCaptureAudio();
-            _game.Hooked += g => Log.Write($"Spiel erfasst: {g.HookedExecutable}");
-            _game.Unhooked += _ => Log.Write("Spiel losgelassen");
+            _game.Hooked += g =>
+            {
+                _lastGame = g.HookedExecutable;
+                Log.Write($"Spiel erfasst: {g.HookedExecutable}");
+            };
+            _game.Unhooked += _ =>
+            {
+                _lastGameEnd = DateTime.UtcNow;
+                Log.Write("Spiel losgelassen");
+            };
             tracks.Add("Spiel");
             _game.SetAudioTracks(1, tracks.Count);
             AddPicture(_game);
@@ -208,6 +302,9 @@ public sealed class Recorder : IDisposable
         foreach (var create in VideoEncoders(settings.Bitrate))
         {
             var encoder = create();
+
+            // OBS wirft immer ganze Abschnitte zwischen zwei Schlüsselbildern weg. Mit 1 s stimmt die Clip-Länge.
+            encoder.Update(s => s.Set("keyint_sec", 1));
             var buffer = CreateBuffer(settings, encoder);
             if (buffer.Start())
             {
@@ -260,9 +357,9 @@ public sealed class Recorder : IDisposable
         var kilobits = settings.Bitrate * 5 / 4 + Tracks.Count * AudioBitrate;
         var megabytes = (int)(kilobits / 8.0 / 1000 * settings.ClipSeconds * 1.25) + 64;
 
-        var buffer = new ReplayBuffer("Clippy", settings.ClipSeconds, megabytes)
+        var buffer = new ReplayBuffer("Clippy", settings.ClipSeconds + 1, megabytes)
             .SetDirectory(settings.ClipFolder)
-            .SetFilenameFormat("Replay %CCYY-%MM-%DD %hh-%mm-%ss")
+            .SetFilenameFormat($"{FilePrefix} %CCYY-%MM-%DD %hh-%mm-%ss")
             .WithVideoEncoder(encoder, takeOwnership: true);
         buffer.Update(s => s.Set("extension", "mp4").Set("allow_spaces", true));
         for (var i = 0; i < Tracks.Count; i++)
@@ -303,10 +400,17 @@ public sealed class Recorder : IDisposable
         }
 
         _sources.Clear();
+        if (_obs is not null)
+        {
+            // OBS räumt im Hintergrund auf. Ohne Warten hält der alte Spiel-Haken das Spiel noch fest.
+            Obs.WaitForDestroyQueue();
+        }
     }
 
     public void Dispose()
     {
+        // Einen Clip, der gerade geschrieben wird, noch fertig werden lassen
+        _saving.Wait(TimeSpan.FromSeconds(15));
         TearDown();
         _hotkey?.Dispose();
         _hotkey = null;

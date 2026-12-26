@@ -71,7 +71,31 @@ jobs:
             "${bild}: Helligkeit $wert"
             if ($wert -lt 30) { $fehler += "${bild}: Bild ist schwarz" }
           }
+
+          # Das echte Fenster: starten, im „Spiel“ F9 drücken, danach ein Foto vom Fenster
+          Add-Type -Namespace Test -Name Tasten -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'
+          $app = Start-Process Clippy-Testrekorder/ClippyRekorder.exe -PassThru
+          Start-Sleep 8
           if (-not $spiel.HasExited) { $spiel.Kill() }
+          $spiel = Start-Process "$ff/ffplay.exe" -PassThru -ArgumentList '-fs -an -f lavfi -i testsrc2=size=1280x720:rate=60'
+          Start-Sleep 15
+          [Test.Tasten]::keybd_event(0x78, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300; [Test.Tasten]::keybd_event(0x78, 0, 2, [UIntPtr]::Zero)
+          Start-Sleep 5
+          if (-not $spiel.HasExited) { $spiel.Kill() }
+          Start-Sleep 2
+          (New-Object -ComObject WScript.Shell).AppActivate($app.Id) | Out-Null
+          Start-Sleep 1
+          & "$ff/ffmpeg.exe" -v error -y -f gdigrab -i desktop -frames:v 1 test/fenster.png
+          Copy-Item $protokoll test/fenster.txt; Get-Content $protokoll
+          $clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy-Testrekorder" -Filter *.mp4 -ErrorAction SilentlyContinue)
+          "Fenster: $($clips.Name -join ', ')"
+          if ($clips.Count -ne 1 -or $clips[0].Name -notlike 'ffplay 20*') { $fehler += 'Fenster: F9 hat keinen richtig benannten Clip gespeichert' }
+          if ($app.HasExited) { $fehler += "Fenster: abgestürzt, Code $($app.ExitCode)" }
+          else {
+            $app.CloseMainWindow() | Out-Null
+            if (-not $app.WaitForExit(20000)) { $app.Kill(); $fehler += 'Fenster: geht nicht zu' }
+            elseif ($app.ExitCode -ne 0) { $fehler += "Fenster: Code $($app.ExitCode) beim Beenden" }
+          }
           if ($fehler) { throw ($fehler -join '; ') }
 
       - uses: actions/upload-artifact@v4

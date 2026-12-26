@@ -1,0 +1,567 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Media;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shell;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace ClippyRekorder;
+
+/// <summary>Das einzige Fenster: links der Stand, rechts die Einstellungen (gelten sofort).</summary>
+internal sealed partial class MainWindow : Window
+{
+    /// <summary>Schmaler als das (hohe Skalierung, kleines Fenster) rutschen die Einstellungen unter den Stand.</summary>
+    private const double TwoColumnWidth = 860;
+
+    private readonly Recorder _recorder = new();
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    // Sammelt schnelle Änderungen, damit nicht jeder Klick einzeln den Puffer neu startet
+    private readonly DispatcherTimer _applyTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private readonly Stopwatch _buffered = new();
+
+    private RecorderSettings _settings = RecorderSettings.Load();
+    private readonly Stopwatch _stopped = Stopwatch.StartNew();
+    private int _failures;
+    private bool _started;
+    private bool _saving;
+    private bool _justSaved;
+    private bool _closeAfterSave;
+    private string? _error;
+    private string? _lastClip;
+
+    // Clip-Taste einstellen: Übernommen wird erst beim Loslassen, sonst löst die neue Taste sofort einen Clip aus
+    private bool _capturing;
+    private string? _pressedKey;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height;
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+
+        AddChoices(PictureChoice, "Bild", s => s.Picture, (s, v) => s with { Picture = v },
+            ("Spiel im Vollbild", PictureSource.Game), ("Ganzer Bildschirm", PictureSource.Monitor));
+        AddChoices(LengthChoice, "Clip-Länge", s => s.ClipSeconds, (s, v) => s with { ClipSeconds = v },
+            ("30 s", 30), ("1 min", 60), ("2 min", 120), ("5 min", 300));
+        AddChoices(QualityChoice, "Qualität", s => s.Bitrate, (s, v) => s with { Bitrate = v },
+            ("Spart Platz", 6000), ("Mittel", 10000), ("Hoch", 20000));
+        MicrophoneBox.IsChecked = _settings.Microphone;
+        DiscordBox.IsChecked = _settings.Discord;
+        MediaBox.IsChecked = _settings.Media;
+        ShowSettings();
+        ShowState();
+
+        _timer.Tick += (_, _) => OnTick();
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        _applyTimer.Tick += (_, _) => ApplySettings();
+        _recorder.HotkeyPressed += () => Dispatcher.BeginInvoke(OnHotkey);
+        SizeChanged += (_, _) => ArrangeColumns();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var source = (HwndSource)PresentationSource.FromVisual(this)!;
+
+        // Ohne Grafikkarte zeichnen: Das Fenster steht fast immer still, und die Grafikkarte gehört dem Spiel
+        source.CompositionTarget!.RenderMode = RenderMode.SoftwareOnly;
+
+        // Titelleiste dunkel (Windows 10) und in Fensterfarbe (Windows 11), ältere Versionen ignorieren das
+        var dark = 1;
+        _ = DwmSetWindowAttribute(source.Handle, 20, ref dark, sizeof(int));
+        var back = ((SolidColorBrush)Background).Color;
+        var caption = back.R | back.G << 8 | back.B << 16;
+        _ = DwmSetWindowAttribute(source.Handle, 35, ref caption, sizeof(int));
+    }
+
+    protected override void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+
+        // „Startet …“ ist schon zu sehen, OBS lädt auf diesem Thread
+        StartRecorder();
+
+        // Ab jetzt bestimmt der Nutzer die Größe. Etwas Luft, falls noch eine Warnung dazukommt
+        UpdateLayout();
+        SizeToContent = SizeToContent.Manual;
+        Height = Math.Min(ActualHeight + 24, MaxHeight);
+        MaxHeight = double.PositiveInfinity;
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_saving)
+        {
+            // Sonst ist der Clip weg, der gerade geschrieben wird
+            e.Cancel = true;
+            _closeAfterSave = true;
+        }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        _timer.Stop();
+        _applyTimer.Stop();
+        _recorder.Dispose();
+    }
+
+    private void StartRecorder()
+    {
+        try
+        {
+            _recorder.Start(Program.PrimaryMonitorPixels());
+            _started = true;
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+            ShowState();
+            return;
+        }
+
+        ApplySettings();
+        _timer.Start();
+    }
+
+    private void Change(RecorderSettings settings)
+    {
+        if (settings == _settings)
+        {
+            return;
+        }
+
+        _settings = settings;
+        ShowSettings();
+        try
+        {
+            settings.Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Einstellungen nicht gespeichert: {ex}");
+        }
+
+        RestartBuffer();
+    }
+
+    /// <summary>Startet den Puffer gleich neu, „Startet neu …“ ist vorher noch zu sehen.</summary>
+    private void RestartBuffer()
+    {
+        if (_started)
+        {
+            _applyTimer.Stop();
+            _applyTimer.Start();
+            ShowState();
+        }
+    }
+
+    /// <summary>Bricht die Aufnahme ab (z. B. neuer Grafiktreiber), startet sie von selbst neu. Klappt das nicht, nach drei Mal Schluss.</summary>
+    private void OnTick()
+    {
+        if (!_recorder.IsRunning && !_applyTimer.IsEnabled && !_saving && _failures < 3 && _stopped.Elapsed > TimeSpan.FromSeconds(5))
+        {
+            Log.Write("Die Aufnahme steht, Neustart");
+            _stopped.Restart();
+            RestartBuffer();
+            return;
+        }
+
+        ShowState();
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Resume)
+        {
+            // Direkt nach dem Aufwachen fehlen Grafikkarte und Tongeräte oft noch
+            Dispatcher.BeginInvoke(async () =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(8));
+                _failures = 0;
+                RestartBuffer();
+            });
+        }
+    }
+
+    private void OnSearchGame(object sender, RoutedEventArgs e) => RestartBuffer();
+
+    private void ApplySettings()
+    {
+        if (_saving)
+        {
+            return; // Der nächste Tick versucht es wieder
+        }
+
+        _applyTimer.Stop();
+        _error = null;
+        try
+        {
+            _recorder.Apply(_settings, Program.PrimaryMonitorPixels());
+            _failures = 0;
+        }
+        catch (Exception ex)
+        {
+            _failures++;
+            Fail(ex);
+        }
+
+        // Pro Spiel kommt nur ein OBS an das Bild: Läuft das normale daneben, geht hier vielleicht nichts
+        var others = Process.GetProcessesByName("obs64");
+        SetText(ObsWarning, others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt der Testrekorder vielleicht kein Spielbild." : "");
+        foreach (var other in others)
+        {
+            other.Dispose();
+        }
+
+        _buffered.Restart();
+        ShowState();
+    }
+
+    private void OnHotkey()
+    {
+        // Beim Einstellen drückt man vielleicht die alte Taste
+        if (!_capturing && _recorder.IsRunning)
+        {
+            _ = SaveClipAsync();
+        }
+    }
+
+    private void OnClip(object sender, RoutedEventArgs e)
+    {
+        if (_recorder.IsRunning)
+        {
+            _ = SaveClipAsync();
+        }
+        else
+        {
+            RestartBuffer();
+        }
+    }
+
+    private async Task SaveClipAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _saving = true;
+        ShowState();
+        var black = _settings.Picture == PictureSource.Game && _recorder.CurrentGame is null;
+        var tracks = _recorder.Tracks.Count;
+        try
+        {
+            if (await _recorder.SaveClipAsync() is { } path)
+            {
+                ShowClip(path, tracks, black);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"Clip nicht gespeichert: {ex}");
+            SystemSounds.Hand.Play();
+            LastTitle.Text = "Clip nicht gespeichert";
+            LastTitle.Foreground = Paint("Bad");
+            LastDetail.Text = ex.Message;
+            LastWarning.Visibility = Visibility.Collapsed;
+            LastClip.IsEnabled = false;
+        }
+
+        _saving = false;
+        if (_closeAfterSave)
+        {
+            Close();
+            return;
+        }
+
+        ShowState();
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        _justSaved = false;
+        ShowState();
+    }
+
+    private void ShowClip(string path, int tracks, bool black)
+    {
+        _lastClip = path;
+        _justSaved = true;
+        (black ? SystemSounds.Exclamation : SystemSounds.Asterisk).Play();
+        LastTitle.Text = Path.GetFileName(path);
+        LastTitle.Foreground = Paint("Text");
+        LastDetail.Text = $"{new FileInfo(path).Length / 1024.0 / 1024:0.0} MB · {tracks} Tonspuren · Klick zeigt die Datei";
+        LastWarning.Visibility = black ? Visibility.Visible : Visibility.Collapsed;
+        LastClip.IsEnabled = true;
+        if (SystemParameters.ClientAreaAnimation)
+        {
+            Flash.BeginAnimation(OpacityProperty, new DoubleAnimation(0.45, 0, TimeSpan.FromMilliseconds(700)) { FillBehavior = FillBehavior.Stop });
+        }
+    }
+
+    private void Fail(Exception ex)
+    {
+        Log.Write($"Fehler: {ex}");
+        _error = ex.Message;
+    }
+
+    private void ShowState()
+    {
+        var running = _recorder.IsRunning;
+        var starting = _applyTimer.IsEnabled || !_started && _error is null;
+        var monitor = _settings.Picture == PictureSource.Monitor;
+        var game = monitor ? null : _recorder.CurrentGame;
+
+        var (headline, detail, color) =
+            starting ? (_started ? "Startet neu …" : "Startet …", "Gleich geht es los.", "Text")
+            : !running ? ("Nimmt nicht auf", _error ?? "Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll.", "Bad")
+            : monitor ? ("Nimmt Bildschirm auf", "Alles auf dem Hauptmonitor landet im Clip.", "Signal")
+            : game is not null ? ("Nimmt auf:", "", "Signal")
+            : ("Wartet auf Spiel", "Bereit. Starte dein Spiel im Vollbild, der Rest geht von selbst.", "Text");
+
+        Headline.Text = headline.ToUpper();
+        Headline.Foreground = Paint(color);
+        SetText(Subject, starting ? "" : game ?? "");
+        SetText(Detail, detail);
+        SearchButton.Visibility = !starting && game is not null ? Visibility.Visible : Visibility.Collapsed;
+        Finder.Stroke = Paint(color == "Text" ? "Edge" : color);
+        Title = $"{headline.TrimEnd(':')}{(starting || game is null ? "" : $" {game}")} · Clippy Testrekorder";
+        Taskbar.ProgressState = starting || running ? TaskbarItemProgressState.None : TaskbarItemProgressState.Error;
+
+        var seconds = running && !starting ? (int)Math.Min(_buffered.Elapsed.TotalSeconds, _settings.ClipSeconds) : 0;
+        BufferBar.Value = (double)seconds / _settings.ClipSeconds;
+        BufferText.Text = $"{seconds} von {_settings.ClipSeconds} s bereit";
+
+        // Läuft nichts, wird derselbe Knopf zum Neustart. Fehlt der OBS-Kern, hilft nur ein neuer Programmstart
+        ClipButton.IsEnabled = _started && !starting;
+        ClipButton.Content = _saving ? "Speichert …"
+            : _justSaved ? "Gespeichert"
+            : running || starting || !_started ? "Clip speichern" : "Nochmal versuchen";
+
+        KeyInfo.Visibility = running || starting ? Visibility.Visible : Visibility.Collapsed;
+
+        ShowTracks(running ? _recorder.Tracks : []);
+        SetText(Encoder, running ? $"Video: {_recorder.EncoderName}" : "");
+    }
+
+    private void ShowTracks(IReadOnlyList<string> tracks)
+    {
+        if (TrackList.Tag is IReadOnlyList<string> shown && shown.SequenceEqual(tracks))
+        {
+            return;
+        }
+
+        TrackList.Tag = tracks;
+        TrackList.Children.Clear();
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            var text = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 20, 8) };
+            text.Inlines.Add(new System.Windows.Documents.Run($"{i + 1} ") { Foreground = Paint("Signal"), FontWeight = FontWeights.Bold });
+            text.Inlines.Add(tracks[i]);
+            TrackList.Children.Add(text);
+        }
+
+        if (tracks.Count == 0)
+        {
+            TrackList.Children.Add(new TextBlock { Text = "–", Foreground = Paint("Muted"), Margin = new Thickness(0, 0, 0, 8) });
+        }
+    }
+
+    private void ShowSettings()
+    {
+        KeyCap.Text = ClipKey.Label(_settings.Hotkey);
+        FolderText.Text = _settings.ClipFolder;
+        SizeText.Text = $"Ein voller Clip hat ungefähr {_settings.Bitrate / 8.0 / 1000 * _settings.ClipSeconds:0} MB.";
+        ShowKeyButton();
+    }
+
+    private void ArrangeColumns()
+    {
+        var wide = ActualWidth >= TwoColumnWidth;
+        SideColumn.Width = wide ? new GridLength(432) : new GridLength(0);
+        Main.Margin = new Thickness(0, 0, wide ? 28 : 0, 0);
+        Grid.SetColumn(Side, wide ? 1 : 0);
+        Grid.SetRow(Side, wide ? 0 : 1);
+    }
+
+    private void AddChoices<T>(Panel panel, string group, Func<RecorderSettings, T> get, Func<RecorderSettings, T, RecorderSettings> set,
+        params (string Text, T Value)[] items)
+    {
+        foreach (var (text, value) in items)
+        {
+            var button = new RadioButton { Content = text, IsChecked = Equals(value, get(_settings)) };
+            AutomationProperties.SetName(button, $"{group}: {text}");
+            button.Click += (_, _) => Change(set(_settings, value));
+            panel.Children.Add(button);
+        }
+    }
+
+    private void OnTracksChanged(object sender, RoutedEventArgs e) => Change(_settings with
+    {
+        Microphone = MicrophoneBox.IsChecked == true,
+        Discord = DiscordBox.IsChecked == true,
+        Media = MediaBox.IsChecked == true,
+    });
+
+    private void OnCaptureKey(object sender, RoutedEventArgs e)
+    {
+        _capturing = !_capturing;
+        _pressedKey = null;
+        ShowKeyButton();
+    }
+
+    private void OnKeyButtonLostFocus(object sender, KeyboardFocusChangedEventArgs e) => EndCapture();
+
+    private void EndCapture()
+    {
+        _capturing = false;
+        ShowKeyButton();
+    }
+
+    private void ShowKeyButton(string? hint = null)
+    {
+        KeyButton.Content = _capturing ? "Drück eine Taste …" : $"{ClipKey.Label(_settings.Hotkey)} · Ändern";
+        KeyButton.BorderBrush = Paint(_capturing ? "Signal" : "Edge");
+        hint ??= _capturing ? "Auch Maus 4 und 5 (Daumentasten), dafür die Maus über dem Fenster lassen. Esc bricht ab."
+            : ClipKey.IsWritingKey(_settings.Hotkey) ? "Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip." : "";
+        SetText(KeyHint, hint);
+        KeyHint.Foreground = Paint(_capturing ? "Muted" : "Warn");
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (!_capturing)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (e.Key == Key.Escape)
+        {
+            EndCapture();
+        }
+        else if (!e.IsRepeat)
+        {
+            Press(ClipKey.From(e.Key == Key.System ? e.SystemKey : e.Key));
+        }
+    }
+
+    protected override void OnPreviewKeyUp(KeyEventArgs e)
+    {
+        base.OnPreviewKeyUp(e);
+        e.Handled = Release(ClipKey.From(e.Key == Key.System ? e.SystemKey : e.Key));
+    }
+
+    protected override void OnPreviewMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseDown(e);
+        if (_capturing && ClipKey.From(e.ChangedButton) is { } name)
+        {
+            Press(name);
+            e.Handled = true;
+        }
+    }
+
+    protected override void OnPreviewMouseUp(MouseButtonEventArgs e)
+    {
+        base.OnPreviewMouseUp(e);
+        e.Handled = Release(ClipKey.From(e.ChangedButton));
+    }
+
+    private void Press(string? name)
+    {
+        _pressedKey = name;
+        if (name is null)
+        {
+            ShowKeyButton("Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5.");
+        }
+    }
+
+    private bool Release(string? name)
+    {
+        if (!_capturing || name is null || name != _pressedKey)
+        {
+            return false;
+        }
+
+        EndCapture();
+        Change(_settings with { Hotkey = name });
+        return true;
+    }
+
+    private void OnKeyList(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = KeyListButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var name in ClipKey.Common)
+        {
+            var item = new MenuItem { Header = ClipKey.Label(name) };
+            item.Click += (_, _) => Change(_settings with { Hotkey = name });
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void OnChangeFolder(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Wohin sollen die Clips?", InitialDirectory = _settings.ClipFolder };
+        if (dialog.ShowDialog(this) == true)
+        {
+            Change(_settings with { ClipFolder = dialog.FolderName });
+        }
+    }
+
+    private void OnOpenFolder(object sender, RoutedEventArgs e) => Open(() =>
+    {
+        Directory.CreateDirectory(_settings.ClipFolder);
+        return new ProcessStartInfo(_settings.ClipFolder) { UseShellExecute = true };
+    });
+
+    private void OnOpenLog(object sender, RoutedEventArgs e) => Open(() => new ProcessStartInfo(Log.FilePath) { UseShellExecute = true });
+
+    private void OnShowLastClip(object sender, RoutedEventArgs e)
+    {
+        if (File.Exists(_lastClip))
+        {
+            Open(() => new ProcessStartInfo("explorer.exe", $"/select,\"{_lastClip}\""));
+        }
+        else
+        {
+            LastDetail.Text = "Die Datei liegt nicht mehr im Clip-Ordner.";
+        }
+    }
+
+    private void Open(Func<ProcessStartInfo> target)
+    {
+        try
+        {
+            Process.Start(target())?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
+        {
+            Log.Write($"Öffnen fehlgeschlagen: {ex}");
+            MessageBox.Show(this, $"Das lässt sich gerade nicht öffnen.\n{ex.Message}", "Clippy Testrekorder");
+        }
+    }
+
+    private Brush Paint(string key) => (Brush)FindResource(key);
+
+    private static void SetText(TextBlock block, string text)
+    {
+        block.Text = text;
+        block.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+}

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows;
 
 namespace ClippyRekorder;
 
@@ -11,9 +13,6 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        ApplicationConfiguration.Initialize();
-        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-
         using var mutex = new Mutex(true, @"Local\ClippyTestrekorder", out var first);
         if (!first)
         {
@@ -27,17 +26,25 @@ internal static class Program
             return SelfTest(folder, Enum.Parse<PictureSource>(picture));
         }
 
-        Application.Run(new MainWindow());
-        return 0;
+        var app = new Application();
+        app.DispatcherUnhandledException += (_, e) => Log.Write($"Absturz: {e.Exception}");
+        return app.Run(new MainWindow());
     }
+
+    /// <summary>Größe des Hauptmonitors in echten Pixeln (dafür sorgt PerMonitorV2 in app.manifest).</summary>
+    public static Size PrimaryMonitorPixels() => new(GetSystemMetrics(0), GetSystemMetrics(1));
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
 
     private static int SelfTest(string folder, PictureSource picture)
     {
         try
         {
             using var recorder = new Recorder();
-            recorder.Start(Screen.PrimaryScreen!.Bounds.Size);
-            recorder.Apply(new RecorderSettings { ClipFolder = Path.GetFullPath(folder), Picture = picture, Media = true, ClipSeconds = 10 });
+            recorder.Start(PrimaryMonitorPixels());
+            recorder.Apply(
+                new RecorderSettings { ClipFolder = Path.GetFullPath(folder), Picture = picture, Media = true, ClipSeconds = 10 }, PrimaryMonitorPixels());
 
             var wait = Stopwatch.StartNew();
             while (picture == PictureSource.Game && recorder.CurrentGame is null)

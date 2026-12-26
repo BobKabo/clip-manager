@@ -10,6 +10,13 @@ internal static class Log
     public static void Start()
     {
         Directory.CreateDirectory(RecorderSettings.DataFolder);
+
+        // Nach einem Absturz startet man neu: Das Protokoll davon soll dann noch da sein
+        if (File.Exists(FilePath))
+        {
+            File.Move(FilePath, Path.Combine(RecorderSettings.DataFolder, "protokoll-davor.txt"), overwrite: true);
+        }
+
         File.WriteAllText(FilePath, "");
     }
 

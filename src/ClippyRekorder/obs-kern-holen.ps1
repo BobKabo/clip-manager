@@ -16,11 +16,22 @@ if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $sha256) { throw "Prüfsumme 
 if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
 Expand-Archive $zip -DestinationPath $temp
 
-Get-ChildItem "$temp/bin/64bit" -File -Exclude ($ohne + '*.pdb') | Copy-Item -Destination $Ziel
+Get-ChildItem "$temp/bin/64bit/*" -File -Exclude ($ohne + '*.pdb') | Copy-Item -Destination $Ziel
 New-Item -ItemType Directory -Force "$Ziel/data", "$Ziel/core" | Out-Null
 Copy-Item "$temp/data/libobs" "$Ziel/data" -Recurse
 foreach ($m in $module) { Copy-Item "$temp/core/$m" "$Ziel/core" -Recurse }
 Get-ChildItem $Ziel -Recurse -Filter *.pdb | Remove-Item
+
+# OBS braucht die Visual-C++-Laufzeit, die nicht auf jedem PC installiert ist. Microsoft erlaubt das Mitliefern dieser Dateien.
+$crt = Get-ChildItem "$env:ProgramFiles/Microsoft Visual Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT" -Directory |
+  Sort-Object { [version]$_.Parent.Parent.Name } -Descending | Select-Object -First 1
+if (-not $crt) { throw 'Visual-C++-Laufzeit nicht gefunden' }
+Copy-Item "$crt/vcruntime140.dll", "$crt/vcruntime140_1.dll", "$crt/msvcp140.dll" $Ziel
+
+foreach ($datei in 'obs.dll', 'libobs-d3d11.dll', 'libobs-winrt.dll', 'obs-ffmpeg-mux.exe', 'obs-nvenc-test.exe', 'obs-amf-test.exe',
+  'obs-qsv-test.exe', 'vcruntime140.dll', 'data/libobs/default.effect', 'core/win-capture/data/inject-helper64.exe') {
+  if (-not (Test-Path "$Ziel/$datei")) { throw "$datei fehlt" }
+}
 
 # Die Hooks müssen noch die Unterschrift von OBS tragen
 foreach ($dll in Get-ChildItem "$Ziel/core/win-capture/data" -Filter 'graphics-hook*.dll') {
