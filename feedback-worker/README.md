@@ -30,7 +30,7 @@ Diese Adresse ist nicht geheim. Sie steht in Clippy unter `FeedbackSender.Endpoi
 - Es nimmt nur Wunsch/Fehler/Lob mit Text, bis zu 3 JPEG-Bildern und Log an und baut die Discord-Nachricht selbst.
 - Spam-Schutz: pro Internet-Anschluss höchstens 3 Nachrichten in 10 Minuten und 10 am Tag, von allen zusammen höchstens 30 in der
   Stunde und 100 am Tag. Gezählt wird in der Datenbank, also weltweit gemeinsam, auch bei gleichzeitigen Anfragen. Ohne Datenbank
-  geht nichts raus. Gespeichert wird nur ein Kürzel des Anschlusses (kein Klartext), nach einem Tag wird es gelöscht.
+  geht nichts raus. Gespeichert wird nur ein Kürzel des Anschlusses (kein Klartext), ist es älter als ein Tag, löscht es die nächste Nachricht.
 - Was bleibt: Wer viele Anschlüsse hat, kann das Tageslimit für alle vollmachen, mehr als 100 Nachrichten am Tag kommen aber nie an.
   Notbremse: Webhook in Discord löschen oder das Secret entfernen, dann ist sofort Ruhe.
 

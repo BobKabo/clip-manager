@@ -31,8 +31,8 @@ const MAX_WAIT_SECONDS = 5;
 const WEBHOOK_PATTERN = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/;
 
 function createWorker({ send = (url, init) => fetch(url, init), now = () => Date.now(), wait = sleep } = {}) {
-  /** Trägt die Nachricht ein und sagt, ob sie noch erlaubt ist. Prüfen und Eintragen ist ein einziger Befehl, gleichzeitige Anfragen kommen also nicht zusammen durch. */
-  async function allowed(db, person) {
+  /** Trägt die Nachricht ein und gibt die Nummer des Eintrags zurück, null = zu viele. Prüfen und Eintragen ist ein einziger Befehl, gleichzeitige Anfragen kommen also nicht zusammen durch. */
+  async function reserve(db, person) {
     const time = now();
     const results = await db.batch([
       db.prepare("CREATE TABLE IF NOT EXISTS gesendet (wer TEXT NOT NULL, zeit INTEGER NOT NULL)"),
@@ -53,7 +53,17 @@ function createWorker({ send = (url, init) => fetch(url, init), now = () => Date
           ...[time - ALL_DAY.ms, ALL_DAY.count],
         ),
     ]);
-    return results[2].meta.changes === 1;
+    const { changes, last_row_id: id } = results[2].meta;
+    return changes === 1 ? id : null;
+  }
+
+  /** Sicher nicht angekommen: zählt nicht mit, sonst wären alle gesperrt, sobald Discord klemmt. */
+  async function release(db, id) {
+    try {
+      await db.prepare("DELETE FROM gesendet WHERE rowid = ?").bind(id).run();
+    } catch {
+      // Dann zählt sie eben mit
+    }
   }
 
   async function handle(request, env) {
@@ -93,13 +103,18 @@ function createWorker({ send = (url, init) => fetch(url, init), now = () => Date
     if (typeof message === "string") return answer(message === "zu-gross" ? 413 : 400, message);
 
     // Erst hier zählen: Sonst könnte einer mit kaputten Anfragen alle anderen aussperren
+    let id;
     try {
-      if (!(await allowed(env.DB, await anonymous(connection(request), webhook)))) return answer(429, "zu-viele");
+      id = await reserve(env.DB, await anonymous(connection(request), webhook));
     } catch {
       return answer(503, "spam-schutz");
     }
 
-    return deliver(webhook, message);
+    if (id === null) return answer(429, "zu-viele");
+    const result = await deliver(webhook, message);
+    // Nicht bei 502: Da kann sie trotzdem angekommen sein
+    if (result.status === 429 || result.status === 503) await release(env.DB, id);
+    return result;
   }
 
   async function deliver(webhook, message) {

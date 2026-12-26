@@ -18,7 +18,10 @@ function database() {
   const prepare = (sql, values = []) => ({
     bind: (...next) => prepare(sql, next),
     first: async () => sqlite.prepare(sql).get(...values),
-    run: () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...values).changes) } }),
+    run: () => {
+      const { changes, lastInsertRowid } = sqlite.prepare(sql).run(...values);
+      return { meta: { changes: Number(changes), last_row_id: Number(lastInsertRowid) } };
+    },
   });
   return { prepare, batch: async (statements) => statements.map((s) => s.run()), rows: () => sqlite.prepare("SELECT * FROM gesendet").all() };
 }
@@ -250,6 +253,14 @@ test("viele gleichzeitig rutschen nicht durch, auch nicht über mehrere Standort
   const places = [setup(), setup(), setup()];
   await Promise.all(Array.from({ length: 30 }, (_, i) => places[i % 3].post(form(), { env: { DB: db } })));
   assert.equal(places.reduce((sum, place) => sum + place.sent.length, 0), 3);
+});
+
+test("was Discord nicht annimmt, zählt nicht mit, was vielleicht ankam schon", async () => {
+  for (const [status, expected] of [[404, 0], [429, 0], [500, 3]]) {
+    const { post, db } = setup(() => Response.json({ retry_after: 600 }, { status }));
+    for (let i = 0; i < 3; i++) await post(form());
+    assert.equal(db.rows().length, expected);
+  }
 });
 
 test("speichert keine Internet-Adressen und räumt nach einem Tag auf", async () => {
