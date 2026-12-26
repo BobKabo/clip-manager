@@ -84,12 +84,18 @@ public partial class RecorderSettings : UserControl
 
     private void Tick()
     {
+        var window = Window.GetWindow(this);
+        if (window?.WindowState == WindowState.Minimized)
+        {
+            return; // Beim Spielen nichts tun
+        }
+
         if (_config is null && RecorderApp.LoadConfig() is { } config)
         {
             ShowConfig(config); // Die Aufnahme hat ihre Einstellungen gerade erst angelegt
         }
 
-        if (_ticks++ % 10 == 0)
+        if (_ticks++ % 10 == 0 && window?.IsActive == true)
         {
             _ = CheckOthersAsync();
         }
@@ -120,7 +126,7 @@ public partial class RecorderSettings : UserControl
         var failed = !starting && _status.State is (RecorderState.Failed or RecorderState.Closed);
         var capturing = !starting && _status.State == RecorderState.Capturing;
         SetText(Headline, (starting ? "Startet …" : _status.Headline).ToUpper(German));
-        SetText(Subject, starting || failed || _status.WholeScreen ? "" : _status.Game);
+        SetText(Subject, starting || failed ? "" : _status.Game);
         SetText(Detail, starting ? "Gleich geht es los." : _status.Detail);
         Headline.SetResourceReference(TextBlock.ForegroundProperty, failed ? "SiteDangerBrush" : capturing ? "SiteSignalBrush" : "SiteBoneBrush");
         Finder.SetResourceReference(Theme.CornerBrackets.BrushProperty, failed ? "SiteDangerBrush" : capturing ? "SiteSignalBrush" : "SiteSideBrush");
@@ -230,7 +236,15 @@ public partial class RecorderSettings : UserControl
         }
         else
         {
-            await CheckAsync(RecorderLink.Send(_status.State == RecorderState.Failed ? RecorderLink.Retry : RecorderLink.SaveClip));
+            var result = RecorderLink.Send(_status.State == RecorderState.Failed ? RecorderLink.Retry : RecorderLink.SaveClip);
+            if (result == SignalResult.NotRunning)
+            {
+                // Abgestürzt: Der letzte Stand gilt noch ein paar Sekunden
+                await Dialogs.ErrorAsync("Die Aufnahme läuft nicht mehr. Clippy startet sie neu.");
+                RecorderApp.Start();
+            }
+
+            await CheckAsync(result);
         }
 
         ShowState();
@@ -349,6 +363,7 @@ public partial class RecorderSettings : UserControl
             button.IsEnabled = false;
             var apps = await InstalledApps.FindAsync();
             button.IsEnabled = true;
+            button.Focus();
             var menu = MenuFor(button);
             var current = _config?.AppFor(role);
             void Add(string text, Action choose, bool chosen = false)

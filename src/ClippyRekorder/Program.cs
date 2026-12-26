@@ -63,16 +63,19 @@ internal static class Program
         }
 
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        Engine? engine = null;
         app.DispatcherUnhandledException += (_, e) =>
         {
             Log.Write($"Absturz: {e.Exception}");
+            engine?.Halt();
             Clippy.WriteStatus(new Status("closed", ""));
             MessageBox.Show($"Die Aufnahme ist abgestürzt. Was passiert ist, steht hier:\n{Log.FilePath}", "Clippy Aufnahme");
             e.Handled = true;
             app.Shutdown(1);
         };
 
-        var engine = new Engine();
+        engine = new Engine();
+        app.Exit += (_, _) => engine.Close();
         using var reload = new EventWaitHandle(false, EventResetMode.AutoReset, ReloadEvent);
         using var clip = new EventWaitHandle(false, EventResetMode.AutoReset, ClipEvent);
         using var retry = new EventWaitHandle(false, EventResetMode.AutoReset, RetryEvent);
@@ -93,6 +96,7 @@ internal static class Program
                 Clippy.Open(recorderPage: true);
             }
 
+            engine.Reload(); // Falls Clippy etwas geändert hat, bevor es die Ereignisse gab
             engine.Start();
         };
         return app.Run();

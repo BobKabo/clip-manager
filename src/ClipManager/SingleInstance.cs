@@ -76,7 +76,13 @@ internal static class SingleInstance
             thread.Start();
             return true;
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException or AbandonedMutexException)
+        catch (UnauthorizedAccessException)
+        {
+            // Zwei Clippys würden sich an denselben Daten in die Quere kommen
+            MessageBox.Show("Clippy läuft schon, und zwar als Administrator. Hol es über die Taskleiste nach vorne.", "Clippy");
+            return false;
+        }
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or IOException or AbandonedMutexException)
         {
             // Im Zweifel lieber normal starten als gar nicht.
             Log.Error("Prüfung auf laufendes Clippy fehlgeschlagen", ex);

@@ -79,7 +79,11 @@ internal static class Clippy
                 handle.Dispose();
                 return true;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (UnauthorizedAccessException)
+            {
+                return true; // Es gibt ihn, Clippy läuft nur als Administrator
+            }
+            catch (IOException)
             {
                 return false;
             }

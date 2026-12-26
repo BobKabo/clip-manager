@@ -36,6 +36,7 @@ internal sealed class Engine
     private bool _saving;
     private bool _quit;
     private bool _closed;
+    private bool _halted;
     private string? _announced;
     private string? _error;
     private string? _said;
@@ -66,7 +67,27 @@ internal sealed class Engine
     public void Quit()
     {
         _quit = true;
-        if (_saving || _closed)
+        if (!_saving)
+        {
+            Application.Current.Shutdown(); // Räumt über Close auf
+        }
+    }
+
+    /// <summary>Nach einem Absturz: nichts mehr tun und melden, bis das Programm zu ist.</summary>
+    public void Halt()
+    {
+        _halted = true;
+        _timer.Stop();
+        _applyTimer.Stop();
+    }
+
+    /// <summary>
+    /// Räumt auf, egal warum das Programm endet (auch Abmelden, Herunterfahren und Absturz). Wird gerade ein Clip geschrieben,
+    /// wartet <see cref="Recorder.Dispose"/> noch auf ihn.
+    /// </summary>
+    public void Close()
+    {
+        if (_closed)
         {
             return;
         }
@@ -76,9 +97,16 @@ internal sealed class Engine
         _timer.Stop();
         _applyTimer.Stop();
         _tray.Dispose();
-        _recorder.Dispose();
+        try
+        {
+            _recorder.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Write($"OBS nicht sauber beendet: {ex}");
+        }
+
         Clippy.WriteStatus(new Status("closed", _settings.ClipFolder));
-        Application.Current.Shutdown();
     }
 
     /// <summary>Clippy hat die Einstellungen geändert.</summary>
@@ -146,7 +174,7 @@ internal sealed class Engine
     /// <summary>Startet den Puffer gleich neu, „Startet neu …“ ist vorher noch zu sehen.</summary>
     private void RestartBuffer()
     {
-        if (_started)
+        if (_started && !_closed && !_halted)
         {
             _applyTimer.Stop();
             _applyTimer.Start();
@@ -271,7 +299,7 @@ internal sealed class Engine
     /// <summary>Sagt Clippy und dem Symbol neben der Uhr, was gerade los ist.</summary>
     private void ShowState()
     {
-        if (_closed)
+        if (_closed || _halted)
         {
             return;
         }
