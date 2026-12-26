@@ -365,22 +365,19 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Streamable -->
+                    <!-- Clips als Link -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="STREAMABLE" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Lädt Clips hoch und kopiert den Link, für Chats, in die nur Links passen. Geht nach dem Exportieren oder per Rechtsklick in der Bibliothek." />
-                            <TextBlock x:Name="StreamableText" TextWrapping="Wrap" />
-                            <StackPanel Margin="0,16,0,4" Orientation="Horizontal">
-                                <ui:Button
-                                    x:Name="StreamableLoginButton"
-                                    Margin="0,0,10,0"
-                                    Click="StreamableLogin_Click" />
-                                <ui:Button
-                                    x:Name="StreamableForgetButton"
-                                    Click="StreamableForget_Click"
-                                    Content="Abmelden" />
-                            </StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="CLIPS ALS LINK" />
+                            <TextBlock Style="{StaticResource Hint}" Text="„Hochladen und Link kopieren“ lädt Clips ohne Konto zu catbox.moe hoch, für Chats, in die nur Links passen. Jeder mit dem Link kann den Clip sehen, löschen kannst du ihn nicht." />
+                            <ComboBox
+                                x:Name="LinkCombo"
+                                Width="260"
+                                HorizontalAlignment="Left"
+                                SelectionChanged="LinkCombo_SelectionChanged">
+                                <ComboBoxItem Content="Links gelten dauerhaft" />
+                                <ComboBoxItem Content="Links gelten 3 Tage" />
+                            </ComboBox>
                         </StackPanel>
                     </Border>
 

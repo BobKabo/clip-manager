@@ -269,8 +269,11 @@ public sealed class AppSettings
     /// <summary>Zuletzt benutzter Channel (<see cref="Discord.DiscordChannel.Id"/>), beim nächsten Senden vorausgewählt.</summary>
     public string? LastDiscordChannel { get; set; }
 
-    /// <summary>Anmeldung bei Streamable (E-Mail und Passwort zusammen), verschlüsselt (Windows-DPAPI, nur dieser Benutzer).</summary>
-    public string? StreamableLoginProtected { get; set; }
+    /// <summary>Hochgeladene Clips („Link kopieren“) nach 3 Tagen löschen lassen statt dauerhaft.</summary>
+    public bool LinkTemporary { get; set; }
+
+    /// <summary>Hinweis vor dem ersten Hochladen (öffentlich, nicht löschbar) wurde bestätigt.</summary>
+    public bool LinkExplained { get; set; }
 
     /// <summary>Welche Kombi zuletzt bei GitHub bestellt wurde (<see cref="Updates.BetaChoice.Signature"/>) und wann.</summary>
     public string? KombiRequestSignature { get; set; }

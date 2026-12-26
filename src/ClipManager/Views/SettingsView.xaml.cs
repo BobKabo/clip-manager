@@ -182,7 +182,7 @@ public partial class SettingsView : UserControl
             FillTierCombo();
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
-            ShowStreamable();
+            LinkCombo.SelectedIndex = s.LinkTemporary ? 1 : 0;
             FillTrackNames();
             RecorderCard.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             RecorderSwitch.IsChecked = s.RecorderEnabled;
@@ -267,24 +267,13 @@ public partial class SettingsView : UserControl
         FillDiscordChannels();
     }
 
-    private void ShowStreamable()
+    private void LinkCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var login = StreamableAccount.Login;
-        StreamableText.Text = login == null ? "Noch nicht angemeldet." : $"Angemeldet als {login.User}";
-        StreamableLoginButton.Content = login == null ? "Anmelden" : "Ändern";
-        StreamableForgetButton.Visibility = login == null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void StreamableLogin_Click(object sender, RoutedEventArgs e)
-    {
-        StreamableAccount.SignIn(Window.GetWindow(this));
-        ShowStreamable();
-    }
-
-    private void StreamableForget_Click(object sender, RoutedEventArgs e)
-    {
-        StreamableAccount.Forget();
-        ShowStreamable();
+        if (!_loading)
+        {
+            App.Settings.LinkTemporary = LinkCombo.SelectedIndex == 1;
+            DiscordChannels.Save();
+        }
     }
 
     private void FillTierCombo()

@@ -58,7 +58,7 @@ public partial class LibraryView
         }
     }
 
-    /// <param name="link">Statt an Discord zu Streamable hochladen und den Link kopieren.</param>
+    /// <param name="link">Statt an Discord hochladen und den Link kopieren.</param>
     private async Task SendAsync(ClipTileViewModel tile, DiscordChannel? channel, bool link)
     {
         try

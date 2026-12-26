@@ -41,10 +41,11 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   (sonst schwarzer Anfang). Mikro-Warnung: `AudioMeter` am Mikro, unter −88 dB = digitale Stille, alle 10 s `event=mic` (`MainWindow.CheckMic`). Test unter Windows: Job `aufnahme-test`.
 - **Kein extra installiertes OBS mehr** (eyt 26.12.2026): Assistent, Lua-Skripte, Clip-Töne und `Core/Obs` sind ausgebaut. Wo unten steht, dass OBS oder
   `obs/spiel-erfassung.lua` etwas meldet, erkennt oder benennt, macht das jetzt `src/ClippyRekorder`. Clips aus OBS lassen sich weiter öffnen.
-- **Link kopieren (Streamable)** (eyt 26.12.2026, „ohne API-Key“, für Chats, in die nur Links passen): Knopf im fertigen Export-Fenster und Rechtsklick in der
-  Bibliothek (`ExportWindow.Link.cs`, Core `Streamable/StreamableClient`). Streamable hat keinen API-Key, die offizielle Schnittstelle kann nur lesen. Hochgeladen wird über
-  die **inoffizielle** Adresse `api.streamable.com/upload` mit E-Mail und Passwort (DPAPI in `StreamableLoginProtected`, nie ins Log); sie kann jederzeit wegfallen.
-  Upload wird nie wiederholt (sonst doppelt). Gratis: 250 MB (Clippy rechnet auf 235), 10 Minuten, nach 90 Tagen gelöscht.
+- **Hochladen und Link kopieren** (eyt 26.12.2026, für Chats, in die nur Links passen, „ohne Account“): Knopf im fertigen Export-Fenster und Rechtsklick in der
+  Bibliothek (`ExportWindow.Link.cs`, Core `Links/CatboxClient`). Lädt zu catbox.moe (dauerhaft, 200 MB, Clippy rechnet auf 190) oder per Einstellung zu Litterbox (72 h).
+  Beides offene Schnittstellen ohne Schlüssel; löschen geht ohne Konto nicht, deshalb Hinweis vor dem ersten Mal (`LinkExplained`). „Invalid uploader“ (412) = Anschluss
+  gesperrt (Rechenzentrum, VPN), aus dem Cloud-Container deshalb nicht testbar. Verworfen: Imgur (neue Programme bekommen keine Client-ID mehr, Videos höchstens 60 s),
+  Streamable (Hochladen nur inoffiziell mit Passwort), eigener Speicher bei Cloudflare.
 - **Getrennt vom Original** (beide laufen nebeneinander): Namen in `Core/Toast/AppIdentity.cs`, dieselben Werte in `installer/Clippy.iss`,
   `src/ClippyRekorder/Clippy.cs` und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
   wird als „Clippy eyt“ mit eigener `AppId`.

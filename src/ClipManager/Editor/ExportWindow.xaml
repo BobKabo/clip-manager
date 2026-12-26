@@ -291,7 +291,7 @@
                         Click="GetLink_Click"
                         Content="Hochladen und Link kopieren"
                         Icon="{ui:SymbolIcon Link24}"
-                        ToolTip="Lädt den Clip zu Streamable hoch. Jeder mit dem Link kann ihn sehen." />
+                        ToolTip="Lädt den Clip ohne Konto zu catbox.moe hoch. Jeder mit dem Link kann ihn sehen." />
                     <ui:Button
                         x:Name="ShowInExplorerButton"
                         Margin="0,0,10,12"

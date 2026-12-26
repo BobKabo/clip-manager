@@ -7,9 +7,9 @@ using ClipManager.Core.Discord;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Export;
 using ClipManager.Core.Library;
+using ClipManager.Core.Links;
 using ClipManager.Core.Media;
 using ClipManager.Core.Settings;
-using ClipManager.Core.Streamable;
 using Microsoft.Win32;
 using Wpf.Ui.Controls;
 
@@ -47,7 +47,7 @@ public partial class ExportWindow : FluentWindow
     /// <param name="editor">Editor, in dem der Clip offen ist (null = direkt aus der Bibliothek).</param>
     /// <param name="discord">Fenster „In Discord senden“: Channel wählen, exportieren und hochladen in einem Schritt.</param>
     /// <param name="sendTo">Channel, an den ohne weitere Nachfrage gleich gesendet wird.</param>
-    /// <param name="link">Fenster „Link kopieren“: gleich exportieren, zu Streamable hochladen und den Link kopieren.</param>
+    /// <param name="link">Fenster „Link kopieren“: gleich exportieren, hochladen und den Link kopieren.</param>
     public ExportWindow(
         ClipFile clip,
         MediaInfo? info,
@@ -103,7 +103,7 @@ public partial class ExportWindow : FluentWindow
         _link = link;
         if (link)
         {
-            Title = Bar.Title = "Link kopieren (Streamable)";
+            Title = Bar.Title = "Hochladen und Link kopieren";
             TargetLabel.Visibility = TargetCombo.Visibility = Visibility.Collapsed;
             StartButton.Content = "Hochladen und Link kopieren";
             StartButton.Icon = new SymbolIcon(SymbolRegular.Link24);
@@ -152,11 +152,7 @@ public partial class ExportWindow : FluentWindow
             }
         };
         // Sonst hält FFmpeg den Clip noch fest und man kann ihn nicht gleich löschen
-        Closed += (_, _) =>
-        {
-            _progressClipCts.Cancel();
-            _linkCts.Cancel();
-        };
+        Closed += (_, _) => _progressClipCts.Cancel();
         Closing += (_, e) =>
         {
             _closing = true;
@@ -172,7 +168,7 @@ public partial class ExportWindow : FluentWindow
     public bool OriginalReplaced { get; private set; }
 
     private double? LimitMb => _discord ? SetupSend.Selected?.ExportLimitMb ?? DiscordChannel.NormalLimitMb
-        : _link ? StreamableClient.FreeLimitMb
+        : _link ? CatboxClient.LimitMb
         : TargetCombo.SelectedItem is TargetItem { Tier: { } tier } ? App.Settings.LimitFor(tier) : null;
 
     private async Task PrepareAsync()
