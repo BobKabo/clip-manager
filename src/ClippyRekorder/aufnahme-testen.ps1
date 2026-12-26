@@ -113,7 +113,7 @@ if ($clips) { PruefeClip $clips[0] 'Clippy' @('Alles', 'Spiel', 'Mikro', 'Discor
 $spiel.Kill()
 
 $ordner = (Get-Content "$env:APPDATA/Clippy-eyt/settings.json" -Raw | ConvertFrom-Json).ClipFolders
-Pruefe (@($ordner) -like '*\Clippy') "Clip-Ordner steht in der Bibliothek: $ordner"
+Pruefe (@(@($ordner) -like '*\Clippy').Count -eq 1) "Clip-Ordner steht in der Bibliothek: $ordner"
 Pruefe (-not $clippy.HasExited) 'Clippy läuft noch'
 NachVorne $clippy; Start-Sleep 5; Foto '2-bibliothek'
 
