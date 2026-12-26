@@ -182,7 +182,7 @@ public partial class SettingsView : UserControl
             FillTierCombo();
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
-            LinkCombo.SelectedIndex = s.LinkTemporary ? 1 : 0;
+            LinkCombo.SelectedIndex = s.LinkForever ? 1 : 0;
             FillTrackNames();
             RecorderCard.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
             RecorderSwitch.IsChecked = s.RecorderEnabled;
@@ -271,7 +271,7 @@ public partial class SettingsView : UserControl
     {
         if (!_loading)
         {
-            App.Settings.LinkTemporary = LinkCombo.SelectedIndex == 1;
+            App.Settings.LinkForever = LinkCombo.SelectedIndex == 1;
             DiscordChannels.Save();
         }
     }

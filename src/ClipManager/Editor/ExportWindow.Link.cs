@@ -60,8 +60,10 @@ public partial class ExportWindow
 
         if (!await Dialogs.ConfirmAsync(
                 "Clip ins Internet hochladen?",
-                "Clippy lädt den Clip zu catbox.moe hoch, ohne Konto. Jeder mit dem Link kann ihn sehen, und du kannst ihn danach nicht mehr löschen. "
-                + "Unter Einstellungen → Export kannst du einstellen, dass Links nur 3 Tage gelten.",
+                "Clippy lädt den Clip zu catbox.moe hoch, ohne Konto. Jeder mit dem Link kann ihn sehen, und du kannst ihn nicht selbst löschen. "
+                + (App.Settings.LinkForever
+                    ? "Er bleibt online. Unter Einstellungen → Export kannst du einstellen, dass Links nur 3 Tage gelten."
+                    : "Nach 3 Tagen verschwindet er von selbst, das kannst du unter Einstellungen → Export ändern."),
                 "Hochladen"))
         {
             return false;
@@ -89,13 +91,13 @@ public partial class ExportWindow
         });
         try
         {
-            var temporary = App.Settings.LinkTemporary;
+            var temporary = !App.Settings.LinkForever;
             _linkUri = await Catbox.Value.UploadAsync(path, temporary, progress, cts.Token);
             ProgressPanel.Visibility = Visibility.Collapsed;
             LinkBox.Text = _linkUri.AbsoluteUri;
             LinkStatus.Text = temporary
                 ? "Jeder mit dem Link kann den Clip sehen. Nach 3 Tagen wird er gelöscht."
-                : "Jeder mit dem Link kann den Clip sehen. Er bleibt dauerhaft online.";
+                : "Jeder mit dem Link kann den Clip sehen. Er bleibt online, selbst löschen kannst du ihn nicht.";
             LinkPanel.Visibility = Visibility.Visible; // allein, zusammen mit „Fertig!“ wäre das Fenster zu hoch
             await CopyLinkAsync();
         }
