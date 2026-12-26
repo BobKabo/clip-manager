@@ -123,6 +123,10 @@ UninstalledAll=%1 wurde entfernt.
 Name: "desktopicon"; Description: "Symbol auf dem &Desktop"
 Name: "startmenuicon"; Description: "Eintrag im &Startmenü (auch über die Windows-Suche zu finden)"
 
+[InstallDelete]
+; Bis 0.6 lagen hier die Skripte für ein extra installiertes OBS
+Type: filesandordirs; Name: "{app}\obs"
+
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -188,7 +192,7 @@ begin
 
   if (CurUninstallStep = usPostUninstall) and DeleteUserData then
   begin
-    // Einstellungen, Bibliothek (Favoriten, Schnitte, Kategorien), Objekt-Bilder, OBS-Skripte
+    // Einstellungen, Bibliothek (Favoriten, Schnitte, Kategorien), Objekt-Bilder
     DelTree(ExpandConstant('{userappdata}\{#DataFolder}'), True, True, True);
     // Vorschaubilder, Tonspuren, Log
     DelTree(ExpandConstant('{localappdata}\{#DataFolder}'), True, True, True);

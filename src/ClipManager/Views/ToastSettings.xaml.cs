@@ -11,10 +11,9 @@ using System.Windows.Media.Imaging;
 using ClipManager.Core;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
-using ClipManager.ObsSetup;
 
 namespace ClipManager.Views;
 
@@ -56,7 +55,6 @@ public partial class ToastSettings : UserControl
 {
     private enum Tab { Clip, Start, Mic }
 
-    private const string ObsScript = "spiel-erfassung.lua";
     private const string GifHelp = "Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.";
     private const int TileWidth = 226, TileHeight = 86;
 
@@ -758,7 +756,7 @@ public partial class ToastSettings : UserControl
         list.Children.Add(custom);
     }
 
-    // ---------- OBS ----------
+    // ---------- Stand ----------
 
     /// <summary>Klappt es beim nächsten Clip? Sonst sagen, was fehlt.</summary>
     private void ShowStatus()
@@ -774,11 +772,8 @@ public partial class ToastSettings : UserControl
             _statusTimer.Start();
         }
 
-        var status = GameAudioStatus.Read(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, GameAudioStatus.FileName), DateTimeOffset.Now);
-        var loaded = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
-        var recorder = RecorderApp.Status().State != RecorderState.Closed;
-        var (good, text, button) = (false, "", false);
+        var recorder = RecorderApp.Status();
+        var (good, text) = (false, "");
         if (!ToastMini.IsAvailable)
         {
             text = "ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.";
@@ -795,35 +790,17 @@ public partial class ToastSettings : UserControl
         {
             text = "Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.";
         }
-        else if (recorder)
+        else if (recorder.State == RecorderState.Closed)
         {
-            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
-                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
-                : (false, "Die Mikro-Warnung geht nur mit OBS, die eingebaute Aufnahme kann sie noch nicht.");
-        }
-        else if (loaded && status.CanSignal)
-        {
-            // Mit nur der Mikro-Warnung kommt es darauf an, was unten beim Mikro steht
-            var mic = status.Mic is not (MicState.Unknown or MicState.None);
-            (good, text) = _config.StartEnabled && !status.CanSignalStart ? (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann kommt auch „Recording: Spiel“.")
-                : _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
-                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
-                : mic ? (true, "Alles bereit für die Mikro-Warnung.")
-                : (false, "Die Mikro-Warnung geht so noch nicht, der Grund steht im Reiter „Mikro-Warnung“.");
+            text = App.Settings.RecorderEnabled ? "Die Aufnahme läuft gerade nicht. Sie startet mit Clippy oder unter „Aufnahme“."
+                : "Die Aufnahme ist aus. Schalte sie unter „Aufnahme“ ein, sonst gibt es nichts einzublenden.";
         }
         else
         {
-            var root = ObsConfigWriter.DefaultConfigRoot;
-            var script = ObsConfigWriter.GetScriptState(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile);
-            var running = ObsInstall.IsRunning();
-            (good, text, button) = (script, running) switch
-            {
-                (ObsScriptState.Ready, true) => (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann geht es.", false),
-                (ObsScriptState.Ready, false) => (true, "OBS ist gerade zu. Sobald es läuft, ist alles bereit.", false),
-                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „Aufnahme“ ein.", false),
-                (_, true) => (false, "OBS muss Clippy noch Bescheid geben können. Mach OBS kurz zu, dann kannst du es hier eintragen.", false),
-                _ => (false, "OBS muss Clippy noch Bescheid geben können. Dafür kommt ein kleines Skript in deine OBS-Szenensammlung (vorher wird eine Kopie davon gemacht).", true),
-            };
+            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
+                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
+                : recorder.Mic == MicState.Off ? (false, "In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen.")
+                : (true, "Alles bereit für die Mikro-Warnung.");
         }
 
         StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
@@ -832,50 +809,23 @@ public partial class ToastSettings : UserControl
             StatusText.Text = text;
         }
 
-        ObsButton.Visibility = button ? Visibility.Visible : Visibility.Collapsed;
-        ShowMicStatus(loaded, status.Mic, recorder);
+        ShowMicStatus(recorder);
     }
 
-    /// <summary>Hört OBS das Mikro gerade? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
-    private void ShowMicStatus(bool loaded, MicState mic, bool recorder)
+    /// <summary>Kommt vom Mikro gerade Ton an? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
+    private void ShowMicStatus(RecorderStatus recorder)
     {
-        var (good, text) = (loaded, mic) switch
+        var (good, text) = recorder switch
         {
-            (false, _) when recorder => (false, "Die eingebaute Aufnahme kann das noch nicht, die Warnung geht nur mit OBS."),
-            (false, _) => (true, "Sobald OBS läuft, siehst du hier, ob dein Mikro ankommt."),
-            (_, MicState.Idle) => (true, "Sobald OBS aufnimmt oder der Replaypuffer läuft, siehst du hier, ob dein Mikro ankommt."),
-            (_, MicState.Ok) => (true, "OBS hört dein Mikro."),
-            (_, MicState.Silent) => (false, "Vom Mikro kommt gerade nichts in OBS an."),
-            (_, MicState.None) => (false, "In OBS ist kein Mikro eingerichtet, deshalb gibt es nichts zu warnen."),
-            _ => (false, "Das Skript in OBS kann das noch nicht. Starte OBS einmal neu. Bleibt das hier danach stehen, passt deine OBS-Version nicht."),
+            { State: RecorderState.Closed } => (false, "Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt."),
+            { Mic: MicState.Ok } => (true, "Dein Mikro kommt an."),
+            { Mic: MicState.Silent } => (false, "Vom Mikro kommt gerade nichts an."),
+            _ => (false, "In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen."),
         };
         MicDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
         if (MicText.Text != text)
         {
             MicText.Text = text;
-        }
-    }
-
-    private async void ObsButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (!ObsInstall.IsRunning())
-            {
-                ObsScripts.Sync(Path.Combine(App.AppDirectory, "obs"), ObsScripts.DefaultTarget);
-                var root = ObsConfigWriter.DefaultConfigRoot;
-                if (!ObsConfigWriter.EnsureScript(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile))
-                {
-                    throw new IOException("Die Szenensammlung von OBS wurde nicht gefunden.");
-                }
-            }
-
-            ShowStatus();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Einblendung in OBS eintragen", ex);
-            await Dialogs.ErrorAsync($"Das Skript konnte nicht in OBS eingetragen werden:\n{ex.Message}");
         }
     }
 

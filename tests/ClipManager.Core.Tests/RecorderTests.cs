@@ -1,5 +1,5 @@
 using ClipManager.Core.Media;
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
 using ClipManager.Core.Updates;
@@ -26,6 +26,14 @@ public class RecorderTests
         Assert.Equal(state, status.State);
         Assert.Equal(shown, status.Text);
     }
+
+    [Theory]
+    [InlineData("mic=ok", MicState.Ok)]
+    [InlineData("mic=silent", MicState.Silent)]
+    [InlineData("mic=off", MicState.Off)]
+    [InlineData("", MicState.Off)]
+    public void Status_KnowsMic(string line, MicState expected) =>
+        Assert.Equal(expected, RecorderStatus.Parse($"state=waiting\n{line}\ntime=1000", Now).Mic);
 
     [Fact]
     public void Status_MissingFile_IsClosed() =>

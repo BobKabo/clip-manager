@@ -597,13 +597,6 @@
                         Content="Mit Clippy aufnehmen"
                         Icon="{ui:SymbolIcon Record24}"
                         Visibility="Collapsed" />
-                    <ui:Button
-                        x:Name="EmptyObsButton"
-                        Margin="0,16,0,0"
-                        Click="EmptyObs_Click"
-                        Content="OBS mit Clippy einrichten …"
-                        Icon="{ui:SymbolIcon Wand24}"
-                        Visibility="Collapsed" />
                 </StackPanel>
 
                 <ItemsControl

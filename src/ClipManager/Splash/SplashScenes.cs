@@ -490,7 +490,7 @@ internal static class SplashScenes
             }
 
             Rise(p, t, 0.45, () => p.Write("Clippy", left + 140, top + 75, 40, Solid("#F1EEF8"), FontWeights.SemiBold));
-            Rise(p, t, 0.6, () => p.Write("OBS-Clips schneiden & teilen", left + 142, top + 102, 14, Solid("#A39CB8")));
+            Rise(p, t, 0.6, () => p.Write("Clips aufnehmen & teilen", left + 142, top + 102, 14, Solid("#A39CB8")));
             Rise(p, t, 0.75, () =>
             {
                 const double x = left + 26, width = w - 52, y = top + 142;

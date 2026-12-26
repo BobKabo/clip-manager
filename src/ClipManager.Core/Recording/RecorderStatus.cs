@@ -1,7 +1,7 @@
 using System.Globalization;
 using ClipManager.Core.Toast;
 
-namespace ClipManager.Core.Obs;
+namespace ClipManager.Core.Recording;
 
 public enum RecorderState
 {
@@ -14,14 +14,26 @@ public enum RecorderState
     Failed,
 }
 
+/// <summary>Kommt vom Mikro Ton in der Aufnahme an?</summary>
+public enum MicState
+{
+    /// <summary>In der Aufnahme ist kein Mikro eingestellt.</summary>
+    Off,
+    Ok,
+    /// <summary>Seit mindestens 10 Sekunden kommt gar nichts an.</summary>
+    Silent,
+}
+
 /// <summary>
 /// Stand der eingebauten Aufnahme. <c>ClippyRekorder.exe</c> ist ein eigenes Programm (GPL, siehe src/ClippyRekorder) und schreibt
-/// ihn in eine kleine Textdatei mit Zeilen <c>schluessel=wert</c>: <c>state</c>, <c>game</c>, <c>folder</c>, <c>time</c> (alle 5 s).
+/// ihn in eine kleine Textdatei mit Zeilen <c>schluessel=wert</c>: <c>state</c>, <c>game</c>, <c>folder</c>, <c>mic</c>, <c>time</c> (alle 5 s).
 /// </summary>
 public sealed record RecorderStatus(RecorderState State, string Game = "", string Folder = "")
 {
     /// <summary>So lange ohne Lebenszeichen gilt die Aufnahme als abgestürzt.</summary>
     public const int StaleSeconds = 20;
+
+    public MicState Mic { get; init; }
 
     public static RecorderStatus Closed { get; } = new(RecorderState.Closed);
 
@@ -45,7 +57,10 @@ public sealed record RecorderStatus(RecorderState State, string Game = "", strin
             return Closed;
         }
 
-        return new RecorderStatus(state, values.GetValueOrDefault("game") ?? "", values.GetValueOrDefault("folder") ?? "");
+        return new RecorderStatus(state, values.GetValueOrDefault("game") ?? "", values.GetValueOrDefault("folder") ?? "")
+        {
+            Mic = values.GetValueOrDefault("mic") switch { "ok" => MicState.Ok, "silent" => MicState.Silent, _ => MicState.Off },
+        };
     }
 
     /// <summary>Datei lesen, fehlt sie oder ist sie gesperrt: <see cref="Closed"/>. Wirft nie.</summary>

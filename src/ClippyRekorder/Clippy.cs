@@ -6,7 +6,7 @@ namespace ClippyRekorder;
 
 /// <summary>
 /// Verbindung zu Clippy. Beide bleiben eigene Programme: Clippy liest nur eine kleine Textdatei mit dem Stand, das Mini-Programm
-/// für die Einblendungen bekommt dieselbe Nachricht wie vom OBS-Skript. Läuft beides nicht, nimmt der Rekorder trotzdem auf.
+/// für die Einblendungen bekommt eine kurze Nachricht. Läuft beides nicht, nimmt der Rekorder trotzdem auf.
 /// </summary>
 internal static class Clippy
 {
@@ -36,9 +36,10 @@ internal static class Clippy
     }
 
     /// <param name="state">capturing, waiting, failed oder closed.</param>
-    public static void WriteStatus(string state, string game, string clipFolder)
+    /// <param name="mic">ok, silent oder off (kein Mikro eingestellt).</param>
+    public static void WriteStatus(string state, string game, string clipFolder, string mic)
     {
-        var text = $"state={state}\ngame={game}\nfolder={clipFolder}\n";
+        var text = $"state={state}\ngame={game}\nfolder={clipFolder}\nmic={mic}\n";
         if (text == _written && DateTime.UtcNow - _writtenAt < Heartbeat)
         {
             return;
@@ -58,8 +59,8 @@ internal static class Clippy
         }
     }
 
-    /// <summary>Einblendung auf dem Monitor („clip“ oder „start“). Ob und wie sie aussieht, entscheidet das Mini-Programm.</summary>
-    public static void Notify(string name, string? game, string? windowTitle, string path = "")
+    /// <summary>Einblendung auf dem Monitor („clip“, „start“, „mic“, „micok“ oder „micoff“). Ob und wie sie aussieht, entscheidet das Mini-Programm.</summary>
+    public static void Notify(string name, string? game, string? windowTitle, string path = "", int seconds = 0)
     {
         var window = FindWindow("ClippyEytMini", null);
         if (window == 0)
@@ -67,7 +68,7 @@ internal static class Clippy
             return;
         }
 
-        var bytes = Encoding.UTF8.GetBytes($"event={name}\ngame={game}\ntitle={windowTitle}\npath={path}\n");
+        var bytes = Encoding.UTF8.GetBytes($"event={name}\ngame={game}\ntitle={windowTitle}\npath={path}\nseconds={seconds}\n");
         var memory = Marshal.AllocHGlobal(bytes.Length);
         try
         {

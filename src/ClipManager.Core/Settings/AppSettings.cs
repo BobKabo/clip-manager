@@ -3,7 +3,7 @@ namespace ClipManager.Core.Settings;
 /// <summary>Alle Einstellungen, die zwischen zwei Programmstarts erhalten bleiben.</summary>
 public sealed class AppSettings
 {
-    /// <summary>Ordner, in denen OBS die Clips speichert.</summary>
+    /// <summary>Ordner, in denen die Clips liegen.</summary>
     public List<string> ClipFolders { get; set; } = new();
 
     /// <summary>Wohin Exporte gespeichert werden. Leer = Standardordner.</summary>
@@ -284,9 +284,6 @@ public sealed class AppSettings
     /// <summary>Fenstergröße und -lage vom letzten Mal (null = Standard).</summary>
     public WindowBounds? Window { get; set; }
 
-    /// <summary>Was zuletzt im OBS-Assistenten eingestellt wurde (Anzeige in den Einstellungen, Vorbelegung beim Ändern). Null = noch nie eingerichtet.</summary>
-    public Obs.ObsSetupOptions? ObsSetup { get; set; }
-
     /// <summary>Eingebaute Aufnahme benutzen: startet mit Clippy und läuft danach neben der Uhr weiter.</summary>
     public bool RecorderEnabled { get; set; }
 
@@ -329,7 +326,7 @@ public sealed class AppSettings
     public static string NormalizeFolder(string folder) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 
-    // Windows-Pfade sind nicht case-sensitiv; OBS-Ordner werden oft unterschiedlich geschrieben.
+    // Windows-Pfade sind nicht case-sensitiv; Ordner werden oft unterschiedlich geschrieben.
     public static bool PathsEqual(string a, string b) =>
         string.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
 }

@@ -1,11 +1,11 @@
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
 using ClipManager.Core.Updates;
 
 namespace ClipManager.Core.Tests;
 
-/// <summary>Clip-Einblendung: Einstellungen, Platz auf dem Monitor, Nachrichten, Designs, Eintrag in OBS.</summary>
+/// <summary>Clip-Einblendung: Einstellungen, Platz auf dem Monitor, Nachrichten, Designs.</summary>
 public class ToastTests
 {
     private static readonly ToastRect FullHd = new(0, 0, 1920, 1080);
@@ -245,70 +245,7 @@ public class ToastTests
         Assert.Equal("", AccentColors.ToastColors(["#3DA5FF"]).Second);
     }
 
-    // ---------- OBS ----------
-
-    private static string Collection(TempDir dir, string json)
-    {
-        var folder = Path.Combine(dir.Path, "basic", "scenes");
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, "Meine.json");
-        File.WriteAllText(file, json);
-        return file;
-    }
-
-    [Theory]
-    [InlineData("""{"name":"Meine","sources":[{"id":"x"}]}""")]
-    [InlineData("""{"name":"Meine","sources":[{"id":"x"}],"modules":{"scripts-tool":[]}}""")]
-    [InlineData("""{"name":"Meine","sources":[{"id":"x"}],"modules":{"scripts-tool":[{"path":"C:/x/clip-ton.lua","settings":{"volume":40}}]}}""")]
-    public void ObsScript_IsAdded(string json)
-    {
-        using var dir = new TempDir();
-        var file = Collection(dir, json);
-        Assert.Equal(ObsScriptState.Missing, ObsConfigWriter.GetScriptState(dir.Path, "spiel-erfassung.lua", @"C:\Clippy\obs", "Meine"));
-        Assert.True(ObsConfigWriter.EnsureScript(dir.Path, "spiel-erfassung.lua", @"C:\Clippy\obs\", "Meine"));
-        Assert.Equal(ObsScriptState.Ready, ObsConfigWriter.GetScriptState(dir.Path, "spiel-erfassung.lua", @"C:\Clippy\obs", "Meine"));
-        var after = File.ReadAllText(file);
-        Assert.Contains("C:/Clippy/obs/spiel-erfassung.lua", after);
-        Assert.Contains("\"id\": \"x\"", after);
-        Assert.Equal(json.Contains("clip-ton"), after.Contains("\"volume\": 40"));
-        Assert.Equal(json, File.ReadAllText(file + ".vor-clippy"));
-
-        // Nochmal: nichts doppelt
-        Assert.True(ObsConfigWriter.EnsureScript(dir.Path, "spiel-erfassung.lua", @"C:\Clippy\obs", "Meine"));
-        Assert.Equal(after, File.ReadAllText(file));
-    }
-
-    [Fact]
-    public void ObsScript_OtherCopy_IsRedirected_KeepsSettings()
-    {
-        using var dir = new TempDir();
-        var file = Collection(dir, """{"modules":{"scripts-tool":[{"path":"D:\\Downloads\\spiel-erfassung.lua","settings":{"warn_sound":false}}]}}""");
-        Assert.Equal(ObsScriptState.OtherCopy, ObsConfigWriter.GetScriptState(dir.Path, "spiel-erfassung.lua", "C:/Clippy/obs", "Meine"));
-        Assert.True(ObsConfigWriter.EnsureScript(dir.Path, "spiel-erfassung.lua", "C:/Clippy/obs", "Meine"));
-        var after = File.ReadAllText(file);
-        Assert.DoesNotContain("Downloads", after);
-        Assert.Contains("\"warn_sound\": false", after);
-    }
-
-    [Fact]
-    public void ObsScript_BrokenOrMissingFile_DoesNotThrow()
-    {
-        using var dir = new TempDir();
-        Assert.Equal(ObsScriptState.NoCollection, ObsConfigWriter.GetScriptState(dir.Path, "a.lua", "C:/x", "Meine"));
-        Assert.False(ObsConfigWriter.EnsureScript(dir.Path, "a.lua", "C:/x", "Meine"));
-        Collection(dir, "{kaputt");
-        Assert.Equal(ObsScriptState.NoCollection, ObsConfigWriter.GetScriptState(dir.Path, "a.lua", "C:/x", "Meine"));
-    }
-
-    [Fact]
-    public void GameAudioStatus_KnowsIfScriptCanSignal()
-    {
-        var now = DateTimeOffset.FromUnixTimeSeconds(1000);
-        Assert.True(GameAudioStatus.Parse("state=idle\nsignal=1\ntime=1000", now).CanSignal);
-        Assert.True(GameAudioStatus.Parse("state=capturing\nexe=a.exe\nsignal=1\ntime=1000", now).CanSignal);
-        Assert.False(GameAudioStatus.Parse("state=idle\ntime=1000", now).CanSignal);
-        Assert.False(GameAudioStatus.Parse("state=idle\nsignal=1\ntime=100", now).CanSignal);
-    }
+    // ---------- Update ----------
 
     [Fact]
     public void UpdateScript_ClosesMiniBeforeCopying()

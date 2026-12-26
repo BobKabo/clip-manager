@@ -8,7 +8,7 @@ public sealed record ToastLook(string Design, double X, double Y, double Margin,
     double Duration, double Size, double Tempo, double Opacity, string Color);
 
 /// <summary>
-/// Einstellungen der Clip-Einblendung (kleine Animation auf dem Monitor, wenn OBS einen Clip gespeichert hat).
+/// Einstellungen der Clip-Einblendung (kleine Animation auf dem Monitor, wenn ein Clip gespeichert wurde).
 /// Liegt als eigene kleine Textdatei <c>%AppData%\Clippy-eyt\einblendung.txt</c> (Zeilen <c>schluessel=wert</c>), weil
 /// zwei Programme sie benutzen: Clippy (Einstellungen) und das Mini-Programm im Tray (<c>ClippyMini.exe</c>), das ohne
 /// JSON und Datenbank auskommen soll. Diese Datei wird in beide Programme eingebaut.
@@ -27,7 +27,7 @@ public sealed class ToastConfig
     /// <summary>Einblendung zeigen (und Mini-Programm laufen lassen). Standard aus: startet sonst ungefragt ein Programm mit Windows.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>Warnen, wenn vom Mikro länger nichts in OBS ankommt. Unabhängig von der Clip-Einblendung.</summary>
+    /// <summary>Warnen, wenn vom Mikro länger nichts in der Aufnahme ankommt. Unabhängig von der Clip-Einblendung.</summary>
     public bool MicEnabled { get; set; }
 
     /// <summary>Kennung aus <see cref="ToastDesigns.Mic"/>.</summary>
@@ -59,7 +59,7 @@ public sealed class ToastConfig
 
     public string MicMonitor { get; set; } = MonitorGame;
 
-    /// <summary>„Recording: Spiel“ zeigen, wenn OBS ein neu gestartetes Spiel aufnimmt.</summary>
+    /// <summary>„Recording: Spiel“ zeigen, wenn ein neu gestartetes Spiel aufgenommen wird.</summary>
     public bool StartEnabled { get; set; }
 
     /// <summary>Das Wort vor dem Spiel (leer = Standard).</summary>
@@ -133,7 +133,7 @@ public sealed class ToastConfig
     public string Monitor { get; set; } = MonitorGame;
 
     /// <summary>
-    /// Bei Bildschirmaufnahmen unsichtbar (WDA_EXCLUDEFROMCAPTURE). Standard aus: OBS nimmt mit der Spielaufnahme sowieso
+    /// Bei Bildschirmaufnahmen unsichtbar (WDA_EXCLUDEFROMCAPTURE). Standard aus: Die Aufnahme nimmt mit „Nur das Spiel“ sowieso
     /// nur das Spiel auf, und Fenster, die sich vor Aufnahmen verstecken, sehen manche Anti-Cheats nicht gern.
     /// </summary>
     public bool HideFromCapture { get; set; }

@@ -134,7 +134,7 @@
         <Border x:Name="ClipCard" Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="BEIM CLIPPEN KURZ EINBLENDEN" />
-                <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis OBS sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
+                <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis die Aufnahme sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
                 <ui:ToggleSwitch
                     x:Name="EnabledSwitch"
                     Checked="Enabled_Changed"
@@ -147,7 +147,7 @@
         <Border x:Name="StartCard" Visibility="Collapsed" Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="ZEIGEN, WELCHES SPIEL AUFGENOMMEN WIRD" />
-                <TextBlock Style="{StaticResource Hint}" Text="Startest du ein Spiel, kommt kurz „Recording: Valorant“. Nur, wenn OBS das Spiel erfasst und dabei aufnimmt oder der Replaypuffer läuft. Beim Raus- und Reintabben kommt es nicht nochmal, beim Beenden kommt nichts." />
+                <TextBlock Style="{StaticResource Hint}" Text="Startest du ein Spiel, kommt kurz „Recording: Valorant“. Beim Raus- und Reintabben kommt es nicht nochmal, beim Beenden kommt nichts." />
                 <ui:ToggleSwitch
                     x:Name="StartSwitch"
                     Checked="Start_Changed"
@@ -160,7 +160,7 @@
         <Border x:Name="MicCard" Visibility="Collapsed" Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="WARNEN, WENN DAS MIKRO NICHTS AUFNIMMT" />
-                <TextBlock Style="{StaticResource Hint}" Text="Kommt, wenn OBS aufnimmt oder der Replaypuffer läuft und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen." />
+                <TextBlock Style="{StaticResource Hint}" Text="Kommt, wenn du spielst und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen." />
                 <ui:ToggleSwitch
                     x:Name="MicSwitch"
                     Checked="Mic_Changed"
@@ -208,7 +208,7 @@
                                 TextWrapping="Wrap" />
                         </DockPanel>
                     </Border>
-                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="Filtert dein Headset oder OBS das Rauschen ganz weg (z.B. Noise Gate), ist es auch beim Schweigen komplett still: Stell die Zeit dann höher." />
+                    <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="Filtert dein Headset oder ein Programm das Rauschen ganz weg (z.B. Noise Gate), ist es auch beim Schweigen komplett still: Stell die Zeit dann höher." />
                 </StackPanel>
             </StackPanel>
         </Border>
@@ -230,15 +230,6 @@
                     BorderThickness="1"
                     CornerRadius="6">
                     <DockPanel>
-                        <ui:Button
-                            x:Name="ObsButton"
-                            Margin="12,0,0,0"
-                            VerticalAlignment="Center"
-                            Appearance="Primary"
-                            Click="ObsButton_Click"
-                            Content="In OBS eintragen"
-                            DockPanel.Dock="Right"
-                            Visibility="Collapsed" />
                         <Rectangle
                             x:Name="StatusDot"
                             Width="10"
@@ -544,7 +535,7 @@
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="IN CLIPS ZU SEHEN?" />
-                <TextBlock Style="{StaticResource Hint}" Text="Nimmt OBS das Spiel auf (Spielaufnahme), ist die Einblendung nie im Clip. Nimmst du den ganzen Bildschirm auf, kannst du sie hier verstecken. Lass das aus, wenn du es nicht brauchst: Manche Anti-Cheats mögen Fenster nicht, die sich vor Aufnahmen verstecken." />
+                <TextBlock Style="{StaticResource Hint}" Text="Steht die Aufnahme auf „Nur das Spiel“, ist die Einblendung nie im Clip. Nimmst du den ganzen Bildschirm auf, kannst du sie hier verstecken. Lass das aus, wenn du es nicht brauchst: Manche Anti-Cheats mögen Fenster nicht, die sich vor Aufnahmen verstecken." />
                 <ui:ToggleSwitch
                     x:Name="HideSwitch"
                     Checked="Switch_Changed"

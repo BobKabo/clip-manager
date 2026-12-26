@@ -32,6 +32,10 @@ internal sealed partial class MainWindow : Window
     private readonly DispatcherTimer _applyTimer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private readonly Stopwatch _buffered = new();
 
+    private static readonly TimeSpan MicReport = TimeSpan.FromSeconds(10);
+    private readonly Stopwatch _recording = new();
+    private int _micReported; // Sekunden Stille bei der letzten Meldung, 0 = nichts gemeldet
+
     private RecorderSettings _settings = RecorderSettings.Load();
     private readonly Stopwatch _stopped = Stopwatch.StartNew();
     private int _failures;
@@ -171,7 +175,7 @@ internal sealed partial class MainWindow : Window
         _applyTimer.Stop();
         _tray.Dispose();
         _recorder.Dispose();
-        Clippy.WriteStatus("closed", "", _settings.ClipFolder);
+        Clippy.WriteStatus("closed", "", _settings.ClipFolder, "off");
         Application.Current.Shutdown();
     }
 
@@ -248,6 +252,7 @@ internal sealed partial class MainWindow : Window
             _recorder.LookForGame();
         }
 
+        CheckMic();
         if (++_ticks % 5 == 0 && IsActive)
         {
             CheckForObs();
@@ -459,8 +464,48 @@ internal sealed partial class MainWindow : Window
         SetText(Encoder, running ? $"Video: {_recorder.EncoderName}" : "");
 
         _tray.Show($"{headline.TrimEnd(':')}{(starting || game is null ? "" : $": {game}")}", running && !starting);
-        Clippy.WriteStatus(!running && !starting ? "failed" : picture || monitor && running ? "capturing" : "waiting", game ?? "", _settings.ClipFolder);
+        Clippy.WriteStatus(!running && !starting ? "failed" : picture || monitor && running ? "capturing" : "waiting", game ?? "", _settings.ClipFolder,
+            _recorder.MicSilence is not { } silence ? "off" : silence < MicReport ? "ok" : "silent");
         AnnounceGame();
+    }
+
+    /// <summary>
+    /// Meldet dem Mini-Programm alle 10 s, wie lange vom Mikro nichts kommt. Ab wann es warnt, steht in Clippys Einstellungen.
+    /// Gezählt wird nur, während ein Spiel oder der Bildschirm aufgenommen wird.
+    /// </summary>
+    private void CheckMic()
+    {
+        var recording = _recorder.IsRunning && (_settings.Picture == PictureSource.Monitor || _recorder.CurrentGame is not null);
+        if (!recording || _recorder.MicSilence is not { } silence)
+        {
+            _recording.Reset();
+            EndMicWarning("micoff");
+            return;
+        }
+
+        _recording.Start();
+        if (silence < MicReport)
+        {
+            // Ohne Ton seit dem Start hat nur die Aufnahme neu angefangen, das Mikro ist nicht wieder da
+            EndMicWarning(_recorder.MicHeard ? "micok" : "micoff");
+            return;
+        }
+
+        var seconds = (int)Math.Min(silence.TotalSeconds, _recording.Elapsed.TotalSeconds);
+        if (seconds >= _micReported + MicReport.TotalSeconds)
+        {
+            _micReported = seconds;
+            Clippy.Notify("mic", _recorder.CurrentGame, _recorder.FoundTitle, seconds: seconds);
+        }
+    }
+
+    private void EndMicWarning(string name)
+    {
+        if (_micReported > 0)
+        {
+            _micReported = 0;
+            Clippy.Notify(name, _recorder.CurrentGame, _recorder.FoundTitle);
+        }
     }
 
     /// <summary>„Recording: Valorant“ auf dem Monitor, einmal pro Spielstart.</summary>

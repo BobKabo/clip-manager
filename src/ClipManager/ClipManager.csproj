@@ -42,8 +42,6 @@
     <Resource Include="Editor\Shaders\VideoLevels.ps" Condition="Exists('Editor\Shaders\VideoLevels.ps')" />
   </ItemGroup>
   <ItemGroup>
-    <!-- OBS-Skripte und Töne (Repo-Ordner obs/) kommen mit in den Programmordner. -->
-    <None Include="..\..\obs\**\*" Link="obs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Leichte KI fürs Verfolgen (VitTrack, OpenCV Zoo, Apache 2.0). SAM 2 wird erst bei Bedarf geladen. -->
     <None Update="Ki\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\snitch.mp3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

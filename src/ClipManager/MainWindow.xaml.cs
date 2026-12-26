@@ -6,7 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Storage;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Updates;
@@ -45,9 +45,9 @@ public partial class MainWindow : FluentWindow
         Loaded += (_, _) => RefreshDisk();
         _diskTimer.Tick += (_, _) => RefreshDisk();
         _diskTimer.Start();
-        Loaded += (_, _) => RefreshGameAudio();
-        _gameAudioTimer.Tick += (_, _) => RefreshGameAudio();
-        _gameAudioTimer.Start();
+        Loaded += (_, _) => RefreshRecorder();
+        _recorderTimer.Tick += (_, _) => RefreshRecorder();
+        _recorderTimer.Start();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -164,20 +164,15 @@ public partial class MainWindow : FluentWindow
         return null;
     }
 
-    // ---------- Game-Audio (was OBS gerade erfasst) ----------
+    // ---------- Aufnahme ----------
 
-    private readonly DispatcherTimer _gameAudioTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private static readonly string GameAudioFile = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, GameAudioStatus.FileName);
-    private static readonly Brush GameAudioOn = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
-    private static readonly Brush GameAudioOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private GameAudioStatus? _gameAudio;
+    private readonly DispatcherTimer _recorderTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private static readonly Brush RecordingBrush = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
+    private static readonly Brush IdleBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
     private RecorderStatus? _recorder;
 
-    /// <summary>
-    /// Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Zeigt die eingebaute Aufnahme, solange nicht OBS läuft.
-    /// </summary>
-    private void RefreshGameAudio()
+    /// <summary>Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Neue Clips kommen von selbst in die Bibliothek.</summary>
+    private void RefreshRecorder()
     {
         var recorder = RecorderApp.Status();
         if (RecorderApp.AddClipFolder(recorder))
@@ -185,61 +180,25 @@ public partial class MainWindow : FluentWindow
             _ = _library.RefreshAsync();
         }
 
-        var status = GameAudioStatus.Read(GameAudioFile, DateTimeOffset.UtcNow);
-        if (status == _gameAudio && recorder == _recorder)
+        if (recorder == _recorder)
         {
             return;
         }
 
-        _gameAudio = status;
         _recorder = recorder;
-        var obsRuns = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
-        var showRecorder = RecorderApp.IsAvailable && (recorder.State != RecorderState.Closed || !obsRuns);
-        GameAudioPanel.Cursor = showRecorder ? Cursors.Hand : null;
-        if (showRecorder)
+        RecorderPanel.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        RecorderPanel.ToolTip = recorder.State == RecorderState.Closed ? "Klick: Clippy nimmt deine Spiele auf" : "Klick: Aufnahme öffnen";
+        RecorderText.Text = recorder.Text;
+        RecorderDot.Fill = recorder.State switch
         {
-            GameAudioPanel.Visibility = Visibility.Visible;
-            GameAudioText.Text = recorder.Text;
-            GameAudioPanel.ToolTip = recorder.State == RecorderState.Closed ? "Klick: Clippy nimmt auf, ohne OBS" : "Klick: Aufnahme öffnen";
-            GameAudioDot.Fill = recorder.State switch
-            {
-                RecorderState.Capturing => GameAudioOn,
-                RecorderState.Failed => WarnBrush,
-                _ => GameAudioOff,
-            };
-            GameAudioText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-            return;
-        }
-
-        if (status.State == GameAudioState.Unknown)
-        {
-            GameAudioPanel.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        GameAudioPanel.Visibility = Visibility.Visible;
-        GameAudioText.Text = status.Text;
-        GameAudioPanel.ToolTip = status.Tooltip;
-        GameAudioDot.Fill = status.IsClippy ? WarnBrush
-            : status.State == GameAudioState.Capturing ? GameAudioOn
-            : GameAudioOff;
-        if (status.IsClippy)
-        {
-            GameAudioText.Foreground = WarnBrush;
-        }
-        else
-        {
-            GameAudioText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        }
+            RecorderState.Capturing => RecordingBrush,
+            RecorderState.Failed => WarnBrush,
+            _ => IdleBrush,
+        };
     }
 
-    private void GameAudioPanel_Click(object sender, MouseButtonEventArgs e)
+    private void RecorderPanel_Click(object sender, MouseButtonEventArgs e)
     {
-        if (GameAudioPanel.Cursor == null)
-        {
-            return;
-        }
-
         if (!App.Settings.RecorderEnabled)
         {
             RecorderApp.SetEnabled(true);
@@ -282,7 +241,7 @@ public partial class MainWindow : FluentWindow
                     await Dialogs.ConfirmAsync(
                         "Festplatte fast voll",
                         $"Laufwerk {usage.Label} ist zu {usage.UsedPercent:0} % belegt, nur noch {DiskUsage.FormatBytes(usage.FreeBytes)} frei.\n\n" +
-                        "Lösch am besten ein paar alte Clips, sonst kann OBS bald keine neuen mehr speichern.\n" +
+                        "Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n" +
                         "Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten.",
                         "OK");
                 }

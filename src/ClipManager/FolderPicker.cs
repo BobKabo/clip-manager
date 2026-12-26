@@ -10,7 +10,7 @@ internal static class FolderPicker
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Clip-Ordner auswählen (dort, wo OBS speichert)",
+            Title = "Clip-Ordner auswählen",
             Multiselect = true,
         };
 

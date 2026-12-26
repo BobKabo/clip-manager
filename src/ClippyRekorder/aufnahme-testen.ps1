@@ -112,6 +112,8 @@ Start-Sleep 8
 Taste 0x78 # F9
 Start-Sleep -Milliseconds 2500; Foto '1-clip-im-spiel'
 Start-Sleep 3
+# Der Testrechner hat kein Mikro: Das ist dasselbe wie ein abgestecktes
+Pruefe ((Get-Content $stand -Raw) -match 'mic=silent') 'Mikro ohne Ton wird bemerkt'
 $clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter *.mp4 -ErrorAction SilentlyContinue)
 Pruefe ($clips.Count -eq 1 -and $clips[0].Name -like 'Mein Testspiel Teil 2 20*') "F9 speichert den Clip mit richtigem Namen: $($clips.Name -join ', ')"
 if ($clips) { PruefeClip $clips[0] 'Clippy' @('Alles', 'Spiel', 'Mikro', 'Discord', 'Musik', 'Browser') | Out-Null }
@@ -121,6 +123,20 @@ $ordner = (Get-Content "$env:APPDATA/Clippy-eyt/settings.json" -Raw | ConvertFro
 Pruefe (@(@($ordner) -like '*\Clippy').Count -eq 1) "Clip-Ordner steht in der Bibliothek: $ordner"
 Pruefe (-not $clippy.HasExited) 'Clippy läuft noch'
 NachVorne $clippy; Start-Sleep 5; Foto '2-bibliothek'
+
+# Einstellungen ansehen
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+function Finde([string] $eigenschaft, [string] $wert) {
+    $fenster = [Windows.Automation.AutomationElement]::FromHandle($clippy.MainWindowHandle)
+    $fenster.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::$eigenschaft, $wert))
+}
+(Finde 'NameProperty' 'Einstellungen').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+Start-Sleep 2
+foreach ($seite in 'aufnahme', 'einblendung') {
+    (Finde 'NameProperty' $seite).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep 2; Foto "4-$seite"
+}
+Pruefe (-not $clippy.HasExited) 'Einstellungen lassen sich öffnen'
 
 Start-Process $rekorder # Zweiter Start holt nur das Fenster der laufenden Aufnahme
 Start-Sleep 4; Foto '3-aufnahme'

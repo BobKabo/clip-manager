@@ -291,7 +291,6 @@ public partial class App : Application
             ApplyCacheRoot();
             await Task.Run(() => AudioTracks.Cleanup());
             await Task.Run(CleanupExportTemp);
-            await Task.Run(SyncObsScripts);
             ToastMini.OnStartup();
             RecorderApp.OnStartup();
 
@@ -336,23 +335,6 @@ public partial class App : Application
     }
 
     /// <summary>Alte Zwischen-Exporte wegräumen (älter als 2 Tage, z.B. nur in Discord gezogen).</summary>
-    /// <summary>OBS-Skripte aus dem Programmordner an ihren festen Ort kopieren (OBS lädt sie von dort).</summary>
-    private static void SyncObsScripts()
-    {
-        try
-        {
-            var copied = ClipManager.Core.Obs.ObsScripts.Sync(Path.Combine(AppDirectory, "obs"), ClipManager.Core.Obs.ObsScripts.DefaultTarget);
-            if (copied > 0)
-            {
-                Log.Info($"OBS-Skripte aktualisiert ({copied} Dateien)");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log.Error("OBS-Skripte kopieren", ex);
-        }
-    }
-
     private static void CleanupExportTemp()
     {
         try

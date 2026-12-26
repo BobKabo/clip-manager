@@ -1,4 +1,5 @@
 using ObsKit.NET;
+using ObsKit.NET.Audio;
 using ObsKit.NET.Core;
 using ObsKit.NET.Encoders;
 using ObsKit.NET.Hotkeys;
@@ -38,6 +39,12 @@ public sealed class Recorder : IDisposable
     private int _clipSeconds;
 
     private IReadOnlyCollection<string> _notGames = [];
+
+    /// <summary>Leiser ist nur noch digitale Stille (dB). Echte Mikros rauschen lauter, auch wenn niemand redet.</summary>
+    private const float MicSilenceDb = -88;
+    private AudioMeter? _micMeter;
+    private DateTime _micStarted;
+    private long _micHeard; // Ticks, geschrieben vom Ton-Thread
 
     /// <summary>Das erkannte Spiel. OBS hat sein Bild erst etwas später (<see cref="CurrentGame"/>).</summary>
     private Game? _target;
@@ -83,6 +90,13 @@ public sealed class Recorder : IDisposable
 
     /// <summary>War in den letzten Sekunden ein Spiel zu sehen? Sonst ist beim Aufnehmen von Spielen alles im Puffer schwarz.</summary>
     private bool IsGameInBuffer => _lastGame is not null && DateTime.UtcNow - _lastGameSeen < TimeSpan.FromSeconds(_clipSeconds);
+
+    /// <summary>So lange kommt vom Mikro schon gar nichts an, auch wenn es abgesteckt ist. null = Mikro nicht eingestellt.</summary>
+    public TimeSpan? MicSilence => _micMeter is null ? null
+        : DateTime.UtcNow - (MicHeard ? new DateTime(Interlocked.Read(ref _micHeard), DateTimeKind.Utc) : _micStarted);
+
+    /// <summary>Kam seit dem Start der Aufnahme schon Ton vom Mikro?</summary>
+    public bool MicHeard => Interlocked.Read(ref _micHeard) != 0;
 
     public string EncoderName { get; private set; } = "";
 
@@ -400,7 +414,9 @@ public sealed class Recorder : IDisposable
 
         if (settings.Microphone)
         {
-            AddTrack("Mikro", inMix: true, AudioInputCapture.FromDefault("Mikro"));
+            var mic = AudioInputCapture.FromDefault("Mikro");
+            AddTrack("Mikro", inMix: true, mic);
+            ListenTo(mic);
         }
 
         // Beim Bildschirm steckt der Ton dieser Programme schon im PC-Ton: nicht doppelt auf Spur 1
@@ -418,6 +434,25 @@ public sealed class Recorder : IDisposable
 
         Obs.SetOutputSource(0, _scene);
         Tracks = tracks;
+    }
+
+    private void ListenTo(Source mic)
+    {
+        _micStarted = DateTime.UtcNow;
+        _micHeard = 0;
+        _micMeter = new AudioMeter(FaderType.Log);
+        _micMeter.LevelsUpdated += (_, levels) =>
+        {
+            foreach (var peak in levels.Peak)
+            {
+                if (peak > MicSilenceDb)
+                {
+                    Interlocked.Exchange(ref _micHeard, DateTime.UtcNow.Ticks);
+                    return;
+                }
+            }
+        };
+        _micMeter.AttachSource(mic);
     }
 
     private void AddPicture(Source source)
@@ -519,6 +554,8 @@ public sealed class Recorder : IDisposable
             }
         }
 
+        _micMeter?.Dispose();
+        _micMeter = null;
         _scene?.Dispose();
         _scene = null;
         _game = null;

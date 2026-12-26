@@ -14,7 +14,7 @@ Worauf achten (Stellen stehen in `CLAUDE.md`):
 - KI-Modelle (`Sam2Models`): Prüfsummen, Quelle, Download-Ort.
 - FFmpeg/ffprobe-Aufrufe (`ProcessRunner`, `ExportCommand`): Argumente aus Dateinamen sauber übergeben, keine Shell.
 - VST3-Plugins: laufen im Prozess, Sperrliste/Absturzschutz.
-- OBS-Dateien, Lua-Skripte, Windows-Aufgabe `Clippy\OBS Studio` (läuft mit Admin): wer kann sie ändern.
+- Eingebaute Aufnahme (`rekorder\`): Herkunft und Prüfsumme der OBS-Dateien, Autostart, Nachrichten an das Mini-Programm.
 - Installer (`installer/Clippy.iss`), Workflows (`.github/`): Rechte der Tokens, `pull_request_target`, Eingaben von Kombi-Betas (`prs`) in Shell-Befehlen.
 - NuGet-Pakete mit bekannten Lücken, Lizenzen.
 

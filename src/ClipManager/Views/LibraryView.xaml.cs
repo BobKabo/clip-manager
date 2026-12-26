@@ -433,8 +433,8 @@ public partial class LibraryView : UserControl
     {
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
-        EmptyObsButton.Visibility = App.Settings.ClipFolders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyRecorderButton.Visibility = RecorderApp.IsAvailable && !App.Settings.RecorderEnabled ? EmptyObsButton.Visibility : Visibility.Collapsed;
+        EmptyRecorderButton.Visibility = RecorderApp.IsAvailable && !App.Settings.RecorderEnabled && App.Settings.ClipFolders.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
         TileList.ItemsSource = null;
         _shownPaths.Clear();
         TileList.Visibility = Visibility.Collapsed;
@@ -452,17 +452,6 @@ public partial class LibraryView : UserControl
         RecorderApp.SetEnabled(true);
         RecorderApp.ShowWindow();
         EmptyRecorderButton.Visibility = Visibility.Collapsed;
-    }
-
-    /// <summary>Neuer Nutzer ohne Clip-Ordner: OBS-Einrichtung starten (legt auch den Clip-Ordner an).</summary>
-    private async void EmptyObs_Click(object sender, RoutedEventArgs e)
-    {
-        var window = new ClipManager.ObsSetup.ObsSetupWindow { Owner = Window.GetWindow(this) };
-        window.ShowDialog();
-        if (window.Applied)
-        {
-            await RefreshAsync();
-        }
     }
 
     /// <summary>Clips, die gerade auf der Seite zu sehen sind (für das Einblenden nur neuer Kacheln).</summary>
@@ -881,7 +870,7 @@ public partial class LibraryView : UserControl
             return;
         }
 
-        // Kommt aus einem Hintergrund-Thread; Timer neu starten = warten, bis OBS fertig geschrieben hat.
+        // Kommt aus einem Hintergrund-Thread; Timer neu starten = warten, bis die Aufnahme fertig geschrieben hat.
         Dispatcher.BeginInvoke(() =>
         {
             _watchTimer.Stop();
@@ -1513,6 +1502,7 @@ public partial class LibraryView : UserControl
         var settings = new Button { Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.Settings24, 18), ToolTip = "Einstellungen", Width = 44 };
         settings.SetResourceReference(StyleProperty, "TabButton");
         settings.Padding = new Thickness(0);
+        System.Windows.Automation.AutomationProperties.SetName(settings, "Einstellungen");
         settings.Click += Settings_Click;
         ShowTabs.Children.Add(settings);
 
