@@ -193,7 +193,8 @@ public partial class App : Application
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
-        if (!SingleInstance.TryStart(() => SingleInstance.BringToFront(MainWindow is ClipManager.MainWindow { IsLoaded: true } main ? main : null)))
+        _openRecorder = e.Args.Contains("--aufnahme");
+        if (!SingleInstance.TryStart(_openRecorder, OnSecondStart))
         {
             Log.Info("Clippy läuft schon, das offene Fenster wird nach vorne geholt");
             Shutdown();
@@ -206,6 +207,24 @@ public partial class App : Application
         LoadSettings();
         var splash = ShowSplash();
         _ = StartAsync(splash, localDir);
+    }
+
+    /// <summary>Gleich nach dem Start Einstellungen → Aufnahme zeigen (<c>--aufnahme</c>, vom Symbol der Aufnahme neben der Uhr).</summary>
+    private bool _openRecorder;
+
+    private void OnSecondStart(bool recorderPage)
+    {
+        if (MainWindow is not ClipManager.MainWindow { IsLoaded: true } main)
+        {
+            _openRecorder |= recorderPage; // Startet noch
+            return;
+        }
+
+        SingleInstance.BringToFront(main);
+        if (recorderPage)
+        {
+            main.ShowRecorder();
+        }
     }
 
     private static string DataFolder =>
@@ -319,6 +338,11 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
             window.Activate();
+            if (_openRecorder)
+            {
+                window.ShowRecorder();
+            }
+
             splash?.BeginExit();
         }
         catch (Exception ex)

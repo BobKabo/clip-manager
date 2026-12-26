@@ -82,6 +82,9 @@ public partial class LibraryView : UserControl
     /// <summary>Einstellungen öffnen (Zahnrad unten rechts).</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Aufnahme eingeschaltet: ihre Seite in den Einstellungen zeigen.</summary>
+    public event EventHandler? RecorderRequested;
+
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     private void SelectMode_Click(object sender, RoutedEventArgs e)
@@ -450,8 +453,8 @@ public partial class LibraryView : UserControl
     private void EmptyRecorder_Click(object sender, RoutedEventArgs e)
     {
         RecorderApp.SetEnabled(true);
-        RecorderApp.ShowWindow();
         EmptyRecorderButton.Visibility = Visibility.Collapsed;
+        RecorderRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Clips, die gerade auf der Seite zu sehen sind (für das Einblenden nur neuer Kacheln).</summary>

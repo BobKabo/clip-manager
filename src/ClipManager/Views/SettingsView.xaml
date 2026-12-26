@@ -559,35 +559,11 @@
                 </views:ColumnsPanel>
 
                 <!-- Aufnahme -->
-                <views:ColumnsPanel x:Name="SecRecord" Visibility="Collapsed">
+                <!-- Eingebaute Aufnahme (eigene Datei: RecorderSettings) -->
+                <StackPanel x:Name="SecRecord" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionHint}" Text="Clippy hält die letzten Sekunden deines Spiels fest. Drückst du die Clip-Taste, wird ein Clip daraus." />
-                    <!-- Eingebaute Aufnahme (eigenes Programm im Ordner „rekorder“) -->
-                    <Border x:Name="RecorderCard" views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="CLIPS AUFNEHMEN" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek. Läuft gerade ein anderes Aufnahme-Programm wie OBS, mach es zu: Pro Spiel kommt nur eins an das Bild." />
-                            <ui:ToggleSwitch
-                                x:Name="RecorderSwitch"
-                                Checked="Recorder_Changed"
-                                Content="Clips mit Clippy aufnehmen"
-                                Unchecked="Recorder_Changed" />
-                            <ui:ToggleSwitch
-                                x:Name="RecorderAutostartSwitch"
-                                Margin="0,12,0,0"
-                                Checked="Recorder_Changed"
-                                Content="Aufnahme schon mit Windows starten"
-                                Unchecked="Recorder_Changed" />
-                            <ui:Button
-                                x:Name="RecorderButton"
-                                Margin="0,16,0,4"
-                                HorizontalAlignment="Left"
-                                Appearance="Primary"
-                                Click="RecorderOpen_Click"
-                                Content="Taste, Qualität und Tonspuren einstellen …"
-                                Icon="{ui:SymbolIcon Record24}" />
-                        </StackPanel>
-                    </Border>
-                </views:ColumnsPanel>
+                    <views:RecorderSettings x:Name="RecorderSettings" />
+                </StackPanel>
 
                 <!-- Clip-Einblendung (eigene Datei: ToastSettings) -->
                 <StackPanel x:Name="SecToast" Visibility="Collapsed">

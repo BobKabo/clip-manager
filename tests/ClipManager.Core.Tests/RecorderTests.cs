@@ -86,7 +86,20 @@ public class RecorderTests
         }
 
         Assert.Contains($"'{AppIdentity.RecorderAutostart}'", File.ReadAllText(Path.Combine(root, "installer", "Clippy.iss")));
-        var link = File.ReadAllText(Path.Combine(root, "src", "ClippyRekorder", "Clippy.cs"));
+        var source = Path.Combine(root, "src", "ClippyRekorder");
+        var program = File.ReadAllText(Path.Combine(source, "Program.cs"));
+        foreach (var name in new[] { RecorderLink.Reload, RecorderLink.SaveClip, RecorderLink.Retry })
+        {
+            Assert.Contains($"@\"{name}\"", program);
+        }
+
+        // Jedes Feld, das Clippy ändert, muss der Rekorder unter genau diesem Namen lesen
+        var settings = File.ReadAllText(Path.Combine(source, "RecorderSettings.cs"));
+        Assert.All(new[] { "Picture", "ClipSeconds", "Bitrate", "Hotkey", "Microphone", "ClipFolder", "NotGames", "MusicApp", "BrowserApp", "VoiceApp" },
+            name => Assert.Contains($" {name} {{ get; init; }}", settings));
+        Assert.Contains($"\"{Path.GetFileName(RecorderConfig.DefaultPath)}\"", settings);
+        Assert.Contains($"\"{AppIdentity.DataFolder}\", \"{Path.GetFileName(RecorderConfig.DataFolder)}\"", settings);
+        var link = File.ReadAllText(Path.Combine(source, "Clippy.cs"));
         Assert.Contains($"\"{AppIdentity.DataFolder}\", \"{Path.GetFileName(RecorderStatus.DefaultPath)}\"", link);
         Assert.Contains($"\"{ToastSignal.WindowClass}\"", link);
         Assert.Contains($"0x{ToastSignal.CopyDataId:X}", link);

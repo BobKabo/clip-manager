@@ -1,5 +1,6 @@
 # Testet die eingebaute Aufnahme im GitHub-Workflow unter echtem Windows: erst den Rekorder allein (Bildschirm, Vollbild-Programm),
-# dann zusammen mit Clippy (startet mit, erkennt ein "Steam-Spiel", F9 speichert, Clip-Ordner kommt in die Bibliothek).
+# dann zusammen mit Clippy (startet mit, erkennt ein "Steam-Spiel", F9 speichert, Clip-Ordner kommt in die Bibliothek)
+# und die Bedienung in Clippys Einstellungen (Clip-Länge ändern, „Clip speichern“). Die Aufnahme selbst hat kein Fenster.
 # ffplay spielt das Spiel. Eine Grafikkarte oder Tongeräte gibt es hier nicht, das kann nur ein echter PC zeigen.
 # Aufruf: pwsh src/ClippyRekorder/aufnahme-testen.ps1 -Programm publish -Out aufnahme-test
 param(
@@ -95,8 +96,8 @@ Set-Content "$env:APPDATA/Clippy-eyt/settings.json" '{ "RecorderEnabled": true }
 Set-Content "$env:APPDATA/Clippy-eyt/einblendung.txt" "an=1" -Encoding utf8NoBOM
 
 $clippy = Start-Process "$Programm/ClipManager.exe" -PassThru
-Warte { (Test-Path $stand) -and (Get-Content $stand -Raw) -match 'state=waiting' } 40
-Pruefe ((Test-Path $stand) -and (Get-Content $stand -Raw) -match 'state=waiting') 'Aufnahme startet mit Clippy und wartet auf ein Spiel'
+Warte { (Test-Path $stand) -and (Get-Content $stand -Raw) -match 'state=waiting[\s\S]*starting=0' } 40
+Pruefe ((Test-Path $stand) -and (Get-Content $stand -Raw) -match 'state=waiting[\s\S]*starting=0') 'Aufnahme startet mit Clippy und wartet auf ein Spiel'
 Start-Sleep 6
 
 $browser = Start-Process "$Out/browser/zen.exe" -PassThru -ArgumentList "-fs $testbild"
@@ -117,30 +118,53 @@ Pruefe ((Get-Content $stand -Raw) -match 'mic=silent') 'Mikro ohne Ton wird beme
 $clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter *.mp4 -ErrorAction SilentlyContinue)
 Pruefe ($clips.Count -eq 1 -and $clips[0].Name -like 'Mein Testspiel Teil 2 20*') "F9 speichert den Clip mit richtigem Namen: $($clips.Name -join ', ')"
 if ($clips) { PruefeClip $clips[0] 'Clippy' @('Alles', 'Spiel', 'Mikro', 'Discord', 'Musik', 'Browser') | Out-Null }
-$spiel.Kill()
 
 $ordner = (Get-Content "$env:APPDATA/Clippy-eyt/settings.json" -Raw | ConvertFrom-Json).ClipFolders
 Pruefe (@(@($ordner) -like '*\Clippy').Count -eq 1) "Clip-Ordner steht in der Bibliothek: $ordner"
 Pruefe (-not $clippy.HasExited) 'Clippy läuft noch'
 NachVorne $clippy; Start-Sleep 5; Foto '2-bibliothek'
 
-# Einstellungen ansehen
+# Aufnahme in Clippys Einstellungen bedienen
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 function Finde([string] $eigenschaft, [string] $wert) {
+    $clippy.Refresh()
     $fenster = [Windows.Automation.AutomationElement]::FromHandle($clippy.MainWindowHandle)
     $fenster.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::$eigenschaft, $wert))
 }
-(Finde 'NameProperty' 'Einstellungen').GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+function Klick([string] $name) { (Finde 'NameProperty' $name).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+function Waehle([string] $name) { (Finde 'NameProperty' $name).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+function Gewaehlt([string] $name) { (Finde 'NameProperty' $name).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected }
+Klick 'Einstellungen'
 Start-Sleep 2
-foreach ($seite in 'aufnahme', 'einblendung') {
-    (Finde 'NameProperty' $seite).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    Start-Sleep 2; Foto "4-$seite"
-}
-Pruefe (-not $clippy.HasExited) 'Einstellungen lassen sich öffnen'
+Waehle 'einblendung'; Start-Sleep 2; Foto '4-einblendung'
+Waehle 'aufnahme'; Start-Sleep 2; Foto '4-aufnahme'
+Waehle 'Clip-Länge: 30 s'
+Warte { (Get-Content $stand -Raw) -match 'starting=0[\s\S]*length=30\s' } 20
+Pruefe ((Get-Content "$daten/einstellungen.json" -Raw | ConvertFrom-Json).ClipSeconds -eq 30) 'Clippy speichert die Clip-Länge'
+Pruefe ((Get-Content $protokoll -Raw) -match 'Puffer läuft: 30 s') 'Aufnahme übernimmt die Clip-Länge sofort'
+NachVorne $spiel
+Warte { (Get-Content $stand -Raw) -match 'state=capturing' } 20
+Start-Sleep 6
+Klick 'Clip speichern'
+Warte { (Get-Content $stand -Raw) -match 'clip=[^\r\n]+' -and @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter 'Mein Testspiel*.mp4').Count -eq 2 } 20
+$clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter 'Mein Testspiel*.mp4')
+Pruefe ($clips.Count -eq 2) "Knopf in Clippy speichert einen Clip: $($clips.Name -join ', ')"
+NachVorne $clippy; Start-Sleep 2; Foto '5-aufnahme-im-spiel'
+(Finde 'AutomationIdProperty' 'SectionScroller').GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1, 100)
+Start-Sleep 1; Foto '6-aufnahme-unten'
+$spiel.Kill()
+Pruefe (-not $clippy.HasExited) 'Clippy läuft nach dem Einstellen noch'
 
-Start-Process $rekorder # Zweiter Start holt nur das Fenster der laufenden Aufnahme
-Start-Sleep 4; Foto '3-aufnahme'
-Pruefe (@(Get-Process ClippyRekorder).Count -eq 1) 'Aufnahme läuft nur einmal'
+# Zweiter Start (oder Klick auf das Symbol neben der Uhr) öffnet kein eigenes Fenster, sondern Clippys Seite
+Waehle 'allgemein'; Start-Sleep 1
+Start-Process $rekorder
+Warte { Gewaehlt 'aufnahme' } 20
+Pruefe (Gewaehlt 'aufnahme') 'ClippyRekorder.exe öffnet die Seite in Clippy'
+Start-Sleep 2; Foto '3-aufnahme'
+$laeuft = @(Get-Process ClippyRekorder)
+Pruefe ($laeuft.Count -eq 1) 'Aufnahme läuft nur einmal'
+Pruefe (@($laeuft | Where-Object MainWindowHandle -ne 0).Count -eq 0) 'Aufnahme hat kein eigenes Fenster'
+Pruefe (@(Get-Process ClipManager).Count -eq 1) 'Clippy läuft nur einmal'
 
 # 3) Beenden wie Installer und Update
 $p = Start-Process $rekorder -PassThru -ArgumentList '--beenden'

@@ -8,7 +8,6 @@ using ClipManager.Core;
 using ClipManager.Core.Discord;
 using ClipManager.Core.Media;
 using ClipManager.Core.Media.Ai;
-using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Updates;
 using Microsoft.Win32;
@@ -68,33 +67,12 @@ public partial class SettingsView : UserControl
         SectionScroller.ScrollToTop();
     }
 
-    // ---------- Eingebaute Aufnahme ----------
-
-    private void Recorder_Changed(object sender, RoutedEventArgs e)
+    /// <summary>Bereich „Aufnahme“ öffnen (Klick auf den Stand oder Symbol der Aufnahme neben der Uhr).</summary>
+    public void ShowRecorder()
     {
-        if (_loading)
-        {
-            return;
-        }
-
-        App.Settings.RecorderAutostart = RecorderAutostartSwitch.IsChecked == true;
-        var enabled = RecorderSwitch.IsChecked == true;
-        if (enabled != App.Settings.RecorderEnabled)
-        {
-            RecorderApp.SetEnabled(enabled);
-        }
-        else
-        {
-            App.SaveSettings();
-            RecorderApp.SetAutostart();
-        }
-
-        ShowRecorder();
+        SectionList.SelectedItem = SectionList.Items.OfType<ListBoxItem>().First(item => item.Tag is nameof(SecRecord));
+        SectionScroller.ScrollToTop();
     }
-
-    private void ShowRecorder() => RecorderAutostartSwitch.IsEnabled = RecorderButton.IsEnabled = App.Settings.RecorderEnabled;
-
-    private void RecorderOpen_Click(object sender, RoutedEventArgs e) => RecorderApp.ShowWindow();
 
     private void Library_Click(object sender, RoutedEventArgs e) => LibraryRequested?.Invoke(this, EventArgs.Empty);
 
@@ -183,10 +161,8 @@ public partial class SettingsView : UserControl
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
             FillTrackNames();
-            RecorderCard.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-            RecorderSwitch.IsChecked = s.RecorderEnabled;
-            RecorderAutostartSwitch.IsChecked = s.RecorderAutostart;
-            ShowRecorder();
+            RecorderSettings.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            RecorderSettings.Refresh();
             ToastSettings.Refresh();
 
             ExportFolderText.Text = App.ExportFolder;

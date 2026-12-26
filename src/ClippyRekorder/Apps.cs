@@ -1,10 +1,8 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace ClippyRekorder;
 
-/// <summary>Programme, die man für eine eigene Tonspur auswählen kann. Überall reicht der Name der exe, z. B. „zen.exe“.</summary>
+/// <summary>Browser auf diesem PC. Überall reicht der Name der exe, z. B. „zen.exe“.</summary>
 internal static class Apps
 {
     /// <summary>Zählen nie als Spiel, auch wenn sie sich nicht bei Windows angemeldet haben (z. B. ohne Installation benutzt).</summary>
@@ -21,41 +19,6 @@ internal static class Apps
 
     public static bool IsBrowser(string exe) =>
         KnownBrowsers.Concat(InstalledBrowsers).Contains(exe, StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Zur Auswahl: installierte Browser und alles, was gerade ein Fenster offen hat.</summary>
-    public static IReadOnlyList<string> Choices()
-    {
-        var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + '\\';
-        var found = new List<string>(InstalledBrowsers);
-        foreach (var process in Process.GetProcesses())
-        {
-            using (process)
-            {
-                try
-                {
-                    if (process.Id != Environment.ProcessId && process.MainWindowHandle != 0 && process.MainModule?.FileName is { } path
-                        && !path.StartsWith(windows, StringComparison.OrdinalIgnoreCase))
-                    {
-                        found.Add(Path.GetFileName(path));
-                    }
-                }
-                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-                {
-                    // Gerade beendet oder geschützt
-                }
-            }
-        }
-
-        return [.. found.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(Label, StringComparer.CurrentCultureIgnoreCase)];
-    }
-
-    /// <summary>„zen.exe“ wird zu „Zen“.</summary>
-    public static string Label(string exe)
-    {
-        var name = Path.GetFileNameWithoutExtension(exe);
-        return name.Equals("msedge", StringComparison.OrdinalIgnoreCase) ? "Edge"
-            : name.Length == 0 ? exe : char.ToUpper(name[0]) + name[1..];
-    }
 
     private static string? FindDefaultBrowser()
     {

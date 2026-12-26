@@ -67,7 +67,7 @@
         <!-- Game-Audio, Speicher, Update, Version: sitzt rechts oben in Bibliothek und Einstellungen (wird im Code umgehängt) -->
         <ContentControl x:Name="StatusParking" Visibility="Collapsed">
                 <StackPanel x:Name="StatusPanel" theme:Backdrop.Calm="True" VerticalAlignment="Center" Orientation="Horizontal">
-                    <!-- Was die eingebaute Aufnahme gerade macht (Klick = ihr Fenster) -->
+                    <!-- Was die eingebaute Aufnahme gerade macht (Klick = Einstellungen → Aufnahme) -->
                     <Border
                         x:Name="RecorderPanel"
                         Margin="0,0,4,0"

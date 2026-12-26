@@ -109,7 +109,7 @@ public sealed class Recorder : IDisposable
         var folder = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(folder, "obs.dll")))
         {
-            throw new RecorderException("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten.");
+            throw new RecorderException("Der Aufnahme-Kern fehlt. Installier Clippy bitte neu.");
         }
 
         _canvas = Even(monitor);
@@ -255,7 +255,7 @@ public sealed class Recorder : IDisposable
 
     /// <summary>
     /// Wirft das schwarze Warten aufs Spiel weg, sonst fängt jeder Clip aus der ersten Minute damit an. false = es wird gerade gespeichert.
-    /// Startet der Puffer nicht wieder, ist <see cref="IsRunning"/> false und das Fenster baut alles neu auf.
+    /// Startet der Puffer nicht wieder, ist <see cref="IsRunning"/> false und <see cref="Engine"/> baut alles neu auf.
     /// </summary>
     private bool EmptyBuffer()
     {

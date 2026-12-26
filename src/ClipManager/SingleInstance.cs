@@ -16,10 +16,12 @@ internal static class SingleInstance
     // Pro Windows-Benutzer eindeutig ("Local\" = nur in dieser Anmeldesitzung).
     private const string MutexName = AppIdentity.InstanceMutex;
     private const string EventName = AppIdentity.ShowWindowEvent;
+    private const string RecorderEventName = AppIdentity.ShowRecorderEvent;
     private const int AsfwAny = -1;
 
     private static Mutex? _mutex;
     private static EventWaitHandle? _showEvent;
+    private static EventWaitHandle? _recorderEvent;
 
     [DllImport("user32.dll")]
     private static extern bool AllowSetForegroundWindow(int processId);
@@ -27,7 +29,9 @@ internal static class SingleInstance
     /// <summary>
     /// True, wenn dies der erste Start ist. Sonst wird das laufende Clippy nach vorne geholt und false zurückgegeben.
     /// </summary>
-    public static bool TryStart(Action showWindow)
+    /// <param name="recorderPage">Das laufende Clippy soll dabei Einstellungen → Aufnahme öffnen.</param>
+    /// <param name="showWindow">Ein zweiter Start war da, true = mit <paramref name="recorderPage"/>.</param>
+    public static bool TryStart(bool recorderPage, Action<bool> showWindow)
     {
         try
         {
@@ -36,7 +40,7 @@ internal static class SingleInstance
             {
                 // Der laufende Prozess darf sein Fenster in den Vordergrund holen (sonst blinkt es nur in der Taskleiste).
                 AllowSetForegroundWindow(AsfwAny);
-                if (EventWaitHandle.TryOpenExisting(EventName, out var existing))
+                if (EventWaitHandle.TryOpenExisting(recorderPage ? RecorderEventName : EventName, out var existing))
                 {
                     existing.Set();
                     existing.Dispose();
@@ -48,6 +52,8 @@ internal static class SingleInstance
             }
 
             _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
+            _recorderEvent = new EventWaitHandle(false, EventResetMode.AutoReset, RecorderEventName);
+            var events = new WaitHandle[] { _showEvent, _recorderEvent };
             var dispatcher = Application.Current.Dispatcher;
             var thread = new Thread(() =>
             {
@@ -55,8 +61,7 @@ internal static class SingleInstance
                 {
                     try
                     {
-                        _showEvent.WaitOne();
-                        dispatcher.BeginInvoke(showWindow);
+                        dispatcher.BeginInvoke(showWindow, WaitHandle.WaitAny(events) == 1);
                     }
                     catch (ObjectDisposedException)
                     {
@@ -71,7 +76,13 @@ internal static class SingleInstance
             thread.Start();
             return true;
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException or AbandonedMutexException)
+        catch (UnauthorizedAccessException)
+        {
+            // Zwei Clippys würden sich an denselben Daten in die Quere kommen
+            MessageBox.Show("Clippy läuft schon, und zwar als Administrator. Hol es über die Taskleiste nach vorne.", "Clippy");
+            return false;
+        }
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or IOException or AbandonedMutexException)
         {
             // Im Zweifel lieber normal starten als gar nicht.
             Log.Error("Prüfung auf laufendes Clippy fehlgeschlagen", ex);
