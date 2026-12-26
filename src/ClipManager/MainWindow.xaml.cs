@@ -29,6 +29,7 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         VersionText.Text = $"Version {AppUpdater.CurrentVersionText}";
         _library.SettingsRequested += (_, _) => ShowSettings();
+        _library.RecorderRequested += (_, _) => ShowRecorder();
         _settings.LibraryRequested += (_, _) => ShowLibrary();
         _settings.MarkAllSeenRequested += (_, _) => _library.MarkAllSeen();
         FirstLoad = ShowLibrary();
@@ -187,7 +188,7 @@ public partial class MainWindow : FluentWindow
 
         _recorder = recorder;
         RecorderPanel.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-        RecorderPanel.ToolTip = recorder.State == RecorderState.Closed ? "Klick: Clippy nimmt deine Spiele auf" : "Klick: Aufnahme öffnen";
+        RecorderPanel.ToolTip = "Klick: Aufnahme ansehen und einstellen";
         RecorderText.Text = recorder.Text;
         RecorderDot.Fill = recorder.State switch
         {
@@ -197,14 +198,21 @@ public partial class MainWindow : FluentWindow
         };
     }
 
-    private void RecorderPanel_Click(object sender, MouseButtonEventArgs e)
+    private void RecorderPanel_Click(object sender, MouseButtonEventArgs e) => ShowRecorder();
+
+    /// <summary>
+    /// Einstellungen → Aufnahme zeigen. Kommt auch von außen (Symbol der Aufnahme neben der Uhr): Ist gerade ein Dialog offen, bleibt
+    /// alles, wie es ist, sonst ginge der Editor unter einem laufenden Export zu.
+    /// </summary>
+    public void ShowRecorder()
     {
-        if (!App.Settings.RecorderEnabled)
+        if (System.Windows.Interop.ComponentDispatcher.IsThreadModal)
         {
-            RecorderApp.SetEnabled(true);
+            return;
         }
 
-        RecorderApp.ShowWindow();
+        _settings.ShowRecorder();
+        ShowSettings();
     }
 
     // ---------- Speicherplatz ----------

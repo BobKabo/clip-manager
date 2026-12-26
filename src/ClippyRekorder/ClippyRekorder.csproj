@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Die eingebaute Aufnahme: nimmt Clips ohne installiertes OBS auf. Liegt in Clippys Programmordner unter „rekorder“. Der Aufnahme-Kern von OBS (libobs) liegt daneben,
+    Die eingebaute Aufnahme: nimmt Clips ohne installiertes OBS auf und hat selbst kein Fenster, bedient wird sie in Clippy. Liegt in Clippys Programmordner unter „rekorder“. Der Aufnahme-Kern von OBS (libobs) liegt daneben,
     siehe obs-kern-holen.ps1. Steht als eigenes Programm unter der GPL-2.0 (LICENSE in diesem Ordner), weil OBS und
     ObsKit.NET darunter stehen. Deshalb hier keinen Code aus ClipManager/ClipManager.Core einbinden.
   -->
@@ -12,7 +12,7 @@
     <UseWPF>true</UseWPF>
     <!-- Nur für das Symbol neben der Uhr -->
     <UseWindowsForms>true</UseWindowsForms>
-    <!-- Das Fenster ist WPF, dafür gehört die Skalierung in app.manifest -->
+    <!-- Den Takt gibt WPF vor (Dispatcher), dafür gehört die Skalierung in app.manifest -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -37,8 +37,6 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <Using Include="System.Drawing.Size" Alias="Size" />
-    <!-- Schrift unter der SIL Open Font License, die Lizenzangabe steckt in der Datei -->
-    <Resource Include="..\ClipManager\Assets\Fonts\JetBrainsMono-*.ttf" LinkBase="Fonts" />
   </ItemGroup>
 
   <ItemGroup>

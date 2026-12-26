@@ -2,16 +2,22 @@ using Forms = System.Windows.Forms;
 
 namespace ClippyRekorder;
 
-/// <summary>Symbol neben der Uhr. Damit läuft die Aufnahme weiter, wenn das Fenster zu ist.</summary>
+/// <summary>Symbol neben der Uhr. Das Einzige, was man von der Aufnahme sieht. „Öffnen“ zeigt Clippys Seite „Aufnahme“.</summary>
 internal sealed class Tray : IDisposable
 {
     private readonly Forms.NotifyIcon _icon;
     private readonly Forms.ToolStripItem _clip;
 
-    public Tray(Action show, Action clip, Action quit)
+    public Tray(Action clip, Action quit)
     {
+        void Show() => Clippy.Open(recorderPage: true);
+
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Aufnahme öffnen", null, (_, _) => show());
+        if (Clippy.IsInstalled)
+        {
+            menu.Items.Add("Aufnahme öffnen", null, (_, _) => Show());
+        }
+
         _clip = menu.Items.Add("Clip speichern", null, (_, _) => clip());
         if (Clippy.IsInstalled)
         {
@@ -32,10 +38,10 @@ internal sealed class Tray : IDisposable
         {
             if (e.Button == Forms.MouseButtons.Left)
             {
-                show();
+                Show();
             }
         };
-        _icon.BalloonTipClicked += (_, _) => show();
+        _icon.BalloonTipClicked += (_, _) => Show();
     }
 
     public void Show(string text, bool canClip)

@@ -34,11 +34,17 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
 - **Eingebaute Aufnahme** (eyt 26.12.2026, „OBS nicht extra brauchen“): `src/ClippyRekorder` = eigenes Programm `rekorder\ClippyRekorder.exe` mit dem Kern
   von OBS (`obs-kern-holen.ps1`, feste Version + Prüfsumme) über ObsKit.NET. **Steht unter GPL-2.0, deshalb keinen Code von Clippy hinein und umgekehrt**;
   verbunden nur über Dateien und Nachrichten: Stand in `%AppData%\Clippy-eyt\rekorder.txt` (`RecorderStatus`), Einblendung per `WM_COPYDATA`,
-  Aufrufe `--tray`/`--beenden`. OBS-Dateien nie neu bauen oder ändern (Anti-Cheats prüfen die Signatur). Clippys Seite: `RecorderApp`, Einstellungen → Aufnahme
-  Standard aus. Läuft im Tray weiter, wenn Clippy zu ist. Spiele erkennt `GameFinder` (Steam, Epic, GOG, Ordner, kleine Liste, sonst Vollbild),
+  Aufrufe `--tray`/`--beenden`. OBS-Dateien nie neu bauen oder ändern (Anti-Cheats prüfen die Signatur). Standard aus. Läuft im Tray weiter, wenn Clippy zu ist. Spiele erkennt `GameFinder` (Steam, Epic, GOG, Ordner, kleine Liste, sonst Vollbild),
   Browser und Player nie; Musik, Browser und Discord wählt man selbst (je eigene Spur, höchstens 6 Spuren). Spurnamen stehen im Clip (`Mp4File.NameTracks`),
   an der Bildspur „ClippyVideo“ erkennt Clippy, dass sie gelten. Der Puffer fängt neu an, sobald das Bild vom Spiel da ist
-  (sonst schwarzer Anfang). Mikro-Warnung: `AudioMeter` am Mikro, unter −88 dB = digitale Stille, alle 10 s `event=mic` (`MainWindow.CheckMic`). Test unter Windows: Job `aufnahme-test`.
+  (sonst schwarzer Anfang). Mikro-Warnung: `AudioMeter` am Mikro, unter −88 dB = digitale Stille, alle 10 s `event=mic` (`Engine.CheckMic`). Test unter Windows: Job `aufnahme-test`.
+- **Aufnahme ohne eigenes Fenster** (eyt 26.12.2026, „dass ich nicht 2 Fenster habe“): Bedient wird sie in `Views/RecorderSettings` (Einstellungen → Aufnahme),
+  der Rekorder hat nur noch sein Symbol neben der Uhr (`Engine`, `Tray`). Clippy ändert `%LocalAppData%\Clippy-eyt\rekorder\einstellungen.json` (`RecorderConfig`,
+  unbekannte Felder bleiben stehen; anlegen tut sie der Rekorder) und löst dann benannte Ereignisse aus (`RecorderLink`: neu laden, Clip speichern, nochmal versuchen).
+  Alles Angezeigte steht in `rekorder.txt` (Rekorder: `Status.cs`, Clippy: `RecorderStatus`). Neue Einstellung = Feld in beiden Programmen, ein Test vergleicht die Namen.
+  Solange Clippy eine neue Clip-Taste abfragt, gibt es einen Namen in Windows, an dem der Rekorder merkt, dass die alte Taste nichts auslösen soll.
+  Symbol neben der Uhr und `ClippyRekorder.exe` ohne Argumente starten `ClipManager.exe --aufnahme`; läuft Clippy schon, öffnet `SingleInstance` dort die Seite
+  (nicht, solange ein Dialog offen ist, sonst ginge der Editor unter einem Export zu).
 - **Kein extra installiertes OBS mehr** (eyt 26.12.2026): Assistent, Lua-Skripte, Clip-Töne und `Core/Obs` sind ausgebaut. Wo unten steht, dass OBS oder
   `obs/spiel-erfassung.lua` etwas meldet, erkennt oder benennt, macht das jetzt `src/ClippyRekorder`. Clips aus OBS lassen sich weiter öffnen.
 - **Getrennt vom Original** (beide laufen nebeneinander): Namen in `Core/Toast/AppIdentity.cs`, dieselben Werte in `installer/Clippy.iss`,
@@ -113,7 +119,7 @@ src/ClipManager.Core/     Logik ohne Oberfläche (net10.0, läuft auch unter Lin
   Library/                ClipGames (Spiel aus Dateinamen, Gruppieren), ClipPreview (Vorschaubild/Hover ab geschnittenem Anfang), ClipScanner, ClipFile, LibraryDb (SQLite, inkl. eigene Kategorien), LibraryQuery (Filter/Sort/Seiten, Seitengröße aus Spalten, Auswahlbereich), ClipFileOps (Kopie/Umbenennen)
   Media/                  Ai/ (KI-Verfolgen: AiTracking, VitTracker, Sam2Tracker, Sam2Models, OnnxSessions), RawFrames (Bilder per FFmpeg-Pipe), ObjectTracker + GrayFrameReader (alter Tracker, Ausweg), FfmpegLocator, FfmpegProbe (Version + GPU-Test), MediaInfo (ffprobe), ThumbnailCache, FilmstripCache (Zeitleiste), AudioTrackCache + Waveform (Spuren als WAV), TempoStream (Ton-Tempo ohne Tonhöhe, SoundTouch), VideoColor (Farbraum des Videos), GifPreview (fertiges GIF als Einzelbilder für die Vorschau), ProcessRunner
   Export/                 ExportPlanner (Bitrate/Auflösung aus Limit), ExportCommand (FFmpeg-Filtergraph), Exporter (Lauf, Fortschritt, Größen-Check + Wiederholung), StillExporter (Standbild), GifExporter + GifPlanner + GifEstimate (GIF rechnen, verkleinern, Größe schätzen), SnapshotTexts
-  Recording/              RecorderStatus (Stand der eingebauten Aufnahme lesen)
+  Recording/              eingebaute Aufnahme: RecorderStatus (Stand lesen), RecorderConfig (Einstellungen ändern), RecorderLink (Bescheid geben), RecorderKeys (Clip-Taste), RecorderApps
   Toast/                  Clip-Einblendung (Einstellungen, Platz, Designs, GDI+-Zeichenfläche); wird auch in ClippyMini eingebaut, siehe „Clip-Einblendung“
   Splash/                 EytLogo (Logo als Vektor-Teile), SplashDesigns (Liste, Farb-Mischungen, Zufall)
   Discord/                DiscordWebhook (Link prüfen/zerlegen), DiscordChannel (Einstellungen), DiscordSender (hochladen, prüfen, löschen)
@@ -176,7 +182,7 @@ src/ClipManager/          WPF-Oberfläche (net10.0-windows)
                           (TrackNames, TrackColors; Standardfarben in AppSettings.Palette)
   Views/SettingsView      Glas-Design: links Bereiche (Allgemein, Export, Tonspuren, Design, Aufnahme, Einblendung, Programm) als Glas-Tafel (`GlassNavItem`, gewählt = Akzent + Strich), rechts nur der gewählte Bereich (blendet ein), Karten = `GlassCard`; Logo im Hintergrund wie in der Bibliothek.
                           Inhalt: Ordner (+ Unterordner an/aus), Player-Farben, Discord, Export-Ordner, Tonspuren (Name, Farbe, standardmäßig an, +/–), Design (Farbverlauf + Akzentfarbe), Updates, FFmpeg/GPU, Credits ganz unten ("Credits to Yippie for the Logo and the Name", Wortlaut von Kev)
-  SingleInstance          Clippy läuft nur einmal: zweiter Start holt das offene Fenster nach vorne (Mutex + EventWaitHandle) und beendet sich
+  SingleInstance          Clippy läuft nur einmal: zweiter Start holt das offene Fenster nach vorne (Mutex + EventWaitHandle), mit `--aufnahme` gleich auf Einstellungen → Aufnahme, und beendet sich
   AppUpdater, ShellFiles, ClipboardFiles (Bild/Datei für Discord kopieren), Dialogs, FolderPicker
 src/ClippyMini/           Mini-Programm im Tray (Native AOT) für die Clip-Einblendung + Test-Skript für den Workflow
 installer/                      Inno-Setup-Skript (Clippy.iss), Assistent-Bilder, Test-Skript für den Workflow
@@ -236,7 +242,7 @@ Grundregel: Alles, was sich ohne Fenster testen lässt, gehört nach `ClipManage
 | Zwischen-Exporte, Standbilder und GIFs (2 Tage) | `%TEMP%\Clippy-eyt\Export\` |
 | Fehler-Log | `%LocalAppData%\Clippy-eyt\log.txt` |
 | Stand der eingebauten Aufnahme (für die Anzeige in Clippy) | `%AppData%\Clippy-eyt\rekorder.txt` |
-| Eingebaute Aufnahme: Einstellungen, Protokoll (`protokoll.txt`) | `%LocalAppData%\Clippy-eyt\rekorder\`, Clips in `Videos\Clippy` |
+| Eingebaute Aufnahme: Einstellungen (`einstellungen.json`), Protokoll (`protokoll.txt`) | `%LocalAppData%\Clippy-eyt\rekorder\`, Clips in `Videos\Clippy` |
 | Exporte (Standard) | `Videos\Clip Manager Exporte` |
 
 ## Kevs OBS-Setup (Referenz für Tests und Spuren-Namen)

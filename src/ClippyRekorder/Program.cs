@@ -8,11 +8,15 @@ internal static class Program
 {
     // „--beenden“ ruft auch der Installer, der Mutex steht deshalb auch in Clippys RecorderStatus
     private const string MutexName = @"Local\ClippyEytRekorder";
-    private const string ShowEvent = @"Local\ClippyEytRekorderZeigen";
     private const string QuitEvent = @"Local\ClippyEytRekorderBeenden";
 
+    // Diese löst Clippy aus, die Namen stehen auch in seinem RecorderLink
+    private const string ReloadEvent = @"Local\ClippyEytRekorderNeuLaden";
+    private const string ClipEvent = @"Local\ClippyEytRekorderClip";
+    private const string RetryEvent = @"Local\ClippyEytRekorderNochmal";
+
     /// <summary>
-    /// Ohne alles = Fenster zeigen (auch das eines schon laufenden Rekorders). <c>--tray</c> = nur Symbol neben der Uhr.
+    /// <c>--tray</c> = aufnehmen, zu sehen ist nur das Symbol neben der Uhr. Ohne alles = dasselbe und dazu Clippys Seite „Aufnahme“ öffnen.
     /// <c>--beenden</c> = laufenden Rekorder schließen und warten, bis er zu ist (Installer und Update).
     /// <c>--selbsttest Ordner Game|Monitor</c> = ohne Fenster aufnehmen, einen Clip speichern, beenden (0 = Clip da).
     /// Beim Spiel muss dafür schon ein Vollbild-Programm laufen. Benutzt der Build auf GitHub.
@@ -38,9 +42,7 @@ internal static class Program
         {
             if (args is not ["--tray"])
             {
-                // Sonst darf sich das andere Fenster nicht nach vorne holen
-                AllowSetForegroundWindow(-1);
-                Signal(ShowEvent);
+                Clippy.Open(recorderPage: true);
             }
 
             return 0;
@@ -64,27 +66,34 @@ internal static class Program
         app.DispatcherUnhandledException += (_, e) =>
         {
             Log.Write($"Absturz: {e.Exception}");
+            Clippy.WriteStatus(new Status("closed", ""));
             MessageBox.Show($"Die Aufnahme ist abgestürzt. Was passiert ist, steht hier:\n{Log.FilePath}", "Clippy Aufnahme");
             e.Handled = true;
             app.Shutdown(1);
         };
 
-        var window = new MainWindow();
-        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
+        var engine = new Engine();
+        using var reload = new EventWaitHandle(false, EventResetMode.AutoReset, ReloadEvent);
+        using var clip = new EventWaitHandle(false, EventResetMode.AutoReset, ClipEvent);
+        using var retry = new EventWaitHandle(false, EventResetMode.AutoReset, RetryEvent);
         using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEvent);
-        ThreadPool.RegisterWaitForSingleObject(show, (_, _) => window.Dispatcher.BeginInvoke(window.BringToFront), null, -1, false);
-        ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => window.Dispatcher.BeginInvoke(window.Quit), null, -1, false);
-        app.SessionEnding += (_, _) => window.Quit();
+        foreach (var (signal, action) in new (EventWaitHandle, Action)[]
+        {
+            (reload, engine.Reload), (clip, engine.OnClip), (retry, engine.Retry), (quit, engine.Quit),
+        })
+        {
+            ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => app.Dispatcher.BeginInvoke(action), null, -1, false);
+        }
+
+        app.SessionEnding += (_, _) => engine.Quit();
         app.Startup += (_, _) =>
         {
-            if (args is ["--tray"])
+            if (args is not ["--tray"])
             {
-                window.StartHidden();
+                Clippy.Open(recorderPage: true);
             }
-            else
-            {
-                window.Show();
-            }
+
+            engine.Start();
         };
         return app.Run();
     }
@@ -119,9 +128,6 @@ internal static class Program
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int index);
-
-    [DllImport("user32.dll")]
-    private static extern bool AllowSetForegroundWindow(int process);
 
     private static int SelfTest(string folder, PictureSource picture)
     {
