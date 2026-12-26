@@ -41,4 +41,4 @@ foreach ($dll in Get-ChildItem "$Ziel/core/win-capture/data" -Filter 'graphics-h
 }
 
 $liesmich = "$Ziel/LIESMICH.txt"
-(Get-Content $liesmich -Raw -Encoding utf8).Replace('@OBS@', $version) | Set-Content $liesmich -Encoding utf8BOM -NoNewline
+(Get-Content $liesmich -Raw -Encoding utf8).Replace('@OBS@', $version).Replace('@COMMIT@', "$env:GITHUB_SHA") | Set-Content $liesmich -Encoding utf8BOM -NoNewline

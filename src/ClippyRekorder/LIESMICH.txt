@@ -22,10 +22,14 @@ sie für Vulkan-Spiele in der Registry ein (Khronos\Vulkan\ImplicitLayers). Beid
 
 LIZENZEN
 Der Testrekorder steht unter der GNU GPL Version 2 (Datei LICENSE).
-Quelltext: https://github.com/BobKabo/clip-manager (Branch test/rekorder, Ordner src/ClippyRekorder)
+Quelltext: https://github.com/BobKabo/clip-manager 
+Stand @COMMIT@, Ordner src/ClippyRekorder
 
 Unverändert mitgeliefert werden Teile von OBS Studio @OBS@ (GPL-2.0-or-later) samt FFmpeg und x264:
 https://github.com/obsproject/obs-studio/tree/@OBS@
 https://github.com/obsproject/obs-deps
+
+Außerdem drin: die .NET-Laufzeit (MIT, https://github.com/dotnet), die Visual-C++-Laufzeit von Microsoft
+und die Schrift JetBrains Mono (SIL Open Font License 1.1, https://github.com/JetBrains/JetBrainsMono).
 
 ObsKit.NET 1.7.0 (GPL-2.0-only): https://github.com/Segergren/ObsKit.NET

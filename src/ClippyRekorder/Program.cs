@@ -20,14 +20,28 @@ internal static class Program
             return 1;
         }
 
-        Log.Start();
+        try
+        {
+            Log.Start();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Dann eben ohne Protokoll
+        }
+
         if (args is ["--selbsttest", var folder, var picture])
         {
             return SelfTest(folder, Enum.Parse<PictureSource>(picture));
         }
 
         var app = new Application();
-        app.DispatcherUnhandledException += (_, e) => Log.Write($"Absturz: {e.Exception}");
+        app.DispatcherUnhandledException += (_, e) =>
+        {
+            Log.Write($"Absturz: {e.Exception}");
+            MessageBox.Show($"Der Testrekorder ist abgestürzt. Was passiert ist, steht hier:\n{Log.FilePath}", "Clippy Testrekorder");
+            e.Handled = true;
+            app.Shutdown(1);
+        };
         return app.Run(new MainWindow());
     }
 
@@ -57,7 +71,8 @@ internal static class Program
                 Thread.Sleep(100);
             }
 
-            Thread.Sleep(TimeSpan.FromSeconds(6));
+            // Länger als der Puffer: So zeigt die Länge des Clips, ob das Wegwerfen alter Sekunden stimmt
+            Thread.Sleep(TimeSpan.FromSeconds(15));
             var path = recorder.SaveClipAsync().GetAwaiter().GetResult();
             Log.Write($"Selbsttest fertig: {path}");
             return 0;

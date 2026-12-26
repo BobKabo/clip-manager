@@ -11,6 +11,11 @@ internal static class Mp4File
     /// </summary>
     public static bool IsComplete(string path)
     {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
         using var file = File.OpenRead(path);
         Span<byte> head = stackalloc byte[16];
         while (file.Position + 8 <= file.Length)

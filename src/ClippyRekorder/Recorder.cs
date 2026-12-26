@@ -53,6 +53,10 @@ public sealed class Recorder : IDisposable
     /// <summary>exe des erfassten Spiels, null = gerade keins.</summary>
     public string? CurrentGame => _game is { IsHooked: true } game ? game.HookedExecutable : null;
 
+    /// <summary>exe des Spiels, das noch im Puffer zu sehen ist, auch wenn es gerade beendet wurde.</summary>
+    public string? RecentGame =>
+        CurrentGame ?? (DateTime.UtcNow - _lastGameEnd < TimeSpan.FromSeconds(_clipSeconds) ? _lastGame : null);
+
     public string EncoderName { get; private set; } = "";
 
     /// <summary>Namen der Tonspuren im Clip, Spur 1 zuerst.</summary>
@@ -64,7 +68,7 @@ public sealed class Recorder : IDisposable
         var folder = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(folder, "obs.dll")))
         {
-            throw new FileNotFoundException("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten.");
+            throw new RecorderException("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten.");
         }
 
         _canvas = Even(monitor);
@@ -123,7 +127,7 @@ public sealed class Recorder : IDisposable
         if (_saveFailed is { } failed && (message.Contains("Could not write packet") || message.Contains("Could not write headers")
             || message.Contains("Failed to create process pipe")))
         {
-            failed.TrySetException(new IOException("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?"));
+            failed.TrySetException(new RecorderException("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?"));
         }
     }
 
@@ -133,7 +137,7 @@ public sealed class Recorder : IDisposable
         // Nicht mitten im Speichern den Puffer wegziehen
         if (!_saving.Wait(TimeSpan.FromSeconds(30)))
         {
-            throw new InvalidOperationException("Der letzte Clip wird noch gespeichert.");
+            throw new RecorderException("Der letzte Clip wird noch gespeichert.");
         }
 
         try
@@ -146,6 +150,7 @@ public sealed class Recorder : IDisposable
                 Obs.SetVideo(SetVideo);
             }
 
+            _lastGame = null; // Der Puffer fängt leer an
             _clipSeconds = settings.ClipSeconds;
             _hotkey!.Bind(new ObsKeyCombination(Enum.Parse<ObsKey>(settings.Hotkey)));
             BuildSources(settings);
@@ -172,8 +177,8 @@ public sealed class Recorder : IDisposable
 
         try
         {
-            var buffer = _buffer ?? throw new InvalidOperationException("Der Rekorder läuft nicht.");
-            var game = CurrentGame ?? (DateTime.UtcNow - _lastGameEnd < TimeSpan.FromSeconds(_clipSeconds) ? _lastGame : null);
+            var buffer = _buffer ?? throw new RecorderException("Der Rekorder läuft nicht.");
+            var game = RecentGame;
             _saveFailed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             string? path;
             try
@@ -184,7 +189,7 @@ public sealed class Recorder : IDisposable
             {
                 // Eine verspätete Fertig-Meldung würde sonst zum nächsten Clip zählen. Der Puffer muss neu gestartet werden.
                 buffer.ForceStop();
-                throw new TimeoutException("Das Speichern hat zu lange gedauert. Der Puffer startet neu.");
+                throw new RecorderException("Das Speichern hat zu lange gedauert. Der Puffer startet neu.");
             }
             finally
             {
@@ -193,7 +198,8 @@ public sealed class Recorder : IDisposable
 
             if (path is null || !Mp4File.IsComplete(path))
             {
-                throw new IOException("Die Datei ist unvollständig. Ist der Datenträger voll?");
+                TryDelete(path);
+                throw new RecorderException("Die Datei ist unvollständig. Ist der Datenträger voll?");
             }
 
             path = NameAfterGame(path, game);
@@ -203,6 +209,21 @@ public sealed class Recorder : IDisposable
         finally
         {
             _saving.Release();
+        }
+    }
+
+    private static void TryDelete(string? path)
+    {
+        try
+        {
+            if (path is not null)
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"Kaputte Datei bleibt liegen: {ex.Message}");
         }
     }
 
@@ -298,7 +319,6 @@ public sealed class Recorder : IDisposable
 
     private void StartBuffer(RecorderSettings settings)
     {
-        string? firstError = null;
         foreach (var create in VideoEncoders(settings.Bitrate))
         {
             var encoder = create();
@@ -314,12 +334,11 @@ public sealed class Recorder : IDisposable
                 return;
             }
 
-            firstError ??= buffer.LastError;
             Log.Write($"{encoder.TypeId} startet nicht: {buffer.LastError ?? "ohne Angabe"}");
             buffer.Dispose();
         }
 
-        throw new InvalidOperationException($"Die Aufnahme startet nicht. {firstError}".TrimEnd());
+        throw new RecorderException("Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal.");
     }
 
     /// <summary>Erst die Grafikkarte, zuletzt der Prozessor. Manche melden sich an, starten dann aber doch nicht.</summary>
@@ -418,3 +437,6 @@ public sealed class Recorder : IDisposable
         _obs = null;
     }
 }
+
+/// <summary>Fehler mit einer Meldung, die man dem Nutzer so zeigen kann.</summary>
+public sealed class RecorderException(string message) : Exception(message);

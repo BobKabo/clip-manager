@@ -64,7 +64,8 @@ jobs:
             $ton = @($info.streams | Where-Object codec_type -eq audio)
             "${bild}: $($clip.Name), $($info.format.duration) s, $($ton.Count) Tonspuren: $(($ton.tags | ForEach-Object { $_.title ?? $_.handler_name }) -join ', ')"
             if ($ton.Count -ne 5) { $fehler += "${bild}: $($ton.Count) statt 5 Tonspuren" }
-            if ([double]$info.format.duration -lt 4) { $fehler += "${bild}: zu kurz" }
+            $dauer = [double]$info.format.duration
+            if ($dauer -lt 9.5 -or $dauer -gt 11.5) { $fehler += "${bild}: $dauer s statt 10 s" }
             & "$ff/ffmpeg.exe" -v error -y -sseof -2 -i $clip.FullName -frames:v 1 "test/$bild.png"
             $hell = & "$ff/ffmpeg.exe" -v error -sseof -2 -i $clip.FullName -vf 'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-' -frames:v 1 -f null -
             $wert = [double]("$hell" -replace '(?s).*YAVG=([\d.]+).*', '$1')
@@ -73,12 +74,18 @@ jobs:
           }
 
           # Das echte Fenster: starten, im „Spiel“ F9 drücken, danach ein Foto vom Fenster
-          Add-Type -Namespace Test -Name Tasten -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'
+          Add-Type -Namespace Test -Name Tasten -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();'
           $app = Start-Process Clippy-Testrekorder/ClippyRekorder.exe -PassThru
           Start-Sleep 8
           if (-not $spiel.HasExited) { $spiel.Kill() }
           $spiel = Start-Process "$ff/ffplay.exe" -PassThru -ArgumentList '-fs -an -f lavfi -i testsrc2=size=1280x720:rate=60'
-          Start-Sleep 15
+          Start-Sleep 4
+          # Windows lässt nur nach einem Tastendruck ein anderes Fenster nach vorne. Ein echtes Spiel ist beim Spielen immer vorne.
+          $spiel.Refresh()
+          [Test.Tasten]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [Test.Tasten]::SetForegroundWindow($spiel.MainWindowHandle) | Out-Null; [Test.Tasten]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+          Start-Sleep 12
+          "Vorne: $([Test.Tasten]::GetForegroundWindow()), Spiel: $($spiel.MainWindowHandle)"
+          & "$ff/ffmpeg.exe" -v error -y -f gdigrab -i desktop -frames:v 1 test/spiel.png
           [Test.Tasten]::keybd_event(0x78, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300; [Test.Tasten]::keybd_event(0x78, 0, 2, [UIntPtr]::Zero)
           Start-Sleep 5
           if (-not $spiel.HasExited) { $spiel.Kill() }

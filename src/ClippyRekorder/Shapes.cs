@@ -51,13 +51,26 @@ internal sealed class CornerBrackets : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        foreach (var x in (double[])[0, 1])
+        var pen = new Pen(Stroke, Thickness);
+        pen.Freeze();
+        var (right, bottom) = (ActualWidth - Thickness / 2, ActualHeight - Thickness / 2);
+        const double near = Thickness / 2;
+        Corner(near, near, 1, 1);
+        Corner(right, near, -1, 1);
+        Corner(near, bottom, 1, -1);
+        Corner(right, bottom, -1, -1);
+
+        void Corner(double x, double y, int inX, int inY)
         {
-            foreach (var y in (double[])[0, 1])
+            var angle = new StreamGeometry();
+            using (var path = angle.Open())
             {
-                dc.DrawRectangle(Stroke, null, new Rect(x * (ActualWidth - Arm), y * (ActualHeight - Thickness), Arm, Thickness));
-                dc.DrawRectangle(Stroke, null, new Rect(x * (ActualWidth - Thickness), y * (ActualHeight - Arm), Thickness, Arm));
+                path.BeginFigure(new Point(x + inX * Arm, y), isFilled: false, isClosed: false);
+                path.PolyLineTo([new Point(x, y), new Point(x, y + inY * Arm)], isStroked: true, isSmoothJoin: false);
             }
+
+            angle.Freeze();
+            dc.DrawGeometry(null, pen, angle);
         }
     }
 }

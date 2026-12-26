@@ -31,6 +31,7 @@ internal sealed partial class MainWindow : Window
     private RecorderSettings _settings = RecorderSettings.Load();
     private readonly Stopwatch _stopped = Stopwatch.StartNew();
     private int _failures;
+    private int _ticks;
     private bool _started;
     private bool _saving;
     private bool _justSaved;
@@ -170,15 +171,38 @@ internal sealed partial class MainWindow : Window
     /// <summary>Bricht die Aufnahme ab (z. B. neuer Grafiktreiber), startet sie von selbst neu. Klappt das nicht, nach drei Mal Schluss.</summary>
     private void OnTick()
     {
+        if (_recorder.IsRunning && _buffered.Elapsed > TimeSpan.FromSeconds(60))
+        {
+            _failures = 0; // Läuft stabil
+        }
+
         if (!_recorder.IsRunning && !_applyTimer.IsEnabled && !_saving && _failures < 3 && _stopped.Elapsed > TimeSpan.FromSeconds(5))
         {
             Log.Write("Die Aufnahme steht, Neustart");
+            SystemSounds.Hand.Play();
+            _failures++;
             _stopped.Restart();
             RestartBuffer();
             return;
         }
 
+        if (++_ticks % 5 == 0 && IsActive)
+        {
+            CheckForObs();
+        }
+
         ShowState();
+    }
+
+    /// <summary>Pro Spiel kommt nur ein OBS an das Bild: Läuft das normale daneben, geht hier vielleicht nichts.</summary>
+    private void CheckForObs()
+    {
+        var others = Process.GetProcessesByName("obs64");
+        SetText(ObsWarning, others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt der Testrekorder vielleicht kein Spielbild." : "");
+        foreach (var other in others)
+        {
+            other.Dispose();
+        }
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -209,22 +233,13 @@ internal sealed partial class MainWindow : Window
         try
         {
             _recorder.Apply(_settings, Program.PrimaryMonitorPixels());
-            _failures = 0;
         }
         catch (Exception ex)
         {
-            _failures++;
             Fail(ex);
         }
 
-        // Pro Spiel kommt nur ein OBS an das Bild: Läuft das normale daneben, geht hier vielleicht nichts
-        var others = Process.GetProcessesByName("obs64");
-        SetText(ObsWarning, others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt der Testrekorder vielleicht kein Spielbild." : "");
-        foreach (var other in others)
-        {
-            other.Dispose();
-        }
-
+        CheckForObs();
         _buffered.Restart();
         ShowState();
     }
@@ -232,9 +247,19 @@ internal sealed partial class MainWindow : Window
     private void OnHotkey()
     {
         // Beim Einstellen drückt man vielleicht die alte Taste
-        if (!_capturing && _recorder.IsRunning)
+        if (_capturing)
+        {
+            return;
+        }
+
+        if (_recorder.IsRunning && !_applyTimer.IsEnabled)
         {
             _ = SaveClipAsync();
+        }
+        else
+        {
+            // Im Spiel sieht man das Fenster nicht: Ohne Ton glaubt man, der Clip wäre da
+            SystemSounds.Hand.Play();
         }
     }
 
@@ -259,7 +284,7 @@ internal sealed partial class MainWindow : Window
 
         _saving = true;
         ShowState();
-        var black = _settings.Picture == PictureSource.Game && _recorder.CurrentGame is null;
+        var black = _settings.Picture == PictureSource.Game && _recorder.RecentGame is null;
         var tracks = _recorder.Tracks.Count;
         try
         {
@@ -274,7 +299,7 @@ internal sealed partial class MainWindow : Window
             SystemSounds.Hand.Play();
             LastTitle.Text = "Clip nicht gespeichert";
             LastTitle.Foreground = Paint("Bad");
-            LastDetail.Text = ex.Message;
+            LastDetail.Text = Explain(ex);
             LastWarning.Visibility = Visibility.Collapsed;
             LastClip.IsEnabled = false;
         }
@@ -311,8 +336,13 @@ internal sealed partial class MainWindow : Window
     private void Fail(Exception ex)
     {
         Log.Write($"Fehler: {ex}");
-        _error = ex.Message;
+        _error = Explain(ex);
     }
+
+    /// <summary>Eigene Meldungen sind schon verständlich, die von Windows und OBS stehen nur im Protokoll.</summary>
+    private static string Explain(Exception ex) => ex is RecorderException ? ex.Message
+        : ex is IOException or UnauthorizedAccessException ? "Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt. Wähle einen anderen."
+        : "Da ist etwas schiefgegangen. Genaueres steht im Protokoll.";
 
     private void ShowState()
     {
@@ -380,7 +410,8 @@ internal sealed partial class MainWindow : Window
     {
         KeyCap.Text = ClipKey.Label(_settings.Hotkey);
         FolderText.Text = _settings.ClipFolder;
-        SizeText.Text = $"Ein voller Clip hat ungefähr {_settings.Bitrate / 8.0 / 1000 * _settings.ClipSeconds:0} MB.";
+        var megabytes = _settings.Bitrate / 8.0 / 1000 * _settings.ClipSeconds;
+        SizeText.Text = $"Ein voller Clip hat ungefähr {megabytes:0} MB. So viel Arbeitsspeicher braucht der Rekorder auch.";
         ShowKeyButton();
     }
 
@@ -550,7 +581,7 @@ internal sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
             Log.Write($"Öffnen fehlgeschlagen: {ex}");
-            MessageBox.Show(this, $"Das lässt sich gerade nicht öffnen.\n{ex.Message}", "Clippy Testrekorder");
+            MessageBox.Show(this, "Das lässt sich gerade nicht öffnen.", "Clippy Testrekorder");
         }
     }
 
