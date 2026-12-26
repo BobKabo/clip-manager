@@ -13,7 +13,7 @@ public enum FeedbackKind
 }
 
 /// <param name="Name">Discord-Name für Rückfragen, null = keiner.</param>
-/// <param name="PcInfo">Version, Windows, Grafikkarte; null = nicht mitschicken.</param>
+/// <param name="PcInfo">Version, Windows, Prozessor, RAM, Grafikkarte; null = nicht mitschicken.</param>
 /// <param name="Images">Bilder als JPEG.</param>
 /// <param name="Log">Aufgeräumtes Fehler-Log (<see cref="FeedbackLog"/>), null = nicht mitschicken.</param>
 public sealed record FeedbackMessage(
