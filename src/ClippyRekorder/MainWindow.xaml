@@ -21,7 +21,16 @@
   </Window.TaskbarItemInfo>
 
   <Grid Background="{StaticResource Glow}">
-    <local:GlyphRaster Stroke="{StaticResource Edge}" Opacity="0.5" />
+    <local:GlyphRaster Stroke="{StaticResource Edge}" Opacity="0.8">
+      <!-- Links steht der Text direkt auf dem Hintergrund: dort fast weg, zum rechten Rand hin kräftig -->
+      <local:GlyphRaster.OpacityMask>
+        <LinearGradientBrush EndPoint="1,0">
+          <GradientStop Color="#08000000" Offset="0" />
+          <GradientStop Color="#08000000" Offset="0.5" />
+          <GradientStop Color="#FF000000" Offset="0.85" />
+        </LinearGradientBrush>
+      </local:GlyphRaster.OpacityMask>
+    </local:GlyphRaster>
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
       <StackPanel Margin="28,20,22,14">
         <StackPanel Orientation="Horizontal">
