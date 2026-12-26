@@ -8,7 +8,8 @@ SO GEHT ES
    Das kommt, weil das Programm nicht signiert ist.
 3. Normales OBS schließen, falls es läuft. Pro Spiel kommt nur eins von beiden an das Bild.
 4. Spiel starten. Im Fenster steht dann "Nimmt auf:" und der Name des Spiels.
-5. F9 drücken. Der Clip landet in "Videos\Clippy-Testrekorder".
+5. Rechts auswählen, welches Programm deine Musik, dein Browser und dein Discord ist. Jedes bekommt eine eigene Tonspur.
+6. F9 drücken. Der Clip landet in "Videos\Clippy-Testrekorder".
 
 Wird das Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
 Unbekannte Spiele erkennt der Rekorder nur im Vollbild. Steht dort etwas anderes als ein Spiel, auf "Das ist kein Spiel" klicken.

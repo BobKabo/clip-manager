@@ -167,7 +167,8 @@ public sealed class Recorder : IDisposable
 
             _lastGame = null; // Der Puffer fängt leer an
             _clipSeconds = settings.ClipSeconds;
-            _notGames = settings.NotGames;
+            string?[] apps = [settings.MusicApp, settings.BrowserApp, settings.VoiceApp];
+            _notGames = [.. settings.NotGames, .. apps.OfType<string>()];
             _hotkey!.Bind(new ObsKeyCombination(Enum.Parse<ObsKey>(settings.Hotkey)));
             BuildSources(settings);
             StartBuffer(settings);
@@ -313,16 +314,13 @@ public sealed class Recorder : IDisposable
         var tracks = new List<string> { "Alles" };
         uint channel = 1; // Kanal 0 ist das Bild
 
-        // Nimmt Ton-Quellen auf eine eigene Spur und, wenn gewünscht, zusätzlich auf Spur 1 (alles)
-        void AddTrack(string name, bool inMix, params Source[] sources)
+        // Nimmt eine Ton-Quelle auf eine eigene Spur und, wenn gewünscht, zusätzlich auf Spur 1 (alles)
+        void AddTrack(string name, bool inMix, Source source)
         {
             tracks.Add(name);
-            foreach (var source in sources)
-            {
-                source.SetAudioTracks(inMix ? [1, tracks.Count] : [tracks.Count]);
-                _sources.Add(source);
-                Obs.SetOutputSource(channel++, source);
-            }
+            source.SetAudioTracks(inMix ? [1, tracks.Count] : [tracks.Count]);
+            _sources.Add(source);
+            Obs.SetOutputSource(channel++, source);
         }
 
         _scene = Obs.Scenes.Create("Clippy");
@@ -349,15 +347,16 @@ public sealed class Recorder : IDisposable
         }
 
         // Beim Bildschirm steckt der Ton dieser Programme schon im PC-Ton: nicht doppelt auf Spur 1
-        if (settings.Discord)
+        foreach (var (name, exe) in new[]
         {
-            AddTrack("Discord", inMix: game, ApplicationAudioCapture.FromExecutable("Discord.exe", "Discord"));
-        }
-
-        if (settings.Media)
+            ("Discord", settings.VoiceApp), ("Musik", settings.MusicApp), ("Browser", settings.BrowserApp),
+        })
         {
-            Log.Write($"Browser auf eigener Spur: {string.Join(", ", Browsers.Executables)}");
-            AddTrack("Spotify & Browser", inMix: game, [.. Browsers.Executables.Prepend("Spotify.exe").Select(exe => ApplicationAudioCapture.FromExecutable(exe, exe))]);
+            if (exe is not null)
+            {
+                Log.Write($"Tonspur {name}: {exe}");
+                AddTrack(name, inMix: game, ApplicationAudioCapture.FromExecutable(exe, name));
+            }
         }
 
         Obs.SetOutputSource(0, _scene);

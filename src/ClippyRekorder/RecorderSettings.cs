@@ -25,8 +25,11 @@ public sealed record RecorderSettings
     /// <summary>Clip-Taste als Name aus <c>ObsKey</c>.</summary>
     public string Hotkey { get; init; } = "F9";
     public bool Microphone { get; init; } = true;
-    public bool Discord { get; init; } = true;
-    public bool Media { get; init; }
+
+    /// <summary>Programme mit eigener Tonspur als exe-Name, null = aus.</summary>
+    public string? MusicApp { get; init; } = "Spotify.exe";
+    public string? BrowserApp { get; init; } = Apps.DefaultBrowser;
+    public string? VoiceApp { get; init; } = "Discord.exe";
 
     /// <summary>exe-Namen, die der Nutzer mit „Das ist kein Spiel“ ausgeschlossen hat.</summary>
     public string[] NotGames { get; init; } = [];

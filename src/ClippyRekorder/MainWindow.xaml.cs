@@ -42,6 +42,8 @@ internal sealed partial class MainWindow : Window
     private string? _error;
     private string? _lastClip;
 
+    private Action? _showApps;
+
     // Clip-Taste einstellen: Übernommen wird erst beim Loslassen, sonst löst die neue Taste sofort einen Clip aus
     private bool _capturing;
     private string? _pressedKey;
@@ -59,8 +61,9 @@ internal sealed partial class MainWindow : Window
         AddChoices(QualityChoice, "Qualität", s => s.Bitrate, (s, v) => s with { Bitrate = v },
             ("Spart Platz", 6000), ("Mittel", 10000), ("Hoch", 20000));
         MicrophoneBox.IsChecked = _settings.Microphone;
-        DiscordBox.IsChecked = _settings.Discord;
-        MediaBox.IsChecked = _settings.Media;
+        AddAppChoice("Musik", s => s.MusicApp, (s, exe) => s with { MusicApp = exe });
+        AddAppChoice("Browser", s => s.BrowserApp, (s, exe) => s with { BrowserApp = exe });
+        AddAppChoice("Discord", s => s.VoiceApp, (s, exe) => s with { VoiceApp = exe });
         ShowSettings();
         ShowState();
 
@@ -431,6 +434,7 @@ internal sealed partial class MainWindow : Window
         FolderText.Text = _settings.ClipFolder;
         var megabytes = _settings.Bitrate / 8.0 / 1000 * _settings.ClipSeconds;
         SizeText.Text = $"Ein voller Clip hat ungefähr {megabytes:0} MB. So viel Arbeitsspeicher braucht der Rekorder auch.";
+        _showApps?.Invoke();
         NotGames.Visibility = _settings.NotGames.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         NotGamesText.Text = $"Zählt nicht als Spiel: {string.Join(", ", _settings.NotGames)}";
         ShowKeyButton();
@@ -457,11 +461,68 @@ internal sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>Eine Zeile „Musik: [Brave ▾]“. Ein Programm geht nur auf eine Spur, sonst wäre es im Clip doppelt zu hören.</summary>
+    private void AddAppChoice(string role, Func<RecorderSettings, string?> get, Func<RecorderSettings, string?, RecorderSettings> set)
+    {
+        var button = new Button { MinWidth = 190 };
+        AutomationProperties.SetName(button, $"Programm für {role}");
+        void Show() => button.Content = $"{(get(_settings) is { } exe ? Apps.Label(exe) : "Aus")} ▾";
+
+        void Choose(string? exe)
+        {
+            var settings = _settings;
+            if (exe is not null)
+            {
+                settings = settings with
+                {
+                    MusicApp = Without(settings.MusicApp, exe),
+                    BrowserApp = Without(settings.BrowserApp, exe),
+                    VoiceApp = Without(settings.VoiceApp, exe),
+                };
+            }
+
+            Change(set(settings, exe));
+        }
+
+        button.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+            void Add(string text, Action choose)
+            {
+                var item = new MenuItem { Header = new TextBlock { Text = text } };
+                item.Click += (_, _) => choose();
+                menu.Items.Add(item);
+            }
+
+            Add("Aus", () => Choose(null));
+            foreach (var exe in Apps.Choices())
+            {
+                Add(Apps.Label(exe), () => Choose(exe));
+            }
+
+            Add("Anderes Programm …", () =>
+            {
+                var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Programm für {role}", Filter = "Programme|*.exe" };
+                if (dialog.ShowDialog(this) == true)
+                {
+                    Choose(Path.GetFileName(dialog.FileName));
+                }
+            });
+            menu.IsOpen = true;
+        };
+
+        _showApps += Show;
+        var row = new DockPanel { LastChildFill = false };
+        row.Children.Add(new TextBlock { Text = role, FontSize = 13, Width = 84, Margin = new Thickness(0, 0, 0, 8), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(button);
+        AppChoice.Children.Add(row);
+    }
+
+    private static string? Without(string? current, string exe) => string.Equals(current, exe, StringComparison.OrdinalIgnoreCase) ? null : current;
+
     private void OnTracksChanged(object sender, RoutedEventArgs e) => Change(_settings with
     {
         Microphone = MicrophoneBox.IsChecked == true,
-        Discord = DiscordBox.IsChecked == true,
-        Media = MediaBox.IsChecked == true,
     });
 
     private void OnCaptureKey(object sender, RoutedEventArgs e)

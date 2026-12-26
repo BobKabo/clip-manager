@@ -114,7 +114,7 @@ internal static partial class GameFinder
         var exe = Path.GetFileName(path);
         var name = Path.GetFileNameWithoutExtension(path);
         return excluded.Contains(exe, StringComparer.OrdinalIgnoreCase)
-            || Browsers.Executables.Contains(exe, StringComparer.OrdinalIgnoreCase)
+            || Apps.IsBrowser(exe)
             || NoGames.Contains(name)
             || HelperWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase))
             || path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + '\\', StringComparison.OrdinalIgnoreCase);

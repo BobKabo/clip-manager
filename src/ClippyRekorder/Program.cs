@@ -58,7 +58,8 @@ internal static class Program
             using var recorder = new Recorder();
             recorder.Start(PrimaryMonitorPixels());
             recorder.Apply(
-                new RecorderSettings { ClipFolder = Path.GetFullPath(folder), Picture = picture, Media = true, ClipSeconds = 10 }, PrimaryMonitorPixels());
+                new RecorderSettings { ClipFolder = Path.GetFullPath(folder), Picture = picture, ClipSeconds = 10,
+                    MusicApp = "brave.exe", BrowserApp = "zen.exe" }, PrimaryMonitorPixels());
 
             var wait = Stopwatch.StartNew();
             while (picture == PictureSource.Game && recorder.CurrentGame is null)

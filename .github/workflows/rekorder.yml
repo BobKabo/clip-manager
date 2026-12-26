@@ -63,7 +63,7 @@ jobs:
             $info = & "$ff/ffprobe.exe" -v error -show_streams -show_format -of json $clip.FullName | ConvertFrom-Json
             $ton = @($info.streams | Where-Object codec_type -eq audio)
             "${bild}: $($clip.Name), $($info.format.duration) s, $($ton.Count) Tonspuren: $(($ton.tags | ForEach-Object { $_.title ?? $_.handler_name }) -join ', ')"
-            if ($ton.Count -ne 5) { $fehler += "${bild}: $($ton.Count) statt 5 Tonspuren" }
+            if ($ton.Count -ne 6) { $fehler += "${bild}: $($ton.Count) statt 6 Tonspuren" }
             $dauer = [double]$info.format.duration
             if ($dauer -lt 9.5 -or $dauer -gt 11.5) { $fehler += "${bild}: $dauer s statt 10 s" }
             & "$ff/ffmpeg.exe" -v error -y -sseof -2 -i $clip.FullName -frames:v 1 "test/$bild.png"

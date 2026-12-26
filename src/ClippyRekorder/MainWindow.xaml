@@ -136,9 +136,8 @@
               <TextBlock Style="{StaticResource Label}" Margin="0,8,0,9" Text="Auf eigener Tonspur" />
               <WrapPanel>
                 <CheckBox x:Name="MicrophoneBox" Content="Mikro" Click="OnTracksChanged" />
-                <CheckBox x:Name="DiscordBox" Content="Discord" Click="OnTracksChanged" />
-                <CheckBox x:Name="MediaBox" Content="Spotify und Browser" Click="OnTracksChanged" />
               </WrapPanel>
+              <StackPanel x:Name="AppChoice" />
 
               <StackPanel x:Name="NotGames" Margin="0,8,0,0">
                 <TextBlock x:Name="NotGamesText" Style="{StaticResource Small}" Margin="0,0,0,8" />
