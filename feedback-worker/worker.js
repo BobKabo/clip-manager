@@ -213,5 +213,5 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Nur „fetch“ rausgeben: Mit einer zusätzlichen Eigenschaft hat Cloudflare den Code nicht angenommen (26.12.2026)
+// Nur „fetch“ rausgeben: An einer zusätzlichen Eigenschaft ist das Deployen bei Cloudflare vermutlich gescheitert (26.12.2026)
 export default createWorker();

@@ -28,8 +28,8 @@ public sealed class FeedbackException(string message) : Exception(message);
 /// </summary>
 public sealed class FeedbackSender(HttpClient http, string endpoint = FeedbackSender.Endpoint)
 {
-    /// <summary>Adresse der Zwischenstelle, nicht geheim. Leer = noch nicht eingerichtet.</summary>
-    public const string Endpoint = "";
+    /// <summary>Adresse der Zwischenstelle, nicht geheim.</summary>
+    public const string Endpoint = "https://clippy-feedback.kyroh.workers.dev/";
 
     // Dieselben Grenzen prüft auch der Worker
     public const int MaxTextLength = 1500;
