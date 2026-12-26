@@ -77,13 +77,13 @@ function Taste([string] $muster, [string] $taste) {
 # Räumt am Ende alles weg, was der Test gestartet hat (sonst hält es den Schritt offen)
 function Aufraeumen {
     Get-Process | Where-Object { $_.ProcessName -like 'Clippy-Setup*' -or $_.ProcessName -like '_unins*' -or
-        $_.ProcessName -in 'ClipManager', 'ClippyMini' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+        $_.ProcessName -in 'ClipManager', 'ClippyMini', 'ClippyRekorder' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
-$appDir = Join-Path $env:LOCALAPPDATA 'Programs\Clippy'
+$appDir = Join-Path $env:LOCALAPPDATA 'Programs\Clippy eyt'
 $exe = Join-Path $appDir 'ClipManager.exe'
-$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Clippy.lnk'
-$startmenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Clippy.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Clippy eyt.lnk'
+$startmenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Clippy eyt.lnk'
 
 # 1) Normale Installation, Seite für Seite mit Enter (= Standard-Knopf)
 Notiz "Installer: $Setup ($([math]::Round((Get-Item $Setup).Length / 1MB, 1)) MB)"
@@ -113,21 +113,29 @@ Pruefe (Test-Path $exe) "ClipManager.exe in $appDir"
 Pruefe (Test-Path (Join-Path $appDir 'ffmpeg\ffmpeg.exe')) 'ffmpeg mitinstalliert'
 $mini = Join-Path $appDir 'ClippyMini.exe'
 Pruefe (Test-Path $mini) 'Mini-Programm für die Einblendung mitinstalliert'
+$rekorder = Join-Path $appDir 'rekorder\ClippyRekorder.exe'
+Pruefe ((Test-Path $rekorder) -and (Test-Path (Join-Path $appDir 'rekorder\obs.dll'))) 'Aufnahme mitinstalliert'
 Pruefe (Test-Path (Join-Path $appDir 'unins000.exe')) 'Deinstaller vorhanden (daran erkennt Clippy die Installation)'
 Pruefe (Test-Path $desktop) 'Desktop-Symbol'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag'
 $uninstallKey = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
-    Where-Object { $_.PSChildName -like '*7CFDA170-CA07-4BE1-9736-51909BF275F5*' }
+    Where-Object { $_.PSChildName -like '*71D7D7C5-0AC6-4C61-AC9C-D7EF3A7E2C95*' }
 Pruefe ($null -ne $uninstallKey) 'Eintrag unter "Apps & Features"'
 if ($uninstallKey) { Notiz ("       Version dort: " + (Get-ItemProperty $uninstallKey.PSPath).DisplayVersion) }
 
 # Einblendung einschalten: Das Mini-Programm läuft dann beim Update und beim Deinstallieren im Hintergrund
-New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'ClipManager') | Out-Null
-Set-Content (Join-Path $env:APPDATA 'ClipManager\einblendung.txt') "an=1`nautostart=1" -Encoding utf8NoBOM
+New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Clippy-eyt') | Out-Null
+Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\einblendung.txt') "an=1`nautostart=1" -Encoding utf8NoBOM
 Start-Process $mini
 Start-Sleep 2
 $vorher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $vorher) 'Mini-Programm läuft'
+# Aufnahme genauso, sie hält viele Dateien im Programmordner offen
+Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\settings.json') '{ "RecorderEnabled": true, "RecorderAutostart": true }' -Encoding utf8NoBOM
+Start-Process $rekorder '--tray'
+Start-Sleep 6
+$aufnahmeVorher = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
+Pruefe ($null -ne $aufnahmeVorher) 'Aufnahme läuft'
 
 # 2) Update wie der Update-Knopf: Desktop-Symbol vorher löschen, es darf nicht wiederkommen
 Remove-Item $desktop -ErrorAction SilentlyContinue
@@ -143,14 +151,17 @@ Foto '9-clippy-nach-update'
 $nachher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $nachher -and $nachher.Id -ne $vorher.Id) 'Mini-Programm wurde fürs Update beendet und läuft wieder'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-Pruefe ((Get-ItemProperty $run).'Clippy Einblendung' -like '*ClippyMini.exe*') 'Mini-Programm startet mit Windows'
+$aufnahmeNachher = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
+Pruefe ($null -ne $aufnahmeNachher -and $aufnahmeNachher.Id -ne $aufnahmeVorher.Id) 'Aufnahme wurde fürs Update beendet und läuft wieder'
+Pruefe ((Get-ItemProperty $run).'Clippy eyt Aufnahme' -like '*ClippyRekorder.exe" --tray') 'Aufnahme startet mit Windows'
+Pruefe ((Get-ItemProperty $run).'Clippy eyt Einblendung' -like '*ClippyMini.exe*') 'Mini-Programm startet mit Windows'
 $laeuft | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 Pruefe (-not (Test-Path $desktop)) 'Gelöschtes Desktop-Symbol bleibt nach Update weg'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag bleibt nach Update'
 
 # 3) Deinstallieren: Nachfrage, dann Frage nach den eigenen Daten (Standard: behalten)
-$dataDir = Join-Path $env:APPDATA 'ClipManager'
+$dataDir = Join-Path $env:APPDATA 'Clippy-eyt'
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 Set-Content (Join-Path $dataDir 'test.txt') 'bleibt' -Encoding utf8
 $un = Start-Process (Join-Path $appDir 'unins000.exe') -PassThru
@@ -164,7 +175,9 @@ Taste '' '{ENTER}'
 Start-Sleep 3
 Pruefe (-not (Test-Path $exe)) 'Programm entfernt'
 Pruefe (-not (Test-Path $mini)) 'Mini-Programm entfernt'
-Pruefe ($null -eq (Get-ItemProperty $run).'Clippy Einblendung') 'Autostart-Eintrag entfernt'
+Pruefe (-not (Test-Path (Split-Path $rekorder))) 'Aufnahme entfernt'
+$eintraege = Get-ItemProperty $run
+Pruefe ($null -eq $eintraege.'Clippy eyt Einblendung' -and $null -eq $eintraege.'Clippy eyt Aufnahme') 'Autostart-Einträge entfernt'
 Pruefe (-not (Test-Path $startmenu)) 'Startmenü-Eintrag entfernt'
 Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" behalten'
 

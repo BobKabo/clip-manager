@@ -1,7 +1,7 @@
 namespace ClipManager.Core;
 
 /// <summary>
-/// Einfache Logdatei für die Fehlersuche (z.B. %LocalAppData%\ClipManager\log.txt).
+/// Einfache Logdatei für die Fehlersuche (z.B. %LocalAppData%\Clippy-eyt\log.txt).
 /// Wird zu groß (über 1 MB), fängt sie von vorne an.
 /// </summary>
 public static class Log

@@ -8,9 +8,10 @@ public sealed record SplashDesign(string Id, string Name, string Hint, IReadOnly
 /// <summary>Eine fertige Farbmischung zum Anklicken.</summary>
 public sealed record SplashPreset(string Name, IReadOnlyList<string> Colors);
 
-/// <summary>Alle Startbildschirme (Auswahl von Kev, 23.12.2026).</summary>
+/// <summary>Alle Startbildschirme (Auswahl von Kev, 23.12.2026, dazu der im Design von eyt.to).</summary>
 public static class SplashDesigns
 {
+    public const string Eyt = "eyt";
     public const string Build = "baukasten";
     public const string Neon = "neon";
     public const string Fill = "tank";
@@ -21,23 +22,26 @@ public static class SplashDesigns
     /// <summary>Statt einer Kennung: bei jedem Start ein anderer.</summary>
     public const string Random = "zufall";
 
-    public const string Default = Fill;
+    public const string Default = Eyt;
 
-    private static readonly string[] Clippy = { "#8B6CFF", "#C564CB", "#FF5C9A" };
+    private static readonly string[] Lime = { "#EAFF99", SiteColors.DefaultSignal, "#7FA300" };
 
     public static readonly IReadOnlyList<SplashDesign> All = new SplashDesign[]
     {
-        new(Build, "Baukasten", "Das Logo fliegt in Einzelteilen rein und rastet Stück für Stück ein.", Clippy),
-        new(Neon, "Neonschild", "Leuchtröhren gehen flackernd an, eine nach der anderen.", Clippy),
-        new(Fill, "Vollgetankt", "Der Wolf ist aus Glas und füllt sich beim Laden mit leuchtender Flüssigkeit.", new[] { "#7CF5D9", "#19B8E0", "#2456E8" }),
-        new(Sticker, "Holo-Sticker", "Ein Glitzer-Sticker wird direkt auf den Bildschirm geklebt.", Clippy),
-        new(Line, "Ein Strich", "Eine einzige leuchtende Linie zeichnet den Wolf.", Clippy),
-        new(Card, "Karte", "Der bisherige Startbildschirm mit Logo und Ladebalken.", new[] { "#6B4FD8", "#9A7BFF", "#D26BB0" }),
+        new(Eyt, "eyt.to", "Der Name lädt Streifen für Streifen, dahinter das Zeichen-Raster der Webseite.", new[] { SiteColors.DefaultSignal }),
+        new(Build, "Baukasten", "Das Logo fliegt in Einzelteilen rein und rastet Stück für Stück ein.", Lime),
+        new(Neon, "Neonschild", "Leuchtröhren gehen flackernd an, eine nach der anderen.", Lime),
+        new(Fill, "Vollgetankt", "Das Logo ist aus Glas und füllt sich beim Laden mit leuchtender Flüssigkeit.", Lime),
+        new(Sticker, "Holo-Sticker", "Ein Glitzer-Sticker wird direkt auf den Bildschirm geklebt.", Lime),
+        new(Line, "Ein Strich", "Eine einzige leuchtende Linie zeichnet das Logo.", Lime),
+        new(Card, "Karte", "Der bisherige Startbildschirm mit Logo und Ladebalken.", Lime),
     };
 
     public static readonly IReadOnlyList<SplashPreset> Presets = new SplashPreset[]
     {
-        new("Clippy", Clippy),
+        new("eyt.to", new[] { SiteColors.DefaultSignal }),
+        new("Lime", Lime),
+        new("Lila", new[] { "#8B6CFF", "#C564CB", "#FF5C9A" }),
         new("Ozean", new[] { "#7CF5D9", "#19B8E0", "#2456E8" }),
         new("Lava", new[] { "#FFD23F", "#FF7A18", "#D7263D" }),
         new("Gift", new[] { "#D9FF4A", "#4CD964", "#0B8F6A" }),

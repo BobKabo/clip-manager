@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.Windows;
 using Wc = System.Windows.Controls;
 using System.Windows.Input;
@@ -5,9 +6,11 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Storage;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Updates;
+using ClipManager.Theme;
 using ClipManager.Editor;
 using ClipManager.Views;
 using Wpf.Ui.Controls;
@@ -26,6 +29,7 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         VersionText.Text = $"Version {AppUpdater.CurrentVersionText}";
         _library.SettingsRequested += (_, _) => ShowSettings();
+        _settings.LibraryRequested += (_, _) => ShowLibrary();
         _settings.MarkAllSeenRequested += (_, _) => _library.MarkAllSeen();
         FirstLoad = ShowLibrary();
         ApplySavedBounds();
@@ -41,9 +45,9 @@ public partial class MainWindow : FluentWindow
         Loaded += (_, _) => RefreshDisk();
         _diskTimer.Tick += (_, _) => RefreshDisk();
         _diskTimer.Start();
-        Loaded += (_, _) => RefreshGameAudio();
-        _gameAudioTimer.Tick += (_, _) => RefreshGameAudio();
-        _gameAudioTimer.Start();
+        Loaded += (_, _) => RefreshRecorder();
+        _recorderTimer.Tick += (_, _) => RefreshRecorder();
+        _recorderTimer.Start();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -160,45 +164,47 @@ public partial class MainWindow : FluentWindow
         return null;
     }
 
-    // ---------- Game-Audio (was OBS gerade erfasst) ----------
+    // ---------- Aufnahme ----------
 
-    private readonly DispatcherTimer _gameAudioTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private static readonly string GameAudioFile = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName);
-    private static readonly Brush GameAudioOn = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
-    private static readonly Brush GameAudioOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private GameAudioStatus? _gameAudio;
+    private readonly DispatcherTimer _recorderTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private static readonly Brush RecordingBrush = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
+    private static readonly Brush IdleBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
+    private RecorderStatus? _recorder;
 
-    /// <summary>Kleine Anzeige oben: grüner Punkt + Programm, grau = nimmt nichts auf. Ohne OBS-Skript unsichtbar.</summary>
-    private void RefreshGameAudio()
+    /// <summary>Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Neue Clips kommen von selbst in die Bibliothek.</summary>
+    private void RefreshRecorder()
     {
-        var status = GameAudioStatus.Read(GameAudioFile, DateTimeOffset.UtcNow);
-        if (status == _gameAudio)
+        var recorder = RecorderApp.Status();
+        if (RecorderApp.AddClipFolder(recorder))
+        {
+            _ = _library.RefreshAsync();
+        }
+
+        if (recorder == _recorder)
         {
             return;
         }
 
-        _gameAudio = status;
-        if (status.State == GameAudioState.Unknown)
+        _recorder = recorder;
+        RecorderPanel.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        RecorderPanel.ToolTip = recorder.State == RecorderState.Closed ? "Klick: Clippy nimmt deine Spiele auf" : "Klick: Aufnahme öffnen";
+        RecorderText.Text = recorder.Text;
+        RecorderDot.Fill = recorder.State switch
         {
-            GameAudioPanel.Visibility = Visibility.Collapsed;
-            return;
+            RecorderState.Capturing => RecordingBrush,
+            RecorderState.Failed => WarnBrush,
+            _ => IdleBrush,
+        };
+    }
+
+    private void RecorderPanel_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (!App.Settings.RecorderEnabled)
+        {
+            RecorderApp.SetEnabled(true);
         }
 
-        GameAudioPanel.Visibility = Visibility.Visible;
-        GameAudioText.Text = status.Text;
-        GameAudioPanel.ToolTip = status.Tooltip;
-        GameAudioDot.Fill = status.IsClippy ? WarnBrush
-            : status.State == GameAudioState.Capturing ? GameAudioOn
-            : GameAudioOff;
-        if (status.IsClippy)
-        {
-            GameAudioText.Foreground = WarnBrush;
-        }
-        else
-        {
-            GameAudioText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        }
+        RecorderApp.ShowWindow();
     }
 
     // ---------- Speicherplatz ----------
@@ -235,7 +241,7 @@ public partial class MainWindow : FluentWindow
                     await Dialogs.ConfirmAsync(
                         "Festplatte fast voll",
                         $"Laufwerk {usage.Label} ist zu {usage.UsedPercent:0} % belegt, nur noch {DiskUsage.FormatBytes(usage.FreeBytes)} frei.\n\n" +
-                        "Lösch am besten ein paar alte Clips, sonst kann OBS bald keine neuen mehr speichern.\n" +
+                        "Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n" +
                         "Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten.",
                         "OK");
                 }
@@ -251,24 +257,21 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private static readonly Brush WarnBrush = new SolidColorBrush(Color.FromRgb(0xE8, 0x4A, 0x5F));
+    private static readonly Brush WarnBrush = new SolidColorBrush(SiteTheme.ColorOf(SiteColors.Danger));
 
     private FrameworkElement DiskItem(DiskUsage usage, bool warn)
     {
-        const double barWidth = 56;
-        var fill = new Wc.Border { Width = Math.Max(2, barWidth * Math.Clamp(usage.UsedPercent, 0, 100) / 100), CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left };
-        var track = new Wc.Border { Width = barWidth, Height = 4, CornerRadius = new CornerRadius(2), Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)), Child = fill, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var bar = new SegmentBar { Width = 58, Value = usage.UsedPercent / 100, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var icon = new SymbolIcon { Symbol = SymbolRegular.HardDrive20, FontSize = 15, Margin = new Thickness(0, 0, 6, 0) };
         var text = new Wc.TextBlock { Text = $"{usage.Label} {DiskUsage.FormatBytes(usage.FreeBytes)} frei", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         if (warn)
         {
-            fill.Background = WarnBrush;
+            bar.Fill = WarnBrush;
             icon.Foreground = WarnBrush;
             text.Foreground = WarnBrush;
         }
         else
         {
-            fill.SetResourceReference(Wc.Border.BackgroundProperty, "AccentFillColorDefaultBrush");
             text.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
             icon.SetResourceReference(Wc.Control.ForegroundProperty, "TextFillColorSecondaryBrush");
         }
@@ -276,7 +279,7 @@ public partial class MainWindow : FluentWindow
         var panel = new Wc.StackPanel { Orientation = Wc.Orientation.Horizontal };
         panel.Children.Add(icon);
         panel.Children.Add(text);
-        panel.Children.Add(track);
+        panel.Children.Add(bar);
         var item = new Wc.Border
         {
             Padding = new Thickness(8, 3, 8, 3),
@@ -509,10 +512,6 @@ public partial class MainWindow : FluentWindow
             await InstallUpdateAsync(_pendingUpdate);
         }
     }
-
-    private void LibraryNav_Click(object sender, RoutedEventArgs e) => ShowLibrary();
-
-    private void SettingsNav_Click(object sender, RoutedEventArgs e) => ShowSettings();
 
     private EditorView? _editor;
 
@@ -766,8 +765,8 @@ public partial class MainWindow : FluentWindow
     }
 
     /// <summary>
-    /// Eigenes Design anwenden (oder wieder das normale). Mit Farbverlauf ohne Mica, sonst würde der
-    /// durchscheinende Windows-Hintergrund die Farben verfälschen.
+    /// Design anwenden: Lichtflecken und Zeichen-Raster in der gewählten Farbe, mit eigenem Farbverlauf dieser
+    /// statt der Lichtflecken.
     /// </summary>
     public void ApplyTheme(bool updateAccent = true)
     {
@@ -776,57 +775,30 @@ public partial class MainWindow : FluentWindow
             App.ApplyAccent();
         }
 
-        UpdateThemeBrushes();
+        Backdrop.SetColors(App.Colors);
         var theme = App.Settings.Theme;
+        Backdrop.Glow = !theme.Enabled;
+        ThemeLayer.Visibility = theme.Enabled ? Visibility.Visible : Visibility.Collapsed;
         if (theme.Enabled)
         {
-            WindowBackdropType = WindowBackdropType.None;
-            Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x14, 0x14, 0x18));
             ThemeLayer.Fill = Views.ThemeBrush.Create(theme);
             ThemeLayer.Opacity = theme.ValidStrength();
-            ThemeLayer.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            ThemeLayer.Visibility = Visibility.Collapsed;
-            ClearValue(BackgroundProperty);
-            WindowBackdropType = WindowBackdropType.Mica;
         }
     }
 
     /// <summary>
-    /// Pinsel, die zum Design passen sollen (z.B. Pfeile im Video): mit eigenem Design dessen Farbverlauf,
-    /// sonst die Akzentfarbe von Windows.
-    /// </summary>
-    private static void UpdateThemeBrushes()
-    {
-        var theme = App.Settings.Theme;
-        var resources = System.Windows.Application.Current.Resources;
-        if (theme.Enabled)
-        {
-            resources["VideoNavBrush"] = Views.ThemeBrush.Create(theme);
-        }
-        else
-        {
-            resources["VideoNavBrush"] = System.Windows.Application.Current.TryFindResource("AccentFillColorDefaultBrush")
-                ?? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x60, 0x5C, 0xFF));
-        }
-    }
-
-    /// <summary>
-    /// Im Editor keine Navigation (mehr Platz fürs Video). In der Bibliothek hat die Glas-Leiste eigene Knöpfe
-    /// und das Logo; Game-Audio, Speicher und Update wandern dort ins Dock unten. In den Einstellungen die Leiste oben.
+    /// Im Editor keine Navigation und ein stehender Hintergrund (mehr Platz und Rechenzeit fürs Video). In Bibliothek und
+    /// Einstellungen wandern Game-Audio, Speicher und Update nach rechts oben neben die Überschrift.
     /// </summary>
     private void UpdateChrome()
     {
         var inEditor = _editor != null && ReferenceEquals(PageHost.Content, _editor);
         var inLibrary = ReferenceEquals(PageHost.Content, _library);
         var inSettings = ReferenceEquals(PageHost.Content, _settings);
-        NavBar.Visibility = inSettings ? Visibility.Visible : Visibility.Collapsed;
         TitleLogo.Visibility = inEditor ? Visibility.Visible : Visibility.Collapsed;
-        PlaceStatus(inLibrary ? _library.StatusHost : NavStatusHost);
+        PlaceStatus(inLibrary ? _library.StatusHost : inSettings ? _settings.StatusHost : StatusParking);
+        Backdrop.Moving = !inEditor;
         var fullscreen = _editor?.IsFullscreen == true && inEditor;
-        PageHost.Margin = fullscreen || inEditor ? new Thickness(0) : inSettings ? new Thickness(16, 0, 16, 16) : new Thickness(16, 4, 16, 16);
 
         // Wechsel zwischen Bibliothek, Editor und Einstellungen: neue Seite weich einblenden
         var kind = inEditor ? 1 : inLibrary ? 2 : inSettings ? 3 : 0;

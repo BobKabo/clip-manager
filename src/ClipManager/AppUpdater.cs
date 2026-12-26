@@ -1,3 +1,4 @@
+using ClipManager.Core.Toast;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -259,7 +260,7 @@ internal static class AppUpdater
     /// </summary>
     public static async Task PrepareAsync(ReleaseInfo release, IProgress<double> progress, CancellationToken cancellationToken = default)
     {
-        var root = Path.Combine(Path.GetTempPath(), "ClipManagerUpdate");
+        var root = Path.Combine(Path.GetTempPath(), AppIdentity.DataFolder + "-Update");
         if (Directory.Exists(root))
         {
             Directory.Delete(root, recursive: true);

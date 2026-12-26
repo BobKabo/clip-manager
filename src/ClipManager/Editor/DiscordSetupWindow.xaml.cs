@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ClipManager.Core.Discord;
+using ClipManager.Core.Settings;
 using Wpf.Ui.Controls;
 
 namespace ClipManager.Editor;
@@ -13,8 +14,8 @@ namespace ClipManager.Editor;
 /// </summary>
 public partial class DiscordSetupWindow : FluentWindow
 {
-    private static readonly Brush Good = new SolidColorBrush(Color.FromRgb(0x4C, 0xD0, 0x7D));
-    private static readonly Brush Bad = new SolidColorBrush(Color.FromRgb(0xFF, 0x9A, 0x90));
+    private static Brush Good => EditorColors.Brush(EditorColors.Signal);
+    private static Brush Bad => EditorColors.Brush(SiteColors.Danger);
 
     private readonly DiscordChannel? _existing;
     private readonly CancellationTokenSource _cts = new();
@@ -136,7 +137,7 @@ public partial class DiscordSetupWindow : FluentWindow
             return;
         }
 
-        ShowStatus("Prüfe den Link …", (Brush)FindResource("TextFillColorSecondaryBrush"));
+        ShowStatus("Prüfe den Link …", (Brush)FindResource("SiteMutedBrush"));
         try
         {
             var info = await DiscordChannels.Sender.CheckAsync(webhook, _cts.Token);

@@ -11,10 +11,9 @@ using System.Windows.Media.Imaging;
 using ClipManager.Core;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
-using ClipManager.ObsSetup;
 
 namespace ClipManager.Views;
 
@@ -56,7 +55,6 @@ public partial class ToastSettings : UserControl
 {
     private enum Tab { Clip, Start, Mic }
 
-    private const string ObsScript = "spiel-erfassung.lua";
     private const string GifHelp = "Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.";
     private const int TileWidth = 226, TileHeight = 86;
 
@@ -83,7 +81,7 @@ public partial class ToastSettings : UserControl
     private bool _stageDirty;
     private bool _tilesDirty;
     private ToastGraphics? _graphics;
-    private ToastImage? _wolf;
+    private ToastImage? _logo;
     private ToastImage? _shot;
     private ToastRenderer? _stage;
     private WriteableBitmap? _stageBitmap;
@@ -93,6 +91,9 @@ public partial class ToastSettings : UserControl
     private double? _durationBeforeGif;
     private string _clipPath = "";
     private string _clipGame = "";
+
+    /// <summary>Farbe des Programms, mit der die Kacheln zuletzt gezeichnet wurden.</summary>
+    private string? _signal;
 
     public ToastSettings()
     {
@@ -106,6 +107,12 @@ public partial class ToastSettings : UserControl
         {
             if (IsVisible)
             {
+                // Im Bereich „Design“ kann inzwischen eine andere Farbe gewählt sein („Passend zu Clippy“)
+                if (_signal is not null && _signal != App.Colors.Signal)
+                {
+                    Refresh();
+                }
+
                 StartPreview();
             }
             else
@@ -135,6 +142,7 @@ public partial class ToastSettings : UserControl
         _loading = true;
         try
         {
+            _signal = App.Colors.Signal;
             _config = ToastMini.Load();
             ToastMini.FillFromClippy(_config);
             _mic = _config.MicLook();
@@ -444,7 +452,7 @@ public partial class ToastSettings : UserControl
         if (_tab == Tab.Mic)
         {
             TextCard.Visibility = Visibility.Collapsed;
-            // Der Wolf ist immer gleich bunt, die Farbe hat dann nur das Symbol danach
+            // Das Logo hat immer dieselbe Farbe, die Farbe hat dann nur das Symbol danach
             ColorCard.Visibility = _mic.Design == "mikrowolf" && !_config.MicSymbol ? Visibility.Collapsed : Visibility.Visible;
             return;
         }
@@ -703,7 +711,7 @@ public partial class ToastSettings : UserControl
         var match = new Button
         {
             Height = 36,
-            Margin = new Thickness(0, 0, 10, 8),
+            Margin = new Thickness(0, 0, 12, 12),
             Content = autoName,
             Style = (Style)FindResource(auto ? "ChipButtonActive" : "ChipButton"),
         };
@@ -719,26 +727,23 @@ public partial class ToastSettings : UserControl
         foreach (var hex in choices)
         {
             var selected = hex.Equals(current, StringComparison.OrdinalIgnoreCase);
-            var swatch = new Border
+            var swatch = new Button
             {
                 Width = 36,
                 Height = 36,
-                Margin = new Thickness(0, 0, 8, 8),
-                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
-                BorderBrush = selected ? (Brush)FindResource("AccentFillColorDefaultBrush") : new SolidColorBrush(Color.FromArgb(0x60, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(selected ? 4 : 1),
-                CornerRadius = new CornerRadius(18),
+                Margin = new Thickness(0, 0, 12, 12),
                 Cursor = Cursors.Hand,
                 ToolTip = hex,
+                Template = Swatches.Template(new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)), selected),
             };
-            swatch.MouseLeftButtonUp += (_, _) => Pick(hex);
+            swatch.Click += (_, _) => Pick(hex);
             list.Children.Add(swatch);
         }
 
         var custom = new Button
         {
             Height = 36,
-            Margin = new Thickness(2, 0, 0, 8),
+            Margin = new Thickness(0, 0, 0, 12),
             Content = "Eigene …",
             Style = (Style)FindResource("ChipButton"),
         };
@@ -751,7 +756,7 @@ public partial class ToastSettings : UserControl
         list.Children.Add(custom);
     }
 
-    // ---------- OBS ----------
+    // ---------- Stand ----------
 
     /// <summary>Klappt es beim nächsten Clip? Sonst sagen, was fehlt.</summary>
     private void ShowStatus()
@@ -767,10 +772,8 @@ public partial class ToastSettings : UserControl
             _statusTimer.Start();
         }
 
-        var status = GameAudioStatus.Read(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName), DateTimeOffset.Now);
-        var loaded = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
-        var (good, text, button) = (false, "", false);
+        var recorder = RecorderApp.Status();
+        var (good, text) = (false, "");
         if (!ToastMini.IsAvailable)
         {
             text = "ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.";
@@ -787,80 +790,42 @@ public partial class ToastSettings : UserControl
         {
             text = "Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.";
         }
-        else if (loaded && status.CanSignal)
+        else if (recorder.State == RecorderState.Closed)
         {
-            // Mit nur der Mikro-Warnung kommt es darauf an, was unten beim Mikro steht
-            var mic = status.Mic is not (MicState.Unknown or MicState.None);
-            (good, text) = _config.StartEnabled && !status.CanSignalStart ? (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann kommt auch „Recording: Spiel“.")
-                : _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
-                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
-                : mic ? (true, "Alles bereit für die Mikro-Warnung.")
-                : (false, "Die Mikro-Warnung geht so noch nicht, der Grund steht im Reiter „Mikro-Warnung“.");
+            text = App.Settings.RecorderEnabled ? "Die Aufnahme läuft gerade nicht. Sie startet mit Clippy oder unter „Aufnahme“."
+                : "Die Aufnahme ist aus. Schalte sie unter „Aufnahme“ ein, sonst gibt es nichts einzublenden.";
         }
         else
         {
-            var root = ObsConfigWriter.DefaultConfigRoot;
-            var script = ObsConfigWriter.GetScriptState(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile);
-            var running = ObsInstall.IsRunning();
-            (good, text, button) = (script, running) switch
-            {
-                (ObsScriptState.Ready, true) => (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann geht es.", false),
-                (ObsScriptState.Ready, false) => (true, "OBS ist gerade zu. Sobald es läuft, ist alles bereit.", false),
-                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „OBS“ ein.", false),
-                (_, true) => (false, "OBS muss Clippy noch Bescheid geben können. Mach OBS kurz zu, dann kannst du es hier eintragen.", false),
-                _ => (false, "OBS muss Clippy noch Bescheid geben können. Dafür kommt ein kleines Skript in deine OBS-Szenensammlung (vorher wird eine Kopie davon gemacht).", true),
-            };
+            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
+                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
+                : recorder.Mic == MicState.Off ? (false, "In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen.")
+                : (true, "Alles bereit für die Mikro-Warnung.");
         }
 
-        StatusDot.Fill = new SolidColorBrush(good ? Color.FromRgb(0x3F, 0xD0, 0x7A) : Color.FromRgb(0xFF, 0xB4, 0x54));
+        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
         if (StatusText.Text != text)
         {
             StatusText.Text = text;
         }
 
-        ObsButton.Visibility = button ? Visibility.Visible : Visibility.Collapsed;
-        ShowMicStatus(loaded, status.Mic);
+        ShowMicStatus(recorder);
     }
 
-    /// <summary>Hört OBS das Mikro gerade? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
-    private void ShowMicStatus(bool loaded, MicState mic)
+    /// <summary>Kommt vom Mikro gerade Ton an? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
+    private void ShowMicStatus(RecorderStatus recorder)
     {
-        var (good, text) = (loaded, mic) switch
+        var (good, text) = recorder switch
         {
-            (false, _) => (true, "Sobald OBS läuft, siehst du hier, ob dein Mikro ankommt."),
-            (_, MicState.Idle) => (true, "Sobald OBS aufnimmt oder der Replaypuffer läuft, siehst du hier, ob dein Mikro ankommt."),
-            (_, MicState.Ok) => (true, "OBS hört dein Mikro."),
-            (_, MicState.Silent) => (false, "Vom Mikro kommt gerade nichts in OBS an."),
-            (_, MicState.None) => (false, "In OBS ist kein Mikro eingerichtet, deshalb gibt es nichts zu warnen."),
-            _ => (false, "Das Skript in OBS kann das noch nicht. Starte OBS einmal neu. Bleibt das hier danach stehen, passt deine OBS-Version nicht."),
+            { State: RecorderState.Closed } => (false, "Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt."),
+            { Mic: MicState.Ok } => (true, "Dein Mikro kommt an."),
+            { Mic: MicState.Silent } => (false, "Vom Mikro kommt gerade nichts an."),
+            _ => (false, "In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen."),
         };
-        MicDot.Fill = new SolidColorBrush(good ? Color.FromRgb(0x3F, 0xD0, 0x7A) : Color.FromRgb(0xFF, 0xB4, 0x54));
+        MicDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
         if (MicText.Text != text)
         {
             MicText.Text = text;
-        }
-    }
-
-    private async void ObsButton_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (!ObsInstall.IsRunning())
-            {
-                ObsScripts.Sync(Path.Combine(App.AppDirectory, "obs"), ObsScripts.DefaultTarget);
-                var root = ObsConfigWriter.DefaultConfigRoot;
-                if (!ObsConfigWriter.EnsureScript(root, ObsScript, ObsScripts.DefaultTarget, ObsConfigReader.CurrentSelection(root).SceneCollectionFile))
-                {
-                    throw new IOException("Die Szenensammlung von OBS wurde nicht gefunden.");
-                }
-            }
-
-            ShowStatus();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Einblendung in OBS eintragen", ex);
-            await Dialogs.ErrorAsync($"Das Skript konnte nicht in OBS eingetragen werden:\n{ex.Message}");
         }
     }
 
@@ -906,10 +871,10 @@ public partial class ToastSettings : UserControl
         try
         {
             _graphics = new ToastGraphics();
-            using var stream = typeof(ToastRenderer).Assembly.GetManifestResourceStream("wolf.png")!;
+            using var stream = typeof(ToastRenderer).Assembly.GetManifestResourceStream("logo.png")!;
             var data = new byte[stream.Length];
             stream.ReadExactly(data);
-            _wolf = new ToastImage(data);
+            _logo = new ToastImage(data);
         }
         catch (Exception ex)
         {
@@ -953,8 +918,8 @@ public partial class ToastSettings : UserControl
         _stage = null;
         _shot?.Dispose();
         _shot = null;
-        _wolf?.Dispose();
-        _wolf = null;
+        _logo?.Dispose();
+        _logo = null;
         _graphics?.Dispose();
         _graphics = null;
     }
@@ -1011,7 +976,7 @@ public partial class ToastSettings : UserControl
         var (a, b) = look.Colors();
         var game = _clipGame.Length > 0 ? _clipGame : "Dein Spiel";
         var start = ToastDesigns.Start.Any(d => d.Id == look.Design);
-        return new ToastScene(a, b, look.DisplayText, start ? game : _config.SubLine(game, DateTime.Now), _wolf, _shot, "0:30", 0, 0);
+        return new ToastScene(a, b, look.DisplayText, start ? game : _config.SubLine(game, DateTime.Now), _logo, _shot, "0:30", 0, 0);
     }
 
     private double Dpi => VisualTreeHelper.GetDpi(this).DpiScaleX;

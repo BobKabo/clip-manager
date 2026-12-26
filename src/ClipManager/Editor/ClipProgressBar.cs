@@ -10,12 +10,12 @@ using static ClipManager.Splash.SplashPainter;
 namespace ClipManager.Editor;
 
 /// <summary>
-/// Ladebalken beim Exportieren und Hochladen: der Clip als kleine Zeitleiste, der Wolf reitet auf dem Abspielkopf,
-/// hinter ihm wird alles bunt (Kev, 23.12.2026).
+/// Ladebalken beim Exportieren und Hochladen: der Clip als kleine Zeitleiste, das Logo reitet auf dem Abspielkopf,
+/// hinter ihm leuchtet alles in Signalfarbe (Kev, 23.12.2026).
 /// </summary>
 public sealed class ClipProgressBar : FrameworkElement
 {
-    private const double WolfRoom = 62;
+    private const double LogoRoom = 62;
     private const double StripHeight = 40;
     private const double WaveHeight = 34;
     private const double Side = 24;
@@ -31,12 +31,12 @@ public sealed class ClipProgressBar : FrameworkElement
     private bool _ticking;
     private ImageSource? _strip;
     private float[]? _peaks;
-    private IReadOnlyList<string> _colors = new[] { "#8B6CFF", "#FF5C9A" };
-    private string? _wolfColors;
+    private string _color = SiteColors.DefaultSignal;
+    private string? _logoColor;
 
     public ClipProgressBar()
     {
-        Height = WolfRoom + StripHeight + 6 + WaveHeight + 4;
+        Height = LogoRoom + StripHeight + 6 + WaveHeight + 4;
         IsHitTestVisible = false;
         IsVisibleChanged += (_, _) => Tick(IsVisible);
         Unloaded += (_, _) => Tick(false);
@@ -71,8 +71,7 @@ public sealed class ClipProgressBar : FrameworkElement
     {
         if (on)
         {
-            var palette = AccentColors.PaletteOf(AccentColors.Stops(App.Settings, App.WindowsAccent())).Secondaries;
-            _colors = palette.Count > 1 ? palette : new[] { Mix(palette[0], "#FFFFFF", 0.35), palette[0] };
+            _color = App.Colors.Signal;
         }
 
         if (on == _ticking || (on && !_animate))
@@ -122,72 +121,64 @@ public sealed class ClipProgressBar : FrameworkElement
         var t = _clock.Elapsed.TotalSeconds;
         var head = Side + (width * _shown);
         var height = StripHeight + 6 + WaveHeight;
-        var area = new Rect(Side, WolfRoom, width, height);
+        var area = new Rect(Side, LogoRoom, width, height);
 
         Track(p, area, head, t, colored: false);
         if (_shown > 0.001)
         {
-            using (p.Clip(Frozen(new RectangleGeometry(new Rect(Side, WolfRoom, head - Side, height)))))
+            using (p.Clip(Frozen(new RectangleGeometry(new Rect(Side, LogoRoom, head - Side, height)))))
             {
                 Track(p, area, head, t, colored: true);
             }
         }
 
-        p.Dc.DrawLine(Stroke(Brushes.White, 2.5), new Point(head, WolfRoom - 6), new Point(head, WolfRoom + height));
+        p.Dc.DrawLine(Stroke(Solid(SiteColors.Bone), 2.5), new Point(head, LogoRoom - 6), new Point(head, LogoRoom + height));
 
-        // Der Wolf schaut nach rechts (gespiegelt) und hüpft, solange es läuft.
+        // Das Logo hüpft, solange es läuft.
         var running = _animate && Value < 1;
         var hop = running ? Math.Abs(Math.Sin(t * 7)) * 7 : 0;
-        var key = string.Concat(_colors);
-        if (key != _wolfColors)
+        if (_color != _logoColor)
         {
-            _wolfColors = key;
+            _logoColor = _color;
             p.Forget();
         }
 
-        using (p.At(head, WolfRoom - 31 - hop, -1, 1, running ? Math.Sin(t * 7) * -4 : 0))
+        using (p.At(head, LogoRoom - 32 - hop, degrees: running ? Math.Sin(t * 7) * -4 : 0))
         {
-            p.Sprite("wolf", 0, 0, 76, 76, new SplashPainter.Layer(
-                s =>
+            p.Sprite("logo", 0, 0, 76, 76, new SplashPainter.Layer(s =>
+            {
+                using (s.Logo(0, 0, 44))
                 {
-                    using (s.Logo(0, 0, 50))
-                    {
-                        s.Line(Outline, Brushes.White, 46);
-                        s.Fill(Outline, Brushes.White);
-                    }
-                },
-                Shadow(8, 0.6, 2)), new SplashPainter.Layer(s =>
-                {
-                    using (s.Logo(0, 0, 50))
-                    {
-                        s.Fill(AllWolf, WolfBrush(_colors));
-                    }
-                }));
+                    s.Line(LogoTile, Solid(_color), 56);
+                    s.Fill(LogoTile, Solid(SiteColors.Ink));
+                    s.Fill(LogoShape, Solid(_color));
+                }
+            }));
         }
     }
 
     private void Track(SplashPainter p, Rect area, double head, double t, bool colored)
     {
         var strip = new Rect(area.X, area.Y, area.Width, StripHeight);
-        using (p.Clip(Frozen(new RectangleGeometry(strip, 5, 5))))
+        using (p.Clip(Frozen(new RectangleGeometry(strip))))
         {
-            p.Dc.DrawRectangle(Solid("#1B1726"), null, strip);
+            p.Dc.DrawRectangle(Solid(App.Colors.Well), null, strip);
             if (_strip != null)
             {
                 p.Dc.DrawImage(_strip, strip);
             }
             else if (colored)
             {
-                p.Dc.DrawRectangle(Horizontal(area.Left, area.Right, _colors.Select(c => Rgb(c, 0.55)).ToArray()), null, strip);
+                p.Dc.DrawRectangle(Solid(_color, 0.55), null, strip);
             }
 
             if (!colored)
             {
-                p.Dc.DrawRectangle(Solid("#14101C", 0.78), null, strip);
+                p.Dc.DrawRectangle(Solid(SiteColors.Ink, 0.78), null, strip);
             }
         }
 
-        var brush = colored ? Horizontal(area.Left, area.Right, _colors.Select(c => Rgb(c)).ToArray()) : Solid(White(0.18));
+        var brush = Solid(colored ? _color : App.Colors.Line);
         var bars = (int)(area.Width / 4.5);
         var middle = area.Bottom - (WaveHeight / 2);
         var shape = new StreamGeometry();

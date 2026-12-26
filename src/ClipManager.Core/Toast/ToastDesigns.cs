@@ -12,7 +12,7 @@ public sealed record ToastBox(uint? Color, double? BoxOpacity, uint? TextColor, 
 /// <param name="ClipLength">Länge des Clips wie „0:30“, leer = unbekannt.</param>
 /// <param name="SideX">−1 links, 0 Mitte, 1 rechts.</param>
 /// <param name="SideY">−1 oben, 1 unten.</param>
-public sealed record ToastScene(uint A, uint B, string Text, string Sub, ToastImage? Wolf, ToastImage? Shot, string ClipLength, int SideX, int SideY)
+public sealed record ToastScene(uint A, uint B, string Text, string Sub, ToastImage? Logo, ToastImage? Shot, string ClipLength, int SideX, int SideY)
 {
     /// <summary>Gerade sichtbares Bild eines eigenen GIFs.</summary>
     public ToastImage? Frame { get; init; }
@@ -70,12 +70,12 @@ public static partial class ToastDesigns
         new("neon", "Neon-Glas", "Dunkles Glas mit leuchtendem Rand, wie deine Bibliothek.", 350, 82, true, true, false, 90, 50, 1.4, 0.35, 60, Neon),
         new("bild", "Vorschaubild", "Zeigt gleich ein Bild aus dem neuen Clip.", 380, 116, true, true, false, 160, 70, double.MaxValue, 0, 60, Picture),
         new("lade", "Seiten-Lasche", "Eine Lasche klebt am Rand und schiebt sich raus.", 250, 64, true, false, true, 0, 0, 0.45, 0.35, 60, Tab),
-        new("klappe", "Filmklappe", "Klappt zu, und Clippy ploppt auf der Tafel auf.", 150, 156, false, false, false, 0, 0, 1.45, 0.3, 60, Clapper),
+        new("klappe", "Filmklappe", "Klappt zu, und das Logo ploppt auf der Tafel auf.", 150, 156, false, false, false, 0, 0, 1.45, 0.3, 60, Clapper),
         new("blende", "Blende mit Haken", "Der Aufnahme-Punkt leuchtet, die Kamera-Blende geht zu und wieder auf, und dann steht da ein Haken.", 132, 132, false, false, false, 0, 0, 1.1, 0.25, 60, IrisCheck),
-        new("blendeclippy", "Blende mit Clippy", "Die Kamera-Blende geht zu und wieder auf, und Clippy springt über den Rand raus.", 140, 150, false, false, false, 0, 0, 1.65, 0.25, 60, IrisWolf),
+        new("blendeclippy", "Blende mit Logo", "Die Kamera-Blende geht zu und wieder auf, und das Logo springt über den Rand raus.", 140, 150, false, false, false, 0, 0, 1.65, 0.25, 60, IrisLogo),
         new("glitch", "Glitch", "Logo und Text zucken digital ins Bild.", 300, 88, true, false, false, 60, 0, 0.55, 0.3, 30, Glitch),
-        new("klammer", "Büroklammer", "Clippys Klammer biegt sich zur Ablage auf, dann fällt der Download-Pfeil rein.", 104, 116, false, false, false, 0, 0, 2.1, 0.4, 60, Paperclip),
-        new("miniwolf", "Mini-Wolf", "Der Clippy-Kopf ploppt kurz auf und nickt.", 116, 116, false, false, false, 20, 20, 1.2, 0.25, 60, MiniWolf),
+        new("klammer", "Büroklammer", "Eine Klammer biegt sich zur Ablage auf, dann fällt der Download-Pfeil rein.", 104, 116, false, false, false, 0, 0, 2.1, 0.4, 60, Paperclip),
+        new("miniwolf", "Mini-Logo", "Das Logo ploppt kurz auf und nickt.", 116, 116, false, false, false, 20, 20, 1.2, 0.25, 60, MiniLogo),
     ];
 
     /// <summary>Eingebautes Design oder eigenes GIF. Unbekannt (z.B. aus einer neueren Version, GIF gelöscht) = das erste.</summary>
@@ -123,11 +123,11 @@ public static partial class ToastDesigns
 
     private static ToastPath Round(double x, double y, double w, double h, double r) => new ToastPath().Round(x, y, w, h, r);
 
-    private static void Wolf(ToastCanvas c, ToastScene s, double x, double y, double size)
+    private static void Logo(ToastCanvas c, ToastScene s, double x, double y, double size)
     {
-        if (s.Wolf is not null)
+        if (s.Logo is not null)
         {
-            c.Image(s.Wolf, x, y, size);
+            c.Image(s.Logo, x, y, size);
         }
     }
 
@@ -162,7 +162,7 @@ public static partial class ToastDesigns
             c.Restore();
         }
 
-        c.At(44, 41, Bounce(Part(t, 0.12, 0.4), 2), 0, () => Wolf(c, s, 0, 0, 56));
+        c.At(44, 41, Bounce(Part(t, 0.12, 0.4), 2), 0, () => Logo(c, s, 0, 0, 56));
         c.Text(s.Text, 82, s.Sub.Length > 0 ? 31 : 41, 20, 700, White, maxWidth: 250);
         c.Text(s.Sub, 82, 55, 15, 500, 0xB8FFFFFF, maxWidth: 250);
     }
@@ -199,7 +199,7 @@ public static partial class ToastDesigns
             else
             {
                 c.Fill(frame, Paint.Line(12, 12, 176, 104, s.B, s.A));
-                Wolf(c, s, 94, 58, 64);
+                Logo(c, s, 94, 58, 64);
             }
 
             var flash = 1 - EaseOut(Part(t, 0.35, 0.5));
@@ -263,7 +263,7 @@ public static partial class ToastDesigns
             c.Fill(stripe, Paint.Line(0, 4, 0, 60, s.A, s.B));
         }
 
-        Wolf(c, s, right ? 34 : 42, 32, 40);
+        Logo(c, s, right ? 34 : 42, 32, 40);
         c.Text(s.Text, right ? 64 : 72, 32, 18, 700, White, maxWidth: 170);
     }
 
@@ -323,7 +323,7 @@ public static partial class ToastDesigns
             c.Glow(inner, 75, 92, 56, Fade(s.A, 0.75 * Limit(pop)), Fade(s.A, 0));
         }
 
-        c.At(75, 93, Limit(pop, 0, 1.25), Nod(Part(t, 0.85, 0.6)) * 0.12, () => Wolf(c, s, 0, 0, 64));
+        c.At(75, 93, Limit(pop, 0, 1.25), Nod(Part(t, 0.85, 0.6)) * 0.12, () => Logo(c, s, 0, 0, 64));
     }
 
     private static void IrisCheck(ToastCanvas c, double t, double d, ToastScene s) => Iris(c, t, d, s, 66, 66, () =>
@@ -341,7 +341,7 @@ public static partial class ToastDesigns
         LensShine(c);
     });
 
-    private static void IrisWolf(ToastCanvas c, double t, double d, ToastScene s) => Iris(c, t, d, s, 70, 78, () => { }, () =>
+    private static void IrisLogo(ToastCanvas c, double t, double d, ToastScene s) => Iris(c, t, d, s, 70, 78, () => { }, () =>
     {
         if (t <= 0.6)
         {
@@ -364,7 +364,7 @@ public static partial class ToastDesigns
         var pop = Bounce(Part(t, 0.6, 0.42), 1.8);
         var before = c.Alpha;
         c.Alpha *= Part(t, 0.6, 0.1);
-        c.At(0, -4 + (1 - pop) * 44, Mix(0.7, 1, Limit(pop, 0, 1.15)), Nod(Part(t, 1, 0.6)) * 0.1, () => Wolf(c, s, 0, 0, 96));
+        c.At(0, -4 + (1 - pop) * 44, Mix(0.7, 1, Limit(pop, 0, 1.15)), Nod(Part(t, 1, 0.6)) * 0.1, () => Logo(c, s, 0, 0, 96));
         c.Alpha = before;
         c.Restore();
         c.Save();
@@ -505,13 +505,13 @@ public static partial class ToastDesigns
         var near = Math.Max(1 - Part(t, 0.05, 0.5), Part(t, d - 0.3, 0.3));
         var f = Math.Floor(t * 20);
         c.Alpha *= Envelope(t, d, 0.06, 0.08);
-        void Body(uint color, bool wolf)
+        void Body(uint color, bool logo)
         {
             // Schatten nur unter dem Hauptbild, die farbigen Ränder liegen direkt daneben
-            c.Shadow(8, wolf ? 0xE6000000 : 0, 1);
-            if (wolf)
+            c.Shadow(8, logo ? 0xE6000000 : 0, 1);
+            if (logo)
             {
-                Wolf(c, s, 44, 44, 66);
+                Logo(c, s, 44, 44, 66);
             }
 
             c.Text(s.Text, 86, 45, 25, 800, color, maxWidth: 208);
@@ -631,7 +631,7 @@ public static partial class ToastDesigns
         return path;
     }
 
-    /// <summary>Clippys Büroklammer in einem Strich.</summary>
+    /// <summary>Büroklammer in einem Strich.</summary>
     private static readonly (double X, double Y)[] ClipShape = Trace(
         [(17, -20), (17, 22), .. Arc(0, 22, 17, 0, Math.PI), (-17, -26), .. Arc(-3, -26, 14, Math.PI, Tau), (11, 18), .. Arc(1, 18, 10, 0, Math.PI), (-9, -16)]);
 
@@ -668,11 +668,11 @@ public static partial class ToastDesigns
         return points;
     }
 
-    private static void MiniWolf(ToastCanvas c, double t, double d, ToastScene s)
+    private static void MiniLogo(ToastCanvas c, double t, double d, ToastScene s)
     {
         var pop = Bounce(Part(t, 0, 0.4), 2.4) * (1 - EaseIn(Part(t, d - 0.25, 0.25)));
         c.Shadow(14, 0x8C000000, 4);
-        c.At(58, 60, Limit(pop, 0, 1.3), Nod(Part(t, 0.5, 0.7)) * 0.16, () => Wolf(c, s, 0, 0, 96));
+        c.At(58, 60, Limit(pop, 0, 1.3), Nod(Part(t, 0.5, 0.7)) * 0.16, () => Logo(c, s, 0, 0, 96));
         c.NoShadow();
     }
 }

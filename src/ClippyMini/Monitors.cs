@@ -40,7 +40,7 @@ internal static unsafe class Monitors
         return [Info(MonitorFromWindow(GameWindow(gameTitle), 1)).Rect];
     }
 
-    /// <summary>Fenster des Spiels, das OBS aufnimmt; sonst das, was gerade vorne ist.</summary>
+    /// <summary>Fenster des Spiels, das aufgenommen wird; sonst das, was gerade vorne ist.</summary>
     private static IntPtr GameWindow(string title)
     {
         if (title.Length > 0)

@@ -1,9 +1,11 @@
+using ClipManager.Core.Toast;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using ClipManager.Core;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media;
 
@@ -22,7 +24,7 @@ public partial class EditorView
 
     /// <summary>Ordner für die WAV-Kopien der eingefügten Sounds.</summary>
     private static string OverlaySoundFolder =>
-        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager", "Objekt-Sounds");
+        System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder, "Objekt-Sounds");
 
     private void InitSounds()
     {
@@ -181,7 +183,7 @@ public partial class EditorView
             SoundPath = wav,
             SoundName = System.IO.Path.GetFileName(file),
             SoundLength = seconds,
-            Color = "#26B07A",
+            Color = EditorColors.Sound,
             W = 0.2,
             H = 0.2,
         };
@@ -292,7 +294,7 @@ public partial class EditorView
             SoundCardPanel.Children.Add(new TextBlock
             {
                 Text = "Die Sound-Datei fehlt, der Sound ist stumm.",
-                Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x80)),
+                Foreground = EditorColors.Brush(SiteColors.Danger),
                 Margin = new Thickness(0, 0, 0, 8),
             });
         }
@@ -333,9 +335,8 @@ public partial class EditorView
         {
             Content = "Anhören",
             Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Play24, FontSize = 14 },
-            Margin = new Thickness(0, 10, 0, 0),
-            Padding = new Thickness(10, 4, 12, 4),
-            Focusable = false,
+            Style = (Style)FindResource("EditorSmallUiButton"),
+            Margin = new Thickness(0, 12, 0, 4),
             ToolTip = "Ab dem Anfang des Sounds abspielen",
         };
         listen.Click += (_, _) =>
@@ -353,7 +354,7 @@ public partial class EditorView
     {
         var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
         var name = new TextBlock { Text = label, Width = 92, VerticalAlignment = VerticalAlignment.Center };
-        var shown = new TextBlock { Text = format(value), Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = new SolidColorBrush(Color.FromRgb(0xA5, 0xA5, 0xAD)) };
+        var shown = new TextBlock { Text = format(value), Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = EditorColors.Brush(SiteColors.Muted) };
         DockPanel.SetDock(name, Dock.Left);
         DockPanel.SetDock(shown, Dock.Right);
         var slider = new Slider

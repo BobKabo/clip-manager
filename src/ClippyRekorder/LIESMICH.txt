@@ -1,0 +1,25 @@
+CLIPPY AUFNAHME
+
+Nimmt Clips auf, ohne dass OBS installiert ist. Gehört zu Clippy, ist aber ein eigenes Programm.
+
+Unbekannte Spiele erkennt die Aufnahme nur im Vollbild. Wird ein Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
+Läuft das Spiel als Administrator, muss auch Clippy als Administrator laufen.
+Normales OBS vorher schließen: Pro Spiel kommt nur eins von beiden an das Bild.
+Laptop mit zwei Grafikkarten und kein Bild? Windows-Einstellungen, Bildschirm, Grafik: ClippyRekorder.exe auf "Höchstleistung".
+
+Der OBS-Kern legt Dateien in "C:\ProgramData\obs-studio-hook" ab und trägt sie für Vulkan-Spiele in der Registry ein
+(Khronos\Vulkan\ImplicitLayers). Beides benutzt auch ein normal installiertes OBS, deshalb bleibt es beim Deinstallieren da.
+
+LIZENZEN
+Die Aufnahme steht unter der GNU GPL Version 2 (Datei LICENSE in diesem Ordner).
+Quelltext: https://github.com/BobKabo/clip-manager
+Stand @COMMIT@, Ordner src/ClippyRekorder
+
+Unverändert mitgeliefert werden Teile von OBS Studio @OBS@ (GPL-2.0-or-later) samt FFmpeg und x264:
+https://github.com/obsproject/obs-studio/tree/@OBS@
+https://github.com/obsproject/obs-deps
+
+ObsKit.NET 1.7.0 (GPL-2.0-only): https://github.com/Segergren/ObsKit.NET
+
+Außerdem drin: die .NET-Laufzeit (MIT, https://github.com/dotnet), die Visual-C++-Laufzeit von Microsoft
+und die Schrift JetBrains Mono (SIL Open Font License 1.1, https://github.com/JetBrains/JetBrainsMono).

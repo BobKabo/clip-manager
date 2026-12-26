@@ -99,7 +99,7 @@ public partial class ExportWindow
         {
             uploaded = f >= 0.99;
             ProgressBarControl.Value = f;
-            ProgressText.Text = f < 0.99 ? $"Lade hoch in {channel.Label} … {Math.Round(f * 100)} %" : "Discord verarbeitet den Clip …";
+            ProgressText.Text = f < 0.99 ? $"Lade hoch in {channel.Label} …" : "Discord verarbeitet den Clip …";
         });
         try
         {

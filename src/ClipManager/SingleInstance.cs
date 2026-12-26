@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using ClipManager.Core;
+using ClipManager.Core.Toast;
 
 namespace ClipManager;
 
@@ -13,8 +14,8 @@ namespace ClipManager;
 internal static class SingleInstance
 {
     // Pro Windows-Benutzer eindeutig ("Local\" = nur in dieser Anmeldesitzung).
-    private const string MutexName = @"Local\Clippy.ClipManager.SingleInstance";
-    private const string EventName = @"Local\Clippy.ClipManager.ShowWindow";
+    private const string MutexName = AppIdentity.InstanceMutex;
+    private const string EventName = AppIdentity.ShowWindowEvent;
     private const int AsfwAny = -1;
 
     private static Mutex? _mutex;

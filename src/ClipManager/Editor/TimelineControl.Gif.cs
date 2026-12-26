@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using ClipManager.Core.Editing;
+using ClipManager.Theme;
 
 namespace ClipManager.Editor;
 
@@ -11,12 +12,11 @@ namespace ClipManager.Editor;
 /// </summary>
 public partial class TimelineControl
 {
-    private static readonly Color GifColor = Color.FromRgb(0x59, 0xC8, 0xFF);
-    private static readonly Brush GifBrush = Frozen(new SolidColorBrush(GifColor));
-    private static readonly Brush GifFillBrush = Frozen(new SolidColorBrush(Color.FromArgb(0x47, 0x59, 0xC8, 0xFF)));
-    private static readonly Pen GifPen = Frozen(new Pen(GifBrush, 2));
-    private static readonly Brush GifTextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x0B, 0x1A, 0x24)));
-    private static readonly Typeface GifFont = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static Brush GifBrush => EditorColors.Brush(EditorColors.Gif);
+    private static Brush GifFillBrush => EditorColors.Brush(EditorColors.Gif, 0.28);
+    private static Pen GifPen => EditorColors.Pen(EditorColors.Gif, 2);
+    private static Brush GifTextBrush => EditorColors.Brush(EditorColors.Ink);
+    private static readonly Typeface GifFont = new(SiteTheme.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     private TimeRange? _gifRange;
     private string _gifLabel = "GIF";
@@ -76,7 +76,7 @@ public partial class TimelineControl
             return null;
         }
 
-        // Liegt der Rand am gelben Griff (Anfang/Ende des Clips), gehört alles außerhalb davon dem Griff.
+        // Liegt der Rand am Griff (Anfang/Ende des Clips), gehört alles außerhalb davon dem Griff.
         var first = X(tl.In);
         var last = X(tl.Out);
         if (p.X < first || p.X > last)
@@ -149,7 +149,7 @@ public partial class TimelineControl
 
         dc.PushClip(new RectangleGeometry(new Rect(strip.Left - 1, strip.Top, strip.Width + 2, strip.Height)));
         var frame = new Rect(rect.Left + 1, rect.Top + 1, Math.Max(1, rect.Width - 2), rect.Height - 2);
-        dc.DrawRoundedRectangle(GifFillBrush, GifPen, frame, 3, 3);
+        dc.DrawRectangle(GifFillBrush, GifPen, frame);
 
         var text = new FormattedText(
             _gifLabel, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, GifFont, 11, GifTextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
@@ -158,7 +158,7 @@ public partial class TimelineControl
         // Kurze Bereiche sind schmaler als das Schild: es darf rechts rausschauen, aber nicht aus dem Filmstreifen.
         var left = Math.Clamp(rect.Left + 5, strip.Left + 3, Math.Max(strip.Left + 3, strip.Right - width - 3));
         var chip = new Rect(left, rect.Bottom - 5 - 17, width, 17);
-        dc.DrawRoundedRectangle(GifBrush, null, chip, 4, 4);
+        dc.DrawRectangle(GifBrush, null, chip);
         dc.DrawText(text, new Point(chip.Left + 6, chip.Top + (chip.Height - text.Height) / 2));
         dc.Pop();
     }

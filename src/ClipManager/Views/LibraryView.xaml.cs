@@ -13,11 +13,8 @@ namespace ClipManager.Views;
 
 public partial class LibraryView : UserControl
 {
-    // Kachel 296 breit + 16 Abstand (siehe TileTemplate). Reihen pro Seite fest, Spalten je nach Fensterbreite,
-    // damit die letzte Reihe voll ist.
-    private const double TileSlotWidth = 312;
+    // Reihen pro Seite fest, Spalten je nach Fensterbreite, damit die letzte Reihe voll ist.
     private const int RowsPerPage = 5;
-    private const double TileGutter = 18;
     private int _pageSize = 25;
     private readonly DispatcherTimer _resizeTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
 
@@ -56,7 +53,9 @@ public partial class LibraryView : UserControl
         {
             _resizeTimer.Stop();
             _resizeTimer.Start();
+            FitToWidth();
         };
+        StatusHost.SizeChanged += (_, _) => FitToWidth();
         _resizeTimer.Tick += (_, _) =>
         {
             _resizeTimer.Stop();
@@ -80,7 +79,7 @@ public partial class LibraryView : UserControl
         FillShowBar(null);
     }
 
-    /// <summary>Einstellungen öffnen (Zahnrad oben rechts in der Glas-Leiste).</summary>
+    /// <summary>Einstellungen öffnen (Zahnrad unten rechts).</summary>
     public event EventHandler? SettingsRequested;
 
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
@@ -238,13 +237,9 @@ public partial class LibraryView : UserControl
     /// <summary>Seitengröße an die Spaltenzahl anpassen; die Seite mit dem bisher ersten Clip bleibt sichtbar.</summary>
     private void UpdatePageSize()
     {
-        // Breite für die Kacheln: Steuerelement minus Bildlaufleiste.
-        // (Innenabstand der Liste abziehen: der ist nur Platz für den Leucht-Rand, das Panel bekommt ihn nicht.)
-        var width = TileList.ActualWidth > 0
-            ? TileList.ActualWidth - TileList.Padding.Left - TileList.Padding.Right
-            : ActualWidth - SystemParameters.VerticalScrollBarWidth;
-        // Gleiche Spaltenzahl wie SpreadWrapPanel (rechts bleibt Platz für die Bildlaufleiste).
-        var size = LibraryQuery.PageSizeFor(SpreadWrapPanel.UsableWidth(width, TileGutter), TileSlotWidth, RowsPerPage);
+        // Solange keine Kacheln da sind, zählt die Breite der Seite (Ränder wie im XAML)
+        var width = TileList.ActualWidth > 0 ? TileList.ActualWidth : ActualWidth - BottomBar.Margin.Left - BottomBar.Margin.Right;
+        var size = LibraryQuery.PageSizeFor(width, TilePanel.SlotWidth, RowsPerPage);
         if (size == _pageSize)
         {
             return;
@@ -266,7 +261,7 @@ public partial class LibraryView : UserControl
 
         if (App.Settings.ClipFolders.Count == 0)
         {
-            ShowEmpty("Noch keine Clip-Ordner", "Füge den Ordner hinzu, in den OBS deine Clips speichert.");
+            ShowEmpty("Noch keine Clip-Ordner", "Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen.");
             return;
         }
 
@@ -340,7 +335,7 @@ public partial class LibraryView : UserControl
             EmptyState.Visibility = Visibility.Collapsed;
         }
 
-        TileScroller.Visibility = Visibility.Visible;
+        TileList.Visibility = Visibility.Visible;
         TileScroller.ScrollToTop();
         if (focus != null)
         {
@@ -367,7 +362,7 @@ public partial class LibraryView : UserControl
     private bool TryReusePage(IReadOnlyList<ClipFile> pageClips)
     {
         var current = PageTiles;
-        if (current.Count == 0 || current.Count != pageClips.Count || TileScroller.Visibility != Visibility.Visible)
+        if (current.Count == 0 || current.Count != pageClips.Count || TileList.Visibility != Visibility.Visible)
         {
             return false;
         }
@@ -428,7 +423,7 @@ public partial class LibraryView : UserControl
     {
         var pages = LibraryQuery.PageCount(_filtered.Count, PageSize);
         Pager.Visibility = pages > 1 ? Visibility.Visible : Visibility.Collapsed;
-        PageText.Text = $"von {pages}";
+        PageText.Text = $"/ {pages}";
         PageBox.Text = (_page + 1).ToString();
         PrevButton.IsEnabled = _page > 0;
         NextButton.IsEnabled = _page < pages - 1;
@@ -438,10 +433,11 @@ public partial class LibraryView : UserControl
     {
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
-        EmptyObsButton.Visibility = App.Settings.ClipFolders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyRecorderButton.Visibility = RecorderApp.IsAvailable && !App.Settings.RecorderEnabled && App.Settings.ClipFolders.Count == 0
+            ? Visibility.Visible : Visibility.Collapsed;
         TileList.ItemsSource = null;
         _shownPaths.Clear();
-        TileScroller.Visibility = Visibility.Collapsed;
+        TileList.Visibility = Visibility.Collapsed;
         Pager.Visibility = Visibility.Collapsed;
         if (EmptyState.Visibility != Visibility.Visible)
         {
@@ -450,15 +446,12 @@ public partial class LibraryView : UserControl
         }
     }
 
-    /// <summary>Neuer Nutzer ohne Clip-Ordner: OBS-Einrichtung starten (legt auch den Clip-Ordner an).</summary>
-    private async void EmptyObs_Click(object sender, RoutedEventArgs e)
+    /// <summary>Neuer Nutzer ohne Clip-Ordner: eingebaute Aufnahme starten. Ihr Ordner kommt gleich danach von selbst dazu.</summary>
+    private void EmptyRecorder_Click(object sender, RoutedEventArgs e)
     {
-        var window = new ClipManager.ObsSetup.ObsSetupWindow { Owner = Window.GetWindow(this) };
-        window.ShowDialog();
-        if (window.Applied)
-        {
-            await RefreshAsync();
-        }
+        RecorderApp.SetEnabled(true);
+        RecorderApp.ShowWindow();
+        EmptyRecorderButton.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Clips, die gerade auf der Seite zu sehen sind (für das Einblenden nur neuer Kacheln).</summary>
@@ -877,7 +870,7 @@ public partial class LibraryView : UserControl
             return;
         }
 
-        // Kommt aus einem Hintergrund-Thread; Timer neu starten = warten, bis OBS fertig geschrieben hat.
+        // Kommt aus einem Hintergrund-Thread; Timer neu starten = warten, bis die Aufnahme fertig geschrieben hat.
         Dispatcher.BeginInvoke(() =>
         {
             _watchTimer.Stop();
@@ -1459,13 +1452,15 @@ public partial class LibraryView : UserControl
         FillShowBar(ShowTag);
     }
 
-    private static readonly (string Tag, string Label, Wpf.Ui.Controls.SymbolRegular? Icon)[] Tabs =
+    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+
+    private static readonly (string Tag, string Label)[] Tabs =
     {
-        ("all", "Alle", null),
-        ("fav", "Favoriten", Wpf.Ui.Controls.SymbolRegular.Star24),
-        ("edited", "Geschnitten", Wpf.Ui.Controls.SymbolRegular.Cut24),
-        ("unedited", "Ungeschnitten", null),
-        ("hidden", "Versteckt", Wpf.Ui.Controls.SymbolRegular.EyeOff24),
+        ("all", "Clips"),
+        ("fav", "Favoriten"),
+        ("edited", "Geschnitten"),
+        ("unedited", "Ungeschnitten"),
+        ("hidden", "Versteckt"),
     };
 
     private readonly Dictionary<string, TextBlock> _tabCounts = new();
@@ -1488,35 +1483,33 @@ public partial class LibraryView : UserControl
 
         ShowTabs.Children.Clear();
         _tabCounts.Clear();
-        foreach (var (tag, label, icon) in Tabs)
+        foreach (var (tag, label) in Tabs)
         {
             var active = Equals(select, tag);
+            // Klein geschrieben wie das Menü der Webseite, dahinter die Anzahl
             var content = new StackPanel { Orientation = Orientation.Horizontal };
-            if (icon is { } symbol)
-            {
-                content.Children.Add(new Wpf.Ui.Controls.SymbolIcon { Symbol = symbol, FontSize = 14, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center });
-            }
-
-            content.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-            var count = new TextBlock { FontSize = 11, FontWeight = FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center };
-            var badge = new Border { Margin = new Thickness(7, 0, 0, 0), Padding = new Thickness(6, 0, 6, 1), CornerRadius = new CornerRadius(7), Child = count, VerticalAlignment = VerticalAlignment.Center };
-            if (active)
-            {
-                badge.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
-                count.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
-            }
-            else
-            {
-                badge.Background = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
-            }
-
-            content.Children.Add(badge);
+            content.Children.Add(new TextBlock { Text = label.ToLower(German), VerticalAlignment = VerticalAlignment.Center });
+            var count = new TextBlock { FontWeight = FontWeights.Normal, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            count.SetResourceReference(TextBlock.ForegroundProperty, active ? "SiteSignalBrush" : "SiteFaintBrush");
+            content.Children.Add(count);
             _tabCounts[tag] = count;
             var button = new Button { Content = content, Tag = tag };
             button.SetResourceReference(StyleProperty, active ? "TabButtonActive" : "TabButton");
             button.Click += async (_, _) => await SelectShowAsync(tag);
             ShowTabs.Children.Add(button);
         }
+
+        var settings = new Button { Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.Settings24, 18), ToolTip = "Einstellungen", Width = 44 };
+        settings.SetResourceReference(StyleProperty, "TabButton");
+        settings.Padding = new Thickness(0);
+        System.Windows.Automation.AutomationProperties.SetName(settings, "Einstellungen");
+        settings.Click += Settings_Click;
+        ShowTabs.Children.Add(settings);
+
+        // Überschrift und Eingabezeile zeigen, wo man ist
+        var title = Tabs.FirstOrDefault(t => Equals(select, t.Tag)).Label ?? CurrentCategory?.Name ?? "Clips";
+        PageTitle.Text = title.ToUpper(German);
+        PromptPath.Text = "/" + title.ToLower(German);
 
         CategoryChips.Children.Clear();
         foreach (var category in _categories)
@@ -1544,7 +1537,7 @@ public partial class LibraryView : UserControl
 
         var add = new Button
         {
-            Content = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24, FontSize = 14 },
+            Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.Add24, 14),
             ToolTip = "Neue Kategorie",
         };
         add.SetResourceReference(StyleProperty, "ChipButtonAdd");
@@ -1555,7 +1548,7 @@ public partial class LibraryView : UserControl
         {
             var more = new Button
             {
-                Content = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.MoreHorizontal24, FontSize = 14 },
+                Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.MoreHorizontal24, 14),
                 ToolTip = "Kategorie umbenennen oder löschen",
             };
             more.SetResourceReference(StyleProperty, "ChipButtonAdd");
@@ -1565,6 +1558,42 @@ public partial class LibraryView : UserControl
 
         UpdateTabCounts();
         UpdateCategoryButtons();
+        FitToWidth();
+    }
+
+    /// <summary>
+    /// Passt Überschrift und Leiste unten an die Breite an: Überschrift so groß wie möglich, ohne unter die Anzeige
+    /// rechts oben zu laufen; in schmalen Fenstern fallen Anzahl, Pfad und Beschriftungen weg.
+    /// </summary>
+    private void FitToWidth()
+    {
+        var width = ActualWidth - BottomBar.Margin.Left - BottomBar.Margin.Right;
+        if (width <= 0)
+        {
+            return;
+        }
+
+        // Jeder Buchstabe von Nozzle ist 0,6 Schriftgrößen breit
+        var room = width - StatusHost.ActualWidth - 32;
+        PageTitle.FontSize = Math.Clamp(room / (0.6 * Math.Max(1, PageTitle.Text.Length)), 34, 112);
+        PageTitle.LineHeight = PageTitle.FontSize * 1.05;
+        PageTitle.MaxWidth = Math.Max(120, room);
+
+        var wide = width >= 1240;
+        var narrow = width < 1000;
+        foreach (var count in _tabCounts.Values)
+        {
+            count.Visibility = wide ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        foreach (var button in ShowTabs.Children.OfType<Button>().Where(b => b.Tag != null))
+        {
+            button.Padding = new Thickness(narrow ? 9 : 15, 0, narrow ? 9 : 15, 0);
+            button.FontSize = narrow ? 13 : 14;
+        }
+
+        Prompt.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+        AddFolderText.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Zahlen in den Reitern neu zählen (nach Favorit, Schnitt, Verstecken, Einlesen).</summary>
@@ -1575,7 +1604,7 @@ public partial class LibraryView : UserControl
         {
             if (_tabCounts.TryGetValue(tag, out var text))
             {
-                text.Text = value.ToString(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
+                text.Text = value.ToString(German);
             }
         }
 
@@ -1735,13 +1764,13 @@ public partial class LibraryView : UserControl
             tile.IsSelected = _selected.Contains(tile.Clip.Path);
         }
 
-        FrameworkElement bar = on ? SelectionBar : FilterBar;
-        FrameworkElement other = on ? FilterBar : SelectionBar;
+        FrameworkElement bar = on ? SelectionBar : BottomBar;
+        FrameworkElement other = on ? BottomBar : SelectionBar;
         other.Visibility = Visibility.Collapsed;
         if (bar.Visibility != Visibility.Visible)
         {
             bar.Visibility = Visibility.Visible;
-            Motion.FadeIn(bar, on ? -8 : 0, 200);
+            Motion.FadeIn(bar, 8, 200);
         }
 
         UpdateSelectionText();

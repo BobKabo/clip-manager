@@ -4,32 +4,32 @@ using System.Text;
 namespace ClipManager.Core.Toast;
 
 /// <summary>
-/// Nachricht an das Mini-Programm (WM_COPYDATA, UTF-8, Zeilen <c>schluessel=wert</c>). Kommt vom OBS-Skript
-/// <c>spiel-erfassung.lua</c> (<c>event=clip</c>, <c>mic…</c>, <c>start</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>, <c>starttest</c>).
+/// Nachricht an das Mini-Programm (WM_COPYDATA, UTF-8, Zeilen <c>schluessel=wert</c>). Kommt von der Aufnahme
+/// (<c>src/ClippyRekorder/Clippy.cs</c>: <c>event=clip</c>, <c>mic…</c>, <c>start</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>, <c>starttest</c>).
 /// </summary>
 public sealed record ToastSignal(string Event, string Game = "", string Title = "", string Path = "", int Seconds = 0)
 {
     public const string Clip = "clip";
     public const string Test = "test";
 
-    /// <summary>Vom Mikro kommt seit <see cref="Seconds"/> nichts in OBS an. Kommt alle 10 s wieder, solange das so ist.</summary>
+    /// <summary>Vom Mikro kommt seit <see cref="Seconds"/> nichts in der Aufnahme an. Kommt alle 10 s wieder, solange das so ist.</summary>
     public const string MicSilent = "mic";
 
     /// <summary>Das Mikro ist wieder zu hören.</summary>
     public const string MicBack = "micok";
 
-    /// <summary>Aufnahme zu Ende oder OBS zu: nichts mehr zu warnen.</summary>
+    /// <summary>Aufnahme zu Ende: nichts mehr zu warnen.</summary>
     public const string MicOff = "micoff";
 
     public const string MicTest = "mictest";
 
-    /// <summary>OBS nimmt ein neu gestartetes Spiel auf („Recording: Valorant“). Kommt einmal pro Spielstart.</summary>
+    /// <summary>Ein neu gestartetes Spiel wird aufgenommen („Recording: Valorant“). Kommt einmal pro Spielstart.</summary>
     public const string Start = "start";
 
     public const string StartTest = "starttest";
 
-    /// <summary>Fensterklasse des Mini-Programms, darüber finden es OBS-Skript, Clippy und der Installer.</summary>
-    public const string WindowClass = "ClippyMini";
+    /// <summary>Fensterklasse des Mini-Programms, darüber finden es Aufnahme, Clippy und der Installer.</summary>
+    public const string WindowClass = AppIdentity.MiniWindowClass;
 
     /// <summary>Kennzahl in COPYDATASTRUCT.dwData („CLIP“), damit fremde Nachrichten nicht stören.</summary>
     public const int CopyDataId = 0x434C4950;

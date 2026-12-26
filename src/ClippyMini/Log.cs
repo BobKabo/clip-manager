@@ -1,6 +1,8 @@
+using ClipManager.Core.Toast;
+
 namespace ClippyMini;
 
-/// <summary>Kleines Fehler-Protokoll neben dem von Clippy (%LocalAppData%\ClipManager\mini-log.txt).</summary>
+/// <summary>Kleines Fehler-Protokoll neben dem von Clippy (%LocalAppData%\Clippy-eyt\mini-log.txt).</summary>
 internal static class Log
 {
     private const long MaxBytes = 64 * 1024;
@@ -9,7 +11,7 @@ internal static class Log
     {
         try
         {
-            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager");
+            var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder);
             Directory.CreateDirectory(folder);
             var file = Path.Combine(folder, "mini-log.txt");
             if (File.Exists(file) && new FileInfo(file).Length > MaxBytes)

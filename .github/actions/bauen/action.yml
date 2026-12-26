@@ -55,6 +55,19 @@ runs:
         if (Test-Path mini-out/ClippyMini.dll) { throw "ClippyMini wurde nicht als Native AOT gebaut" }
         Get-Item publish/ClippyMini.exe | Select-Object Name, Length
 
+    # Eingebaute Aufnahme: eigenes Programm (GPL) mit dem Aufnahme-Kern von OBS, in einem eigenen Ordner, weil es seine
+    # eigenen FFmpeg-Dateien mitbringt
+    - name: Aufnahme bauen
+      shell: pwsh
+      run: |
+        dotnet publish src/ClippyRekorder/ClippyRekorder.csproj -c Release -r win-x64 --self-contained true `
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
+          "-p:Version=$env:APP_VERSION" "-p:InformationalVersion=$env:INFO_VERSION" `
+          -p:IncludeSourceRevisionInInformationalVersion=false -o publish/rekorder
+        if ($LASTEXITCODE -ne 0) { throw "Aufnahme konnte nicht gebaut werden" }
+        ./src/ClippyRekorder/obs-kern-holen.ps1 -Ziel publish/rekorder
+        "Aufnahme: {0:N0} MB" -f ((Get-ChildItem publish/rekorder -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+
     - name: FFmpeg dazulegen
       shell: pwsh
       run: |

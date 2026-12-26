@@ -7,6 +7,7 @@ using ClipManager.Core;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Splash;
 using ClipManager.Splash;
+using ClipManager.Theme;
 using Wpf.Ui.Controls;
 using Button = System.Windows.Controls.Button;
 using MenuItem = System.Windows.Controls.MenuItem;
@@ -38,7 +39,10 @@ public partial class SplashSettingsCard : UserControl
             _tiles[design.Id] = (AddTile(design.Id, design.Name, design.Hint, picture), picture);
         }
 
-        var dice = new SymbolIcon { Symbol = SymbolRegular.ArrowShuffle24, FontSize = 34, Height = 84, HorizontalAlignment = HorizontalAlignment.Center };
+        var dice = SiteTheme.Icon(SymbolRegular.ArrowShuffle24, 34);
+        dice.HorizontalAlignment = HorizontalAlignment.Center;
+        dice.Height = 60;
+        dice.Margin = new Thickness(0, 24, 0, 0);
         AddTile(SplashDesigns.Random, "Zufällig", "Bei jedem Start ein anderer.", dice);
         foreach (var preset in SplashDesigns.Presets)
         {
@@ -59,7 +63,7 @@ public partial class SplashSettingsCard : UserControl
 
     private static SplashSettings Settings => App.Settings.Splash;
 
-    private void Refresh()
+    public void Refresh()
     {
         if (!Settings.IsRandom)
         {
@@ -68,7 +72,7 @@ public partial class SplashSettingsCard : UserControl
 
         foreach (var design in SplashDesigns.All)
         {
-            _tiles[design.Id].Picture.Show(design.Id, Settings.ColorsFor(design));
+            _tiles[design.Id].Picture.Show(design.Id, App.SplashColors(design));
         }
 
         ShowChoice();
@@ -77,13 +81,12 @@ public partial class SplashSettingsCard : UserControl
 
     private ToggleButton AddTile(string id, string name, string hint, UIElement picture)
     {
-        var text = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
+        var text = new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0) };
         var tile = new ToggleButton
         {
             Tag = id,
             Width = 152,
-            Margin = new Thickness(0, 0, 10, 10),
+            Margin = new Thickness(0, 0, 12, 12),
             Cursor = Cursors.Hand,
             ToolTip = hint,
             Template = TileTemplate(),
@@ -95,21 +98,22 @@ public partial class SplashSettingsCard : UserControl
         return tile;
     }
 
-    /// <summary>Glas-Kachel, gewählt = Rand in der Akzentfarbe.</summary>
+    /// <summary>Eckige Kachel, gewählt = Rand und Schrift im Signal.</summary>
     private static ControlTemplate TileTemplate()
     {
         var border = new FrameworkElementFactory(typeof(Border), "Frame");
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
         border.SetValue(Border.BorderThicknessProperty, new Thickness(2));
         border.SetValue(Border.PaddingProperty, new Thickness(7, 6, 7, 8));
-        border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(0x12, 255, 255, 255)));
-        border.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x20, 255, 255, 255)));
+        border.SetResourceReference(Border.BackgroundProperty, "SiteWellBrush");
+        border.SetResourceReference(Border.BorderBrushProperty, "SiteLineBrush");
         border.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
         var template = new ControlTemplate(typeof(ToggleButton)) { VisualTree = border };
         var over = new Trigger { Property = IsMouseOverProperty, Value = true };
-        over.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(Color.FromArgb(0x24, 255, 255, 255)), "Frame"));
+        over.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension("SiteFaceHoverBrush"), "Frame"));
         var chosen = new Trigger { Property = ToggleButton.IsCheckedProperty, Value = true };
-        chosen.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("AccentFillColorDefaultBrush"), "Frame"));
+        chosen.Setters.Add(new Setter(Border.BorderBrushProperty, new DynamicResourceExtension("SiteSignalBrush"), "Frame"));
+        chosen.Setters.Add(new Setter(ForegroundProperty, new DynamicResourceExtension("SiteSignalBrush")));
         template.Triggers.Add(over);
         template.Triggers.Add(chosen);
         return template;
@@ -146,7 +150,7 @@ public partial class SplashSettingsCard : UserControl
     // ---------- Farben ----------
     private void ShowColors()
     {
-        var colors = Settings.ColorsFor(_shown);
+        var colors = App.SplashColors(_shown);
         ColorTitle.Text = $"Farben von „{_shown.Name}“";
         ColorList.Children.Clear();
         for (var i = 0; i < colors.Count; i++)
@@ -156,10 +160,10 @@ public partial class SplashSettingsCard : UserControl
 
         if (colors.Count < SplashSettings.MaxColors)
         {
-            var add = new Button { Height = 40, Margin = new Thickness(2, 0, 8, 8), Content = "+ Farbe", Style = (Style)FindResource("ChipButtonAdd"), ToolTip = "Weitere Farbe unten anhängen" };
+            var add = new Button { Height = 40, Margin = new Thickness(0, 0, 10, 12), Content = "+ Farbe", Style = (Style)FindResource("ChipButtonAdd"), ToolTip = "Weitere Farbe unten anhängen" };
             add.Click += (_, _) =>
             {
-                var current = Settings.ColorsFor(_shown);
+                var current = App.SplashColors(_shown);
                 Apply(current.Append(current[^1]));
                 ShowColors();
                 // Neue Farbe gleich im Farbkreis aussuchen lassen
@@ -170,7 +174,7 @@ public partial class SplashSettingsCard : UserControl
 
         if (Settings.HasOwnColors(_shown))
         {
-            var reset = new Button { Height = 40, Margin = new Thickness(2, 0, 8, 8), Content = "Standardfarben", Style = (Style)FindResource("ChipButton"), ToolTip = "Eigene Farben für diesen Startbildschirm verwerfen" };
+            var reset = new Button { Height = 40, Margin = new Thickness(0, 0, 10, 12), Content = "Standardfarben", Style = (Style)FindResource("ChipButton"), ToolTip = "Eigene Farben für diesen Startbildschirm verwerfen" };
             reset.Click += (_, _) =>
             {
                 Settings.ResetColors(_shown);
@@ -189,12 +193,12 @@ public partial class SplashSettingsCard : UserControl
         var swatch = new Button
         {
             Tag = hex,
-            Width = 44,
+            Width = 40,
             Height = 40,
-            Margin = new Thickness(0, 0, 8, 8),
+            Margin = new Thickness(0, 0, 10, 12),
             Cursor = Cursors.Hand,
             ToolTip = $"{hex}\nKlicken: ändern · Ziehen: verschieben",
-            Template = SwatchTemplate(hex),
+            Template = Swatches.Template(SplashPainter.Solid(hex)),
         };
         swatch.Click += (_, _) => EditColor(ColorList.Children.IndexOf(swatch));
         var menu = new ContextMenu();
@@ -219,28 +223,13 @@ public partial class SplashSettingsCard : UserControl
         return swatch;
     }
 
-    private static ControlTemplate SwatchTemplate(string hex)
-    {
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(8));
-        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-        border.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x60, 255, 255, 255)));
-        border.SetValue(Border.BackgroundProperty, SplashPainter.Solid(hex));
-        return new ControlTemplate(typeof(Button)) { VisualTree = border };
-    }
-
     private Button PresetButton(SplashPreset preset)
     {
-        var bar = new Border { Width = 86, Height = 20, CornerRadius = new CornerRadius(6), Background = Blend(preset.Colors) };
-        var name = new TextBlock { Text = preset.Name, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0), FontSize = 12 };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-        var frame = new FrameworkElementFactory(typeof(ContentPresenter));
         var button = new Button
         {
-            Margin = new Thickness(0, 0, 10, 4),
+            Margin = new Thickness(0, 0, 12, 10),
             Cursor = Cursors.Hand,
-            Template = new ControlTemplate(typeof(Button)) { VisualTree = frame },
-            Content = new StackPanel { Background = Brushes.Transparent, Children = { bar, name } },
+            Template = Swatches.Named(Blend(preset.Colors), preset.Name, 90, 24),
         };
         button.Click += (_, _) =>
         {
@@ -270,14 +259,14 @@ public partial class SplashSettingsCard : UserControl
     /// <summary>Vorschau und Kachel in den aktuellen Farben.</summary>
     private void Paint()
     {
-        var colors = Settings.ColorsFor(_shown);
+        var colors = App.SplashColors(_shown);
         _preview.Show(_shown.Id, colors);
         _tiles[_shown.Id].Picture.Show(_shown.Id, colors);
     }
 
     private void EditColor(int index)
     {
-        var colors = Settings.ColorsFor(_shown).ToList();
+        var colors = App.SplashColors(_shown).ToList();
         if (index < 0 || index >= colors.Count || ColorList.Children[index] is not Button swatch)
         {
             return;
@@ -295,7 +284,7 @@ public partial class SplashSettingsCard : UserControl
                 }
 
                 colors[index] = hex;
-                swatch.Template = SwatchTemplate(hex);
+                swatch.Template = Swatches.Template(SplashPainter.Solid(hex));
                 Apply(colors, save: false);
             },
             () =>
@@ -314,13 +303,13 @@ public partial class SplashSettingsCard : UserControl
 
     private void MoveColor(int from, int to)
     {
-        Apply(SplashSettings.Move(Settings.ColorsFor(_shown), from, to));
+        Apply(SplashSettings.Move(App.SplashColors(_shown), from, to));
         ShowColors();
     }
 
     private void RemoveColor(int index)
     {
-        var colors = Settings.ColorsFor(_shown).ToList();
+        var colors = App.SplashColors(_shown).ToList();
         if (index >= 0 && index < colors.Count && colors.Count > SplashSettings.MinColors)
         {
             colors.RemoveAt(index);
@@ -375,7 +364,7 @@ public partial class SplashSettingsCard : UserControl
             ColorList.Children.RemoveAt(from);
             ColorList.Children.Insert(to, _pressed);
             ColorList.UpdateLayout();
-            Apply(SplashSettings.Move(Settings.ColorsFor(_shown), from, to), save: false);
+            Apply(SplashSettings.Move(App.SplashColors(_shown), from, to), save: false);
         }
 
         e.Handled = true;
@@ -418,7 +407,7 @@ public partial class SplashSettingsCard : UserControl
         try
         {
             var design = Settings.IsRandom ? SplashDesigns.Pick(Settings, Random.Shared) : _shown;
-            _onScreen = SplashHost.Start(design.Id, Settings.ColorsFor(design).ToList(), AppUpdater.CurrentVersionText);
+            _onScreen = SplashHost.Start(design.Id, App.SplashColors(design).ToList(), AppUpdater.CurrentVersionText);
             foreach (var (text, percent) in new[] { ("Einstellungen laden …", 12), ("FFmpeg suchen …", 40), ("Grafikkarte prüfen …", 55), ("Clips einlesen …", 75), ("Fertig", 100) })
             {
                 _onScreen.SetStep(text, percent);

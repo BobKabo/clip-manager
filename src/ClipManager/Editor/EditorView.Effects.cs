@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using ClipManager.Audio;
 using ClipManager.Core;
+using ClipManager.Core.Settings;
 using ClipManager.Core.Audio;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Library;
@@ -133,7 +134,7 @@ public partial class EditorView
             : System.Windows.Controls.Primitives.PlacementMode.Right;
         var all = track == AudioEffect.AllTracks;
         UpdateFxTitle();
-        FxColor.Background = all ? (Brush)FindResource("AccentFillColorDefaultBrush") : new SolidColorBrush(TrackColorOf(track));
+        FxColor.Background = all ? (Brush)FindResource("SiteSignalBrush") : new SolidColorBrush(TrackColorOf(track));
         FxCopyButton.Visibility = all || rangeId != null || _timeline.Tracks.Count < 2 ? Visibility.Collapsed : Visibility.Visible;
         FxRemoveRangeButton.Visibility = rangeId != null ? Visibility.Visible : Visibility.Collapsed;
         ShowFxChain();
@@ -267,10 +268,8 @@ public partial class EditorView
         var window = new Wpf.Ui.Controls.Button
         {
             Content = "Fenster",
-            Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary,
-            Padding = new Thickness(10, 4, 10, 4),
+            Style = (Style)FindResource("EditorSmallUiButton"),
             Margin = new Thickness(6, 0, 0, 0),
-            Focusable = false,
             IsEnabled = error == null,
             ToolTip = "Plugin-Fenster öffnen",
         };
@@ -285,7 +284,7 @@ public partial class EditorView
         {
             Text = error ?? effect.Vendor,
             FontSize = 12,
-            Foreground = error != null ? new SolidColorBrush(Color.FromRgb(0xFF, 0x6B, 0x6B)) : new SolidColorBrush(Color.FromRgb(0xA5, 0xA5, 0xAD)),
+            Foreground = EditorColors.Brush(error != null ? SiteColors.Danger : SiteColors.Muted),
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = error,
         };
@@ -302,7 +301,7 @@ public partial class EditorView
         dock.Children.Add(text);
         return new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x1D, 0x1D, 0x22)),
+            Background = EditorColors.Brush(App.Colors.Well),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(8, 6, 6, 6),
             Margin = new Thickness(0, 6, 0, 0),
@@ -468,7 +467,7 @@ public partial class EditorView
                 Text = group.Key,
                 FontSize = 12,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = (Brush)FindResource("AccentFillColorDefaultBrush"),
+                Foreground = (Brush)FindResource("SiteSignalBrush"),
                 Margin = new Thickness(2, 8, 0, 2),
             });
             foreach (var plugin in group)
@@ -497,7 +496,7 @@ public partial class EditorView
         {
             Text = plugin.Kind,
             FontSize = 12,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xA5, 0xA5, 0xAD)),
+            Foreground = EditorColors.Brush(SiteColors.Muted),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
         };
@@ -506,7 +505,7 @@ public partial class EditorView
         dock.Children.Add(new TextBlock { Text = plugin.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         var item = new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(0x1D, 0x1D, 0x22)),
+            Background = EditorColors.Brush(App.Colors.Well),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(6),
@@ -516,7 +515,7 @@ public partial class EditorView
             Child = dock,
             ToolTip = plugin.Path,
         };
-        item.MouseEnter += (_, _) => item.BorderBrush = (Brush)FindResource("AccentFillColorDefaultBrush");
+        item.MouseEnter += (_, _) => item.BorderBrush = (Brush)FindResource("SiteSignalBrush");
         item.MouseLeave += (_, _) => item.BorderBrush = Brushes.Transparent;
         item.MouseLeftButtonUp += (_, _) => AddPlugin(plugin);
         return item;

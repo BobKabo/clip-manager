@@ -20,8 +20,8 @@ public static partial class ToastDesigns
     public static IReadOnlyList<ToastDesign> Mic { get; } =
     [
         new("mikro", "Nur Zeichen", "Rundes Mikro, der Strich zieht durch.", 124, 124, false, false, false, 0, 0, 2.4, 0.25, 60, MicSign),
-        new("mikrowolf", "Mini-Wolf", "Clippy will was sagen, aber in der Sprechblase ist das Mikro durchgestrichen.", 196, 126, false, false, false, 20, 20, 2, 0.25, 60, MicWolf),
-        new("mikroklammer", "Klammer wird Mikro", "Clippys Klammer biegt sich zum Mikro um, dann geht der Strich durch.", 112, 122, false, false, false, 0, 0, 2.15, 0.3, 60, MicPaperclip),
+        new("mikrowolf", "Mini-Logo", "Das Logo will was sagen, aber in der Sprechblase ist das Mikro durchgestrichen.", 196, 126, false, false, false, 20, 20, 2, 0.25, 60, MicLogo),
+        new("mikroklammer", "Klammer wird Mikro", "Eine Klammer biegt sich zum Mikro um, dann geht der Strich durch.", 112, 122, false, false, false, 0, 0, 2.15, 0.3, 60, MicPaperclip),
     ];
 
     private static readonly ToastDesign[] MicParts =
@@ -107,13 +107,13 @@ public static partial class ToastDesigns
         });
     }
 
-    private static void MicWolf(ToastCanvas c, double t, double d, ToastScene s)
+    private static void MicLogo(ToastCanvas c, double t, double d, ToastScene s)
     {
         var stay = 1 - EaseIn(Part(t, d - 0.25, 0.25));
         var pop = Limit(Bounce(Part(t, 0, 0.4), 2.2) * stay, 0, 1.3);
         var nod = Part(t, 1.15, 0.8);
         c.Shadow(14, 0x8C000000, 4);
-        c.At(138, 70, pop, Math.Sin(nod * Tau * 2) * 0.11 * (1 - nod), () => Wolf(c, s, 0, 0, 104));
+        c.At(138, 70, pop, Math.Sin(nod * Tau * 2) * 0.11 * (1 - nod), () => Logo(c, s, 0, 0, 104));
         c.NoShadow();
         if (t <= 0.4)
         {

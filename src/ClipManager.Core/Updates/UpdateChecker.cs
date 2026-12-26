@@ -23,7 +23,7 @@ public sealed record ReleaseInfo(
 /// </summary>
 public sealed class UpdateChecker
 {
-    public const string Owner = "KevOnFire";
+    public const string Owner = "BobKabo";
     public const string Repository = "clip-manager";
     public const string AssetName = "ClipManager-win-x64.zip";
 

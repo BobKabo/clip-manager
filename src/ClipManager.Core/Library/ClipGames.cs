@@ -5,7 +5,7 @@ public sealed record GameEntry(string Key, string Name, int Count);
 
 /// <summary>
 /// Spiel eines Clips. Erkannt wird es am Dateinamen: was vor Datum/Uhrzeit steht
-/// („Valorant 2026-12-11 20-15-03“ vom OBS-Skript, „R.E.P.O._2026-01-29_20-50-58“ von SteelSeries,
+/// („Valorant 2026-12-11 20-15-03“ von der eingebauten Aufnahme, „R.E.P.O._2026-01-29_20-50-58“ von SteelSeries,
 /// „Valorant 2026.01.29 - 20.50.58.03.DVR“ von NVIDIA). Allgemeine Namen wie „Replay“ oder
 /// „Desktop Capture“ zählen als „Nicht erkannt“. Von Hand zugeordnete Spiele (Tabelle <c>clip_games</c>)
 /// gehen vor; ein leerer Eintrag heißt „bewusst kein Spiel“.
@@ -34,7 +34,7 @@ public static class ClipGames
             return null;
         }
 
-        // „R.E.P.O.“ endet nach dem Kürzen ohne Punkt, wie im OBS-Skript.
+        // „R.E.P.O.“ endet nach dem Kürzen ohne Punkt.
         var game = Pretty(name[..stamp]);
         if (game.Length == 0 || game.Length > 60)
         {

@@ -1,25 +1,17 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Data;
-using System.Windows.Media;
 
 namespace ClipManager.Views;
 
-/// <summary>Gelber Stern für Favoriten, weißer sonst.</summary>
-public sealed class FavoriteBrushConverter : IValueConverter
+/// <summary>Text in Großbuchstaben, für Überschriften aus dem Code (z.B. Titel von Dialogen).</summary>
+public sealed class UpperText : IValueConverter
 {
-    private static readonly Brush Gold = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x3D)));
-    private static readonly Brush White = Freeze(new SolidColorBrush(Colors.White));
+    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
 
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
-        value is true ? Gold : White;
+        value?.ToString()?.Replace("ß", "ss").ToUpper(German) ?? string.Empty;
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         DependencyProperty.UnsetValue;
-
-    private static Brush Freeze(Brush brush)
-    {
-        brush.Freeze();
-        return brush;
-    }
 }

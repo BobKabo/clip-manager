@@ -8,7 +8,7 @@ using static ClippyMini.Win32;
 namespace ClippyMini;
 
 /// <summary>
-/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts („Clip gespeichert“, „Spiel gestartet“, „Mikro ist still“) und
+/// Clippys Mini-Programm im Tray. Wartet auf Nachrichten der Aufnahme („Clip gespeichert“, „Spiel gestartet“, „Mikro ist still“) und
 /// zeigt dann kurz die Einblendung. Dazwischen schläft es komplett (kein Abfragen im Takt, 0 % CPU), alles fürs Zeichnen wird erst dann geladen
 /// und danach wieder weggeworfen.
 /// Aufruf: ohne alles = starten, <c>--beenden</c> = das laufende beenden (Update, Installer), <c>--einmal</c> = nur für einen
@@ -25,7 +25,7 @@ internal static unsafe class Program
 
     private const double FrameSeconds = 1 / 60.0;
 
-    /// <summary>So lange nach der letzten Meldung gilt „Mikro still“ noch (das Skript meldet sich alle 10 s, außer OBS ist abgestürzt).</summary>
+    /// <summary>So lange nach der letzten Meldung gilt „Mikro still“ noch (die Aufnahme meldet sich alle 10 s, außer sie ist abgestürzt).</summary>
     private const uint MicSignalTimeout = 40000;
 
     private static readonly List<Popup> Popups = [];
@@ -45,7 +45,7 @@ internal static unsafe class Program
     private static long _lastClip, _lastStart;
     private static string _lastGame = "";
     private static ToastGraphics? _graphics;
-    private static ToastImage? _wolf, _shot;
+    private static ToastImage? _logo, _shot;
     private static ClipPicture? _picture;
 
     /// <summary>Angekommen, aber noch nicht dran. Clip und Mikro können sich gleichzeitig melden.</summary>
@@ -100,7 +100,7 @@ internal static unsafe class Program
         _once = once;
         for (var i = 0; ; i++)
         {
-            var mutex = CreateMutexW(IntPtr.Zero, 0, "Local\\ClippyMini");
+            var mutex = CreateMutexW(IntPtr.Zero, 0, AppIdentity.MiniMutex);
             if (Marshal.GetLastPInvokeError() != 183)
             {
                 break;
@@ -121,12 +121,12 @@ internal static unsafe class Program
         Register(ToastSignal.WindowClass, &WndProc);
         Register(Popup.ClassName, &PopupProc);
 
-        // Unsichtbares, aber normales Fenster: reine Nachrichten-Fenster findet FindWindow aus dem OBS-Skript nicht
+        // Unsichtbares, aber normales Fenster: reine Nachrichten-Fenster findet FindWindow aus der Aufnahme nicht
         _window = CreateWindowExW(0x80, ToastSignal.WindowClass, "Clippy Einblendung", 0x80000000, 0, 0, 0, 0,
             IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
         _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
 
-        // Falls Clippy (und damit dieses Programm) als Admin läuft, OBS aber nicht
+        // Falls Clippy (und damit dieses Programm) als Admin läuft, die Aufnahme aber nicht
         ChangeWindowMessageFilterEx(_window, WmCopyData, 1, IntPtr.Zero);
         ChangeWindowMessageFilterEx(_window, _taskbarCreated, 1, IntPtr.Zero);
         ChangeWindowMessageFilterEx(_window, WmClose, 1, IntPtr.Zero);
@@ -259,7 +259,7 @@ internal static unsafe class Program
         var config = ToastConfig.Load(ToastConfig.DefaultPath);
         if (signal.Event == ToastSignal.Clip)
         {
-            // Manche haben das Skript doppelt in OBS: nur einmal zeigen
+            // Kommt dieselbe Meldung doppelt an: nur einmal zeigen
             var now = Environment.TickCount64;
             var twice = _lastClip != 0 && now - _lastClip < 700;
             _lastClip = now;
@@ -289,9 +289,9 @@ internal static unsafe class Program
         try
         {
             _graphics = new ToastGraphics();
-            _wolf = LoadWolf();
+            _logo = LoadLogo();
             var (a, b) = config.Colors();
-            var scene = new ToastScene(a, b, config.DisplayText, sub, _wolf, null, "", 0, 0);
+            var scene = new ToastScene(a, b, config.DisplayText, sub, _logo, null, "", 0, 0);
             foreach (var monitor in Monitors.Pick(config.Monitor, title))
             {
                 Popups.Add(new Popup(config, monitor, scene));
@@ -321,7 +321,7 @@ internal static unsafe class Program
         var test = signal.Event == ToastSignal.StartTest;
         if (!test)
         {
-            // Manche haben das Skript doppelt in OBS: nur einmal zeigen
+            // Kommt dieselbe Meldung doppelt an: nur einmal zeigen
             var now = Environment.TickCount64;
             var twice = _lastStart != 0 && now - _lastStart < 3000 && signal.Game == _lastGame;
             (_lastStart, _lastGame) = (now, signal.Game);
@@ -504,9 +504,9 @@ internal static unsafe class Program
         }
     }
 
-    private static ToastImage LoadWolf()
+    private static ToastImage LoadLogo()
     {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream("wolf.png")!;
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream("logo.png")!;
         var data = new byte[stream.Length];
         stream.ReadExactly(data);
         return new ToastImage(data);
@@ -528,8 +528,8 @@ internal static unsafe class Program
         _picture = null;
         _shot?.Dispose();
         _shot = null;
-        _wolf?.Dispose();
-        _wolf = null;
+        _logo?.Dispose();
+        _logo = null;
         _graphics.Dispose();
         _graphics = null;
         if (trim)
@@ -691,7 +691,7 @@ internal static unsafe class Program
 
         if (ToastSignal.Parse(Encoding.UTF8.GetString(data->Data, (int)data->Bytes)) is { } signal)
         {
-            // Nur merken: OBS soll nicht warten, bis die Einblendung fertig geladen ist
+            // Nur merken: die Aufnahme soll nicht warten, bis die Einblendung fertig geladen ist
             Waiting.Enqueue(signal);
             PostMessageW(_window, MsgShow, 0, 0);
         }

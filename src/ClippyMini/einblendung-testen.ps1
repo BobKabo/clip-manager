@@ -35,7 +35,7 @@ public static class Mini {
         Marshal.Copy(b, 0, p, b.Length);
         var d = new CopyData { Id = (IntPtr)0x434C4950, Bytes = b.Length, Data = p };
         IntPtr r;
-        var ok = SendMessageTimeoutW(FindWindowW("ClippyMini", null), 0x4A, IntPtr.Zero, ref d, 2, 1000, out r) != IntPtr.Zero && r != IntPtr.Zero;
+        var ok = SendMessageTimeoutW(FindWindowW("ClippyEytMini", null), 0x4A, IntPtr.Zero, ref d, 2, 1000, out r) != IntPtr.Zero && r != IntPtr.Zero;
         Marshal.FreeHGlobal(p);
         return ok;
     }
@@ -56,7 +56,7 @@ function Foto([string] $name, [int] $breite, [int] $hoehe) {
     return $bmp
 }
 
-$daten = Join-Path $env:APPDATA 'ClipManager'
+$daten = Join-Path $env:APPDATA 'Clippy-eyt'
 New-Item -ItemType Directory -Force $daten | Out-Null
 $datei = Join-Path $daten 'einblendung.txt'
 function Einstellen([string] $design) {
@@ -77,7 +77,7 @@ $f.Bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.BackColor = 
 $spiel = Start-Process pwsh -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-File', $spielSkript -PassThru
 
 # Eigenes GIF, so abgelegt wie Clippy es macht (ToastGifImport)
-$gif = Join-Path $env:LOCALAPPDATA 'ClipManager\Einblendung-GIFs\testgif'
+$gif = Join-Path $env:LOCALAPPDATA 'Clippy-eyt\Einblendung-GIFs\testgif'
 New-Item -ItemType Directory -Force $gif | Out-Null
 & $ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=s=480x270:r=25:d=2 (Join-Path $gif '%04d.png')
 Set-Content (Join-Path $gif 'gif.txt') "name=Testbild`nfps=25`nbilder=50`nbreite=480`nhoehe=270`ndurchsichtig=0`nseit=1" -Encoding utf8NoBOM
@@ -201,7 +201,7 @@ Pruefe (-not (Anders (Foto 'start-aus' $w $h))) 'Ausgeschaltet kommt beim Spiels
 # 5) Beenden wie vor einem Update
 $ende = Start-Process $exe -ArgumentList '--beenden' -PassThru -Wait
 Pruefe ($ende.ExitCode -eq 0 -and $p.WaitForExit(3000)) '--beenden macht es zu'
-$protokoll = Join-Path $env:LOCALAPPDATA 'ClipManager\mini-log.txt'
+$protokoll = Join-Path $env:LOCALAPPDATA 'Clippy-eyt\mini-log.txt'
 if (Test-Path $protokoll) { Notiz (Get-Content $protokoll -Raw); $fehler++ }
 $spiel | Stop-Process -Force -ErrorAction SilentlyContinue
 Notiz "Fehler: $fehler"

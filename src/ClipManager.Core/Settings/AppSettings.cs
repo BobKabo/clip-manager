@@ -3,7 +3,7 @@ namespace ClipManager.Core.Settings;
 /// <summary>Alle Einstellungen, die zwischen zwei Programmstarts erhalten bleiben.</summary>
 public sealed class AppSettings
 {
-    /// <summary>Ordner, in denen OBS die Clips speichert.</summary>
+    /// <summary>Ordner, in denen die Clips liegen.</summary>
     public List<string> ClipFolders { get; set; } = new();
 
     /// <summary>Wohin Exporte gespeichert werden. Leer = Standardordner.</summary>
@@ -39,6 +39,13 @@ public sealed class AppSettings
         return index == 0 && trackCount > 1 ? "Spur 1 (Mix)" : $"Spur {index + 1}";
     }
 
+    /// <summary>
+    /// Wie oben. Bei Clips der eingebauten Aufnahme gilt immer der Name aus der Datei: Dort hängt es von den Einstellungen ab,
+    /// was auf welcher Spur ist, die eigenen Namen gelten aber für alle Clips.
+    /// </summary>
+    public string TrackNameOf(int index, Media.AudioTrackInfo? track, int trackCount) =>
+        track is { FromRecorder: true, Title: { } title } ? title : TrackName(index, track?.Title, trackCount);
+
     /// <summary>Auch Unterordner der Clip-Ordner nach Clips durchsuchen.</summary>
     public bool ScanSubfolders { get; set; } = true;
 
@@ -59,6 +66,13 @@ public sealed class AppSettings
         // Nie ganz ohne Ton starten (z.B. Clip mit nur einer Spur, die sonst aus wäre).
         return result.Count > 0 ? result : rule;
     }
+
+    /// <summary>
+    /// Wie oben. Nimmt die eingebaute Aufnahme den ganzen Bildschirm auf, steckt in „PC-Ton“ schon alles drin (auch Discord und
+    /// Musik). Dann ist nur Spur 1 an, sonst wäre es doppelt zu hören.
+    /// </summary>
+    public IReadOnlyList<int> EnabledTracksFor(IReadOnlyList<Media.AudioTrackInfo> tracks) =>
+        tracks.Any(t => t is { FromRecorder: true, Title: "PC-Ton" }) ? new[] { 0 } : EnabledTracksFor(tracks.Count);
 
     /// <summary>Eigene Farben für Tonspuren (Index ab 0) als "#RRGGBB". Fehlt eine, gilt die Standardfarbe.</summary>
     public Dictionary<int, string> TrackColors { get; set; } = new();
@@ -118,7 +132,7 @@ public sealed class AppSettings
 
     /// <summary>
     /// Akzentfarbe (Reiter, Ränder, Knöpfe): <see cref="AccentColors.Auto"/> = passend zum Farbverlauf
-    /// (ohne Farbverlauf die Windows-Farbe), <see cref="AccentColors.Windows"/> = Windows-Farbe, sonst "#RRGGBB".
+    /// (ohne Farbverlauf das Lime von eyt.to), <see cref="AccentColors.Windows"/> = Windows-Farbe, sonst "#RRGGBB".
     /// </summary>
     public string AccentColor { get; set; } = AccentColors.Auto;
 
@@ -177,7 +191,7 @@ public sealed class AppSettings
     /// <summary>Standardfarben wiederherstellen (eigene Farben weg).</summary>
     public void ResetAccentChoices() => AccentChoices = null;
 
-    /// <summary>Eigener Ordner für den Zwischenspeicher (Tonspuren, Vorschaubilder). Null = %LocalAppData%\ClipManager.</summary>
+    /// <summary>Eigener Ordner für den Zwischenspeicher (Tonspuren, Vorschaubilder). Null = %LocalAppData%\Clippy-eyt.</summary>
     public string? CacheFolder { get; set; }
 
     /// <summary>Höchstens so viele GB Tonspuren zwischenspeichern (1–100).</summary>
@@ -270,8 +284,14 @@ public sealed class AppSettings
     /// <summary>Fenstergröße und -lage vom letzten Mal (null = Standard).</summary>
     public WindowBounds? Window { get; set; }
 
-    /// <summary>Was zuletzt im OBS-Assistenten eingestellt wurde (Anzeige in den Einstellungen, Vorbelegung beim Ändern). Null = noch nie eingerichtet.</summary>
-    public Obs.ObsSetupOptions? ObsSetup { get; set; }
+    /// <summary>Eingebaute Aufnahme benutzen: startet mit Clippy und läuft danach neben der Uhr weiter.</summary>
+    public bool RecorderEnabled { get; set; }
+
+    /// <summary>Eingebaute Aufnahme schon mit Windows starten.</summary>
+    public bool RecorderAutostart { get; set; }
+
+    /// <summary>Clip-Ordner der eingebauten Aufnahme, der schon in die Bibliothek übernommen wurde.</summary>
+    public string? RecorderFolder { get; set; }
 
     public static Dictionary<DiscordTier, int> DefaultLimits() => new()
     {
@@ -306,7 +326,7 @@ public sealed class AppSettings
     public static string NormalizeFolder(string folder) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 
-    // Windows-Pfade sind nicht case-sensitiv; OBS-Ordner werden oft unterschiedlich geschrieben.
+    // Windows-Pfade sind nicht case-sensitiv; Ordner werden oft unterschiedlich geschrieben.
     public static bool PathsEqual(string a, string b) =>
         string.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
 }

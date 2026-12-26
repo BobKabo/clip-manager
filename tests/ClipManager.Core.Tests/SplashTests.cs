@@ -6,13 +6,13 @@ namespace ClipManager.Core.Tests;
 public class SplashTests
 {
     [Fact]
-    public void Default_IsVollgetankt_AlsoAfterFirstBeta()
+    public void Default_IsEytDesign_AlsoAfterFirstBeta()
     {
-        Assert.Equal(SplashDesigns.Fill, SplashDesigns.Pick(new SplashSettings(), new Random(1)).Id);
+        Assert.Equal(SplashDesigns.Eyt, SplashDesigns.Pick(new SplashSettings(), new Random(1)).Id);
 
         // Die erste Beta hat ihren Standard mitgespeichert, ohne dass jemand gewählt hat.
         var old = System.Text.Json.JsonSerializer.Deserialize<SplashSettings>("""{ "Design": "baukasten", "Colors": { "neon": ["#112233"] } }""")!;
-        Assert.Equal(SplashDesigns.Fill, SplashDesigns.Pick(old, new Random(1)).Id);
+        Assert.Equal(SplashDesigns.Eyt, SplashDesigns.Pick(old, new Random(1)).Id);
         Assert.Equal("#112233", Assert.Single(old.ColorsFor(SplashDesigns.Find(SplashDesigns.Neon))));
     }
 
@@ -231,7 +231,7 @@ public class SplashTests
     public void HasOwnColors_IgnoresCase_ButNotOrder()
     {
         var settings = new SplashSettings();
-        var design = SplashDesigns.Find(null);
+        var design = SplashDesigns.Find(SplashDesigns.Fill);
         settings.SetColors(design, design.Colors.Select(c => c.ToLowerInvariant()));
         Assert.False(settings.HasOwnColors(design));
         settings.SetColors(design, design.Colors.Reverse());
@@ -280,14 +280,8 @@ public class SplashTests
     [Fact]
     public void Logo_PartsAreClosedPaths_CenteredInsideTheField()
     {
-        // Die Szenen greifen über feste Plätze zu
-        Assert.Equal(6, ClippyLogo.Wolf.Count);
-        Assert.Equal(
-            Enumerable.Range(0, 6),
-            new[] { ClippyLogo.Ear, ClippyLogo.Mane, ClippyLogo.Band, ClippyLogo.Face, ClippyLogo.Headphone, ClippyLogo.Arrow });
-        Assert.True(ClippyLogo.Film.Count > 12);
-
-        Assert.All(ClippyLogo.Wolf.Concat(ClippyLogo.Film), part =>
+        Assert.Equal(8, EytLogo.Parts.Count);
+        Assert.All(EytLogo.Parts.Concat(EytLogo.Holes).Append(EytLogo.Tile), part =>
         {
             var points = PathPoints(part.Data);
             Assert.All(points, InsideField);
@@ -295,28 +289,33 @@ public class SplashTests
             Assert.Equal((points.Min(p => p.X) + points.Max(p => p.X)) / 2, part.X, 1.0);
             Assert.Equal((points.Min(p => p.Y) + points.Max(p => p.Y)) / 2, part.Y, 1.0);
         });
+        var all = EytLogo.Parts.SelectMany(part => PathPoints(part.Data)).ToList();
+        Assert.Equal((EytLogo.Top, EytLogo.Bottom), (all.Min(p => p.Y), all.Max(p => p.Y)));
+        // Der Punkt sitzt rechts neben der Acht
+        Assert.True(PathPoints(EytLogo.Parts[EytLogo.Dot].Data).Min(p => p.X) > EytLogo.Outline.Max(p => p.X));
     }
 
     [Fact]
-    public void Logo_EyeIsTheHoleInTheFace_AndOutlineIsOpenList()
+    public void Logo_OutlineIsOpenList_AroundTheDigit()
     {
-        PathPoints(ClippyLogo.Eye);
-        Assert.Contains(ClippyLogo.Eye, ClippyLogo.Wolf[ClippyLogo.Face].Data);
-
-        Assert.All(ClippyLogo.Outline, InsideField);
-        Assert.NotEqual(ClippyLogo.Outline[0], ClippyLogo.Outline[^1]);
+        Assert.All(EytLogo.Outline, InsideField);
+        Assert.NotEqual(EytLogo.Outline[0], EytLogo.Outline[^1]);
         // Keine doppelten Punkte hintereinander, sonst hat der Strich dort keine Richtung
-        Assert.All(ClippyLogo.Outline.Zip(ClippyLogo.Outline.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
+        Assert.All(EytLogo.Outline.Zip(EytLogo.Outline.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
 
-        // Offene Linie nur aus M, L und Bögen (7 Werte)
-        const string number = @"-?\d+(\.\d+)?";
-        Assert.Matches($"^M{number} {number}(L{number} {number}|A{number} {number} {number} [01] [01] {number} {number})+$", ClippyLogo.Paperclip);
+        // Umschlossene Fläche = Striche der Acht + die beiden Löcher
+        var closed = EytLogo.Outline.Append(EytLogo.Outline[0]).ToList();
+        var digit = EytLogo.Parts.Where((_, i) => i != EytLogo.Dot).Concat(EytLogo.Holes).Sum(part => Area(PathPoints(part.Data)));
+        Assert.Equal(digit, Area(closed), 1.0);
+
+        static double Area(IReadOnlyList<(double X, double Y)> points) =>
+            Math.Abs(points.Select((p, i) => (p, Next: points[(i + 1) % points.Count])).Sum(e => (e.p.X * e.Next.Y) - (e.Next.X * e.p.Y))) / 2;
     }
 
     private static void InsideField((double X, double Y) p)
     {
-        Assert.InRange(p.X, 0, ClippyLogo.Size);
-        Assert.InRange(p.Y, 0, ClippyLogo.Size);
+        Assert.InRange(p.X, 0, EytLogo.Size);
+        Assert.InRange(p.Y, 0, EytLogo.Size);
     }
 
     /// <summary>Prüft den Aufbau „M x yL x y…Z“ (auch mehrfach) und liefert alle Punkte.</summary>

@@ -1,9 +1,6 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using System.Text.Json.Nodes;
-using System.Text.RegularExpressions;
-using ClipManager.Core.Obs;
+using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
 using ClipManager.Core.Updates;
@@ -12,11 +9,10 @@ namespace ClipManager.Core.Tests;
 
 /// <summary>
 /// Randfälle der Clip-Einblendung, vor allem die Stellen, an denen zwei Programme zueinander passen müssen:
-/// OBS-Skript (Lua) ↔ Mini-Programm, Clippy ↔ Installer, Clippy ↔ Szenensammlung von OBS.
+/// Aufnahme ↔ Mini-Programm, Clippy ↔ Installer.
 /// </summary>
 public partial class ToastEdgeTests
 {
-    private const string Script = "spiel-erfassung.lua";
     private static readonly ToastRect FullHd = new(0, 0, 1920, 1080);
 
     // ---------- Einstellungsdatei ----------
@@ -252,110 +248,6 @@ public partial class ToastEdgeTests
         Assert.EndsWith("FF", second);
     }
 
-    // ---------- Eintrag in OBS ----------
-
-    private static string Collection(TempDir dir, string name, string json)
-    {
-        var folder = Path.Combine(dir.Path, "basic", "scenes");
-        Directory.CreateDirectory(folder);
-        var file = Path.Combine(folder, name + ".json");
-        File.WriteAllText(file, json);
-        return file;
-    }
-
-    [Theory]
-    [InlineData(@"c:\\clippy\\OBS\\Spiel-Erfassung.lua", ObsScriptState.Ready)] // Windows unterscheidet groß/klein nicht
-    [InlineData("C:/Clippy/obs/mein-spiel-erfassung.lua", ObsScriptState.Missing)] // anderes Skript, das nur ähnlich heißt
-    [InlineData("C:/Clippy/obs/spiel-erfassung.lua.bak", ObsScriptState.Missing)]
-    [InlineData("C:/Clippy/obs2/spiel-erfassung.lua", ObsScriptState.OtherCopy)]
-    public void ObsScript_ComparesPath(string path, ObsScriptState expected)
-    {
-        using var dir = new TempDir();
-        var json = """{"modules":{"scripts-tool":[null,{},{"path":"PFAD","settings":{"eigenes":1}}]}}""".Replace("PFAD", path);
-        var file = Collection(dir, "Meine", json);
-        Assert.Equal(expected, ObsConfigWriter.GetScriptState(dir.Path, Script, @"C:\Clippy\obs", "Meine"));
-
-        Assert.True(ObsConfigWriter.EnsureScript(dir.Path, Script, @"C:\Clippy\obs", "Meine"));
-        Assert.Equal(ObsScriptState.Ready, ObsConfigWriter.GetScriptState(dir.Path, Script, @"C:\Clippy\obs", "Meine"));
-        var scripts = JsonNode.Parse(File.ReadAllText(file))!["modules"]!["scripts-tool"]!.AsArray();
-        Assert.Equal(expected == ObsScriptState.Missing ? 4 : 3, scripts.Count);
-        Assert.Equal(1, (int)scripts[2]!["settings"]!["eigenes"]!); // Einstellungen bleiben
-        if (expected == ObsScriptState.Ready)
-        {
-            Assert.Equal(json, File.ReadAllText(file)); // nichts zu tun = Datei nicht anfassen
-            Assert.False(File.Exists(file + ".vor-clippy"));
-        }
-    }
-
-    /// <summary>Alte Kopie und Clippys Fassung stehen beide drin: zählt als fertig.</summary>
-    [Fact]
-    public void ObsScript_OwnBesideOtherCopy_IsReady()
-    {
-        using var dir = new TempDir();
-        Collection(dir, "Meine", """{"modules":{"scripts-tool":[{"path":"D:/alt/spiel-erfassung.lua"},{"path":"C:/Clippy/obs/spiel-erfassung.lua"}]}}""");
-        Assert.Equal(ObsScriptState.Ready, ObsConfigWriter.GetScriptState(dir.Path, Script, "C:/Clippy/obs/", "Meine"));
-    }
-
-    [Theory]
-    [InlineData("""{"name":"Zocken – Größe","modules":null}""")]
-    [InlineData("""{"name":"Zocken – Größe","modules":[]}""")]
-    [InlineData("""{"name":"Zocken – Größe","modules":{"scripts-tool":null,"auto-scene-switcher":{"interval":300}}}""")]
-    public void ObsScript_UmlautCollection_KeepsRest_AndFirstBackup(string json)
-    {
-        using var dir = new TempDir();
-        var file = Collection(dir, "Zocken_Größe", json);
-        File.WriteAllText(file + ".vor-clippy", "allererste Fassung");
-        Assert.True(ObsConfigWriter.EnsureScript(dir.Path, Script, @"C:\Users\Jörg\obs", "Zocken_Größe"));
-        var after = JsonNode.Parse(File.ReadAllText(file))!;
-        Assert.Equal("Zocken – Größe", (string?)after["name"]);
-        Assert.Equal("C:/Users/Jörg/obs/spiel-erfassung.lua", (string?)after["modules"]!["scripts-tool"]![0]!["path"]);
-        Assert.Equal(json.Contains("300"), after["modules"]!["auto-scene-switcher"] is not null);
-        Assert.Equal("allererste Fassung", File.ReadAllText(file + ".vor-clippy")); // Sicherung nie überschreiben
-        Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(file)!).Length); // keine Zwischendatei
-    }
-
-    [Fact]
-    public void ObsScript_NoCollectionName_UsesClippysOwn()
-    {
-        using var dir = new TempDir();
-        var file = ObsConfigWriter.SceneCollectionPath(dir.Path, null);
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file, "{}");
-        Assert.Equal(ObsScriptState.Missing, ObsConfigWriter.GetScriptState(dir.Path, Script, "C:/obs", null));
-        Assert.True(ObsConfigWriter.EnsureScript(dir.Path, Script, "C:/obs", null));
-        Assert.Equal(ObsScriptState.Ready, ObsConfigWriter.GetScriptState(dir.Path, Script, "C:/obs", null));
-    }
-
-    /// <summary>Kaputte Szenensammlung: Fehler ist erlaubt (die Oberfläche zeigt ihn), aber die Datei bleibt, wie sie ist.</summary>
-    [Theory]
-    [InlineData("{kaputt")]
-    [InlineData("")]
-    [InlineData("[]")]
-    [InlineData("null")]
-    public void ObsScript_BrokenCollection_IsNotTouched(string json)
-    {
-        using var dir = new TempDir();
-        var file = Collection(dir, "Meine", json);
-        var written = false;
-        Record.Exception(() => written = ObsConfigWriter.EnsureScript(dir.Path, Script, "C:/obs", "Meine"));
-        Assert.False(written);
-        Assert.Equal(json, File.ReadAllText(file));
-        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(file)!));
-        Assert.Equal(ObsScriptState.NoCollection, ObsConfigWriter.GetScriptState(dir.Path, Script, "C:/obs", "Meine"));
-    }
-
-    [Theory]
-    [InlineData("state=idle\nsignal=1\ntime=980", true)] // genau 20 s alt: OBS lebt noch
-    [InlineData("state=idle\nsignal=1\ntime=979", false)]
-    [InlineData("state=idle\r\nsignal=1\r\ntime=1000\r\n", true)]
-    [InlineData("state=idle\nsignal=0\ntime=1000", false)]
-    [InlineData("state=idle\nsignal=\ntime=1000", false)]
-    [InlineData("state=closed\nsignal=1\ntime=1000", false)] // OBS zu: kann nichts melden
-    [InlineData("signal=1\ntime=1000", false)]
-    [InlineData("state=capturing\nexe=\nsignal=1\ntime=1000", true)]
-    public void GameAudioStatus_Signal_Limits(string text, bool expected) =>
-        Assert.Equal(expected, GameAudioStatus.Parse(text, DateTimeOffset.FromUnixTimeSeconds(1000)).CanSignal);
-
     // ---------- Update und Installer ----------
 
     /// <summary>Reihenfolge: warten, bis Clippy zu ist → Mini-Programm im alten Ordner beenden → kopieren → Clippy starten.</summary>
@@ -386,227 +278,33 @@ public partial class ToastEdgeTests
         Assert.Contains("'--beenden'", iss);
     }
 
-    // ---------- OBS-Skript ----------
+    // ---------- Aufnahme ----------
 
-    /// <summary>Kennungen stehen im Lua-Skript und in C# doppelt: läuft überall, auch ohne luajit.</summary>
+    /// <summary>Die Aufnahme teilt keinen Code mit Clippy (GPL), deshalb stehen die Kennungen in beiden.</summary>
     [Fact]
-    public void Lua_UsesSameNamesAsMiniProgram()
+    public void Recorder_UsesSameNamesAsMiniProgram()
     {
-        var lua = File.ReadAllText(RepoFile("obs", Script));
-        Assert.Equal(ToastSignal.WindowClass, Regex.Match(lua, "MINI_CLASS = \"([^\"]+)\"").Groups[1].Value);
-        Assert.Equal(ToastSignal.CopyDataId, int.Parse(Regex.Match(lua, "COPYDATA_ID = 0x([0-9A-Fa-f]+)").Groups[1].Value, NumberStyles.HexNumber));
-        Assert.Contains("\\\\ClipManager\\\\" + GameAudioStatus.FileName, lua);
+        var recorder = File.ReadAllText(RepoFile("src", "ClippyRekorder", "Clippy.cs"));
+        Assert.Contains($"FindWindow(\"{ToastSignal.WindowClass}\"", recorder);
+        Assert.Contains($"0x{ToastSignal.CopyDataId:X}", recorder);
+        Assert.Contains($"\"{AppIdentity.DataFolder}\", \"{Path.GetFileName(RecorderStatus.DefaultPath)}\"", recorder);
+        var window = File.ReadAllText(RepoFile("src", "ClippyRekorder", "MainWindow.xaml.cs"));
+        foreach (var name in new[] { ToastSignal.Clip, ToastSignal.Start, ToastSignal.MicSilent, ToastSignal.MicBack, ToastSignal.MicOff })
+        {
+            Assert.Contains($"\"{name}\"", window);
+        }
     }
 
-    /// <summary>Normalfall: erst umbenennen, dann melden, mit neuem Pfad, damit das Vorschaubild die Datei findet.</summary>
+    /// <summary>Beim Deinstallieren löscht der Installer Ordner: Es müssen die eigenen sein, nie die vom Original.</summary>
     [Fact]
-    public void Lua_RenamesThenSignals()
+    public void Installer_UsesSameNamesAsProgram()
     {
-        if (RunLua("""
-            captures = { { hooked = true, audio = true, exe = "Jötunn.exe", title = "Jötunn: Größe" } }
-            save("F:/OBS Clips/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return; // Kein luajit auf diesem Rechner.
-        }
-
-        const string renamed = @"F:\OBS Clips\Jötunn Größe 2026-12-22 18-52-03.mp4";
-        Assert.Equal([renamed], r.Files);
-        Assert.Equal([new ToastSignal(ToastSignal.Clip, "Jötunn Größe", "Jötunn: Größe", renamed)], r.Signals);
-        Assert.Equal(["move", "signal"], r.Order);
-    }
-
-    [Fact]
-    public void Lua_NoGame_SignalsWithoutName_KeepsFile()
-    {
-        if (RunLua("""
-            save("F:/OBS Clips/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal([new ToastSignal(ToastSignal.Clip, "", "", "F:/OBS Clips/Replay 2026-12-22 18-52-03.mp4")], r.Signals);
-        Assert.Equal(["signal"], r.Order);
-    }
-
-    /// <summary>Clippy selbst erfasst (Warnliste): nicht als Spiel melden.</summary>
-    [Fact]
-    public void Lua_ClippyCaptured_IsNoGame()
-    {
-        if (RunLua("""
-            captures = { { hooked = true, audio = true, exe = "ClipManager.exe", title = "Clippy" } }
-            save("F:/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal("", Assert.Single(r.Signals).Game);
-    }
-
-    /// <summary>Spiel gerade beendet: zählt noch, solange es im Replaypuffer (30 s) stecken kann.</summary>
-    [Theory]
-    [InlineData(30, "Rust")]
-    [InlineData(31, "")]
-    public void Lua_GameJustClosed(int seconds, string game)
-    {
-        if (RunLua($$"""
-            captures = { { hooked = true, audio = true, exe = "RustClient.exe", title = "Rust" } }
-            timers[1]()
-            captures = {}
-            now = now + {{seconds}}
-            save("F:/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal(game, Assert.Single(r.Signals).Game);
-    }
-
-    /// <summary>„Clips nach Spiel benennen“ aus: Einblendung kommt trotzdem, mit Spiel und altem Pfad.</summary>
-    [Fact]
-    public void Lua_RenameOff_StillSignals()
-    {
-        if (RunLua("""
-            settings.rename_clips = false
-            script_update(settings)
-            captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "Counter-Strike 2" } }
-            save("F:/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal([new ToastSignal(ToastSignal.Clip, "Counter-Strike 2", "Counter-Strike 2", "F:/Replay 2026-12-22 18-52-03.mp4")], r.Signals);
-        Assert.Equal(["signal"], r.Order);
-    }
-
-    /// <summary>Datei noch gesperrt: sofort einmal melden (alter Pfad), später umbenennen, dabei nicht nochmal melden.</summary>
-    [Fact]
-    public void Lua_LockedFile_SignalsOnce_RenamesLater()
-    {
-        if (RunLua("""
-            captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "Counter-Strike 2" } }
-            locked = true
-            save("F:/Replay 2026-12-22 18-52-03.mp4")
-            timers[3]()
-            locked = false
-            timers[3]()
-            assert(timers[3] == nil, "Takt läuft weiter")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal("F:/Replay 2026-12-22 18-52-03.mp4", Assert.Single(r.Signals).Path);
-        Assert.Equal([@"F:\Counter-Strike 2 2026-12-22 18-52-03.mp4"], r.Files);
-        Assert.Equal(["signal", "move"], r.Order);
-    }
-
-    /// <summary>Name schon vergeben: „(2)“ steht auch in der Meldung.</summary>
-    [Fact]
-    public void Lua_NameTaken_SignalsRealPath()
-    {
-        if (RunLua("""
-            captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "" } }
-            files["F:\\Counter-Strike 2 2026-12-22 18-52-03.mp4"] = true
-            save("F:/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal(@"F:\Counter-Strike 2 2026-12-22 18-52-03 (2).mp4", Assert.Single(r.Signals).Path);
-        Assert.Equal(2, r.Files.Count);
-    }
-
-    /// <summary>Ohne Mini-Programm, ohne Pfad: nichts geht kaputt, umbenannt wird trotzdem.</summary>
-    [Fact]
-    public void Lua_MiniNotRunning_OrNoPath()
-    {
-        if (RunLua("""
-            captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "" } }
-            mini = false
-            save("F:/Replay 2026-12-22 18-52-03.mp4")
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Empty(r.Signals);
-        Assert.Equal([@"F:\Counter-Strike 2 2026-12-22 18-52-03.mp4"], r.Files);
-
-        r = RunLua("""
-            captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "CS\nevent=test" } }
-            save(nil)
-            """)!;
-        Assert.Equal([new ToastSignal(ToastSignal.Clip, "Counter-Strike 2", "CS event=test")], r.Signals);
-    }
-
-    /// <summary>Statusdatei des Skripts, gelesen von Clippy: „kann melden“, und nach dem Beenden „OBS ist zu“.</summary>
-    [Fact]
-    public void Lua_StatusFile_IsReadByClippy()
-    {
-        var at = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
-        if (RunLua("""
-            captures = { { hooked = true, audio = true, exe = "cs2.exe", title = "Größe" } }
-            timers[1]()
-            """) is not { } r)
-        {
-            return;
-        }
-
-        Assert.Equal(new GameAudioStatus(GameAudioState.Capturing, "cs2.exe", "Größe") { CanSignal = true, CanSignalStart = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
-
-        r = RunLua("timers[1]()")!;
-        Assert.Equal(new GameAudioStatus(GameAudioState.NotCapturing) { CanSignal = true, CanSignalStart = true, Mic = MicState.Idle }, GameAudioStatus.Parse(r.Status, at));
-
-        r = RunLua("timers[1]() script_unload()")!;
-        Assert.Equal(new GameAudioStatus(GameAudioState.ObsClosed), GameAudioStatus.Parse(r.Status, at));
-    }
-
-    private sealed record LuaRun(List<ToastSignal> Signals, List<string> Files, List<string> Order, string Status);
-
-    /// <summary>
-    /// Lädt das echte OBS-Skript in luajit, mit nachgebautem OBS und Windows (siehe <c>Lua/obs-nachbau.lua</c>), und spielt
-    /// <paramref name="scenario"/> ab. null = kein luajit da (auf GitHub unter Windows, wie bei den FFmpeg-Tests).
-    /// </summary>
-    private static LuaRun? RunLua(string scenario)
-    {
-        var exe = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Where(p => p.Length > 0)
-            .Select(p => Path.Combine(p, OperatingSystem.IsWindows() ? "luajit.exe" : "luajit"))
-            .FirstOrDefault(File.Exists);
-        if (exe is null)
-        {
-            return null;
-        }
-
-        using var dir = new TempDir();
-        var file = Path.Combine(dir.Path, "ablauf.lua");
-        File.WriteAllText(file, scenario);
-        var info = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        info.ArgumentList.Add(RepoFile("tests", "ClipManager.Core.Tests", "Lua", "obs-nachbau.lua"));
-        info.ArgumentList.Add(RepoFile("obs", Script));
-        info.ArgumentList.Add(file);
-        using var process = Process.Start(info)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, error.Result);
-
-        // Eine Zeile pro Ergebnis: Art + Inhalt als Hex
-        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Select(l => l.Trim().Split(' '))
-            .Select(p => (Kind: p[0], Text: Encoding.UTF8.GetString(Convert.FromHexString(p.Length > 1 ? p[1] : ""))))
-            .ToList();
-        return new LuaRun(
-            lines.Where(l => l.Kind == "signal").Select(l => ToastSignal.Parse(l.Text)!).ToList(),
-            lines.Where(l => l.Kind == "file").Select(l => l.Text).ToList(),
-            lines.Where(l => l.Kind is "signal" or "move").Select(l => l.Kind).ToList(),
-            lines.LastOrDefault(l => l.Kind == "status").Text ?? "");
+        var iss = File.ReadAllText(RepoFile("installer", "Clippy.iss"));
+        Assert.Contains($"#define DataFolder \"{AppIdentity.DataFolder}\"", iss);
+        Assert.Contains($"AppMutex={AppIdentity.InstanceMutex.Replace(@"Local\", "")}", iss);
+        Assert.Contains($"'{AppIdentity.MiniAutostart}'", iss);
+        Assert.DoesNotContain(@"appdata}\ClipManager", iss);
+        Assert.DoesNotContain("7CFDA170", iss);
     }
 
     private static string RepoFile(params string[] parts)

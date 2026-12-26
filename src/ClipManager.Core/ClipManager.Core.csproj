@@ -17,6 +17,6 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ClipManager.Core.Tests" />
     <!-- Clippy-Kopf für die Clip-Einblendung (Vorschau in den Einstellungen und Tests, dasselbe Bild wie im Mini-Programm) -->
-    <EmbeddedResource Include="..\ClippyMini\wolf.png" LogicalName="wolf.png" />
+    <EmbeddedResource Include="..\ClippyMini\logo.png" LogicalName="logo.png" />
   </ItemGroup>
 </Project>

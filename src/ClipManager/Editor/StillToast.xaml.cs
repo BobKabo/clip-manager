@@ -1,3 +1,4 @@
+using ClipManager.Core.Settings;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -11,8 +12,8 @@ namespace ClipManager.Editor;
 /// </summary>
 public partial class StillToast : UserControl
 {
-    private static readonly Brush HintColor = Frozen(0xD0, 0xD0, 0xD6);
-    private static readonly Brush ErrorColor = Frozen(0xFF, 0x9A, 0x90);
+    private static Brush HintColor => EditorColors.Brush(EditorColors.Bone);
+    private static Brush ErrorColor => EditorColors.Brush(SiteColors.Danger);
     private Point? _dragStart;
 
     public StillToast()
@@ -112,12 +113,5 @@ public partial class StillToast : UserControl
             _dragStart = null;
             DragRequested?.Invoke(this, EventArgs.Empty);
         }
-    }
-
-    private static Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 }

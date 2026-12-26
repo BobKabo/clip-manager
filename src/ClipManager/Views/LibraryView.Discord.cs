@@ -66,7 +66,7 @@ public partial class LibraryView
             }
 
             var timeline = new EditTimeline(info.Duration);
-            timeline.InitTracks(info.AudioTracks.Count, App.Settings.EnabledTracksFor(info.AudioTracks.Count));
+            timeline.InitTracks(info.AudioTracks.Count, App.Settings.EnabledTracksFor(info.AudioTracks));
             if (App.Db.GetEdit(clip.Path) is { } saved)
             {
                 timeline.Load(saved);

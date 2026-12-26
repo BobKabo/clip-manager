@@ -40,7 +40,7 @@ public static class ToastGifs
     private const double MinSide = 120;
 
     public static string DefaultFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager", "Einblendung-GIFs");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder, "Einblendung-GIFs");
 
     /// <summary>Nur „gif:“ + kleine Buchstaben/Ziffern, damit aus der Kennung nie ein fremder Pfad wird.</summary>
     public static bool IsGifId(string? id) =>

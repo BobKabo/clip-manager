@@ -5,35 +5,38 @@
     xmlns:editor="clr-namespace:ClipManager.Editor"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Channel hinzufügen"
-    Width="480"
+    Width="560"
     ExtendsContentIntoTitleBar="True"
-    Icon="pack://application:,,,/Assets/clippy.ico"
+    Icon="pack://application:,,,/Assets/eyt.ico"
     ResizeMode="NoResize"
     ShowInTaskbar="False"
     SizeToContent="Height"
-    WindowBackdropType="Mica"
+    FontFamily="{DynamicResource ContentControlThemeFontFamily}"
+    Foreground="{DynamicResource SiteBoneBrush}"
+    WindowBackdropType="None"
     WindowCornerPreference="Round"
     WindowStartupLocation="CenterOwner">
-    <StackPanel>
+    <!-- Eigene Fläche: WPF-UI setzt den Fenster-Hintergrund selbst auf Grau -->
+    <StackPanel Background="{DynamicResource SiteInkBrush}">
         <editor:DialogTitleBar
             x:Name="Bar"
             Title="Channel hinzufügen" />
-        <StackPanel Margin="20,4,20,20">
+        <StackPanel Margin="24,6,24,24">
             <StackPanel x:Name="HelpPanel">
-                <TextBlock FontWeight="SemiBold" Text="In Discord" />
+                <TextBlock FontSize="16" FontWeight="Black" Text="In Discord" />
                 <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
-                    <Run Text="1.  Zahnrad neben dem Channel anklicken, dann " /><Run FontWeight="SemiBold" Text="Integrationen" />
+                    <Run Text="1.  Zahnrad neben dem Channel anklicken, dann " /><Run FontWeight="Bold" Text="Integrationen" />
                 </TextBlock>
                 <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                    <Run FontWeight="SemiBold" Text="2.  Webhooks" /><Run Text=" und " /><Run FontWeight="SemiBold" Text="Neuer Webhook" /><Run Text=" anklicken" />
+                    <Run FontWeight="Bold" Text="2.  Webhooks" /><Run Text=" und " /><Run FontWeight="Bold" Text="Neuer Webhook" /><Run Text=" anklicken" />
                 </TextBlock>
                 <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                    <Run Text="3.  Den neuen Webhook aufklappen, " /><Run FontWeight="SemiBold" Text="Webhook-URL kopieren" /><Run Text=" und zurück zu Clippy" />
+                    <Run Text="3.  Den neuen Webhook aufklappen, " /><Run FontWeight="Bold" Text="Webhook-URL kopieren" /><Run Text=" und zurück zu Clippy" />
                 </TextBlock>
                 <TextBlock
                     Margin="0,10,0,0"
                     FontSize="12"
-                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Foreground="{DynamicResource SiteMutedBrush}"
                     Text="Geht auf deinem eigenen Server oder mit dem Recht „Webhooks verwalten“. Sonst kann dir ein Admin den Link schicken. Gib den Link nicht weiter: Wer ihn hat, kann in den Channel schreiben. Clippy speichert ihn verschlüsselt."
                     TextWrapping="Wrap" />
             </StackPanel>
@@ -41,7 +44,7 @@
             <TextBlock Margin="0,16,0,6" x:Name="LinkLabel" Text="Link aus Discord" />
             <DockPanel>
                 <ui:Button
-                    Margin="8,0,0,0"
+                    Margin="10,0,0,4"
                     Click="Paste_Click"
                     Content="Einfügen"
                     DockPanel.Dock="Right"
@@ -49,7 +52,7 @@
                 <ui:TextBox
                     x:Name="LinkBox"
                     ClearButtonEnabled="False"
-                    PlaceholderText="Wird nach dem Kopieren von selbst eingetragen"
+                    PlaceholderText="Kommt nach dem Kopieren von selbst"
                     TextChanged="LinkBox_TextChanged" />
             </DockPanel>
             <TextBlock

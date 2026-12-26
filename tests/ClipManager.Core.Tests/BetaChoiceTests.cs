@@ -109,8 +109,8 @@ public class BetaChoiceTests
     public void Liest_PRs_Ohne_Forks()
     {
         const string json = """
-            [{"number":64,"title":"B","head":{"sha":"bbb","repo":{"full_name":"KevOnFire/clip-manager"}}},
-             {"number":63,"title":"A","head":{"sha":"aaa","repo":{"full_name":"kevonfire/clip-manager"}}},
+            [{"number":64,"title":"B","head":{"sha":"bbb","repo":{"full_name":"BobKabo/clip-manager"}}},
+             {"number":63,"title":"A","head":{"sha":"aaa","repo":{"full_name":"bobkabo/clip-manager"}}},
              {"number":70,"title":"Fork","head":{"sha":"fff","repo":{"full_name":"jemand/clip-manager"}}}]
             """;
         var prs = BetaChoice.ParsePullRequests(json);

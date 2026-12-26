@@ -9,7 +9,7 @@
     <AssemblyName>ClipManager</AssemblyName>
     <Product>Clippy</Product>
     <!-- Die exe heißt weiter ClipManager.exe, damit ältere Versionen sich noch per Update-Knopf aktualisieren können. -->
-    <ApplicationIcon>Assets\clippy.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\eyt.ico</ApplicationIcon>
     <!-- Die echte Versionsnummer setzt der GitHub-Build (0.<Laufnummer>.0). -->
     <Version>0.0.0</Version>
     <!-- Erlaubt das Bauen auf Nicht-Windows-Rechnern (z.B. in der Cloud); laufen tut es nur unter Windows. -->
@@ -30,20 +30,18 @@
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>
-    <Resource Include="Assets\clippy.png" />
-    <Resource Include="Assets\clippy.ico" />
-    <Resource Include="Assets\clippy-silhouette.png" />
-    <Resource Include="Assets\clippy-large.png" />
+    <Resource Include="Assets\eyt.ico" />
     <Resource Include="Assets\soggy.jpg" />
     <!-- Schriften für Startbildschirme (beide SIL Open Font License) -->
     <Resource Include="Assets\Fonts\Pacifico.ttf" />
     <Resource Include="Assets\Fonts\Anton.ttf" />
+    <!-- Schrift der Webseite eyt.to; JetBrains Mono (SIL Open Font License) springt für fehlende Zeichen ein -->
+    <Resource Include="Assets\Fonts\Nozzle-*.ttf" />
+    <Resource Include="Assets\Fonts\JetBrainsMono-*.ttf" />
     <!-- Wird im GitHub-Build aus Editor\Shaders\VideoLevels.fx übersetzt (fxc gibt es nur unter Windows). -->
     <Resource Include="Editor\Shaders\VideoLevels.ps" Condition="Exists('Editor\Shaders\VideoLevels.ps')" />
   </ItemGroup>
   <ItemGroup>
-    <!-- OBS-Skripte und Töne (Repo-Ordner obs/) kommen mit in den Programmordner. -->
-    <None Include="..\..\obs\**\*" Link="obs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Leichte KI fürs Verfolgen (VitTrack, OpenCV Zoo, Apache 2.0). SAM 2 wird erst bei Bedarf geladen. -->
     <None Update="Ki\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Assets\snitch.mp3" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

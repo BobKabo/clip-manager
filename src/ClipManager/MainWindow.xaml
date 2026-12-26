@@ -2,34 +2,40 @@
     x:Class="ClipManager.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Clippy"
-    Icon="pack://application:,,,/Assets/clippy.ico"
+    Icon="pack://application:,,,/Assets/eyt.ico"
     Width="1280"
     Height="800"
     MinWidth="900"
     MinHeight="560"
     ExtendsContentIntoTitleBar="True"
-    WindowBackdropType="Mica"
+    WindowBackdropType="None"
+    FontFamily="{DynamicResource ContentControlThemeFontFamily}"
     WindowCornerPreference="Round"
     PreviewKeyDown="Window_PreviewKeyDown"
     WindowStartupLocation="CenterScreen">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Titelleiste: Icon und Name liegen selbst drüber, das eingebaute Icon wurde abgeschnitten -->
+        <!-- Grund: WPF-UI setzt den Fenster-Hintergrund selbst auf Grau, deshalb eine eigene Fläche -->
+        <Rectangle Grid.RowSpan="2" Fill="{DynamicResource SiteInkBrush}" IsHitTestVisible="False" />
+
         <!-- Eigenes Design: Farbverlauf hinter allem (nur wenn in den Einstellungen an) -->
         <Rectangle
             x:Name="ThemeLayer"
-            Grid.Row="0"
-            Grid.RowSpan="3"
+            Grid.RowSpan="2"
             IsHitTestVisible="False"
             Visibility="Collapsed" />
 
+        <!-- Lichtflecken und wanderndes Zeichen-Raster wie auf eyt.to -->
+        <theme:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
+
+        <!-- Titelleiste: Icon und Name liegen selbst drüber, das eingebaute Icon wurde abgeschnitten -->
         <ui:TitleBar x:Name="AppTitleBar" Grid.Row="0" Height="42" />
         <StackPanel
             x:Name="TitleLogo"
@@ -39,171 +45,77 @@
             VerticalAlignment="Center"
             IsHitTestVisible="False"
             Orientation="Horizontal">
-            <Image
+            <ContentControl
+                Style="{StaticResource SiteLogo}"
                 Width="28"
-                Height="28"
-                RenderOptions.BitmapScalingMode="HighQuality"
-                Source="pack://application:,,,/Assets/clippy.png" />
+                Height="28" />
             <TextBlock
                 Margin="10,0,0,0"
                 VerticalAlignment="Center"
-                FontSize="13"
-                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                Text="Clippy" />
+                FontWeight="Bold"
+                Foreground="{DynamicResource SiteBoneBrush}"
+                Text="clippy" />
         </StackPanel>
-
-        <!-- Glas-Leiste für die Einstellungen, wie in der Bibliothek (dort hat die Bibliothek ihre eigene, im Editor gibt es keine) -->
-        <Grid
-            x:Name="NavBar"
-            Grid.Row="1"
-            Margin="16,4,16,12">
-            <Border
-                BorderBrush="{DynamicResource AccentLineBrush}"
-                BorderThickness="2"
-                CornerRadius="16"
-                IsHitTestVisible="False"
-                Opacity="0.7">
-                <Border.Effect>
-                    <BlurEffect Radius="18" />
-                </Border.Effect>
-            </Border>
-            <Border
-                Height="60"
-                Padding="14,0,12,0"
-                BorderBrush="{DynamicResource AccentLineBrush}"
-                BorderThickness="1"
-                CornerRadius="16">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Offset="0" Color="#1FFFFFFF" />
-                        <GradientStop Offset="0.4" Color="#0DFFFFFF" />
-                        <GradientStop Offset="1" Color="#0DFFFFFF" />
-                    </LinearGradientBrush>
-                </Border.Background>
-                <DockPanel>
-                    <Image
-                        Width="32"
-                        Height="32"
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Left"
-                        RenderOptions.BitmapScalingMode="HighQuality"
-                        Source="pack://application:,,,/Assets/clippy.png" />
-                    <TextBlock
-                        Margin="10,0,14,0"
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Left"
-                        FontSize="16"
-                        FontWeight="Bold"
-                        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                        Text="Clippy" />
-                    <!-- Wie in der Bibliothek: Knöpfe ganz rechts (Bibliothek, Zahnrad = gerade offen) -->
-                    <StackPanel
-                        Margin="6,0,0,0"
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Right"
-                        Orientation="Horizontal">
-                        <Button
-                            x:Name="LibraryNav"
-                            Click="LibraryNav_Click"
-                            Style="{StaticResource GlassIconButton}"
-                            ToolTip="Bibliothek">
-                            <ui:SymbolIcon FontSize="18" Symbol="VideoClip24" />
-                        </Button>
-                        <Button
-                            x:Name="SettingsNav"
-                            Click="SettingsNav_Click"
-                            Style="{StaticResource GlassIconButtonActive}"
-                            ToolTip="Einstellungen">
-                            <ui:SymbolIcon FontSize="18" Symbol="Settings24" />
-                        </Button>
-                    </StackPanel>
-                    <!-- Game-Audio, Speicher, Update, Version: hier oder unten im Dock der Bibliothek (wird im Code umgehängt) -->
-                    <ContentControl
-                        x:Name="NavStatusHost"
-                        VerticalAlignment="Center"
-                        DockPanel.Dock="Right"
-                        Focusable="False"
-                        IsTabStop="False">
-                        <StackPanel x:Name="StatusPanel" VerticalAlignment="Center" Orientation="Horizontal">
-                            <!-- Was OBS gerade als Game-Audio erfasst (Datei vom OBS-Skript spiel-erfassung.lua) -->
-                            <Border
-                                x:Name="GameAudioPanel"
-                                Margin="0,0,4,0"
-                                Padding="8,3,8,3"
-                                VerticalAlignment="Center"
-                                Background="Transparent"
-                                CornerRadius="6"
-                                Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse
-                                        x:Name="GameAudioDot"
-                                        Width="8"
-                                        Height="8"
-                                        Margin="0,0,7,0"
-                                        VerticalAlignment="Center" />
-                                    <TextBlock
-                                        x:Name="GameAudioText"
-                                        VerticalAlignment="Center"
-                                        FontSize="12"
-                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                </StackPanel>
-                            </Border>
-                            <!-- Freier Speicher auf den Laufwerken mit Clips (wird im Code gefüllt) -->
-                            <StackPanel
-                                x:Name="DiskPanel"
-                                Margin="0,0,6,0"
-                                VerticalAlignment="Center"
-                                Orientation="Horizontal" />
-                            <ui:Button
-                                x:Name="UpdateButton"
-                                Margin="4,0,0,0"
-                                Padding="10,4"
-                                VerticalAlignment="Center"
-                                Appearance="Success"
-                                Click="UpdateButton_Click"
-                                Content="Update verfügbar"
-                                FontSize="12"
-                                Icon="{ui:SymbolIcon ArrowDownload20}"
-                                Visibility="Collapsed" />
-                            <TextBlock
-                                x:Name="VersionText"
-                                Margin="10,0,6,0"
-                                VerticalAlignment="Center"
-                                FontSize="11"
-                                Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                        </StackPanel>
-                    </ContentControl>
-                    <!-- Wo man gerade ist -->
-                    <Border
-                        Margin="0,0,12,0"
-                        Padding="12,6"
-                        HorizontalAlignment="Left"
-                        VerticalAlignment="Center"
-                        Background="{StaticResource GlassDarkBrush}"
-                        CornerRadius="10">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SymbolIcon
-                                Margin="0,0,7,0"
-                                FontSize="16"
-                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                Symbol="Settings20" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontWeight="SemiBold"
-                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                Text="Einstellungen" />
-                        </StackPanel>
-                    </Border>
-                </DockPanel>
-            </Border>
-        </Grid>
 
         <ContentControl
             x:Name="PageHost"
-            Grid.Row="2"
+            Grid.Row="1"
             Focusable="False"
             FocusVisualStyle="{x:Null}"
-            IsTabStop="False"
-            Margin="16,4,16,16" />
+            IsTabStop="False" />
+
+        <!-- Game-Audio, Speicher, Update, Version: sitzt rechts oben in Bibliothek und Einstellungen (wird im Code umgehängt) -->
+        <ContentControl x:Name="StatusParking" Visibility="Collapsed">
+                <StackPanel x:Name="StatusPanel" theme:Backdrop.Calm="True" VerticalAlignment="Center" Orientation="Horizontal">
+                    <!-- Was die eingebaute Aufnahme gerade macht (Klick = ihr Fenster) -->
+                    <Border
+                        x:Name="RecorderPanel"
+                        Margin="0,0,4,0"
+                        Padding="8,3,8,3"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        CornerRadius="6"
+                        MouseLeftButtonUp="RecorderPanel_Click"
+                        Visibility="Collapsed">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse
+                                x:Name="RecorderDot"
+                                Width="8"
+                                Height="8"
+                                Margin="0,0,7,0"
+                                VerticalAlignment="Center" />
+                            <TextBlock
+                                x:Name="RecorderText"
+                                VerticalAlignment="Center"
+                                FontSize="12"
+                                Foreground="{DynamicResource SiteMutedBrush}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Freier Speicher auf den Laufwerken mit Clips (wird im Code gefüllt) -->
+                    <StackPanel
+                        x:Name="DiskPanel"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal" />
+                    <ui:Button
+                        x:Name="UpdateButton"
+                        Margin="4,0,0,0"
+                        Padding="12,0"
+            Height="32"
+                        VerticalAlignment="Center"
+                        Appearance="Primary"
+                        Click="UpdateButton_Click"
+                        Content="Update verfügbar"
+                        FontSize="12"
+                        Icon="{ui:SymbolIcon ArrowDownload20}"
+                        Visibility="Collapsed" />
+                    <TextBlock
+                        x:Name="VersionText"
+                        Margin="10,0,6,0"
+                        VerticalAlignment="Center"
+                        FontSize="12"
+                        Foreground="{DynamicResource SiteFaintBrush}" />
+                </StackPanel>
+        </ContentControl>
     </Grid>
 </ui:FluentWindow>

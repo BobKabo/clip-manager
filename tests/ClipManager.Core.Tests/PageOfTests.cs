@@ -17,21 +17,19 @@ public class PageOfTests
     }
 }
 
-public class SpreadColumnsTests
+public class FillColumnsTests
 {
     [Theory]
-    [InlineData(1560, 5, 316)]   // genau 5 Kacheln (5 × 312): Abstand wie bisher (+4 px, weil rechts kein Rand mehr bleibt)
-    [InlineData(1800, 5, 376)]   // breiter: Abstände wachsen, statt rechts eine Lücke zu lassen
-    [InlineData(1872, 6, 315.2)] // jetzt passt die 6. Kachel
-    [InlineData(300, 1, 312)]    // nur eine Spalte
-    public void SpreadColumns_FillsWidth(double width, int columns, double step)
+    [InlineData(1360, 4, 322)] // 4 Kacheln, 3 Abstände zu 24
+    [InlineData(1120, 4, 262)]
+    [InlineData(1119, 3, 357)] // etwas schmaler: eine weniger, dafür breiter
+    [InlineData(200, 1, 200)]  // nur eine Spalte
+    public void FillColumns_FillsWidth(double width, int columns, double tile)
     {
-        var (c, s) = ClipManager.Core.Library.LibraryQuery.SpreadColumns(width, 312, 296);
+        var (c, w) = LibraryQuery.FillColumns(width, 280, 24);
         Assert.Equal(columns, c);
-        Assert.Equal(step, s, 3);
-        if (c > 1)
-        {
-            Assert.Equal(width, (c - 1) * s + 296, 3);
-        }
+        Assert.Equal(tile, w, 3);
+        Assert.Equal(width, (c * w) + ((c - 1) * 24), 3);
+        Assert.Equal(columns, LibraryQuery.PageSizeFor(width, 280, 1));
     }
 }
