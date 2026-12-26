@@ -56,6 +56,11 @@ function PruefeClip($clip, [string] $was, [string[]] $spuren) {
     Pruefe (($namen -join ',') -eq ($spuren -join ',')) "${was}: Tonspuren heißen richtig"
     Pruefe (($info.streams | Where-Object codec_type -eq video).tags.handler_name -eq 'ClippyVideo') "${was}: Clippy erkennt den Clip als eigenen"
     Pruefe ($wert -gt 30) "${was}: Bild ist nicht schwarz"
+    if ($was -ne 'Monitor') {
+        $hell = & "$ff/ffmpeg.exe" -v error -i $clip.FullName -vf 'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-' -frames:v 1 -f null -
+        $wert = [double]("$hell" -replace '(?s).*YAVG=([\d.]+).*', '$1')
+        Pruefe ($wert -gt 30) "${was}: Clip fängt nicht schwarz an (Helligkeit $wert)"
+    }
     return [double]$info.format.duration
 }
 

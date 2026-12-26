@@ -76,6 +76,7 @@ internal sealed partial class MainWindow : Window
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _applyTimer.Tick += (_, _) => ApplySettings();
         _recorder.GameEnded += () => _announced = null;
+        _recorder.BufferEmptied += _buffered.Restart;
         _recorder.HotkeyPressed += () => Dispatcher.BeginInvoke(OnHotkey);
         SizeChanged += (_, _) => ArrangeColumns();
     }

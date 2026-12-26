@@ -57,6 +57,9 @@ public sealed class Recorder : IDisposable
     /// <summary>Das erkannte Spiel wurde geschlossen. Kommt aus <see cref="LookForGame"/>.</summary>
     public event Action? GameEnded;
 
+    /// <summary>Der Puffer hat neu angefangen, weil vorher kein Spiel zu sehen war. Kommt aus <see cref="LookForGame"/>.</summary>
+    public event Action? BufferEmptied;
+
     public bool IsRunning => _buffer?.IsActive == true;
 
     /// <summary>Name des erkannten Spiels, auch wenn sein Bild noch fehlt. null = keins.</summary>
@@ -76,7 +79,10 @@ public sealed class Recorder : IDisposable
 
     /// <summary>Name des Spiels, das noch im Puffer zu sehen ist, auch wenn es gerade beendet wurde.</summary>
     public string? RecentGame =>
-        CurrentGame ?? (DateTime.UtcNow - _lastGameSeen < TimeSpan.FromSeconds(_clipSeconds) ? _lastGame : null);
+        CurrentGame ?? (IsGameInBuffer ? _lastGame : null);
+
+    /// <summary>War in den letzten Sekunden ein Spiel zu sehen? Sonst ist beim Aufnehmen von Spielen alles im Puffer schwarz.</summary>
+    private bool IsGameInBuffer => _lastGame is not null && DateTime.UtcNow - _lastGameSeen < TimeSpan.FromSeconds(_clipSeconds);
 
     public string EncoderName { get; private set; } = "";
 
@@ -200,6 +206,11 @@ public sealed class Recorder : IDisposable
 
         if (CurrentGame is { } current)
         {
+            if (_game is not null && !IsGameInBuffer && !EmptyBuffer())
+            {
+                return; // Gleich nochmal
+            }
+
             _lastGame = current;
             _lastGameSeen = DateTime.UtcNow;
         }
@@ -226,6 +237,35 @@ public sealed class Recorder : IDisposable
             Log.Write($"Spiel erkannt: {found.Name} ({found.Exe}){(found.Certain ? "" : ", nur wegen Vollbild")}");
             SetTarget(found);
         }
+    }
+
+    /// <summary>
+    /// Wirft das schwarze Warten aufs Spiel weg, sonst fängt jeder Clip aus der ersten Minute damit an. false = es wird gerade gespeichert.
+    /// Startet der Puffer nicht wieder, ist <see cref="IsRunning"/> false und das Fenster baut alles neu auf.
+    /// </summary>
+    private bool EmptyBuffer()
+    {
+        if (_buffer is not { } buffer || !_saving.Wait(0))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (!buffer.Stop(timeoutMs: 5000))
+            {
+                buffer.ForceStop();
+            }
+
+            Log.Write(buffer.Start() ? "Puffer fängt mit dem Spiel neu an" : $"Puffer startet nicht wieder: {buffer.LastError ?? "ohne Angabe"}");
+        }
+        finally
+        {
+            _saving.Release();
+        }
+
+        BufferEmptied?.Invoke();
+        return true;
     }
 
     private void SetTarget(Game? game)
