@@ -838,6 +838,20 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Startmenü -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Startmenü" />
+                            <ui:ToggleSwitch
+                                x:Name="StartMenuSwitch"
+                                Margin="0,4,0,0"
+                                Checked="StartMenuSwitch_Changed"
+                                Content="Clippy im Startmenü"
+                                Unchecked="StartMenuSwitch_Changed" />
+                            <TextBlock x:Name="StartMenuHint" Margin="0,6,0,0" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- Betas per Häkchen (nur mit „Beta-Versionen bekommen“) -->
                     <Border x:Name="BetaCard" Style="{StaticResource Card}" Visibility="Collapsed">
                         <StackPanel>

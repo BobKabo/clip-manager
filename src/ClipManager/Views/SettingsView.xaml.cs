@@ -102,6 +102,7 @@ public partial class SettingsView : UserControl
             GameIconsSwitch.IsChecked = s.GameIcons;
             MarkAllSeenStatus.Visibility = Visibility.Collapsed;
             BetaSwitch.IsChecked = s.BetaUpdates;
+            ShowStartMenu();
             VideoColorsSwitch.IsChecked = s.CorrectVideoColors;
             VstSwitch.IsChecked = s.VstPlugins;
             Sam2Switch.IsChecked = s.Sam2Tracking && Sam2Models.IsInstalled(App.Sam2Folder);
@@ -711,6 +712,49 @@ public partial class SettingsView : UserControl
         App.SaveSettings();
         ShowBetaCard();
         CheckUpdate_Click(sender, e);
+    }
+
+    // ---------- Startmenü ----------
+
+    private void ShowStartMenu()
+    {
+        var enabled = StartMenu.IsEnabled;
+        var forAll = StartMenu.IsForAllUsers;
+        StartMenuSwitch.IsChecked = enabled;
+        StartMenuSwitch.IsEnabled = !forAll && (enabled || !App.RunsFromTempFolder);
+        StartMenuHint.Text = enabled
+            ? "Zum Anheften: Windows-Taste drücken, „Clippy“ tippen, Rechtsklick auf Clippy, dann „An Start anheften“."
+                + (forAll ? " Der Eintrag gilt für alle Benutzer und kommt vom Installer." : string.Empty)
+            : App.RunsFromTempFolder
+                ? "Geht erst, wenn du die ZIP-Datei entpackt hast und Clippy von dort startest."
+                : "Einschalten, dann findet die Windows-Suche Clippy als Programm und du kannst es an Start anheften.";
+    }
+
+    private async void StartMenuSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        string? error = null;
+        try
+        {
+            StartMenu.Set(StartMenuSwitch.IsChecked == true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Startmenü-Eintrag ändern", ex);
+            error = ex.Message;
+        }
+
+        _loading = true;
+        ShowStartMenu();
+        _loading = false;
+        if (error != null)
+        {
+            await Dialogs.ErrorAsync("Der Startmenü-Eintrag konnte nicht geändert werden: " + error);
+        }
     }
 
     // ---------- Betas per Häkchen ----------
