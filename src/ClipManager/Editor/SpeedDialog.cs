@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Settings;
-using UiMessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
+using ClipManager.Theme;
 
 namespace ClipManager.Editor;
 
@@ -117,15 +117,15 @@ internal static class SpeedDialog
         slider.ValueChanged += (_, _) => Update();
         Update();
 
-        var box = new EditorDialog(title, panel, canReset: current != null);
+        var box = new SiteDialog(title, panel, "Übernehmen", "Abbrechen", "Wieder normal", secondaryEnabled: current != null);
 
         var answer = box.Ask();
-        if (answer == UiMessageBoxResult.Secondary)
+        if (answer == DialogAnswer.Secondary)
         {
             return Task.FromResult(new SpeedChoice(false, true, 1, 0, 0, false));
         }
 
-        if (answer != UiMessageBoxResult.Primary)
+        if (answer != DialogAnswer.Primary)
         {
             return Task.FromResult(SpeedChoice.Cancel);
         }

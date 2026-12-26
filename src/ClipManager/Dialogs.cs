@@ -1,55 +1,29 @@
 using System.Windows;
 using System.Windows.Controls;
 using ClipManager.Core.Updates;
-using UiMessageBox = Wpf.Ui.Controls.MessageBox;
-using UiMessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
+using ClipManager.Theme;
 
 namespace ClipManager;
 
 /// <summary>Kleine Dialoge im Look des Programms.</summary>
 internal static class Dialogs
 {
-    public static async Task<bool> ConfirmAsync(string title, string text, string primaryButton)
+    public static Task<bool> ConfirmAsync(string title, string text, string primaryButton) =>
+        Task.FromResult(new SiteDialog(title, Message(text), primaryButton, "Abbrechen").Ask() == DialogAnswer.Primary);
+
+    public static Task InfoAsync(string title, string text)
     {
-        var box = new UiMessageBox
-        {
-            Title = title,
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
-            PrimaryButtonText = primaryButton,
-            CloseButtonText = "Abbrechen",
-            IsSecondaryButtonEnabled = false,
-        };
-        return await box.ShowDialogAsync() == UiMessageBoxResult.Primary;
+        new SiteDialog(title, Message(text), primary: null, "OK").Ask();
+        return Task.CompletedTask;
     }
 
-    public static async Task InfoAsync(string title, string text)
-    {
-        var box = new UiMessageBox
-        {
-            Title = title,
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
-            CloseButtonText = "OK",
-            IsPrimaryButtonEnabled = false,
-            IsSecondaryButtonEnabled = false,
-        };
-        await box.ShowDialogAsync();
-    }
+    public static Task ErrorAsync(string text) => InfoAsync("Das hat nicht geklappt", text);
 
-    public static async Task ErrorAsync(string text)
-    {
-        var box = new UiMessageBox
-        {
-            Title = "Das hat nicht geklappt",
-            Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460 },
-            CloseButtonText = "OK",
-            IsPrimaryButtonEnabled = false,
-            IsSecondaryButtonEnabled = false,
-        };
-        await box.ShowDialogAsync();
-    }
+    private static TextBlock Message(string text) =>
+        new() { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, LineHeight = 20, HorizontalAlignment = HorizontalAlignment.Left };
 
     /// <summary>Fragt nach einem Text. Gibt null zurück, wenn abgebrochen wurde.</summary>
-    public static async Task<string?> PromptAsync(string title, string label, string initialText, string primaryButton)
+    public static Task<string?> PromptAsync(string title, string label, string initialText, string primaryButton)
     {
         var input = new TextBox { Text = initialText, MinWidth = 380 };
         input.Loaded += (_, _) =>
@@ -62,19 +36,12 @@ internal static class Dialogs
         panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, MaxWidth = 380 });
         panel.Children.Add(input);
 
-        var box = new UiMessageBox
-        {
-            Title = title,
-            Content = panel,
-            PrimaryButtonText = primaryButton,
-            CloseButtonText = "Abbrechen",
-            IsSecondaryButtonEnabled = false,
-        };
-        return await box.ShowDialogAsync() == UiMessageBoxResult.Primary ? input.Text : null;
+        var answer = new SiteDialog(title, panel, primaryButton, "Abbrechen").Ask();
+        return Task.FromResult(answer == DialogAnswer.Primary ? input.Text : null);
     }
 
     /// <summary>Zeigt Changelog-Einträge (neueste zuerst) in einem scrollbaren Dialog.</summary>
-    public static async Task ShowChangelogAsync(string title, IReadOnlyList<ChangelogEntry> entries)
+    public static Task ShowChangelogAsync(string title, IReadOnlyList<ChangelogEntry> entries)
     {
         var panel = new StackPanel();
         if (entries.Count == 0)
@@ -115,24 +82,17 @@ internal static class Dialogs
             }
         }
 
-        var box = new UiMessageBox
+        // Feste Breite, damit die Zeilen umbrechen; bei vielen Versionen scrollt nur die Liste
+        var list = new ScrollViewer
         {
-            Title = title,
-            Content = new ScrollViewer
-            {
-                Content = panel,
-                MaxHeight = 460,
-                // Feste Breite, damit die Zeilen im Dialog umbrechen (eigene Vorlage in SiteStyles.xaml, höchstens 620 breit)
-                Width = 540,
-                // Ohne waagerechtes Scrollen bekommen die Zeilen die echte Breite und brechen um, statt abgeschnitten zu werden
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(0, 0, 12, 0),
-            },
-            CloseButtonText = "Schließen",
-            IsPrimaryButtonEnabled = false,
-            IsSecondaryButtonEnabled = false,
+            Content = panel,
+            Width = 540,
+            MaxHeight = 460,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Padding = new Thickness(0, 0, 12, 0),
         };
-        await box.ShowDialogAsync();
+        new SiteDialog(title, list, primary: null, "Schließen").Ask();
+        return Task.CompletedTask;
     }
 }

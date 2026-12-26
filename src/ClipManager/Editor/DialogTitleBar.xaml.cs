@@ -13,7 +13,7 @@ public partial class DialogTitleBar : System.Windows.Controls.UserControl
         nameof(Title),
         typeof(string),
         typeof(DialogTitleBar),
-        new PropertyMetadata(string.Empty, (d, e) => ((DialogTitleBar)d).TitleText.Text = ((string)e.NewValue).ToUpper()));
+        new PropertyMetadata(string.Empty, (d, e) => ((DialogTitleBar)d).TitleText.Text = ((string)e.NewValue).Replace("ß", "ss").ToUpper()));
 
     public DialogTitleBar()
     {

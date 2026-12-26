@@ -18,7 +18,8 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   pro Ansicht höchstens einer in Signalfarbe, aktiv = Rand, Kante und Schrift im Signal, Bilder scharfkantig, keine Pillen, kein Leuchten.
 - **Bauteile in `Theme/`:** `Backdrop` (Lichtflecken + wanderndes Zeichen-Raster, gerechnet in `Core/Theme/GlyphField`, weicht Elementen mit
   `Backdrop.Calm` aus, steht nach 12 s ohne Eingabe, im Editor und ohne Windows-Animationen still), `SegmentBar` (Strich-Balken),
-  `CornerBrackets` (Hover, Auswahl, Tastatur-Fokus), `AspectBox`. Symbole auf im Code gebauten Knöpfen: `SiteTheme.Icon` (ein `SymbolIcon` blieb dort schwarz).
+  `CornerBrackets` (Hover, Auswahl, Tastatur-Fokus), `AspectBox`. `SiteDialog` = alle Meldungen, Nachfragen und kleinen Einstell-Fenster (ohne Windows-Rahmen;
+  die `MessageBox` von WPF-UI ließ rechts und unten einen leeren Streifen, eyt 26.12.2026). Symbole auf im Code gebauten Knöpfen: `SiteTheme.Icon` (ein `SymbolIcon` blieb dort schwarz).
 - **Logo:** Pixel-Acht „8.“ von eyt.to statt Wolf mit Filmstreifen (eyt 25.12.2026). Als Bild: `installer/bilder-erzeugen.py` erzeugt Icon (`Assets/eyt.ico`),
   `eyt.png` (Absender-Bild in Discord), `ClippyMini/logo.png` (Einblendungen), README-Logo und Installer-Bilder. Als Form: `Core/Splash/EytLogo` (Startbildschirme,
   Export-Balken) und Stil `SiteLogo` im XAML (nimmt die Signalfarbe). Wo unten „Wolf“, „Clippy-Kopf“, `ClippyLogo` oder `clippy.ico` steht, ist jetzt dieses Logo gemeint;

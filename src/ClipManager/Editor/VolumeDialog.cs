@@ -3,7 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Settings;
-using UiMessageBoxResult = Wpf.Ui.Controls.MessageBoxResult;
+using ClipManager.Theme;
 
 namespace ClipManager.Editor;
 
@@ -70,7 +70,7 @@ internal static class VolumeDialog
             TextWrapping = TextWrapping.Wrap,
         });
 
-        var box = new EditorDialog(title, panel, canReset: current != null || muted);
+        var box = new SiteDialog(title, panel, "Übernehmen", "Abbrechen", "Wieder normal", secondaryEnabled: current != null || muted);
 
         void UpdateMute()
         {
@@ -87,12 +87,12 @@ internal static class VolumeDialog
         UpdateMute();
 
         var result = box.Ask();
-        if (result == UiMessageBoxResult.Secondary)
+        if (result == DialogAnswer.Secondary)
         {
             return Task.FromResult((VolumeChoice.Reset, 0.0, 0.0, 0.0));
         }
 
-        if (result != UiMessageBoxResult.Primary)
+        if (result != DialogAnswer.Primary)
         {
             return Task.FromResult((VolumeChoice.Cancel, 0.0, 0.0, 0.0));
         }

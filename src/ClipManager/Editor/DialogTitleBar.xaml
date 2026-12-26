@@ -6,15 +6,15 @@
     <!-- Durchsichtig statt leer: nur so kann man die ganze Leiste anfassen -->
     <Grid
         x:Name="Bar"
-        Height="60"
+        MinHeight="60"
         Background="Transparent"
         MouseLeftButtonDown="Bar_MouseLeftButtonDown">
         <TextBlock
             x:Name="TitleText"
-            Margin="24,8,60,0"
+            Margin="24,20,60,12"
             VerticalAlignment="Center"
             Style="{StaticResource SiteHeading}"
-            TextTrimming="CharacterEllipsis" />
+            TextWrapping="Wrap" />
         <Button
             Width="46"
             Height="32"
