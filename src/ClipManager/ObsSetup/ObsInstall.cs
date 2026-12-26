@@ -277,23 +277,13 @@ internal sealed class ObsInstall
             return;
         }
 
-        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows-Verknüpfungen gehen hier nicht.");
-        dynamic shell = Activator.CreateInstance(shellType)!;
-        try
-        {
-            dynamic link = shell.CreateShortcut(AutostartShortcut);
-            link.TargetPath = Executable;
-            link.Arguments = ObsSetupPlan.StartArguments(options.StartReplayBuffer, options.StartInTray);
-            link.WorkingDirectory = WorkingDirectory;
-            link.Description = "OBS Studio mit Replaypuffer (eingerichtet von Clippy)";
-            link.IconLocation = Executable + ",0";
-            link.WindowStyle = options.StartInTray ? 7 : 1; // 7 = minimiert
-            link.Save();
-        }
-        finally
-        {
-            System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
-        }
+        ShellFiles.CreateShortcut(
+            AutostartShortcut,
+            Executable,
+            "OBS Studio mit Replaypuffer (eingerichtet von Clippy)",
+            ObsSetupPlan.StartArguments(options.StartReplayBuffer, options.StartInTray),
+            WorkingDirectory,
+            options.StartInTray ? 7 : 1);
     }
 
     // ---------- Was ist noch installiert ----------

@@ -106,6 +106,29 @@ internal static class ShellFiles
         }
     }
 
+    /// <summary>Legt eine Windows-Verknüpfung (.lnk) an oder überschreibt sie. windowStyle: 1 = normal, 7 = minimiert.</summary>
+    public static void CreateShortcut(
+        string shortcut, string target, string description, string arguments = "", string? workingDirectory = null, int windowStyle = 1)
+    {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows-Verknüpfungen gehen hier nicht.");
+        dynamic shell = Activator.CreateInstance(shellType)!;
+        try
+        {
+            dynamic link = shell.CreateShortcut(shortcut);
+            link.TargetPath = target;
+            link.Arguments = arguments;
+            link.WorkingDirectory = workingDirectory ?? Path.GetDirectoryName(target) ?? string.Empty;
+            link.Description = description;
+            link.IconLocation = target + ",0";
+            link.WindowStyle = windowStyle;
+            link.Save();
+        }
+        finally
+        {
+            Marshal.FinalReleaseComObject(shell);
+        }
+    }
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetActiveWindow();
 
