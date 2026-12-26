@@ -89,7 +89,7 @@ public sealed class FeedbackSender(HttpClient http, string endpoint = FeedbackSe
 
     private static string Explain(HttpStatusCode status) => status switch
     {
-        HttpStatusCode.TooManyRequests => "Gerade kommt zu viel auf einmal an. Dein Text steht noch da, versuch es in ein paar Minuten nochmal.",
+        HttpStatusCode.TooManyRequests => "Gerade geht nichts mehr durch, das ist der Schutz gegen Spam. Dein Text steht noch da, versuch es später nochmal.",
         HttpStatusCode.RequestEntityTooLarge => "Das ist zusammen zu groß. Nimm ein Bild raus und versuch es nochmal.",
         HttpStatusCode.BadRequest => "Das wurde nicht angenommen. Versuch es mal ohne Bilder.",
         _ => NotReady,

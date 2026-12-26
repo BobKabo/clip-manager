@@ -18,44 +18,57 @@ const MAX_IMAGES = 3;
 const MAX_IMAGE = 2 * 1024 * 1024;
 const MAX_LOG = 128 * 1024;
 
-// Bremse gegen Spam. Gilt pro laufendem Worker (Cloudflare startet je nach Ort mehrere), dazu bremst Discord selbst.
-const PER_PERSON = { count: 5, ms: 10 * 60_000 };
-const ALL = { count: 20, ms: 60_000 };
+// Schutz gegen Spam. Gezählt wird in der D1-Datenbank „DB“, also für alle Cloudflare-Standorte gemeinsam.
+// Ohne Datenbank geht nichts raus: lieber kein Feedback als ein zugemüllter Channel.
+const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
+const PERSON_SHORT = { count: 3, ms: 10 * MINUTE };
+const PERSON_DAY = { count: 10, ms: DAY };
+const ALL_SHORT = { count: 30, ms: 60 * MINUTE };
+const ALL_DAY = { count: 100, ms: DAY };
 const MAX_WAIT_SECONDS = 5;
 
 const WEBHOOK_PATTERN = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/(?:v\d+\/)?webhooks\/\d+\/[\w-]+$/;
 
-function createWorker({ send = (url, init) => fetch(url, init), now = Date.now, wait = sleep } = {}) {
-  const seen = new Map();
-
-  function allowed(key, limit) {
-    const since = now() - limit.ms;
-    const times = (seen.get(key) ?? []).filter((t) => t > since);
-    const ok = times.length < limit.count;
-    if (ok) times.push(now());
-    seen.set(key, times);
-    return ok;
-  }
-
-  function forgetOld() {
-    if (seen.size < 1000) return;
-    const since = now() - PER_PERSON.ms;
-    for (const [key, times] of seen) {
-      if (!times.some((t) => t > since)) seen.delete(key);
-    }
+function createWorker({ send = (url, init) => fetch(url, init), now = () => Date.now(), wait = sleep } = {}) {
+  /** Trägt die Nachricht ein und sagt, ob sie noch erlaubt ist. Prüfen und Eintragen ist ein einziger Befehl, gleichzeitige Anfragen kommen also nicht zusammen durch. */
+  async function allowed(db, person) {
+    const time = now();
+    const results = await db.batch([
+      db.prepare("CREATE TABLE IF NOT EXISTS gesendet (wer TEXT NOT NULL, zeit INTEGER NOT NULL)"),
+      db.prepare("DELETE FROM gesendet WHERE zeit <= ?").bind(time - DAY),
+      db
+        .prepare(
+          `INSERT INTO gesendet (wer, zeit) SELECT ?, ?
+           WHERE (SELECT COUNT(*) FROM gesendet WHERE wer = ? AND zeit > ?) < ?
+             AND (SELECT COUNT(*) FROM gesendet WHERE wer = ? AND zeit > ?) < ?
+             AND (SELECT COUNT(*) FROM gesendet WHERE zeit > ?) < ?
+             AND (SELECT COUNT(*) FROM gesendet WHERE zeit > ?) < ?`,
+        )
+        .bind(
+          ...[person, time],
+          ...[person, time - PERSON_SHORT.ms, PERSON_SHORT.count],
+          ...[person, time - PERSON_DAY.ms, PERSON_DAY.count],
+          ...[time - ALL_SHORT.ms, ALL_SHORT.count],
+          ...[time - ALL_DAY.ms, ALL_DAY.count],
+        ),
+    ]);
+    return results[2].meta.changes === 1;
   }
 
   async function handle(request, env) {
     const webhook = String(env?.WEBHOOK ?? "").trim();
     const ready = WEBHOOK_PATTERN.test(webhook);
 
-    // Zum Nachschauen im Browser. Verrät nur, ob ein Link eingetragen ist.
+    // Zum Nachschauen im Browser. Verrät nur, ob alles eingetragen ist.
     if (request.method === "GET") {
-      const text = ready
-        ? "Clippy-Feedback ist eingerichtet."
-        : webhook
+      const text = !webhook
+        ? "Clippy-Feedback läuft, aber das Secret WEBHOOK fehlt noch."
+        : !ready
           ? "Clippy-Feedback läuft, aber der eingetragene Link ist kein Discord-Webhook."
-          : "Clippy-Feedback läuft, aber das Secret WEBHOOK fehlt noch.";
+          : !(await works(env.DB))
+            ? "Clippy-Feedback läuft, aber die Datenbank DB für den Spam-Schutz fehlt noch."
+            : "Clippy-Feedback ist eingerichtet, der Spam-Schutz ist an.";
       return new Response(text, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
     }
 
@@ -63,14 +76,11 @@ function createWorker({ send = (url, init) => fetch(url, init), now = Date.now, 
 
     // Eigener Kopf: Fremde Internetseiten können ihn nicht heimlich über den Browser ihrer Besucher mitschicken.
     if (request.headers.get("x-clippy") !== "1") return answer(403, "nicht-clippy");
-    if (!ready) return answer(503, "nicht-eingerichtet");
+    if (!ready || !env.DB) return answer(503, "nicht-eingerichtet");
 
     const length = Number(request.headers.get("content-length"));
     if (!Number.isInteger(length) || length <= 0) return answer(411, "groesse-fehlt");
     if (length > MAX_BODY) return answer(413, "zu-gross");
-
-    forgetOld();
-    if (!allowed("person:" + connection(request), PER_PERSON)) return answer(429, "zu-viele");
 
     let form;
     try {
@@ -83,7 +93,12 @@ function createWorker({ send = (url, init) => fetch(url, init), now = Date.now, 
     if (typeof message === "string") return answer(message === "zu-gross" ? 413 : 400, message);
 
     // Erst hier zählen: Sonst könnte einer mit kaputten Anfragen alle anderen aussperren
-    if (!allowed("alle", ALL)) return answer(429, "zu-viele");
+    try {
+      if (!(await allowed(env.DB, await anonymous(connection(request), webhook)))) return answer(429, "zu-viele");
+    } catch {
+      return answer(503, "spam-schutz");
+    }
+
     return deliver(webhook, message);
   }
 
@@ -179,7 +194,7 @@ function oneLine(text, max) {
   return Array.from(text.replace(/[\s\p{Cc}]+/gu, " ").trim()).slice(0, max).join("");
 }
 
-/** Internet-Anschluss. Bei IPv6 zählt nur das Netz (die ersten vier Blöcke), denn jeder Anschluss hat davon Unmengen Adressen. */
+/** Internet-Anschluss. Bei IPv6 zählt nur das Netz (/56), denn jeder Anschluss hat davon Unmengen Adressen. */
 function connection(request) {
   const ip = request.headers.get("cf-connecting-ip") ?? "unbekannt";
   if (!ip.includes(":")) return ip;
@@ -190,7 +205,26 @@ function connection(request) {
     while (blocks.length + rest < 8) blocks.push("0");
   }
 
-  return blocks.slice(0, 4).join(":");
+  const numbers = blocks.slice(0, 4).map((block) => parseInt(block, 16));
+  numbers[3] &= 0xff00;
+  return numbers.map((number) => number.toString(16)).join(":");
+}
+
+/** Adressen werden nie gespeichert, nur ein Kürzel, das sich ohne den geheimen Link nicht zurückrechnen lässt. */
+async function anonymous(text, secret) {
+  const utf8 = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", utf8.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, utf8.encode(text)));
+  return Array.from(bytes.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function works(db) {
+  try {
+    await db.prepare("SELECT 1").first();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function retryAfter(response) {

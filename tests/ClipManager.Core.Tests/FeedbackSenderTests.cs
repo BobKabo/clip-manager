@@ -43,7 +43,7 @@ public class FeedbackSenderTests
     }
 
     [Theory]
-    [InlineData(429, "in ein paar Minuten")]
+    [InlineData(429, "Schutz gegen Spam")]
     [InlineData(413, "Nimm ein Bild raus")]
     [InlineData(400, "ohne Bilder")]
     [InlineData(503, "nicht erreichbar")]

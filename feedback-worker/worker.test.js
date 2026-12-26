@@ -1,19 +1,33 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import standard from "./worker.js";
 
 // Der Worker darf nach außen nur „fetch“ haben, deshalb holen sich die Tests createWorker aus dem Quelltext
 const source = readFileSync(new URL("./worker.js", import.meta.url), "utf8");
 const { createWorker } = await import("data:text/javascript," + encodeURIComponent(source + "\nexport { createWorker };"));
+const MINUTE = 60_000;
 const TOKEN = "geheim-geheim_123";
 const WEBHOOK = `https://discord.com/api/webhooks/42/${TOKEN}`;
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
+/** Dieselbe Art Datenbank wie D1 (SQLite) mit den paar Befehlen, die der Worker benutzt. */
+function database() {
+  const sqlite = new DatabaseSync(":memory:");
+  const prepare = (sql, values = []) => ({
+    bind: (...next) => prepare(sql, next),
+    first: async () => sqlite.prepare(sql).get(...values),
+    run: () => ({ meta: { changes: Number(sqlite.prepare(sql).run(...values).changes) } }),
+  });
+  return { prepare, batch: async (statements) => statements.map((s) => s.run()), rows: () => sqlite.prepare("SELECT * FROM gesendet").all() };
+}
+
 function setup(...answers) {
+  const db = database();
   const sent = [];
   const waits = [];
-  let time = 1_000_000;
+  let time = 1_800_000_000_000;
   const worker = createWorker({
     send: async (url, init) => {
       sent.push({ url, init });
@@ -24,7 +38,8 @@ function setup(...answers) {
     now: () => time,
     wait: async (ms) => waits.push(ms),
   });
-  return { sent, waits, later: (ms) => (time += ms), post: (form, options) => worker.fetch(request(form, options), { WEBHOOK, ...options?.env }), worker };
+  const post = (form, options) => worker.fetch(request(form, options), { WEBHOOK, DB: db, ...options?.env });
+  return { sent, waits, db, later: (ms) => (time += ms), post, worker };
 }
 
 function form(fields = {}, images = []) {
@@ -145,15 +160,17 @@ test("auch ein Backslash davor hilft nicht", async () => {
 
 test("ein IPv6-Anschluss zählt als eine Person", async () => {
   const { sent, post } = setup();
-  for (let i = 1; i <= 7; i++) await post(form(), { ip: `2001:db8:1:2:${i}::${i}` });
-  assert.equal(sent.length, 5);
+  for (let i = 1; i <= 7; i++) await post(form(), { ip: `2001:db8:1:2${i}:${i}::${i}` });
+  assert.equal(sent.length, 3);
   for (let i = 1; i <= 7; i++) await post(form(), { ip: `2001:db8::${i}` });
-  assert.equal(sent.length, 10);
+  assert.equal(sent.length, 6);
+  await post(form(), { ip: "2001:db8:1:100::1" });
+  assert.equal(sent.length, 7);
 });
 
 test("kaputte Anfragen sperren andere nicht aus", async () => {
   const { sent, post } = setup();
-  for (let i = 0; i < 30; i++) await post(form({ text: "" }), { ip: `10.0.0.${i}` });
+  for (let i = 0; i < 40; i++) await post(form({ text: "" }), { ip: `10.0.0.${i}` });
   assert.equal((await post(form(), { ip: "10.0.1.1" })).status, 200);
   assert.equal(sent.length, 1);
 });
@@ -195,27 +212,65 @@ test("ohne oder mit falschem Secret geht nichts raus", async () => {
   }
 });
 
-test("die Seite im Browser verrät den Link nicht", async () => {
-  const page = await standard.fetch(new Request("https://f.example/"), { WEBHOOK: ` ${WEBHOOK}\n` });
-  const text = await page.text();
+test("die Seite im Browser sagt, was fehlt, und verrät den Link nicht", async () => {
+  const page = async (env) => (await standard.fetch(new Request("https://f.example/"), env)).text();
+  const text = await page({ WEBHOOK: ` ${WEBHOOK}\n`, DB: database() });
   assert.match(text, /ist eingerichtet/);
   assert.ok(!text.includes(TOKEN));
+  assert.match(await page({ WEBHOOK }), /Datenbank DB .* fehlt/);
+  assert.match(await page({ WEBHOOK, DB: { prepare: () => { throw new Error(WEBHOOK); } } }), /Datenbank DB .* fehlt/);
 });
 
-test("bremst pro Person und lässt später wieder durch", async () => {
+test("ohne funktionierende Datenbank geht nichts raus", async () => {
+  const missing = setup();
+  await expectError(await missing.post(form(), { env: { DB: undefined } }), 503, "nicht-eingerichtet");
+  const broken = setup();
+  await expectError(await broken.post(form(), { env: { DB: { prepare: () => { throw new Error("kaputt"); } } } }), 503, "spam-schutz");
+  assert.equal(missing.sent.length + broken.sent.length, 0);
+});
+
+test("höchstens 3 Nachrichten in 10 Minuten und 10 am Tag pro Anschluss", async () => {
   const { sent, post, later } = setup();
-  for (let i = 0; i < 5; i++) assert.equal((await post(form())).status, 200);
+  for (let i = 0; i < 3; i++) assert.equal((await post(form())).status, 200);
   await expectError(await post(form()), 429, "zu-viele");
   assert.equal((await post(form(), { ip: "2.2.2.2" })).status, 200);
-  later(10 * 60_000 + 1);
+  for (let i = 0; i < 20; i++) {
+    later(10 * MINUTE);
+    await post(form());
+  }
+
+  assert.equal(sent.length, 11);
+  await expectError(await post(form()), 429, "zu-viele");
+  later(24 * 60 * MINUTE);
   assert.equal((await post(form())).status, 200);
-  assert.equal(sent.length, 7);
 });
 
-test("bremst alle zusammen", async () => {
-  const { sent, post } = setup();
-  for (let i = 0; i < 25; i++) await post(form(), { ip: `10.0.0.${i}` });
-  assert.equal(sent.length, 20);
+test("viele gleichzeitig rutschen nicht durch, auch nicht über mehrere Standorte", async () => {
+  const db = database();
+  const places = [setup(), setup(), setup()];
+  await Promise.all(Array.from({ length: 30 }, (_, i) => places[i % 3].post(form(), { env: { DB: db } })));
+  assert.equal(places.reduce((sum, place) => sum + place.sent.length, 0), 3);
+});
+
+test("speichert keine Internet-Adressen und räumt nach einem Tag auf", async () => {
+  const { post, later, db } = setup();
+  await post(form(), { ip: "203.0.113.77" });
+  assert.match(db.rows()[0].wer, /^[0-9a-f]{32}$/);
+  later(24 * 60 * MINUTE);
+  await post(form(), { ip: "203.0.113.78" });
+  assert.equal(db.rows().length, 1);
+});
+
+test("höchstens 30 in der Stunde und 100 am Tag von allen zusammen", async () => {
+  const { sent, post, later } = setup();
+  for (let i = 0; i < 40; i++) await post(form(), { ip: `10.0.0.${i}` });
+  assert.equal(sent.length, 30);
+  for (let hour = 1; hour < 6; hour++) {
+    later(60 * MINUTE);
+    for (let i = 0; i < 40; i++) await post(form(), { ip: `10.0.${hour}.${i}` });
+  }
+
+  assert.equal(sent.length, 100);
 });
 
 test("wartet kurz, wenn Discord bremst, und gibt sonst auf", async () => {
