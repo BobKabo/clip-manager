@@ -68,7 +68,8 @@ internal static class Program
                     throw new TimeoutException("Kein Spiel erfasst.");
                 }
 
-                Thread.Sleep(100);
+                recorder.LookForGame();
+                Thread.Sleep(500);
             }
 
             // Länger als der Puffer: So zeigt die Länge des Clips, ob das Wegwerfen alter Sekunden stimmt

@@ -21,6 +21,9 @@ internal sealed partial class MainWindow : Window
     /// <summary>Schmaler als das (hohe Skalierung, kleines Fenster) rutschen die Einstellungen unter den Stand.</summary>
     private const double TwoColumnWidth = 860;
 
+    /// <summary>So lange braucht OBS höchstens für das erste Bild. Danach stimmt etwas nicht.</summary>
+    private static readonly TimeSpan PictureTimeout = TimeSpan.FromSeconds(20);
+
     private readonly Recorder _recorder = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
@@ -50,7 +53,7 @@ internal sealed partial class MainWindow : Window
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
 
         AddChoices(PictureChoice, "Bild", s => s.Picture, (s, v) => s with { Picture = v },
-            ("Spiel im Vollbild", PictureSource.Game), ("Ganzer Bildschirm", PictureSource.Monitor));
+            ("Nur das Spiel", PictureSource.Game), ("Ganzer Bildschirm", PictureSource.Monitor));
         AddChoices(LengthChoice, "Clip-Länge", s => s.ClipSeconds, (s, v) => s with { ClipSeconds = v },
             ("30 s", 30), ("1 min", 60), ("2 min", 120), ("5 min", 300));
         AddChoices(QualityChoice, "Qualität", s => s.Bitrate, (s, v) => s with { Bitrate = v },
@@ -186,6 +189,11 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
+        if (_recorder.IsRunning && !_applyTimer.IsEnabled)
+        {
+            _recorder.LookForGame();
+        }
+
         if (++_ticks % 5 == 0 && IsActive)
         {
             CheckForObs();
@@ -219,7 +227,15 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private void OnSearchGame(object sender, RoutedEventArgs e) => RestartBuffer();
+    private void OnNotAGame(object sender, RoutedEventArgs e)
+    {
+        if (_recorder.FoundExecutable is { } exe)
+        {
+            Change(_settings with { NotGames = [.. _settings.NotGames, exe] });
+        }
+    }
+
+    private void OnResetNotGames(object sender, RoutedEventArgs e) => Change(_settings with { NotGames = [] });
 
     private void ApplySettings()
     {
@@ -349,14 +365,17 @@ internal sealed partial class MainWindow : Window
         var running = _recorder.IsRunning;
         var starting = _applyTimer.IsEnabled || !_started && _error is null;
         var monitor = _settings.Picture == PictureSource.Monitor;
-        var game = monitor ? null : _recorder.CurrentGame;
+        var game = running ? _recorder.FoundGame : null;
+        var picture = _recorder.CurrentGame is not null;
 
         var (headline, detail, color) =
             starting ? (_started ? "Startet neu …" : "Startet …", "Gleich geht es los.", "Text")
             : !running ? ("Nimmt nicht auf", _error ?? "Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll.", "Bad")
             : monitor ? ("Nimmt Bildschirm auf", "Alles auf dem Hauptmonitor landet im Clip.", "Signal")
-            : game is not null ? ("Nimmt auf:", "", "Signal")
-            : ("Wartet auf Spiel", "Bereit. Starte dein Spiel im Vollbild, der Rest geht von selbst.", "Text");
+            : game is not null && picture ? ("Nimmt auf:", "", "Signal")
+            : game is not null ? ("Erkannt:", _recorder.FoundFor < PictureTimeout ? "Das Bild kommt gleich."
+                : "Vom Spiel kommt kein Bild. Stell rechts auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch den Testrekorder so.", "Text")
+            : ("Wartet auf Spiel", "Bereit. Starte dein Spiel, der Rest geht von selbst.", "Text");
 
         Headline.Text = headline.ToUpper();
         Headline.Foreground = Paint(color);
@@ -412,6 +431,8 @@ internal sealed partial class MainWindow : Window
         FolderText.Text = _settings.ClipFolder;
         var megabytes = _settings.Bitrate / 8.0 / 1000 * _settings.ClipSeconds;
         SizeText.Text = $"Ein voller Clip hat ungefähr {megabytes:0} MB. So viel Arbeitsspeicher braucht der Rekorder auch.";
+        NotGames.Visibility = _settings.NotGames.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NotGamesText.Text = $"Zählt nicht als Spiel: {string.Join(", ", _settings.NotGames)}";
         ShowKeyButton();
     }
 

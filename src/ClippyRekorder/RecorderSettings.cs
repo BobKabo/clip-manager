@@ -28,6 +28,9 @@ public sealed record RecorderSettings
     public bool Discord { get; init; } = true;
     public bool Media { get; init; }
 
+    /// <summary>exe-Namen, die der Nutzer mit „Das ist kein Spiel“ ausgeschlossen hat.</summary>
+    public string[] NotGames { get; init; } = [];
+
     public string ClipFolder { get; init; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Clippy-Testrekorder");
 

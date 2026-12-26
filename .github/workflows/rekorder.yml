@@ -73,18 +73,36 @@ jobs:
             if ($wert -lt 30) { $fehler += "${bild}: Bild ist schwarz" }
           }
 
-          # Das echte Fenster: starten, im „Spiel“ F9 drücken, danach ein Foto vom Fenster
+          # Das echte Fenster: Ein Browser im Vollbild darf nicht als Spiel gelten. Danach ein „Steam-Spiel“ im normalen Fenster,
+          # das am Ordner erkannt und nach dem Namen aus Steam benannt werden muss. Dort F9 drücken, am Ende ein Foto vom Fenster.
           Add-Type -Namespace Test -Name Tasten -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window); [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();'
+          # Windows lässt nur nach einem Tastendruck ein anderes Fenster nach vorne. Ein echtes Spiel ist beim Spielen immer vorne.
+          function NachVorne($programm) {
+            $programm.Refresh()
+            [Test.Tasten]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [Test.Tasten]::SetForegroundWindow($programm.MainWindowHandle) | Out-Null; [Test.Tasten]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+            Start-Sleep 1
+            "Vorne: $([Test.Tasten]::GetForegroundWindow()), gewollt: $($programm.MainWindowHandle)"
+          }
+          $steam = "$PWD/Steam/steamapps"
+          New-Item -ItemType Directory -Force "$steam/common", browser | Out-Null
+          Copy-Item $ff "$steam/common/testspiel_ordner" -Recurse
+          Rename-Item "$steam/common/testspiel_ordner/ffplay.exe" spiel.exe
+          '"AppState" { "appid" "1" "name" "Mein Testspiel: Teil 2™" "installdir" "testspiel_ordner" }' | Set-Content "$steam/appmanifest_1.acf"
+          Copy-Item "$ff/*" browser
+          Rename-Item browser/ffplay.exe zen.exe
+
+          if (-not $spiel.HasExited) { $spiel.Kill() }
           $app = Start-Process Clippy-Testrekorder/ClippyRekorder.exe -PassThru
           Start-Sleep 8
-          if (-not $spiel.HasExited) { $spiel.Kill() }
-          $spiel = Start-Process "$ff/ffplay.exe" -PassThru -ArgumentList '-fs -an -f lavfi -i testsrc2=size=1280x720:rate=60'
-          Start-Sleep 4
-          # Windows lässt nur nach einem Tastendruck ein anderes Fenster nach vorne. Ein echtes Spiel ist beim Spielen immer vorne.
-          $spiel.Refresh()
-          [Test.Tasten]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [Test.Tasten]::SetForegroundWindow($spiel.MainWindowHandle) | Out-Null; [Test.Tasten]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+          $browser = Start-Process "$PWD/browser/zen.exe" -PassThru -ArgumentList '-fs -an -f lavfi -i testsrc2=size=1280x720:rate=60'
+          Start-Sleep 3
+          NachVorne $browser
+          Start-Sleep 5
+          $browser.Kill()
+          $spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -ArgumentList '-x 800 -y 600 -an -f lavfi -i testsrc2=size=1280x720:rate=60'
+          Start-Sleep 3
+          NachVorne $spiel
           Start-Sleep 12
-          "Vorne: $([Test.Tasten]::GetForegroundWindow()), Spiel: $($spiel.MainWindowHandle)"
           & "$ff/ffmpeg.exe" -v error -y -f gdigrab -i desktop -frames:v 1 test/spiel.png
           [Test.Tasten]::keybd_event(0x78, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 300; [Test.Tasten]::keybd_event(0x78, 0, 2, [UIntPtr]::Zero)
           Start-Sleep 5
@@ -96,7 +114,10 @@ jobs:
           Copy-Item $protokoll test/fenster.txt; Get-Content $protokoll
           $clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy-Testrekorder" -Filter *.mp4 -ErrorAction SilentlyContinue)
           "Fenster: $($clips.Name -join ', ')"
-          if ($clips.Count -ne 1 -or $clips[0].Name -notlike 'ffplay 20*') { $fehler += 'Fenster: F9 hat keinen richtig benannten Clip gespeichert' }
+          if ($clips.Count -ne 1 -or $clips[0].Name -notlike 'Mein Testspiel Teil 2 20*') { $fehler += 'Fenster: F9 hat keinen richtig benannten Clip gespeichert' }
+          $text = Get-Content $protokoll -Raw
+          if ($text -match 'Spiel erkannt:[^\n]*zen\.exe') { $fehler += 'Fenster: Browser gilt als Spiel' }
+          if ($text -notmatch 'Bild vom Spiel da: spiel\.exe') { $fehler += 'Fenster: kein Bild vom Spiel im normalen Fenster' }
           if ($app.HasExited) { $fehler += "Fenster: abgestürzt, Code $($app.ExitCode)" }
           else {
             $app.CloseMainWindow() | Out-Null

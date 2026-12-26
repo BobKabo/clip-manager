@@ -61,8 +61,8 @@
                            TextWrapping="Wrap" />
                 <TextBlock x:Name="Subject" Margin="0,6,0,0" FontSize="21" FontWeight="Bold" TextWrapping="Wrap" />
                 <TextBlock x:Name="Detail" Margin="0,8,0,0" FontSize="13.5" LineHeight="20" TextWrapping="Wrap" />
-                <Button x:Name="SearchButton" Margin="0,12,0,0" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnSearchGame"
-                        Content="Falsches Programm? Neu suchen" />
+                <Button x:Name="SearchButton" Margin="0,12,0,0" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnNotAGame"
+                        Content="Das ist kein Spiel" />
               </StackPanel>
             </Grid>
             <TextBlock x:Name="ObsWarning" Style="{StaticResource Small}" Margin="0,12,0,0" Foreground="{StaticResource Warn}" Visibility="Collapsed" />
@@ -139,6 +139,11 @@
                 <CheckBox x:Name="DiscordBox" Content="Discord" Click="OnTracksChanged" />
                 <CheckBox x:Name="MediaBox" Content="Spotify und Browser" Click="OnTracksChanged" />
               </WrapPanel>
+
+              <StackPanel x:Name="NotGames" Margin="0,8,0,0">
+                <TextBlock x:Name="NotGamesText" Style="{StaticResource Small}" Margin="0,0,0,8" />
+                <Button HorizontalAlignment="Left" Content="Liste leeren" Click="OnResetNotGames" />
+              </StackPanel>
             </StackPanel>
           </Grid>
         </Grid>

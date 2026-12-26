@@ -4,6 +4,7 @@ using ObsKit.NET.Encoders;
 using ObsKit.NET.Hotkeys;
 using ObsKit.NET.Native.Types;
 using ObsKit.NET.Outputs;
+using ObsKit.NET.Platform;
 using ObsKit.NET.Scenes;
 using ObsKit.NET.Sources;
 using ObsSettings = ObsKit.NET.Core.Settings;
@@ -23,8 +24,6 @@ public sealed class Recorder : IDisposable
     private const string FilePrefix = "Replay";
     private static readonly TimeSpan SaveTimeout = TimeSpan.FromSeconds(30);
 
-    private static readonly string[] MediaApps = ["Spotify.exe", "chrome.exe", "firefox.exe", "opera.exe", "brave.exe", "msedge.exe"];
-
     /// <summary>OBS 31+: NVENC-Encoder, der das Bild direkt auf der Grafikkarte lässt.</summary>
     private const string NvencH264 = "obs_nvenc_h264_tex";
 
@@ -38,9 +37,16 @@ public sealed class Recorder : IDisposable
     private Size _canvas;
     private int _clipSeconds;
 
+    private IReadOnlyCollection<string> _notGames = [];
+
+    /// <summary>Das erkannte Spiel. OBS hat sein Bild erst etwas später (<see cref="CurrentGame"/>).</summary>
+    private Game? _target;
+    private DateTime _targetSince;
+    private string? _candidate;
+
     // Fürs Benennen: Wer nach dem Beenden des Spiels noch schnell clippt, hat das Spiel trotzdem im Clip
     private string? _lastGame;
-    private DateTime _lastGameEnd;
+    private DateTime _lastGameSeen;
 
     /// <summary>Meldet einen Schreibfehler aus dem OBS-Protokoll an den laufenden Speichervorgang, OBS schickt dafür kein Signal.</summary>
     private volatile TaskCompletionSource<string?>? _saveFailed;
@@ -50,12 +56,21 @@ public sealed class Recorder : IDisposable
 
     public bool IsRunning => _buffer?.IsActive == true;
 
-    /// <summary>exe des erfassten Spiels, null = gerade keins.</summary>
-    public string? CurrentGame => _game is { IsHooked: true } game ? game.HookedExecutable : null;
+    /// <summary>Name des erkannten Spiels, auch wenn sein Bild noch fehlt. null = keins.</summary>
+    public string? FoundGame => _target?.Name;
 
-    /// <summary>exe des Spiels, das noch im Puffer zu sehen ist, auch wenn es gerade beendet wurde.</summary>
+    /// <summary>Datei des erkannten Spiels, z. B. „RocketLeague.exe“.</summary>
+    public string? FoundExecutable => _target?.Exe;
+
+    /// <summary>So lange ist das Spiel schon erkannt.</summary>
+    public TimeSpan FoundFor => _target is null ? TimeSpan.Zero : DateTime.UtcNow - _targetSince;
+
+    /// <summary>Name des Spiels, das gerade aufgenommen wird, null = keins. Beim ganzen Bildschirm reicht, dass es läuft.</summary>
+    public string? CurrentGame => _game is { IsHooked: false } ? null : _target?.Name;
+
+    /// <summary>Name des Spiels, das noch im Puffer zu sehen ist, auch wenn es gerade beendet wurde.</summary>
     public string? RecentGame =>
-        CurrentGame ?? (DateTime.UtcNow - _lastGameEnd < TimeSpan.FromSeconds(_clipSeconds) ? _lastGame : null);
+        CurrentGame ?? (DateTime.UtcNow - _lastGameSeen < TimeSpan.FromSeconds(_clipSeconds) ? _lastGame : null);
 
     public string EncoderName { get; private set; } = "";
 
@@ -152,6 +167,7 @@ public sealed class Recorder : IDisposable
 
             _lastGame = null; // Der Puffer fängt leer an
             _clipSeconds = settings.ClipSeconds;
+            _notGames = settings.NotGames;
             _hotkey!.Bind(new ObsKeyCombination(Enum.Parse<ObsKey>(settings.Hotkey)));
             BuildSources(settings);
             StartBuffer(settings);
@@ -165,6 +181,50 @@ public sealed class Recorder : IDisposable
         {
             _saving.Release();
         }
+    }
+
+    /// <summary>Schaut, welches Spiel vorne ist, und nimmt es auf. Etwa jede Sekunde aufrufen, vom selben Thread wie <see cref="Apply"/>.</summary>
+    public void LookForGame()
+    {
+        if (_scene is null)
+        {
+            return;
+        }
+
+        if (CurrentGame is { } current)
+        {
+            _lastGame = current;
+            _lastGameSeen = DateTime.UtcNow;
+        }
+
+        if (_target is not null && !GameFinder.IsRunning(_target))
+        {
+            Log.Write($"Spiel beendet: {_target.Name}");
+            SetTarget(null);
+        }
+
+        // Erst beim zweiten Mal zählt es, sonst reicht schon ein kurz aufblitzendes Fenster
+        var found = GameFinder.InForeground(_notGames);
+        var settled = found is not null && found.Path == _candidate;
+        _candidate = found?.Path;
+        if (!settled || found!.Path == _target?.Path)
+        {
+            return;
+        }
+
+        // Ein unbekanntes Vollbild-Programm verdrängt kein Spiel, das gerade aufgenommen wird
+        if (found.Certain || CurrentGame is null)
+        {
+            Log.Write($"Spiel erkannt: {found.Name} ({found.Exe}){(found.Certain ? "" : ", nur wegen Vollbild")}");
+            SetTarget(found);
+        }
+    }
+
+    private void SetTarget(Game? game)
+    {
+        _target = game;
+        _targetSince = DateTime.UtcNow;
+        _game?.SetWindow(game is null ? "" : WindowSpec.Build(game.Title, game.WindowClass, game.Exe));
     }
 
     /// <summary>Schreibt die letzten Sekunden in eine Datei. null = es wird schon gespeichert.</summary>
@@ -227,15 +287,14 @@ public sealed class Recorder : IDisposable
         }
     }
 
-    /// <summary>„Replay 2026-12-26 …“ wird zu „RocketLeague 2026-12-26 …“. Clippy sortiert danach die Bibliothek nach Spielen.</summary>
-    private static string NameAfterGame(string path, string? exe)
+    /// <summary>„Replay 2026-12-26 …“ wird zu „Rocket League 2026-12-26 …“. Clippy sortiert danach die Bibliothek nach Spielen.</summary>
+    private static string NameAfterGame(string path, string? game)
     {
-        if (exe is null)
+        if (game is null)
         {
             return path;
         }
 
-        var game = Path.GetFileNameWithoutExtension(exe).Replace("-Win64-Shipping", "", StringComparison.OrdinalIgnoreCase).Replace('_', ' ');
         var target = Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileName(path).Replace(FilePrefix, game));
         try
         {
@@ -270,17 +329,10 @@ public sealed class Recorder : IDisposable
         var game = settings.Picture == PictureSource.Game;
         if (game)
         {
-            _game = new GameCapture("Spiel", GameCapture.CaptureMode.AnyFullscreen).SetCaptureAudio();
-            _game.Hooked += g =>
-            {
-                _lastGame = g.HookedExecutable;
-                Log.Write($"Spiel erfasst: {g.HookedExecutable}");
-            };
-            _game.Unhooked += _ =>
-            {
-                _lastGameEnd = DateTime.UtcNow;
-                Log.Write("Spiel losgelassen");
-            };
+            // Bewusst nicht „jedes Vollbild-Programm“: Damit nimmt OBS auch Browser und Videoplayer auf
+            _game = new GameCapture("Spiel", GameCapture.CaptureMode.SpecificWindow).SetCaptureAudio();
+            _game.Hooked += g => Log.Write($"Bild vom Spiel da: {g.HookedExecutable}");
+            _game.Unhooked += _ => Log.Write("Bild vom Spiel weg");
             tracks.Add("Spiel");
             _game.SetAudioTracks(1, tracks.Count);
             AddPicture(_game);
@@ -304,7 +356,8 @@ public sealed class Recorder : IDisposable
 
         if (settings.Media)
         {
-            AddTrack("Spotify & Browser", inMix: game, [.. MediaApps.Select(exe => ApplicationAudioCapture.FromExecutable(exe, exe))]);
+            Log.Write($"Browser auf eigener Spur: {string.Join(", ", Browsers.Executables)}");
+            AddTrack("Spotify & Browser", inMix: game, [.. Browsers.Executables.Prepend("Spotify.exe").Select(exe => ApplicationAudioCapture.FromExecutable(exe, exe))]);
         }
 
         Obs.SetOutputSource(0, _scene);
@@ -413,6 +466,8 @@ public sealed class Recorder : IDisposable
         _scene?.Dispose();
         _scene = null;
         _game = null;
+        _target = null;
+        _candidate = null;
         foreach (var source in _sources)
         {
             source.Dispose();
