@@ -286,12 +286,19 @@
                         Content="Kopieren (in Discord Strg+V)"
                         Icon="{ui:SymbolIcon Copy24}" />
                     <!-- Für Chats, in die man nur Links einfügen kann -->
-                    <ui:Button
-                        Margin="0,0,10,12"
-                        Click="GetLink_Click"
-                        Content="Hochladen und Link kopieren"
-                        Icon="{ui:SymbolIcon Link24}"
-                        ToolTip="Lädt den Clip ohne Konto zu catbox.moe hoch. Jeder mit dem Link kann ihn sehen." />
+                    <StackPanel Orientation="Horizontal">
+                        <ui:Button
+                            Margin="0,0,10,12"
+                            Click="GetLink_Click"
+                            Content="Hochladen und Link kopieren"
+                            Icon="{ui:SymbolIcon Link24}"
+                            ToolTip="Lädt den Clip ohne Konto zu catbox.moe hoch. Jeder mit dem Link kann ihn sehen." />
+                        <ComboBox
+                            x:Name="LinkDurationCombo"
+                            Width="200"
+                            Margin="0,0,10,12"
+                            ToolTip="Wie lange der Clip online bleibt" />
+                    </StackPanel>
                     <ui:Button
                         x:Name="ShowInExplorerButton"
                         Margin="0,0,10,12"

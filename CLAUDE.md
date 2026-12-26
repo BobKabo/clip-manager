@@ -42,7 +42,7 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
 - **Kein extra installiertes OBS mehr** (eyt 26.12.2026): Assistent, Lua-Skripte, Clip-Töne und `Core/Obs` sind ausgebaut. Wo unten steht, dass OBS oder
   `obs/spiel-erfassung.lua` etwas meldet, erkennt oder benennt, macht das jetzt `src/ClippyRekorder`. Clips aus OBS lassen sich weiter öffnen.
 - **Hochladen und Link kopieren** (eyt 26.12.2026, für Chats, in die nur Links passen, „ohne Account“): Knopf im fertigen Export-Fenster und Rechtsklick in der
-  Bibliothek (`ExportWindow.Link.cs`, Core `Links/CatboxClient`). Lädt zu Litterbox (72 h, Standard, weil man ohne Konto nichts löschen kann) oder per Einstellung (`LinkForever`) zu catbox.moe (bleibt, bis 2 Jahre niemand zugreift; 200 MB, Clippy rechnet auf 190).
+  Bibliothek (`ExportWindow.Link.cs`, Core `Links/CatboxClient`). Wie lange der Clip online bleibt, wählt man neben dem Knopf bzw. im Untermenü (`LinkDuration`, gemerkt in `LinkHours`): 1/12/24/72 h bei Litterbox (mehr Stufen gibt es dort nicht, Standard 72 h, weil man ohne Konto nichts löschen kann) oder „Bleibt online“ bei catbox.moe (bleibt, bis 2 Jahre niemand zugreift; 200 MB, Clippy rechnet auf 190).
   Beides offene Schnittstellen ohne Schlüssel; löschen geht ohne Konto nicht, deshalb Hinweis vor dem ersten Mal (`LinkExplained`). „Invalid uploader“ (412) = Anschluss
   gesperrt (Rechenzentrum, VPN), aus dem Cloud-Container deshalb nicht testbar. Verworfen: Imgur (neue Programme bekommen keine Client-ID mehr, Videos höchstens 60 s),
   Streamable (Hochladen nur inoffiziell mit Passwort), eigener Speicher bei Cloudflare.

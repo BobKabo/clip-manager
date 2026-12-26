@@ -101,6 +101,7 @@ public partial class ExportWindow : FluentWindow
         }
 
         _link = link;
+        FillLinkDurations();
         if (link)
         {
             Title = Bar.Title = "Hochladen und Link kopieren";

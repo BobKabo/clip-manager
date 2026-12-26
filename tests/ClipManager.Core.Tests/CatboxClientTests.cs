@@ -6,21 +6,25 @@ namespace ClipManager.Core.Tests;
 public class CatboxClientTests
 {
     [Theory]
-    [InlineData(false, "https://catbox.moe/user/api.php", "https://files.catbox.moe/abc123.mp4")]
-    [InlineData(true, "https://litterbox.catbox.moe/resources/internals/api.php", "https://litter.catbox.moe/abc123.mp4")]
-    public async Task Upload_SendsFile_ReturnsLink(bool temporary, string address, string answer)
+    [InlineData(0, "https://catbox.moe/user/api.php", "https://files.catbox.moe/abc123.mp4")]
+    [InlineData(1, "https://litterbox.catbox.moe/resources/internals/api.php", "https://litter.catbox.moe/abc123.mp4")]
+    [InlineData(12, "https://litterbox.catbox.moe/resources/internals/api.php", "https://litter.catbox.moe/abc123.mp4")]
+    [InlineData(24, "https://litterbox.catbox.moe/resources/internals/api.php", "https://litter.catbox.moe/abc123.mp4")]
+    [InlineData(72, "https://litterbox.catbox.moe/resources/internals/api.php", "https://litter.catbox.moe/abc123.mp4")]
+    public async Task Upload_SendsFile_ReturnsLink(int hours, string address, string answer)
     {
         var server = new FakeCatbox(HttpStatusCode.OK, answer + "\n");
         using var dir = new TempDir();
         var progress = new List<double>();
-        var link = await new CatboxClient(new HttpClient(server)).UploadAsync(dir.File("Für Max.mp4", bytes: 200_000), temporary, new Direct(progress.Add));
+        var link = await new CatboxClient(new HttpClient(server)).UploadAsync(dir.File("Für Max.mp4", bytes: 200_000), hours, new Direct(progress.Add));
 
         Assert.Equal(answer, link.AbsoluteUri);
         Assert.Equal("POST " + address, server.Line);
         Assert.StartsWith("multipart/form-data; boundary=clippy-", server.ContentType);
         Assert.Contains("name=\"reqtype\"\r\n\r\nfileupload", server.Body);
         Assert.Contains("name=\"fileToUpload\"; filename=\"Fuer Max.mp4\"", server.Body);
-        Assert.Equal(temporary, server.Body.Contains("name=\"time\"\r\n\r\n72h"));
+        Assert.Equal(hours != 0, server.Body.Contains("name=\"time\""));
+        Assert.True(hours == 0 || server.Body.Contains($"name=\"time\"\r\n\r\n{hours}h\r\n"));
         Assert.True(server.Body.Length > 200_000);
         Assert.Equal(progress.Order(), progress);
         Assert.Equal(1, progress[^1]);
@@ -40,7 +44,7 @@ public class CatboxClientTests
         var server = new FakeCatbox(status, body);
         using var dir = new TempDir();
         var error = await Assert.ThrowsAsync<LinkUploadException>(
-            () => new CatboxClient(new HttpClient(server)).UploadAsync(dir.File("a.mp4", bytes: 10), false));
+            () => new CatboxClient(new HttpClient(server)).UploadAsync(dir.File("a.mp4", bytes: 10), 72));
         Assert.Contains(expected, error.Message);
     }
 
@@ -48,8 +52,16 @@ public class CatboxClientTests
     public async Task Upload_MissingFile_SendsNothing()
     {
         var server = new FakeCatbox(HttpStatusCode.OK, "");
-        await Assert.ThrowsAsync<LinkUploadException>(() => new CatboxClient(new HttpClient(server)).UploadAsync("/gibt/es/nicht.mp4", false));
+        await Assert.ThrowsAsync<LinkUploadException>(() => new CatboxClient(new HttpClient(server)).UploadAsync("/gibt/es/nicht.mp4", 72));
         Assert.Null(server.Line);
+    }
+
+    [Fact]
+    public void Duration_UnknownValue_BecomesDefault()
+    {
+        Assert.Equal(72, LinkDuration.Normalize(48));
+        Assert.All(LinkDuration.Choices, h => Assert.Equal(h, LinkDuration.Normalize(h)));
+        Assert.Equal(LinkDuration.Choices.Count, LinkDuration.Choices.Select(LinkDuration.Label).Distinct().Count());
     }
 
     private sealed class Direct(Action<double> report) : IProgress<double>

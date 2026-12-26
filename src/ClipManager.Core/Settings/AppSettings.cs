@@ -269,8 +269,8 @@ public sealed class AppSettings
     /// <summary>Zuletzt benutzter Channel (<see cref="Discord.DiscordChannel.Id"/>), beim nächsten Senden vorausgewählt.</summary>
     public string? LastDiscordChannel { get; set; }
 
-    /// <summary>Hochgeladene Clips („Link kopieren“) bleiben online, statt nach 3 Tagen von selbst zu verschwinden.</summary>
-    public bool LinkForever { get; set; }
+    /// <summary>Wie viele Stunden hochgeladene Clips online bleiben (<see cref="Links.LinkDuration"/>), zuletzt gewählt.</summary>
+    public int LinkHours { get; set; } = Links.LinkDuration.DefaultHours;
 
     /// <summary>Hinweis vor dem ersten Hochladen (öffentlich, nicht löschbar) wurde bestätigt.</summary>
     public bool LinkExplained { get; set; }

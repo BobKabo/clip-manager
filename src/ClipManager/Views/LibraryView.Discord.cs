@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using ClipManager.Core;
 using ClipManager.Core.Discord;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Links;
 using ClipManager.Core.Media;
 using ClipManager.Editor;
 
@@ -50,11 +51,25 @@ public partial class LibraryView
     /// <summary>Clip mit seinen gespeicherten Schnitten senden. Ohne Channel öffnet sich nur das Fenster zum Auswählen.</summary>
     private Task SendToDiscordAsync(ClipTileViewModel tile, DiscordChannel? channel) => SendAsync(tile, channel, link: false);
 
-    private async void MenuLink_Click(object sender, RoutedEventArgs e)
+    /// <summary>Untermenü: Klick auf die Dauer lädt gleich hoch.</summary>
+    private void MenuLink_SubmenuOpened(object sender, RoutedEventArgs e)
     {
-        if (TileOf(sender) is { } tile)
+        if (!ReferenceEquals(e.OriginalSource, sender) || sender is not MenuItem parent || TileOf(sender) is not { } tile)
         {
-            await SendAsync(tile, null, link: true);
+            return;
+        }
+
+        parent.Items.Clear();
+        foreach (var hours in LinkDuration.Choices)
+        {
+            var item = new MenuItem { Header = LinkDuration.Label(hours) };
+            item.Click += async (_, _) =>
+            {
+                App.Settings.LinkHours = hours;
+                DiscordChannels.Save();
+                await SendAsync(tile, null, link: true);
+            };
+            parent.Items.Add(item);
         }
     }
 

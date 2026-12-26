@@ -8,8 +8,8 @@ namespace ClipManager.Core.Links;
 public sealed class LinkUploadException(string message) : Exception(message);
 
 /// <summary>
-/// Lädt Clips ohne Konto und ohne Schlüssel zu Catbox hoch und gibt den Link zurück. Dauerhaft liegen sie bei catbox.moe,
-/// für 3 Tage beim Schwester-Dienst Litterbox. Löschen kann man sie ohne Konto nicht.
+/// Lädt Clips ohne Konto und ohne Schlüssel zu Catbox hoch und gibt den Link zurück. Zum Behalten liegen sie bei catbox.moe,
+/// auf Zeit beim Schwester-Dienst Litterbox. Löschen kann man sie ohne Konto nicht.
 /// </summary>
 public sealed class CatboxClient(HttpClient http)
 {
@@ -23,13 +23,13 @@ public sealed class CatboxClient(HttpClient http)
     private const string Aborted = "Die Verbindung ist beim Hochladen abgebrochen. Versuch es nochmal.";
 
     /// <summary><paramref name="progress"/> läuft von 0 bis 1.</summary>
-    /// <param name="temporary">Nach 3 Tagen von selbst löschen lassen.</param>
-    public async Task<Uri> UploadAsync(string filePath, bool temporary, IProgress<double>? progress = null, CancellationToken ct = default)
+    /// <param name="hours">Eine Stufe aus <see cref="LinkDuration.Choices"/>.</param>
+    public async Task<Uri> UploadAsync(string filePath, int hours, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         HttpRequestMessage created;
         try
         {
-            created = Create(filePath, temporary, progress);
+            created = Create(filePath, LinkDuration.Normalize(hours), progress);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -82,7 +82,7 @@ public sealed class CatboxClient(HttpClient http)
         });
     }
 
-    private static HttpRequestMessage Create(string filePath, bool temporary, IProgress<double>? progress)
+    private static HttpRequestMessage Create(string filePath, int hours, IProgress<double>? progress)
     {
         var file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 81920, useAsync: true);
         var content = new UploadContent(file, progress);
@@ -99,12 +99,12 @@ public sealed class CatboxClient(HttpClient http)
         form.Headers.Remove("Content-Type");
         form.Headers.TryAddWithoutValidation("Content-Type", "multipart/form-data; boundary=" + boundary);
         form.Add(new StringContent("fileupload"), "\"reqtype\"");
-        if (temporary)
+        if (hours != LinkDuration.Forever)
         {
-            form.Add(new StringContent("72h"), "\"time\"");
+            form.Add(new StringContent($"{hours}h"), "\"time\"");
         }
 
         form.Add(content);
-        return new HttpRequestMessage(HttpMethod.Post, temporary ? Temporary : Permanent) { Content = form };
+        return new HttpRequestMessage(HttpMethod.Post, hours == LinkDuration.Forever ? Permanent : Temporary) { Content = form };
     }
 }

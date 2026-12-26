@@ -365,22 +365,6 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Clips als Link -->
-                    <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="CLIPS ALS LINK" />
-                            <TextBlock Style="{StaticResource Hint}" Text="„Hochladen und Link kopieren“ lädt Clips ohne Konto zu catbox.moe hoch, für Chats, in die nur Links passen. Jeder mit dem Link kann den Clip sehen. Selbst löschen kannst du ihn nicht, deshalb verschwindet er normalerweise nach 3 Tagen." />
-                            <ComboBox
-                                x:Name="LinkCombo"
-                                Width="260"
-                                HorizontalAlignment="Left"
-                                SelectionChanged="LinkCombo_SelectionChanged">
-                                <ComboBoxItem Content="Links gelten 3 Tage" />
-                                <ComboBoxItem Content="Clips bleiben online" />
-                            </ComboBox>
-                        </StackPanel>
-                    </Border>
-
                     <!-- Export-Ordner -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
