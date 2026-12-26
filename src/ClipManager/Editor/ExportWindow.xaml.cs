@@ -479,7 +479,7 @@ public partial class ExportWindow : FluentWindow
             ShowDone();
         }
 
-        if (_quickReplace && result.Success)
+        if (_quickReplace && sendLimitMb == null && result.Success)
         {
             await ReplaceOriginalAsync(confirm: false);
         }

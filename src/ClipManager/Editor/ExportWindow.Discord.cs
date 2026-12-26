@@ -59,7 +59,7 @@ public partial class ExportWindow
         DoneSend.Select(channel);
 
         var (fits, path) = await ExportExtraAsync(channel.ExportLimitMb);
-        if (path != null && path != _outputPath)
+        if (path != null)
         {
             _smallerPath = path;
             if (!fits && !_closing)
@@ -81,14 +81,17 @@ public partial class ExportWindow
     private async Task<(bool Fits, string? Path)> ExportExtraAsync(double limitMb)
     {
         var done = (Path: _outputPath, Title: DoneTitle.Text, Text: DoneText.Text, Name: FileNameText.Text);
+        var existed = File.Exists(done.Path);
         var fits = await RunExportAsync(limitMb);
         var path = _outputPath;
-        if (path == done.Path)
+
+        // War die fertige Datei verschwunden, bekommt die neue denselben Namen: das ist kein Abbruch.
+        if (path == done.Path && (existed || !File.Exists(path)))
         {
             return (false, null);
         }
 
-        if (done.Path != null)
+        if (done.Path != null && path != done.Path)
         {
             (_outputPath, DoneTitle.Text, DoneText.Text, FileNameText.Text) = done;
         }

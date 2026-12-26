@@ -275,6 +275,9 @@ public sealed class AppSettings
     /// <summary>Hinweis vor dem ersten Hochladen (öffentlich, nicht löschbar) wurde bestätigt.</summary>
     public bool LinkExplained { get; set; }
 
+    /// <summary>Dasselbe für „Bleibt online“.</summary>
+    public bool LinkForeverExplained { get; set; }
+
     /// <summary>Welche Kombi zuletzt bei GitHub bestellt wurde (<see cref="Updates.BetaChoice.Signature"/>) und wann.</summary>
     public string? KombiRequestSignature { get; set; }
 

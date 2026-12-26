@@ -64,7 +64,9 @@ public partial class ExportWindow
     /// <summary>Beim ersten Mal sagen, wohin der Clip geht: Zurückholen lässt er sich nicht.</summary>
     private static async Task<bool> ConfirmFirstLinkAsync()
     {
-        if (App.Settings.LinkExplained)
+        // „Bleibt online“ lässt sich gar nicht zurücknehmen, deshalb dafür einmal extra fragen.
+        var forever = LinkDuration.Normalize(App.Settings.LinkHours) == LinkDuration.Forever;
+        if (forever ? App.Settings.LinkForeverExplained : App.Settings.LinkExplained)
         {
             return true;
         }
@@ -79,6 +81,7 @@ public partial class ExportWindow
         }
 
         App.Settings.LinkExplained = true;
+        App.Settings.LinkForeverExplained |= forever;
         DiscordChannels.Save();
         return true;
     }
@@ -93,8 +96,10 @@ public partial class ExportWindow
         ProgressText.Text = "Lade hoch …";
         using var cts = new CancellationTokenSource();
         _cts = cts;
+        var uploaded = false;
         var progress = new Progress<double>(f =>
         {
+            uploaded = f >= 0.99;
             ProgressBarControl.Value = f;
             ProgressText.Text = f < 0.99 ? "Lade hoch …" : "Warte auf den Link …";
         });
@@ -110,7 +115,9 @@ public partial class ExportWindow
         }
         catch (OperationCanceledException)
         {
-            ShowLinkError("Abgebrochen.");
+            ShowLinkError(uploaded
+                ? "Abgebrochen. Der Clip kann schon hochgeladen sein, aber den Link kennt niemand."
+                : "Abgebrochen.");
         }
         catch (LinkUploadException ex)
         {
@@ -141,6 +148,7 @@ public partial class ExportWindow
     {
         ProgressPanel.Visibility = SetupPanel.Visibility = Visibility.Collapsed;
         ShowDone();
+        ShowSentAgain();
         LinkErrorText.Text = text;
         LinkErrorText.Visibility = Visibility.Visible;
     }
@@ -168,5 +176,16 @@ public partial class ExportWindow
     {
         LinkPanel.Visibility = Visibility.Collapsed;
         ShowDone();
+        ShowSentAgain();
+    }
+
+    /// <summary>Wurde der Clip vorher an Discord gesendet, bleiben „In Discord öffnen“ und „Wieder löschen“ erreichbar.</summary>
+    private void ShowSentAgain()
+    {
+        if (_sent != null)
+        {
+            SentMoreButton.Visibility = Visibility.Collapsed; // „Fertig!“ steht schon darunter
+            SentPanel.Visibility = Visibility.Visible;
+        }
     }
 }
