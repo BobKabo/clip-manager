@@ -122,7 +122,7 @@ jobs:
         run: |
           repo="${{ github.repository }}"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+            files=$(gh api --paginate "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
           else
             files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo installer/)
           fi
@@ -166,7 +166,7 @@ jobs:
         run: |
           repo="${{ github.repository }}"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+            files=$(gh api --paginate "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
           else
             files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo src/ClippyMini/)
           fi
@@ -209,11 +209,11 @@ jobs:
         run: |
           repo="${{ github.repository }}"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+            files=$(gh api --paginate "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
           else
             files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo src/ClippyRekorder/)
           fi
-          if echo "$files" | grep -qE '^(src/ClippyRekorder/|src/ClipManager/RecorderApp.cs|src/ClipManager.Core/Obs/RecorderStatus.cs)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Nichts an der Aufnahme geändert, Test übersprungen"; fi
+          if echo "$files" | grep -qE '^(src/ClippyRekorder/|src/ClipManager/RecorderApp.cs|src/ClipManager.Core/Recording/)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Nichts an der Aufnahme geändert, Test übersprungen"; fi
 
       - uses: actions/checkout@v4
         if: steps.changed.outputs.run == 'true'
