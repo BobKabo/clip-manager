@@ -23,6 +23,7 @@
 #define DataFolder "Clippy-eyt"
 #define AppExe "ClipManager.exe"
 #define MiniExe "ClippyMini.exe"
+#define RecorderExe "rekorder\ClippyRekorder.exe"
 #define RepoUrl "https://github.com/BobKabo/clip-manager"
 
 [Setup]
@@ -93,7 +94,7 @@ SetupAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klic
 UninstallAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klick dann auf "OK" (oder auf "Abbrechen", um aufzuhören).
 ExitSetupMessage=Clippy ist noch nicht fertig installiert.%n%nDu kannst das Setup später einfach nochmal starten.%n%nSetup jetzt beenden?
 WelcomeLabel1=Willkommen beim Clippy-Setup
-WelcomeLabel2=Der Assistent installiert [name/ver] auf deinem PC.%n%nClippy zeigt deine OBS-Clips, du kannst sie schneiden und passend fürs Discord-Limit exportieren.
+WelcomeLabel2=Der Assistent installiert [name/ver] auf deinem PC.%n%nClippy nimmt deine Clips auf, zeigt sie dir, du kannst sie schneiden und passend fürs Discord-Limit exportieren.
 ClickNext=Klick auf "Weiter", um loszulegen.
 WizardSelectDir=Zielordner wählen
 SelectDirDesc=Wohin soll Clippy installiert werden?
@@ -146,22 +147,28 @@ begin
   Result := Pos('/UPDATE', UpperCase(GetCmdTail)) > 0;
 end;
 
-// Das Mini-Programm für die Clip-Einblendung läuft meist im Tray und würde seine exe sperren.
-// Clippy startet es nach dem Update selbst wieder, wenn die Einblendung an ist.
-procedure StopMini;
+procedure StopProgram(Name: String);
 var
   Code: Integer;
-  Mini: String;
+  Path: String;
 begin
-  Mini := ExpandConstant('{app}\{#MiniExe}');
-  if FileExists(Mini) then
-    Exec(Mini, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Path := ExpandConstant('{app}\') + Name;
+  if FileExists(Path) then
+    Exec(Path, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+// Das Mini-Programm für die Clip-Einblendung und die Aufnahme laufen meist im Tray und würden ihre Dateien sperren.
+// Clippy startet sie nach dem Update selbst wieder, wenn sie an sind.
+procedure StopTrayPrograms;
+begin
+  StopProgram('{#MiniExe}');
+  StopProgram('{#RecorderExe}');
 end;
 
 // Kommt vor der Prüfung, ob Dateien gerade benutzt werden (sonst fragt Setup, ob es das Mini-Programm schließen soll)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopMini;
+  StopTrayPrograms;
   Result := '';
 end;
 
@@ -169,9 +176,10 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
-    StopMini;
-    // Autostart-Eintrag des Mini-Programms (ToastAutostart.cs)
+    StopTrayPrograms;
+    // Autostart-Einträge des Mini-Programms und der Aufnahme (ToastAutostart.cs)
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Einblendung');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Aufnahme');
     DeleteUserData := (not UninstallSilent) and (MsgBox(
       'Sollen auch deine Einstellungen, Favoriten, Schnitte und der Zwischenspeicher gelöscht werden?' + #13#10#13#10 +
       'Deine Clips bleiben auf jeden Fall liegen. Nimm "Nein", wenn du Clippy später wieder installieren willst.',

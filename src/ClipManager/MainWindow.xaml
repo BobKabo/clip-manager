@@ -67,7 +67,7 @@
         <!-- Game-Audio, Speicher, Update, Version: sitzt rechts oben in Bibliothek und Einstellungen (wird im Code umgehängt) -->
         <ContentControl x:Name="StatusParking" Visibility="Collapsed">
                 <StackPanel x:Name="StatusPanel" theme:Backdrop.Calm="True" VerticalAlignment="Center" Orientation="Horizontal">
-                    <!-- Was OBS gerade als Game-Audio erfasst (Datei vom OBS-Skript spiel-erfassung.lua) -->
+                    <!-- Was die eingebaute Aufnahme gerade macht (Klick = ihr Fenster), sonst was OBS als Game-Audio erfasst (Datei vom OBS-Skript) -->
                     <Border
                         x:Name="GameAudioPanel"
                         Margin="0,0,4,0"
@@ -75,6 +75,7 @@
                         VerticalAlignment="Center"
                         Background="Transparent"
                         CornerRadius="6"
+                        MouseLeftButtonUp="GameAudioPanel_Click"
                         Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse

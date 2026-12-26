@@ -560,7 +560,33 @@
 
                 <!-- OBS -->
                 <views:ColumnsPanel x:Name="SecObs" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="OBS nimmt deine Clips auf. Clippy kann es für dich fertig einrichten." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Clippy kann deine Clips selbst aufnehmen. Wer lieber bei OBS bleibt, richtet es weiter unten ein." />
+                    <!-- Eingebaute Aufnahme (eigenes Programm im Ordner „rekorder“) -->
+                    <Border x:Name="RecorderCard" views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="AUFNEHMEN OHNE OBS" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek. Mach OBS dafür zu, pro Spiel kommt nur eins von beiden an das Bild." />
+                            <ui:ToggleSwitch
+                                x:Name="RecorderSwitch"
+                                Checked="Recorder_Changed"
+                                Content="Clips mit Clippy aufnehmen"
+                                Unchecked="Recorder_Changed" />
+                            <ui:ToggleSwitch
+                                x:Name="RecorderAutostartSwitch"
+                                Margin="0,12,0,0"
+                                Checked="Recorder_Changed"
+                                Content="Aufnahme schon mit Windows starten"
+                                Unchecked="Recorder_Changed" />
+                            <ui:Button
+                                x:Name="RecorderButton"
+                                Margin="0,16,0,4"
+                                HorizontalAlignment="Left"
+                                Appearance="Primary"
+                                Click="RecorderOpen_Click"
+                                Content="Taste, Qualität und Tonspuren einstellen …"
+                                Icon="{ui:SymbolIcon Record24}" />
+                        </StackPanel>
+                    </Border>
                     <!-- Hinweis: OBS läuft -->
                     <Border
                         x:Name="ObsRunningBox"
@@ -581,7 +607,7 @@
                     <!-- Einrichtung -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="DEINE EINRICHTUNG" />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="DEINE EINRICHTUNG IN OBS" />
                             <TextBlock x:Name="ObsStatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" />
                             <Grid x:Name="ObsSummaryGrid" Margin="0,4,0,0">
                                 <Grid.ColumnDefinitions>
@@ -593,7 +619,6 @@
                                 <ui:Button
                                     x:Name="ObsSetupButton"
                                     Margin="0,0,10,12"
-                                    Appearance="Primary"
                                     Click="ObsSetup_Click"
                                     Content="OBS einrichten …"
                                     Icon="{ui:SymbolIcon Wand24}" />
@@ -673,7 +698,7 @@
 
                 <!-- Clip-Einblendung (eigene Datei: ToastSettings) -->
                 <StackPanel x:Name="SecToast" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, wenn OBS einen Clip gespeichert hat, ein Spiel aufnimmt oder dein Mikro nichts aufnimmt." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, wenn ein Clip gespeichert wurde, ein Spiel aufgenommen wird oder dein Mikro in OBS nichts aufnimmt." />
                     <views:ToastSettings x:Name="ToastSettings" />
                 </StackPanel>
 
@@ -987,7 +1012,7 @@
                 <ListBoxItem Content="export" Tag="SecExport" />
                 <ListBoxItem Content="tonspuren" Tag="SecTracks" />
                 <ListBoxItem Content="design" Tag="SecDesign" />
-                <ListBoxItem Content="obs" Tag="SecObs" />
+                <ListBoxItem Content="aufnahme" Tag="SecObs" />
                 <ListBoxItem Content="einblendung" Tag="SecToast" />
                 <ListBoxItem Content="programm" Tag="SecApp" />
             </ListBox>

@@ -194,6 +194,49 @@ jobs:
           path: einblendung-bilder/
           retention-days: 14
 
+  # Eingebaute Aufnahme unter echtem Windows, allein und zusammen mit Clippy. Eigener Job, hält den Build nicht auf.
+  aufnahme-test:
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Hat sich an der Aufnahme was geändert?
+        id: changed
+        shell: bash
+        run: |
+          repo="${{ github.repository }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(gh api "repos/$repo/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename')
+          else
+            files=$(gh api "repos/$repo/compare/${{ github.event.before }}...${{ github.sha }}" --jq '.files[].filename' || echo src/ClippyRekorder/)
+          fi
+          if echo "$files" | grep -qE '^(src/ClippyRekorder/|src/ClipManager/RecorderApp.cs|src/ClipManager.Core/Obs/RecorderStatus.cs)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "Nichts an der Aufnahme geändert, Test übersprungen"; fi
+
+      - uses: actions/checkout@v4
+        if: steps.changed.outputs.run == 'true'
+
+      - uses: actions/download-artifact@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          name: ClipManager-win-x64
+          path: publish
+
+      - name: Aufnahme testen
+        if: steps.changed.outputs.run == 'true'
+        shell: pwsh
+        timeout-minutes: 8
+        run: pwsh -File src/ClippyRekorder/aufnahme-testen.ps1 -Programm publish -Out aufnahme-test
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.changed.outputs.run == 'true'
+        with:
+          name: Aufnahme-Test
+          path: aufnahme-test/
+          retention-days: 14
+
   # Kombi-Beta: mehrere PRs zusammen in einer Version. Clippy startet das über die GitHub-API
   # (workflow_dispatch mit prs = "63 64"), wenn man in den Einstellungen mehrere Betas anhakt.
   # Nur ein Lauf gleichzeitig, ein neuer Auftrag bricht den alten ab (der neueste zählt).

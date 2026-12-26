@@ -54,10 +54,16 @@ public sealed class Recorder : IDisposable
     /// <summary>Clip-Taste gedrückt. Kommt von einem OBS-Thread.</summary>
     public event Action? HotkeyPressed;
 
+    /// <summary>Das erkannte Spiel wurde geschlossen. Kommt aus <see cref="LookForGame"/>.</summary>
+    public event Action? GameEnded;
+
     public bool IsRunning => _buffer?.IsActive == true;
 
     /// <summary>Name des erkannten Spiels, auch wenn sein Bild noch fehlt. null = keins.</summary>
     public string? FoundGame => _target?.Name;
+
+    /// <summary>Fenstertitel des erkannten Spiels.</summary>
+    public string? FoundTitle => _target?.Title;
 
     /// <summary>Datei des erkannten Spiels, z. B. „RocketLeague.exe“.</summary>
     public string? FoundExecutable => _target?.Exe;
@@ -202,6 +208,7 @@ public sealed class Recorder : IDisposable
         {
             Log.Write($"Spiel beendet: {_target.Name}");
             SetTarget(null);
+            GameEnded?.Invoke();
         }
 
         // Erst beim zweiten Mal zählt es, sonst reicht schon ein kurz aufblitzendes Fenster
@@ -240,6 +247,7 @@ public sealed class Recorder : IDisposable
         {
             var buffer = _buffer ?? throw new RecorderException("Der Rekorder läuft nicht.");
             var game = RecentGame;
+            var tracks = Tracks;
             _saveFailed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
             string? path;
             try
@@ -261,6 +269,15 @@ public sealed class Recorder : IDisposable
             {
                 TryDelete(path);
                 throw new RecorderException("Die Datei ist unvollständig. Ist der Datenträger voll?");
+            }
+
+            try
+            {
+                Mp4File.NameTracks(path, tracks);
+            }
+            catch (IOException ex)
+            {
+                Log.Write($"Spurnamen fehlen im Clip: {ex.Message}");
             }
 
             path = NameAfterGame(path, game);

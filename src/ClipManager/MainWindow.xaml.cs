@@ -172,17 +172,45 @@ public partial class MainWindow : FluentWindow
     private static readonly Brush GameAudioOn = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
     private static readonly Brush GameAudioOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
     private GameAudioStatus? _gameAudio;
+    private RecorderStatus? _recorder;
 
-    /// <summary>Kleine Anzeige oben: grüner Punkt + Programm, grau = nimmt nichts auf. Ohne OBS-Skript unsichtbar.</summary>
+    /// <summary>
+    /// Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Zeigt die eingebaute Aufnahme, solange nicht OBS läuft.
+    /// </summary>
     private void RefreshGameAudio()
     {
+        var recorder = RecorderApp.Status();
+        if (RecorderApp.AddClipFolder(recorder))
+        {
+            _ = _library.RefreshAsync();
+        }
+
         var status = GameAudioStatus.Read(GameAudioFile, DateTimeOffset.UtcNow);
-        if (status == _gameAudio)
+        if (status == _gameAudio && recorder == _recorder)
         {
             return;
         }
 
         _gameAudio = status;
+        _recorder = recorder;
+        var obsRuns = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
+        var showRecorder = RecorderApp.IsAvailable && (recorder.State != RecorderState.Closed || !obsRuns);
+        GameAudioPanel.Cursor = showRecorder ? Cursors.Hand : null;
+        if (showRecorder)
+        {
+            GameAudioPanel.Visibility = Visibility.Visible;
+            GameAudioText.Text = recorder.Text;
+            GameAudioPanel.ToolTip = recorder.State == RecorderState.Closed ? "Klick: Clippy nimmt auf, ohne OBS" : "Klick: Aufnahme öffnen";
+            GameAudioDot.Fill = recorder.State switch
+            {
+                RecorderState.Capturing => GameAudioOn,
+                RecorderState.Failed => WarnBrush,
+                _ => GameAudioOff,
+            };
+            GameAudioText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+            return;
+        }
+
         if (status.State == GameAudioState.Unknown)
         {
             GameAudioPanel.Visibility = Visibility.Collapsed;
@@ -203,6 +231,21 @@ public partial class MainWindow : FluentWindow
         {
             GameAudioText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
         }
+    }
+
+    private void GameAudioPanel_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (GameAudioPanel.Cursor == null)
+        {
+            return;
+        }
+
+        if (!App.Settings.RecorderEnabled)
+        {
+            RecorderApp.SetEnabled(true);
+        }
+
+        RecorderApp.ShowWindow();
     }
 
     // ---------- Speicherplatz ----------

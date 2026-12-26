@@ -261,7 +261,7 @@ public partial class LibraryView : UserControl
 
         if (App.Settings.ClipFolders.Count == 0)
         {
-            ShowEmpty("Noch keine Clip-Ordner", "Füge den Ordner hinzu, in den OBS deine Clips speichert.");
+            ShowEmpty("Noch keine Clip-Ordner", "Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen.");
             return;
         }
 
@@ -434,6 +434,7 @@ public partial class LibraryView : UserControl
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
         EmptyObsButton.Visibility = App.Settings.ClipFolders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyRecorderButton.Visibility = RecorderApp.IsAvailable && !App.Settings.RecorderEnabled ? EmptyObsButton.Visibility : Visibility.Collapsed;
         TileList.ItemsSource = null;
         _shownPaths.Clear();
         TileList.Visibility = Visibility.Collapsed;
@@ -443,6 +444,14 @@ public partial class LibraryView : UserControl
             EmptyState.Visibility = Visibility.Visible;
             Motion.FadeIn(EmptyState, 12, 300);
         }
+    }
+
+    /// <summary>Neuer Nutzer ohne Clip-Ordner: eingebaute Aufnahme starten. Ihr Ordner kommt gleich danach von selbst dazu.</summary>
+    private void EmptyRecorder_Click(object sender, RoutedEventArgs e)
+    {
+        RecorderApp.SetEnabled(true);
+        RecorderApp.ShowWindow();
+        EmptyRecorderButton.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Neuer Nutzer ohne Clip-Ordner: OBS-Einrichtung starten (legt auch den Clip-Ordner an).</summary>

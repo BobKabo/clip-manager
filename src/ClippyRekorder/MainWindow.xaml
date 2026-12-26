@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ClippyRekorder"
-        Title="Clippy Testrekorder" Width="1060" MinWidth="380" MinHeight="300" SizeToContent="Height"
+        Title="Clippy Aufnahme" Width="1060" MinWidth="380" MinHeight="300" SizeToContent="Height"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
     <ResourceDictionary Source="/ClippyRekorder;component/Theme.xaml" />
@@ -38,7 +38,7 @@
           <Path Width="26" Height="28" Stretch="Uniform" Fill="{StaticResource Signal}"
                 Data="M1,0h2v1h-2z M0,1h1v2h-1z M3,1h1v2h-1z M1,3h2v1h-2z M0,4h1v2h-1z M3,4h1v2h-1z M1,6h2v1h-2z M5,6h1.5v1h-1.5z" />
           <TextBlock Margin="14,0,0,0" VerticalAlignment="Center" FontSize="14">
-            <Run Text="clippy" /><Run Text="/testrekorder" Foreground="{StaticResource Muted}" /><Run Text=" &gt;" Foreground="{StaticResource Signal}" />
+            <Run Text="clippy" /><Run Text="/aufnahme" Foreground="{StaticResource Muted}" /><Run Text=" &gt;" Foreground="{StaticResource Signal}" />
           </TextBlock>
         </StackPanel>
 

@@ -25,6 +25,7 @@ internal sealed partial class MainWindow : Window
     private static readonly TimeSpan PictureTimeout = TimeSpan.FromSeconds(20);
 
     private readonly Recorder _recorder = new();
+    private readonly Tray _tray;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     // Sammelt schnelle Änderungen, damit nicht jeder Klick einzeln den Puffer neu startet
@@ -39,6 +40,9 @@ internal sealed partial class MainWindow : Window
     private bool _saving;
     private bool _justSaved;
     private bool _closeAfterSave;
+    private bool _quit;
+    private bool _saidHidden;
+    private string? _announced;
     private string? _error;
     private string? _lastClip;
 
@@ -51,6 +55,7 @@ internal sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _tray = new Tray(BringToFront, OnHotkey, Quit);
         MaxHeight = SystemParameters.WorkArea.Height;
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
 
@@ -70,6 +75,7 @@ internal sealed partial class MainWindow : Window
         _timer.Tick += (_, _) => OnTick();
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _applyTimer.Tick += (_, _) => ApplySettings();
+        _recorder.GameEnded += () => _announced = null;
         _recorder.HotkeyPressed += () => Dispatcher.BeginInvoke(OnHotkey);
         SizeChanged += (_, _) => ArrangeColumns();
     }
@@ -95,7 +101,10 @@ internal sealed partial class MainWindow : Window
         base.OnContentRendered(e);
 
         // „Startet …“ ist schon zu sehen, OBS lädt auf diesem Thread
-        StartRecorder();
+        if (!_started)
+        {
+            StartRecorder();
+        }
 
         // Ab jetzt bestimmt der Nutzer die Größe. Etwas Luft, falls noch eine Warnung dazukommt
         UpdateLayout();
@@ -104,10 +113,48 @@ internal sealed partial class MainWindow : Window
         MaxHeight = double.PositiveInfinity;
     }
 
+    /// <summary>Aufnehmen, ohne das Fenster zu zeigen (Start mit Windows oder mit Clippy).</summary>
+    public void StartHidden()
+    {
+        StartRecorder();
+        if (_error is not null)
+        {
+            _tray.Say(_error, warning: true);
+        }
+    }
+
+    public void BringToFront()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    /// <summary>Wirklich beenden. Das ✕ am Fenster lässt die Aufnahme neben der Uhr weiterlaufen.</summary>
+    public void Quit()
+    {
+        _quit = true;
+        Close();
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_saving)
+        if (!_quit)
+        {
+            e.Cancel = true;
+            Hide();
+            if (!_saidHidden)
+            {
+                _saidHidden = true;
+                _tray.Say("Nimmt im Hintergrund weiter auf. Beenden kannst du es über das Symbol neben der Uhr.");
+            }
+        }
+        else if (_saving)
         {
             // Sonst ist der Clip weg, der gerade geschrieben wird
             e.Cancel = true;
@@ -121,7 +168,10 @@ internal sealed partial class MainWindow : Window
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         _timer.Stop();
         _applyTimer.Stop();
+        _tray.Dispose();
         _recorder.Dispose();
+        Clippy.WriteStatus("closed", "", _settings.ClipFolder);
+        Application.Current.Shutdown();
     }
 
     private void StartRecorder()
@@ -209,7 +259,9 @@ internal sealed partial class MainWindow : Window
     private void CheckForObs()
     {
         var others = Process.GetProcessesByName("obs64");
-        SetText(ObsWarning, others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt der Testrekorder vielleicht kein Spielbild." : "");
+        using var test = Mutex.TryOpenExisting(@"Local\ClippyTestrekorder", out var old) ? old : null;
+        SetText(ObsWarning, test is not null ? "Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip."
+            : others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild." : "");
         foreach (var other in others)
         {
             other.Dispose();
@@ -310,6 +362,7 @@ internal sealed partial class MainWindow : Window
             if (await _recorder.SaveClipAsync() is { } path)
             {
                 ShowClip(path, tracks, black);
+                Clippy.Notify("clip", _recorder.RecentGame, _recorder.FoundTitle, path);
             }
         }
         catch (Exception ex)
@@ -377,7 +430,7 @@ internal sealed partial class MainWindow : Window
             : monitor ? ("Nimmt Bildschirm auf", "Alles auf dem Hauptmonitor landet im Clip.", "Signal")
             : game is not null && picture ? ("Nimmt auf:", "", "Signal")
             : game is not null ? ("Erkannt:", _recorder.FoundFor < PictureTimeout ? "Das Bild kommt gleich."
-                : "Vom Spiel kommt kein Bild. Stell rechts auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch den Testrekorder so.", "Text")
+                : "Vom Spiel kommt kein Bild. Stell rechts auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so.", "Text")
             : ("Wartet auf Spiel", "Bereit. Starte dein Spiel, der Rest geht von selbst.", "Text");
 
         Headline.Text = headline.ToUpper();
@@ -386,7 +439,7 @@ internal sealed partial class MainWindow : Window
         SetText(Detail, detail);
         SearchButton.Visibility = !starting && game is not null ? Visibility.Visible : Visibility.Collapsed;
         Finder.Stroke = Paint(color == "Text" ? "Edge" : color);
-        Title = $"{headline.TrimEnd(':')}{(starting || game is null ? "" : $" {game}")} · Clippy Testrekorder";
+        Title = $"{headline.TrimEnd(':')}{(starting || game is null ? "" : $" {game}")} · Clippy Aufnahme";
         Taskbar.ProgressState = starting || running ? TaskbarItemProgressState.None : TaskbarItemProgressState.Error;
 
         var seconds = running && !starting ? (int)Math.Min(_buffered.Elapsed.TotalSeconds, _settings.ClipSeconds) : 0;
@@ -403,6 +456,20 @@ internal sealed partial class MainWindow : Window
 
         ShowTracks(running ? _recorder.Tracks : []);
         SetText(Encoder, running ? $"Video: {_recorder.EncoderName}" : "");
+
+        _tray.Show($"{headline.TrimEnd(':')}{(starting || game is null ? "" : $": {game}")}", running && !starting);
+        Clippy.WriteStatus(!running && !starting ? "failed" : picture || monitor && running ? "capturing" : "waiting", game ?? "", _settings.ClipFolder);
+        AnnounceGame();
+    }
+
+    /// <summary>„Recording: Valorant“ auf dem Monitor, einmal pro Spielstart.</summary>
+    private void AnnounceGame()
+    {
+        if (_recorder.CurrentGame is { } game && game != _announced)
+        {
+            _announced = game;
+            Clippy.Notify("start", game, _recorder.FoundTitle);
+        }
     }
 
     private void ShowTracks(IReadOnlyList<string> tracks)
@@ -663,7 +730,7 @@ internal sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
             Log.Write($"Öffnen fehlgeschlagen: {ex}");
-            MessageBox.Show(this, "Das lässt sich gerade nicht öffnen.", "Clippy Testrekorder");
+            MessageBox.Show(this, "Das lässt sich gerade nicht öffnen.", "Clippy Aufnahme");
         }
     }
 

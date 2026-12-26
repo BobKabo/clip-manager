@@ -69,6 +69,34 @@ public partial class SettingsView : UserControl
         SectionScroller.ScrollToTop();
     }
 
+    // ---------- Eingebaute Aufnahme ----------
+
+    private void Recorder_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        App.Settings.RecorderAutostart = RecorderAutostartSwitch.IsChecked == true;
+        var enabled = RecorderSwitch.IsChecked == true;
+        if (enabled != App.Settings.RecorderEnabled)
+        {
+            RecorderApp.SetEnabled(enabled);
+        }
+        else
+        {
+            App.SaveSettings();
+            RecorderApp.SetAutostart();
+        }
+
+        ShowRecorder();
+    }
+
+    private void ShowRecorder() => RecorderAutostartSwitch.IsEnabled = RecorderButton.IsEnabled = App.Settings.RecorderEnabled;
+
+    private void RecorderOpen_Click(object sender, RoutedEventArgs e) => RecorderApp.ShowWindow();
+
     private void Library_Click(object sender, RoutedEventArgs e) => LibraryRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Passt Überschrift und Leiste unten an die Breite an (wie in der Bibliothek).</summary>
@@ -156,6 +184,10 @@ public partial class SettingsView : UserControl
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
             FillTrackNames();
+            RecorderCard.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+            RecorderSwitch.IsChecked = s.RecorderEnabled;
+            RecorderAutostartSwitch.IsChecked = s.RecorderAutostart;
+            ShowRecorder();
             ShowObs();
             ToastSettings.Refresh();
 

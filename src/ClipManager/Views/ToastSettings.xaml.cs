@@ -777,6 +777,7 @@ public partial class ToastSettings : UserControl
         var status = GameAudioStatus.Read(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, GameAudioStatus.FileName), DateTimeOffset.Now);
         var loaded = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
+        var recorder = RecorderApp.Status().State != RecorderState.Closed;
         var (good, text, button) = (false, "", false);
         if (!ToastMini.IsAvailable)
         {
@@ -793,6 +794,12 @@ public partial class ToastSettings : UserControl
         else if (ToastMini.Load().Paused)
         {
             text = "Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.";
+        }
+        else if (recorder)
+        {
+            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
+                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
+                : (false, "Die Mikro-Warnung geht nur mit OBS, die eingebaute Aufnahme kann sie noch nicht.");
         }
         else if (loaded && status.CanSignal)
         {
@@ -813,7 +820,7 @@ public partial class ToastSettings : UserControl
             {
                 (ObsScriptState.Ready, true) => (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann geht es.", false),
                 (ObsScriptState.Ready, false) => (true, "OBS ist gerade zu. Sobald es läuft, ist alles bereit.", false),
-                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „OBS“ ein.", false),
+                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „Aufnahme“ ein.", false),
                 (_, true) => (false, "OBS muss Clippy noch Bescheid geben können. Mach OBS kurz zu, dann kannst du es hier eintragen.", false),
                 _ => (false, "OBS muss Clippy noch Bescheid geben können. Dafür kommt ein kleines Skript in deine OBS-Szenensammlung (vorher wird eine Kopie davon gemacht).", true),
             };
@@ -826,14 +833,15 @@ public partial class ToastSettings : UserControl
         }
 
         ObsButton.Visibility = button ? Visibility.Visible : Visibility.Collapsed;
-        ShowMicStatus(loaded, status.Mic);
+        ShowMicStatus(loaded, status.Mic, recorder);
     }
 
     /// <summary>Hört OBS das Mikro gerade? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
-    private void ShowMicStatus(bool loaded, MicState mic)
+    private void ShowMicStatus(bool loaded, MicState mic, bool recorder)
     {
         var (good, text) = (loaded, mic) switch
         {
+            (false, _) when recorder => (false, "Die eingebaute Aufnahme kann das noch nicht, die Warnung geht nur mit OBS."),
             (false, _) => (true, "Sobald OBS läuft, siehst du hier, ob dein Mikro ankommt."),
             (_, MicState.Idle) => (true, "Sobald OBS aufnimmt oder der Replaypuffer läuft, siehst du hier, ob dein Mikro ankommt."),
             (_, MicState.Ok) => (true, "OBS hört dein Mikro."),

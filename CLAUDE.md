@@ -31,6 +31,13 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
 - **Updates** kommen aus diesem Fork (`UpdateChecker.Owner`), sonst würde der Update-Knopf das Original drüberinstallieren. SAM 2 lädt weiter vom Original.
 - **Keine öffentlichen Betas:** PR-Builds legen hier keine Vorabversion an (Actions-Variable `BETA_VERSIONEN` = „an“ schaltet sie ein, eyt 25.12.2026).
   Test-.exe und Installer liegen als Artifacts am Lauf. Ein Push auf `main` veröffentlicht weiterhin ein Release.
+- **Eingebaute Aufnahme** (eyt 26.12.2026, „OBS nicht extra brauchen“): `src/ClippyRekorder` = eigenes Programm `rekorder\ClippyRekorder.exe` mit dem Kern
+  von OBS (`obs-kern-holen.ps1`, feste Version + Prüfsumme) über ObsKit.NET. **Steht unter GPL-2.0, deshalb keinen Code von Clippy hinein und umgekehrt**;
+  verbunden nur über Dateien und Nachrichten: Stand in `%AppData%\Clippy-eyt\rekorder.txt` (`RecorderStatus`), Einblendung per `WM_COPYDATA` wie das OBS-Skript,
+  Aufrufe `--tray`/`--beenden`. OBS-Dateien nie neu bauen oder ändern (Anti-Cheats prüfen die Signatur). Clippys Seite: `RecorderApp`, Einstellungen → Aufnahme
+  (früher „OBS“), Standard aus. Läuft im Tray weiter, wenn Clippy zu ist. Spiele erkennt `GameFinder` (Steam, Epic, GOG, Ordner, kleine Liste, sonst Vollbild),
+  Browser und Player nie; Musik, Browser und Discord wählt man selbst (je eigene Spur, höchstens 6 Spuren). Spurnamen stehen im Clip (`Mp4File.NameTracks`),
+  an der Bildspur „ClippyVideo“ erkennt Clippy, dass sie gelten. Mikro-Warnung geht damit noch nicht. Test unter Windows: Job `aufnahme-test`.
 - **Getrennt vom Original** (beide laufen nebeneinander): Namen in `Core/Toast/AppIdentity.cs`, dieselben Werte in `installer/Clippy.iss`,
   `obs/spiel-erfassung.lua` und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
   wird als „Clippy eyt“ mit eigener `AppId`.
@@ -45,7 +52,7 @@ Discord-Upload-Limit passt. Favoriten, Löschen, Kopie, Umbenennen.
 Erst für den Besitzer (Kev), später für andere ("für jedermann": beliebige Längen,
 Auflösungen mindestens bis 1440p, beliebige Spuranzahl).
 
-Aufnehmen macht OBS (Replay-Puffer), nicht dieses Programm.
+Aufnehmen macht OBS (Replay-Puffer) oder in diesem Fork die eingebaute Aufnahme.
 
 ## Über den Nutzer
 
@@ -230,6 +237,7 @@ Grundregel: Alles, was sich ohne Fenster testen lässt, gehört nach `ClipManage
 | Tonspuren als WAV (Cache, 3 Tage seit letzter Nutzung, höchstens `AudioCacheMaxGb`, Standard 5 GB) | `%LocalAppData%\Clippy-eyt\audio\` (oder eigener Ordner `CacheFolder`) |
 | Zwischen-Exporte, Standbilder und GIFs (2 Tage) | `%TEMP%\Clippy-eyt\Export\` |
 | Fehler-Log | `%LocalAppData%\Clippy-eyt\log.txt` |
+| Eingebaute Aufnahme: Einstellungen, Protokoll (`protokoll.txt`) | `%LocalAppData%\Clippy-eyt\rekorder\`, Clips in `Videos\Clippy` |
 | Exporte (Standard) | `Videos\Clip Manager Exporte` |
 
 ## Kevs OBS-Setup (Referenz für Tests und Spuren-Namen)

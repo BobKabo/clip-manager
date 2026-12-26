@@ -77,7 +77,7 @@ function Taste([string] $muster, [string] $taste) {
 # Räumt am Ende alles weg, was der Test gestartet hat (sonst hält es den Schritt offen)
 function Aufraeumen {
     Get-Process | Where-Object { $_.ProcessName -like 'Clippy-Setup*' -or $_.ProcessName -like '_unins*' -or
-        $_.ProcessName -in 'ClipManager', 'ClippyMini' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+        $_.ProcessName -in 'ClipManager', 'ClippyMini', 'ClippyRekorder' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
 $appDir = Join-Path $env:LOCALAPPDATA 'Programs\Clippy eyt'
@@ -113,6 +113,8 @@ Pruefe (Test-Path $exe) "ClipManager.exe in $appDir"
 Pruefe (Test-Path (Join-Path $appDir 'ffmpeg\ffmpeg.exe')) 'ffmpeg mitinstalliert'
 $mini = Join-Path $appDir 'ClippyMini.exe'
 Pruefe (Test-Path $mini) 'Mini-Programm für die Einblendung mitinstalliert'
+$rekorder = Join-Path $appDir 'rekorder\ClippyRekorder.exe'
+Pruefe ((Test-Path $rekorder) -and (Test-Path (Join-Path $appDir 'rekorder\obs.dll'))) 'Aufnahme mitinstalliert'
 Pruefe (Test-Path (Join-Path $appDir 'unins000.exe')) 'Deinstaller vorhanden (daran erkennt Clippy die Installation)'
 Pruefe (Test-Path $desktop) 'Desktop-Symbol'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag'
@@ -128,6 +130,12 @@ Start-Process $mini
 Start-Sleep 2
 $vorher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $vorher) 'Mini-Programm läuft'
+# Aufnahme genauso, sie hält viele Dateien im Programmordner offen
+Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\settings.json') '{ "RecorderEnabled": true, "RecorderAutostart": true }' -Encoding utf8NoBOM
+Start-Process $rekorder '--tray'
+Start-Sleep 6
+$aufnahmeVorher = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
+Pruefe ($null -ne $aufnahmeVorher) 'Aufnahme läuft'
 
 # 2) Update wie der Update-Knopf: Desktop-Symbol vorher löschen, es darf nicht wiederkommen
 Remove-Item $desktop -ErrorAction SilentlyContinue
@@ -143,6 +151,9 @@ Foto '9-clippy-nach-update'
 $nachher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $nachher -and $nachher.Id -ne $vorher.Id) 'Mini-Programm wurde fürs Update beendet und läuft wieder'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$aufnahmeNachher = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
+Pruefe ($null -ne $aufnahmeNachher -and $aufnahmeNachher.Id -ne $aufnahmeVorher.Id) 'Aufnahme wurde fürs Update beendet und läuft wieder'
+Pruefe ((Get-ItemProperty $run).'Clippy eyt Aufnahme' -like '*ClippyRekorder.exe" --tray') 'Aufnahme startet mit Windows'
 Pruefe ((Get-ItemProperty $run).'Clippy eyt Einblendung' -like '*ClippyMini.exe*') 'Mini-Programm startet mit Windows'
 $laeuft | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
@@ -164,7 +175,9 @@ Taste '' '{ENTER}'
 Start-Sleep 3
 Pruefe (-not (Test-Path $exe)) 'Programm entfernt'
 Pruefe (-not (Test-Path $mini)) 'Mini-Programm entfernt'
-Pruefe ($null -eq (Get-ItemProperty $run).'Clippy eyt Einblendung') 'Autostart-Eintrag entfernt'
+Pruefe (-not (Test-Path (Split-Path $rekorder))) 'Aufnahme entfernt'
+$eintraege = Get-ItemProperty $run
+Pruefe ($null -eq $eintraege.'Clippy eyt Einblendung' -and $null -eq $eintraege.'Clippy eyt Aufnahme') 'Autostart-Einträge entfernt'
 Pruefe (-not (Test-Path $startmenu)) 'Startmenü-Eintrag entfernt'
 Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" behalten'
 

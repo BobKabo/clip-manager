@@ -450,7 +450,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         }
 
         var trackCount = _info?.AudioTracks.Count ?? 0;
-        _timeline.InitTracks(trackCount, App.Settings.EnabledTracksFor(trackCount));
+        _timeline.InitTracks(trackCount, App.Settings.EnabledTracksFor(_info?.AudioTracks ?? []));
         try
         {
             if (App.Db.GetEdit(_clip.Path) is { } saved)
@@ -580,7 +580,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         var count = _timeline.Tracks.Count;
         _trackRows = Enumerable.Range(0, count)
-            .Select(i => new TrackRowViewModel(_timeline, i, App.Settings.TrackName(i, _info?.AudioTracks.ElementAtOrDefault(i)?.Title, count), TrackColorOf(i)))
+            .Select(i => new TrackRowViewModel(_timeline, i, App.Settings.TrackNameOf(i, _info?.AudioTracks.ElementAtOrDefault(i), count), TrackColorOf(i)))
             .ToList();
         TrackHeaders.ItemsSource = _trackRows;
         CompactTrackList.ItemsSource = _trackRows;
@@ -1545,7 +1545,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         }
 
         App.SaveSettings();
-        row.Name = App.Settings.TrackName(row.Index, _info?.AudioTracks.ElementAtOrDefault(row.Index)?.Title, _trackRows.Count);
+        row.Name = App.Settings.TrackNameOf(row.Index, _info?.AudioTracks.ElementAtOrDefault(row.Index), _trackRows.Count);
     }
 
     /// <summary>Clip löschen: nachfragen, Datei freigeben, in den Papierkorb, zurück zur Bibliothek.</summary>

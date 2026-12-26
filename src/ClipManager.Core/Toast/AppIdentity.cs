@@ -20,4 +20,7 @@ public static class AppIdentity
 
     /// <summary>Autostart-Eintrag des Mini-Programms in der Registry.</summary>
     public const string MiniAutostart = "Clippy eyt Einblendung";
+
+    /// <summary>Autostart-Eintrag der eingebauten Aufnahme.</summary>
+    public const string RecorderAutostart = "Clippy eyt Aufnahme";
 }

@@ -217,7 +217,7 @@ public partial class ExportWindow : FluentWindow
         };
         var trackText = _audio.Count == 0
             ? "ohne Ton"
-            : "Ton: " + string.Join(", ", _audio.Select(t => App.Settings.TrackName(t.Index, _info?.AudioTracks.ElementAtOrDefault(t.Index)?.Title, _timeline.Tracks.Count)));
+            : "Ton: " + string.Join(", ", _audio.Select(t => App.Settings.TrackNameOf(t.Index, _info?.AudioTracks.ElementAtOrDefault(t.Index), _timeline.Tracks.Count)));
         var soundCount = SoundLayers().Count;
         if (soundCount > 0)
         {

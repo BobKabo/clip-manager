@@ -1,36 +1,25 @@
-CLIPPY TESTREKORDER
+CLIPPY AUFNAHME
 
-Nimmt Clips auf, ohne dass OBS installiert ist. Nur zum Ausprobieren, dein Clippy und dein OBS bleiben, wie sie sind.
+Nimmt Clips auf, ohne dass OBS installiert ist. Gehört zu Clippy, ist aber ein eigenes Programm.
 
-SO GEHT ES
-1. Das ZIP ganz entpacken (Rechtsklick, "Alle extrahieren").
-2. ClippyRekorder.exe starten. Warnt Windows, auf "Weitere Informationen" und "Trotzdem ausführen" klicken.
-   Das kommt, weil das Programm nicht signiert ist.
-3. Normales OBS schließen, falls es läuft. Pro Spiel kommt nur eins von beiden an das Bild.
-4. Spiel starten. Im Fenster steht dann "Nimmt auf:" und der Name des Spiels.
-5. Rechts auswählen, welches Programm deine Musik, dein Browser und dein Discord ist. Jedes bekommt eine eigene Tonspur.
-6. F9 drücken. Der Clip landet in "Videos\Clippy-Testrekorder".
-
-Wird das Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
-Unbekannte Spiele erkennt der Rekorder nur im Vollbild. Steht dort etwas anderes als ein Spiel, auf "Das ist kein Spiel" klicken.
-Läuft das Spiel als Administrator, muss auch der Testrekorder als Administrator laufen.
+Unbekannte Spiele erkennt die Aufnahme nur im Vollbild. Wird ein Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
+Läuft das Spiel als Administrator, muss auch Clippy als Administrator laufen.
+Normales OBS vorher schließen: Pro Spiel kommt nur eins von beiden an das Bild.
 Laptop mit zwei Grafikkarten und kein Bild? Windows-Einstellungen, Bildschirm, Grafik: ClippyRekorder.exe auf "Höchstleistung".
 
-WIEDER LOSWERDEN
-Den entpackten Ordner löschen, dazu "Videos\Clippy-Testrekorder" und "%LocalAppData%\Clippy-Testrekorder".
-Der OBS-Kern legt außerdem Dateien in "C:\ProgramData\obs-studio-hook" ab und trägt
-sie für Vulkan-Spiele in der Registry ein (Khronos\Vulkan\ImplicitLayers). Beides benutzt auch ein normal installiertes OBS.
+Der OBS-Kern legt Dateien in "C:\ProgramData\obs-studio-hook" ab und trägt sie für Vulkan-Spiele in der Registry ein
+(Khronos\Vulkan\ImplicitLayers). Beides benutzt auch ein normal installiertes OBS, deshalb bleibt es beim Deinstallieren da.
 
 LIZENZEN
-Der Testrekorder steht unter der GNU GPL Version 2 (Datei LICENSE).
-Quelltext: https://github.com/BobKabo/clip-manager 
+Die Aufnahme steht unter der GNU GPL Version 2 (Datei LICENSE in diesem Ordner).
+Quelltext: https://github.com/BobKabo/clip-manager
 Stand @COMMIT@, Ordner src/ClippyRekorder
 
 Unverändert mitgeliefert werden Teile von OBS Studio @OBS@ (GPL-2.0-or-later) samt FFmpeg und x264:
 https://github.com/obsproject/obs-studio/tree/@OBS@
 https://github.com/obsproject/obs-deps
 
+ObsKit.NET 1.7.0 (GPL-2.0-only): https://github.com/Segergren/ObsKit.NET
+
 Außerdem drin: die .NET-Laufzeit (MIT, https://github.com/dotnet), die Visual-C++-Laufzeit von Microsoft
 und die Schrift JetBrains Mono (SIL Open Font License 1.1, https://github.com/JetBrains/JetBrainsMono).
-
-ObsKit.NET 1.7.0 (GPL-2.0-only): https://github.com/Segergren/ObsKit.NET

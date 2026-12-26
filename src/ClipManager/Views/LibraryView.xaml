@@ -587,11 +587,19 @@
                         Margin="0,10,0,0"
                         FontSize="16"
                         Foreground="{DynamicResource SiteMutedBrush}"
-                        Text="Füge den Ordner hinzu, in den OBS deine Clips speichert."
+                        Text="Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen."
                         TextWrapping="Wrap" />
                     <ui:Button
-                        x:Name="EmptyObsButton"
+                        x:Name="EmptyRecorderButton"
                         Margin="0,24,0,0"
+                        Appearance="Primary"
+                        Click="EmptyRecorder_Click"
+                        Content="Mit Clippy aufnehmen"
+                        Icon="{ui:SymbolIcon Record24}"
+                        Visibility="Collapsed" />
+                    <ui:Button
+                        x:Name="EmptyObsButton"
+                        Margin="0,16,0,0"
                         Click="EmptyObs_Click"
                         Content="OBS mit Clippy einrichten …"
                         Icon="{ui:SymbolIcon Wand24}"

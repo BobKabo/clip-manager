@@ -293,6 +293,7 @@ public partial class App : Application
             await Task.Run(CleanupExportTemp);
             await Task.Run(SyncObsScripts);
             ToastMini.OnStartup();
+            RecorderApp.OnStartup();
 
             await Step("FFmpeg suchen …", 40);
             var ffmpeg = LocateFfmpeg();

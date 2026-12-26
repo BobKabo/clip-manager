@@ -13,7 +13,7 @@ public enum PictureSource
     Monitor,
 }
 
-/// <summary>Einstellungen des Testrekorders (eigene Datei, nichts davon teilt er mit Clippy oder OBS).</summary>
+/// <summary>Einstellungen der Aufnahme (eigene Datei, unabhängig von denen in Clippy und OBS).</summary>
 public sealed record RecorderSettings
 {
     public PictureSource Picture { get; init; } = PictureSource.Game;
@@ -35,11 +35,15 @@ public sealed record RecorderSettings
     public string[] NotGames { get; init; } = [];
 
     public string ClipFolder { get; init; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Clippy-Testrekorder");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Clippy");
 
     [JsonIgnore]
     public static string DataFolder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clippy-Testrekorder");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clippy-eyt", "rekorder");
+
+    /// <summary>Hier lagen die Einstellungen des Testrekorders. Wer ihn benutzt hat, behält sie.</summary>
+    private static string TestFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Clippy-Testrekorder", "einstellungen.json");
 
     private static string FilePath => Path.Combine(DataFolder, "einstellungen.json");
 
@@ -49,7 +53,7 @@ public sealed record RecorderSettings
     {
         try
         {
-            return JsonSerializer.Deserialize<RecorderSettings>(File.ReadAllText(FilePath), Json) ?? new();
+            return JsonSerializer.Deserialize<RecorderSettings>(File.ReadAllText(File.Exists(FilePath) ? FilePath : TestFilePath), Json) ?? new();
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
