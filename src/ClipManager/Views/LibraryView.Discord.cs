@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using ClipManager.Core;
 using ClipManager.Core.Discord;
 using ClipManager.Core.Editing;
+using ClipManager.Core.Links;
 using ClipManager.Core.Media;
 using ClipManager.Editor;
 
@@ -48,7 +49,32 @@ public partial class LibraryView
     }
 
     /// <summary>Clip mit seinen gespeicherten Schnitten senden. Ohne Channel öffnet sich nur das Fenster zum Auswählen.</summary>
-    private async Task SendToDiscordAsync(ClipTileViewModel tile, DiscordChannel? channel)
+    private Task SendToDiscordAsync(ClipTileViewModel tile, DiscordChannel? channel) => SendAsync(tile, channel, link: false);
+
+    /// <summary>Untermenü: Klick auf die Dauer lädt gleich hoch.</summary>
+    private void MenuLink_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, sender) || sender is not MenuItem parent || TileOf(sender) is not { } tile)
+        {
+            return;
+        }
+
+        parent.Items.Clear();
+        foreach (var hours in LinkDuration.Choices)
+        {
+            var item = new MenuItem { Header = LinkDuration.Label(hours) };
+            item.Click += async (_, _) =>
+            {
+                App.Settings.LinkHours = hours;
+                DiscordChannels.Save();
+                await SendAsync(tile, null, link: true);
+            };
+            parent.Items.Add(item);
+        }
+    }
+
+    /// <param name="link">Statt an Discord hochladen und den Link kopieren.</param>
+    private async Task SendAsync(ClipTileViewModel tile, DiscordChannel? channel, bool link)
     {
         try
         {
@@ -73,11 +99,11 @@ public partial class LibraryView
             }
 
             StopPreviews();
-            new ExportWindow(clip, info, timeline, saveMode: false, editor: null, discord: true, sendTo: channel) { Owner = Window.GetWindow(this) }.ShowDialog();
+            new ExportWindow(clip, info, timeline, saveMode: false, editor: null, discord: !link, sendTo: channel, link: link) { Owner = Window.GetWindow(this) }.ShowDialog();
         }
         catch (Exception ex)
         {
-            Log.Error($"\"{tile.Clip.Path}\" konnte nicht an Discord gesendet werden", ex);
+            Log.Error($"\"{tile.Clip.Path}\" konnte nicht gesendet werden", ex);
             await Dialogs.ErrorAsync($"Der Clip konnte nicht gesendet werden: {ex.Message}");
         }
     }

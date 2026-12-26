@@ -7,6 +7,7 @@ using ClipManager.Core.Discord;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Export;
 using ClipManager.Core.Library;
+using ClipManager.Core.Links;
 using ClipManager.Core.Media;
 using ClipManager.Core.Settings;
 using Microsoft.Win32;
@@ -46,6 +47,7 @@ public partial class ExportWindow : FluentWindow
     /// <param name="editor">Editor, in dem der Clip offen ist (null = direkt aus der Bibliothek).</param>
     /// <param name="discord">Fenster „In Discord senden“: Channel wählen, exportieren und hochladen in einem Schritt.</param>
     /// <param name="sendTo">Channel, an den ohne weitere Nachfrage gleich gesendet wird.</param>
+    /// <param name="link">Fenster „Link kopieren“: gleich exportieren, hochladen und den Link kopieren.</param>
     public ExportWindow(
         ClipFile clip,
         MediaInfo? info,
@@ -54,7 +56,8 @@ public partial class ExportWindow : FluentWindow
         EditorView? editor,
         bool quickReplace = false,
         bool discord = false,
-        DiscordChannel? sendTo = null)
+        DiscordChannel? sendTo = null,
+        bool link = false)
     {
         InitializeComponent();
         _clip = clip;
@@ -97,6 +100,16 @@ public partial class ExportWindow : FluentWindow
             }
         }
 
+        _link = link;
+        FillLinkDurations();
+        if (link)
+        {
+            Title = Bar.Title = "Hochladen und Link kopieren";
+            TargetLabel.Visibility = TargetCombo.Visibility = Visibility.Collapsed;
+            StartButton.Content = "Hochladen und Link kopieren";
+            StartButton.Icon = new SymbolIcon(SymbolRegular.Link24);
+        }
+
         SentCloseButton.Visibility = SentMoreButton.Visibility = discord ? Visibility.Visible : Visibility.Collapsed;
         ReplaceButton.Visibility = editor != null ? Visibility.Visible : Visibility.Collapsed;
         SetupSend.SelectionChanged += (_, _) => UpdatePlan();
@@ -134,6 +147,10 @@ public partial class ExportWindow : FluentWindow
             {
                 await ExportAndSendAsync(SetupSend);
             }
+            else if (_link && _prepared)
+            {
+                await GetLinkAsync();
+            }
         };
         // Sonst hält FFmpeg den Clip noch fest und man kann ihn nicht gleich löschen
         Closed += (_, _) => _progressClipCts.Cancel();
@@ -152,6 +169,7 @@ public partial class ExportWindow : FluentWindow
     public bool OriginalReplaced { get; private set; }
 
     private double? LimitMb => _discord ? SetupSend.Selected?.ExportLimitMb ?? DiscordChannel.NormalLimitMb
+        : _link ? CatboxClient.LimitMb
         : TargetCombo.SelectedItem is TargetItem { Tier: { } tier } ? App.Settings.LimitFor(tier) : null;
 
     private async Task PrepareAsync()
@@ -243,6 +261,10 @@ public partial class ExportWindow : FluentWindow
         {
             await ExportAndSendAsync(SetupSend);
         }
+        else if (_link)
+        {
+            await GetLinkAsync();
+        }
         else
         {
             await RunExportAsync();
@@ -317,7 +339,7 @@ public partial class ExportWindow : FluentWindow
         // Schon ein fertiger Clip da (fürs Senden kleiner machen): bei Fehlern zurück zu dem, sonst zu den Einstellungen.
         FrameworkElement back = _outputPath != null ? DonePanel : SetupPanel;
         StopPreview();
-        SetupPanel.Visibility = DonePanel.Visibility = SentPanel.Visibility = Visibility.Collapsed;
+        SetupPanel.Visibility = DonePanel.Visibility = SentPanel.Visibility = LinkPanel.Visibility = Visibility.Collapsed;
         ProgressBarControl.Value = 0;
         ProgressPanel.Visibility = Visibility.Visible;
         _ = ShowClipInProgressAsync(ffmpeg.Ffmpeg);
@@ -457,7 +479,7 @@ public partial class ExportWindow : FluentWindow
             ShowDone();
         }
 
-        if (_quickReplace && result.Success)
+        if (_quickReplace && sendLimitMb == null && result.Success)
         {
             await ReplaceOriginalAsync(confirm: false);
         }

@@ -269,6 +269,15 @@ public sealed class AppSettings
     /// <summary>Zuletzt benutzter Channel (<see cref="Discord.DiscordChannel.Id"/>), beim nächsten Senden vorausgewählt.</summary>
     public string? LastDiscordChannel { get; set; }
 
+    /// <summary>Wie viele Stunden hochgeladene Clips online bleiben (<see cref="Links.LinkDuration"/>), zuletzt gewählt.</summary>
+    public int LinkHours { get; set; } = Links.LinkDuration.DefaultHours;
+
+    /// <summary>Hinweis vor dem ersten Hochladen (öffentlich, nicht löschbar) wurde bestätigt.</summary>
+    public bool LinkExplained { get; set; }
+
+    /// <summary>Dasselbe für „Bleibt online“.</summary>
+    public bool LinkForeverExplained { get; set; }
+
     /// <summary>Welche Kombi zuletzt bei GitHub bestellt wurde (<see cref="Updates.BetaChoice.Signature"/>) und wann.</summary>
     public string? KombiRequestSignature { get; set; }
 

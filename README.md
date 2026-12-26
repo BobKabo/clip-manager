@@ -58,6 +58,7 @@ Drück beim Spielen **F9** und Clippy speichert die letzte Minute als Clip. Dana
 
 - **Export für Discord:** Clippy rechnet den Clip passend für dein Limit (ohne Nitro, Nitro Basic oder Nitro) und passt die Auflösung an. Schnell über die Grafikkarte (NVIDIA oder AMD), sonst über den Prozessor
 - **Direkt in Discord senden:** Channel einmal per Webhook einrichten, danach reichen ein paar Klicks. Oder den fertigen Clip reinziehen oder kopieren
+- **Als Link teilen:** Clip ohne Konto hochladen (catbox.moe), der Link liegt danach in der Zwischenablage
 - **Bilder und GIFs:** das aktuelle Bild mit Strg+C kopieren oder aus einer kurzen Stelle ein GIF machen, das in Discord passt
 - **Speichern:** in voller Qualität als Kopie, unter neuem Namen oder anstelle des Originals
 
