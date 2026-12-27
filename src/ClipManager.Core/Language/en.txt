@@ -4594,3 +4594,336 @@ x264 (Prozessor)
 
 der beste für diesen PC
 = the best one for this PC
+
+Bewegt sich
+= Moves
+
+Steht still
+= Stands still
+
+Aus
+= Off
+
+Hell auf dunklem Hintergrund, dunkel auf hellem
+= Light on a dark background, dark on a light one
+
+Eigene Farbe im Farbkreis aussuchen
+= Pick your own colour on the colour wheel
+
+{0} (nicht installiert)
+= {0} (not installed)
+
+eckig
+= square
+
+sehr rund
+= very round
+
+Standard-Icon
+= Default icon
+
+Suchen (englisch, z. B. heart oder rocket)
+= Search (e.g. heart or rocket)
+
+Eigenes Bild …
+= Your own image …
+
+Vorschläge, per Suche findest du alle {0}
+= Suggestions, search to find all {0}
+
+{0} von {1} Treffern
+= {0} of {1} results
+
+1 Treffer
+= 1 result
+
+{0} Treffer
+= {0} results
+
+Bild für „{0}“
+= Image for “{0}”
+
+Das Bild ist zu groß, höchstens {0} MB.
+= The image is too big, {0} MB at most.
+
+Dieses Bild kann Clippy nicht lesen. PNG, JPG, BMP und ICO gehen.
+= Clippy can't read this image. PNG, JPG, BMP and ICO work.
+
+Eigenes Logo
+= Your own logo
+
+Alle Icons zurücksetzen?
+= Reset all icons?
+
+Jedes getauschte Icon wird wieder das von Clippy.
+= Every swapped icon goes back to Clippy's own.
+
+Zurücksetzen
+= Reset
+
+Design zurücksetzen?
+= Reset the design?
+
+Farben, Verlauf, Schrift, Ecken, Icons und Logo werden wieder wie am Anfang. Der Startbildschirm bleibt.
+= Colours, gradient, font, corners, icons and logo go back to how they were at first. The splash screen stays.
+
+Design speichern
+= Save design
+
+Mein Design
+= My design
+
+Clippy-Design|
+= Clippy design|
+
+Das Design konnte nicht gespeichert werden: {0}
+= The design could not be saved: {0}
+
+Design laden
+= Load design
+
+Das ist keine Design-Datei von Clippy, oder sie ist kaputt.
+= This is not a Clippy design file, or it is broken.
+
+Farben, Schrift, Icons und Logo von Clippy, und was beim Start zu sehen ist. Alles ändert sich sofort.
+= Clippy's colours, font, icons and logo, and what you see at startup. Everything changes right away.
+
+FERTIGE DESIGNS
+= READY-MADE DESIGNS
+
+Ein Klick stellt Farben, Schrift, Ecken und Hintergrund um. Danach kannst du unten alles einzeln ändern. Eigene Icons und dein Logo bleiben.
+= One click changes colours, font, corners and background. After that you can change each part below. Your own icons and your logo stay.
+
+Als Datei speichern …
+= Save as file …
+
+Dein ganzes Design samt Icons und Logo in eine Datei, zum Aufheben oder Weitergeben
+= Your whole design with icons and logo in one file, to keep or to share
+
+Datei laden …
+= Load file …
+
+HINTERGRUND UND SCHRIFTFARBE
+= BACKGROUND AND TEXT COLOUR
+
+Dunkel oder hell, beides geht. Ist die Schrift auf dem Hintergrund kaum zu lesen, gleicht Clippy sie an.
+= Dark or light, both work. If the text is hard to read on the background, Clippy adjusts it.
+
+Hintergrund
+= Background
+
+Zeichen-Raster
+= Character grid
+
+Weiches Licht im Hintergrund
+= Soft light in the background
+
+SCHRIFT UND ECKEN
+= FONT AND CORNERS
+
+Jede Schrift, die auf deinem PC installiert ist.
+= Any font installed on your PC.
+
+Schrift
+= Font
+
+Ecken
+= Corners
+
+ICONS UND LOGO
+= ICONS AND LOGO
+
+Klick auf ein Icon, um ein anderes auszusuchen oder ein eigenes Bild zu nehmen. Rechtsklick holt das alte zurück. Einfarbige Bilder mit durchsichtigem Hintergrund nehmen die Farben von Clippy an.
+= Click an icon to pick another one or use your own image. Right-click brings the old one back. Single-colour images with a transparent background take on Clippy's colours.
+
+Eigenes Logo …
+= Your own logo …
+
+Icons ausgefüllt
+= Filled icons
+
+Alle Icons zurücksetzen
+= Reset all icons
+
+Papier
+= Paper
+
+Mitternacht
+= Midnight
+
+Kirsche
+= Cherry
+
+Ruhig
+= Calm
+
+Hell
+= Light
+
+Senden
+= Send
+
+Kopieren
+= Copy
+
+Suche
+= Search
+
+Kategorie
+= Category
+
+Ordner öffnen
+= Open folder
+
+Zurückspringen
+= Jump back
+
+Vorspringen
+= Jump forward
+
+Ton an
+= Sound on
+
+Ton aus
+= Sound off
+
+Vollbild
+= Full screen
+
+Vollbild beenden
+= Exit full screen
+
+Standbild
+= Still image
+
+Hinzufügen
+= Add
+
+Haken
+= Check mark
+
+Erledigt
+= Done
+
+Anzeigen
+= Show
+
+Rückgängig
+= Undo
+
+Neu laden
+= Reload
+
+Abgleichen
+= Sync
+
+Herunterladen
+= Download
+
+Kopie speichern
+= Save copy
+
+Verschieben
+= Move
+
+Tauschen
+= Swap
+
+Nur das behalten
+= Keep only this
+
+Zuklappen
+= Collapse
+
+Aufklappen
+= Expand
+
+Leiste einklappen
+= Hide bar
+
+Leiste ausklappen
+= Show bar
+
+Vergrößern
+= Zoom in
+
+Verkleinern
+= Zoom out
+
+Text
+= Text
+
+Video
+= Video
+
+Zeichnen
+= Draw
+
+Rechteck
+= Rectangle
+
+Einrichten
+= Set up
+
+Gesperrt
+= Locked
+
+Entsperrt
+= Unlocked
+
+Mehr (senkrecht)
+= More (vertical)
+
+Hilfe
+= Help
+
+Info
+= Info
+
+Verlauf
+= History
+
+Speicherplatz
+= Disk space
+
+Verbindung
+= Connection
+
+Schlüssel
+= Key
+
+Adminrechte
+= Admin rights
+
+Neues Fenster
+= New window
+
+Protokoll
+= Log
+
+Datei kopieren
+= Copy file
+
+Icon-Suche
+= Icon search
+
+Neuer Ordner
+= New folder
+
+In Ordner verschieben
+= Move to folder
+
+Kategorien
+= Categories
+
+Ohne Kategorie
+= No category
+
+Auswählen
+= Select
+
+Alle auswählen
+= Select all
+
+Auswahl aufheben
+= Clear selection
