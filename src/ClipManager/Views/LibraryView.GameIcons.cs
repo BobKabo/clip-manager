@@ -50,6 +50,7 @@ public partial class LibraryView
         GameButtonText.Text = _gameChoice.Label;
         GameButtonCount.Text = _gameChoice.CountText;
         ShowIcon(GameButtonIcon, IsGame(_gameChoice) ? GameIcons.Get(_gameChoice.Label) : null);
+        GameButtonSymbol.Symbol = _gameChoice.Folder != null ? Wpf.Ui.Controls.SymbolRegular.Folder24 : Wpf.Ui.Controls.SymbolRegular.Games24;
         GameButtonSymbol.Visibility = GameButtonIcon.Content == null ? Visibility.Visible : Visibility.Collapsed;
     }
 
