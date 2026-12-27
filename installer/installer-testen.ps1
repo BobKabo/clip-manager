@@ -224,7 +224,8 @@ Start-Sleep 4; Foto '12-deinstallieren'
 Taste '' 'j'                     # Ja, entfernen (Standard-Knopf ist dort Nein)
 Start-Sleep 4; Foto '13-daten-frage'
 Taste '' '{ENTER}'               # Nein, behalten (Standard)
-for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
+# ClipManager.exe geht zuerst, der Rest kann noch dauern
+for ($i = 0; $i -lt 60 -and ((Test-Path $exe) -or (Test-Path (Split-Path $rekorder))); $i++) { Start-Sleep 1 }
 Start-Sleep 2; Foto '14-entfernt'
 Taste '' '{ENTER}'
 Start-Sleep 3
