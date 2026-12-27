@@ -15,7 +15,7 @@ namespace ClipManager.Editor;
 public partial class DiscordSetupWindow : FluentWindow
 {
     private static Brush Good => EditorColors.Brush(EditorColors.Signal);
-    private static Brush Bad => EditorColors.Brush(SiteColors.Danger);
+    private static Brush Bad => EditorColors.Brush(App.Colors.Danger);
 
     private readonly DiscordChannel? _existing;
     private readonly CancellationTokenSource _cts = new();

@@ -16,7 +16,7 @@ public partial class TimelineControl
     private static Brush GifFillBrush => EditorColors.Brush(EditorColors.Gif, 0.28);
     private static Pen GifPen => EditorColors.Pen(EditorColors.Gif, 2);
     private static Brush GifTextBrush => EditorColors.Brush(EditorColors.Ink);
-    private static readonly Typeface GifFont = new(SiteTheme.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static Typeface GifFont => new(SiteTheme.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     private TimeRange? _gifRange;
     private string _gifLabel = "GIF";

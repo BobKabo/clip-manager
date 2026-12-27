@@ -18,7 +18,7 @@ public sealed class SeekBar : FrameworkElement
     private static Brush KeptBrush => EditorColors.Brush(EditorColors.Bone, 0.7);
     private static Brush PlayedBrush => EditorColors.Brush(EditorColors.Signal);
     private static Brush TrimmedBrush => EditorColors.Brush(EditorColors.Ink, 0.4);
-    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Danger, 0.8);
+    private static Brush RemovedBrush => EditorColors.Brush(App.Colors.Danger, 0.8);
     private static Brush HandleBrush => EditorColors.Brush(EditorColors.Signal);
     private static Brush KnobBrush => EditorColors.Brush(EditorColors.Signal);
     private static Pen KnobPen => EditorColors.Pen(EditorColors.Ink, 1, 0.6);

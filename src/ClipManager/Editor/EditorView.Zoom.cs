@@ -1158,8 +1158,8 @@ public partial class EditorView
             {
                 Width = size,
                 Height = size,
-                CornerRadius = new CornerRadius(3),
-                Background = q.Unsure ? EditorColors.Brush(SiteColors.Danger) : current ? signal : ink,
+                CornerRadius = Theme.SiteTheme.Corner(3),
+                Background = q.Unsure ? EditorColors.Brush(App.Colors.Danger) : current ? signal : ink,
                 BorderBrush = current ? bone : signal,
                 BorderThickness = new Thickness(current ? 2.5 : 1.5),
                 Child = new TextBlock
@@ -1218,7 +1218,7 @@ public partial class EditorView
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(8, 8, 8, 0),
             Padding = new Thickness(10, 4, 10, 4),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Theme.SiteTheme.Corner(6),
             Background = EditorColors.Brush(EditorColors.Ink, 0.92),
             BorderBrush = _zoomPickBox ? orange : signal,
             BorderThickness = new Thickness(1),
@@ -1262,7 +1262,7 @@ public partial class EditorView
         {
             Width = w,
             Height = h,
-            BorderBrush = last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? EditorColors.Brush(SiteColors.Danger) : orange,
+            BorderBrush = last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? EditorColors.Brush(App.Colors.Danger) : orange,
             BorderThickness = new Thickness(2),
             IsHitTestVisible = false,
         };
@@ -1598,8 +1598,8 @@ public partial class EditorView
         _zoomPointsSignature = signature;
         ZoomPointsList.Children.Clear();
         var canDelete = key.Points.Count > 1;
-        var dim = EditorColors.Brush(SiteColors.Muted);
-        var red = EditorColors.Brush(SiteColors.Danger);
+        var dim = EditorColors.Brush(App.Colors.Muted);
+        var red = EditorColors.Brush(App.Colors.Danger);
         var rowBack = EditorColors.Brush(App.Colors.Well);
         var rowHover = EditorColors.Brush(App.Colors.FaceHover);
         var rowCurrent = EditorColors.Brush(App.Colors.Side);
@@ -1669,7 +1669,7 @@ public partial class EditorView
             {
                 Margin = new Thickness(0, 0, 4, 4),
                 Padding = new Thickness(8, 3, 4, 3),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Theme.SiteTheme.Corner(6),
                 Background = current ? rowCurrent : rowBack,
                 Cursor = Cursors.Hand,
                 ToolTip = L.T("Hinspringen"),

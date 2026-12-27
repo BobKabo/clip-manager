@@ -294,7 +294,7 @@ public partial class EditorView
             SoundCardPanel.Children.Add(new TextBlock
             {
                 Text = L.T("Die Sound-Datei fehlt, der Sound ist stumm."),
-                Foreground = EditorColors.Brush(SiteColors.Danger),
+                Foreground = EditorColors.Brush(App.Colors.Danger),
                 Margin = new Thickness(0, 0, 0, 8),
             });
         }
@@ -365,7 +365,7 @@ public partial class EditorView
     {
         var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
         var name = new TextBlock { Text = label, Width = 92, VerticalAlignment = VerticalAlignment.Center };
-        var shown = new TextBlock { Text = format(value), Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = EditorColors.Brush(SiteColors.Muted) };
+        var shown = new TextBlock { Text = format(value), Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = EditorColors.Brush(App.Colors.Muted) };
         DockPanel.SetDock(name, Dock.Left);
         DockPanel.SetDock(shown, Dock.Right);
         var slider = new Slider

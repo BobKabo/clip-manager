@@ -13,7 +13,7 @@ namespace ClipManager.Editor;
 public partial class StillToast : UserControl
 {
     private static Brush HintColor => EditorColors.Brush(EditorColors.Bone);
-    private static Brush ErrorColor => EditorColors.Brush(SiteColors.Danger);
+    private static Brush ErrorColor => EditorColors.Brush(App.Colors.Danger);
     private Point? _dragStart;
 
     public StillToast()

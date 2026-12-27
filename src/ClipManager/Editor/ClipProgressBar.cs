@@ -132,7 +132,7 @@ public sealed class ClipProgressBar : FrameworkElement
             }
         }
 
-        p.Dc.DrawLine(Stroke(Solid(SiteColors.Bone), 2.5), new Point(head, LogoRoom - 6), new Point(head, LogoRoom + height));
+        p.Dc.DrawLine(Stroke(Solid(App.Colors.Bone), 2.5), new Point(head, LogoRoom - 6), new Point(head, LogoRoom + height));
 
         // Das Logo hüpft, solange es läuft.
         var running = _animate && Value < 1;
@@ -150,7 +150,7 @@ public sealed class ClipProgressBar : FrameworkElement
                 using (s.Logo(0, 0, 44))
                 {
                     s.Line(LogoTile, Solid(_color), 56);
-                    s.Fill(LogoTile, Solid(SiteColors.Ink));
+                    s.Fill(LogoTile, Solid(App.Colors.Ink));
                     s.Fill(LogoShape, Solid(_color));
                 }
             }));
@@ -174,7 +174,7 @@ public sealed class ClipProgressBar : FrameworkElement
 
             if (!colored)
             {
-                p.Dc.DrawRectangle(Solid(SiteColors.Ink, 0.78), null, strip);
+                p.Dc.DrawRectangle(Solid(App.Colors.Ink, 0.78), null, strip);
             }
         }
 
