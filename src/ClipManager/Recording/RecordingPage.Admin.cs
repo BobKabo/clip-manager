@@ -17,7 +17,7 @@ public partial class RecordingPage
             : !AdminSetup.IsPossible && !on ? "Geht auf diesem Windows-Konto nicht: Es hat keine Adminrechte, oder Programme haben sowieso schon alle Rechte."
             : AdminAgainButton.Visibility == Visibility.Visible ? "Gerade nimmt Clippy ohne Adminrechte auf, meistens weil ein Update die Aufnahme erneuert hat. Bestätige es einmal, dann geht es wieder mit."
             : "Nur nötig, wenn ein Spiel selbst als Administrator läuft, sonst bleibt sein Bild schwarz. Windows fragt beim Einschalten einmal nach. "
-                + "VST-Plugins im Mixer sind dann aus Sicherheitsgründen aus.";
+                + "Solange das an ist, lässt die Aufnahme VST-Plugins an deinen Quellen (z.B. am Mikro) weg, sonst hätten die auch Adminrechte. Limiter und Co. gehen weiter.";
     }
 
     private void Admin_Click(object sender, RoutedEventArgs e) => _ = SetAdminAsync(AdminSwitch.IsChecked == true, again: false);
