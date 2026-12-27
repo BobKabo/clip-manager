@@ -1,118 +1,116 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
-using System.Windows;
+using ClippyRekorder.Native;
 
 namespace ClippyRekorder;
 
 internal static class Program
 {
-    // „--beenden“ ruft auch der Installer, der Mutex steht deshalb auch in Clippys RecorderStatus
+    /// <summary>Daran erkennen auch Installer und Update, ob die Aufnahme noch läuft.</summary>
     private const string MutexName = @"Local\ClippyEytRekorder";
-    private const string QuitEvent = @"Local\ClippyEytRekorderBeenden";
 
-    // Diese löst Clippy aus, die Namen stehen auch in seinem RecorderLink
-    private const string ReloadEvent = @"Local\ClippyEytRekorderNeuLaden";
-    private const string ClipEvent = @"Local\ClippyEytRekorderClip";
-    private const string RetryEvent = @"Local\ClippyEytRekorderNochmal";
+    private const int AlreadyRunning = 3;
+
+    private const string QuitName = @"Local\ClippyEytRekorderBeenden";
 
     /// <summary>
-    /// <c>--tray</c> = aufnehmen, zu sehen ist nur das Symbol neben der Uhr. Ohne alles = dasselbe und dazu Clippys Seite „Aufnahme“ öffnen.
-    /// <c>--beenden</c> = laufenden Rekorder schließen und warten, bis er zu ist (Installer und Update).
-    /// <c>--selbsttest Ordner Game|Monitor</c> = ohne Fenster aufnehmen, einen Clip speichern, beenden (0 = Clip da).
-    /// Beim Spiel muss dafür schon ein Vollbild-Programm laufen. Benutzt der Build auf GitHub.
+    /// Ohne alles = aufnehmen, bis das Tray-Programm weg ist. Startet es selbst.
+    /// <c>--pausiert</c> = genauso, aber erstmal mit Pause.
+    /// <c>--beenden</c> = laufende Aufnahme schließen und warten, bis sie zu ist (Installer und Update). Ein Clip, der gerade geschrieben wird, wird noch fertig.
     /// </summary>
-    [STAThread]
     private static int Main(string[] args)
     {
-        using var mutex = new Mutex(false, MutexName);
-        if (args is ["--beenden"])
-        {
-            if (!Signal(QuitEvent))
-            {
-                return 0; // Läuft nicht
-            }
-
-            // Ein Clip, der gerade geschrieben wird, wird noch fertig. Danach gibt Windows die Dateien erst kurz später frei
-            var closed = Take(mutex, TimeSpan.FromSeconds(30));
-            Thread.Sleep(500);
-            return closed ? 0 : 1;
-        }
-
-        if (!Take(mutex, TimeSpan.Zero))
-        {
-            if (args is not ["--tray"])
-            {
-                Clippy.Open(recorderPage: true);
-            }
-
-            return 0;
-        }
-
+        Mutex mutex;
         try
         {
-            Log.Start();
+            mutex = new Mutex(false, MutexName);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException)
         {
-            // Dann eben ohne Protokoll
-        }
-
-        if (args is ["--selbsttest", var folder, var picture])
-        {
-            return SelfTest(folder, Enum.Parse<PictureSource>(picture));
+            // Es läuft eine als Administrator, die dürfen wir nicht anfassen. Ist ihr Tray-Programm zu, geht sie von selbst zu
+            return AlreadyRunning;
         }
 
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        Engine? engine = null;
-        app.DispatcherUnhandledException += (_, e) =>
+        using var _ = mutex;
+        if (args.Contains("--beenden"))
         {
-            Log.Write($"Absturz: {e.Exception}");
-            engine?.Halt();
-            Clippy.WriteStatus(new Status("closed", ""));
-            MessageBox.Show(Texts.F($"Die Aufnahme ist abgestürzt. Was passiert ist, steht hier:\n{Log.FilePath}"), Texts.T("Clippy Aufnahme"));
-            e.Handled = true;
-            app.Shutdown(1);
-        };
-
-        engine = new Engine();
-        app.Exit += (_, _) => engine.Close();
-        using var reload = new EventWaitHandle(false, EventResetMode.AutoReset, ReloadEvent);
-        using var clip = new EventWaitHandle(false, EventResetMode.AutoReset, ClipEvent);
-        using var retry = new EventWaitHandle(false, EventResetMode.AutoReset, RetryEvent);
-        using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, QuitEvent);
-        foreach (var (signal, action) in new (EventWaitHandle, Action)[]
-        {
-            (reload, engine.Reload), (clip, engine.OnClip), (retry, engine.Retry), (quit, engine.Quit),
-        })
-        {
-            ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => app.Dispatcher.BeginInvoke(action), null, -1, false);
+            return StopRunning(mutex);
         }
 
-        // Gleich hier aufräumen: Sobald Windows eine Antwort hat, darf es das Programm jederzeit beenden
-        app.SessionEnding += (_, _) => engine.Close();
-        app.Startup += (_, _) =>
+        if (!Take(mutex, TimeSpan.FromSeconds(1)))
         {
-            if (args is not ["--tray"])
-            {
-                Clippy.Open(recorderPage: true);
-            }
+            return AlreadyRunning;
+        }
 
-            engine.Reload(); // Falls Clippy etwas geändert hat, bevor es die Ereignisse gab
-            engine.Start();
-        };
-        return app.Run();
+        Log.Start();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"Absturz: {e.ExceptionObject}");
+        if (Settings.Load() is not { } settings)
+        {
+            Log.Write("Keine Einstellungen da, Clippy legt sie beim Einschalten an");
+            return 2;
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            Win32.PrepareForRecording();
+        }
+
+        var engine = new Engine(settings, args.Contains("--pausiert"));
+        using var quit = OperatingSystem.IsWindows() ? new EventWaitHandle(false, EventResetMode.AutoReset, QuitName) : new EventWaitHandle(false, EventResetMode.AutoReset);
+        ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => engine.Post(() => engine.Quit()), null, -1, false);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => Log.Write("Programmende");
+        new Pipe(engine).Start();
+        return engine.Run();
     }
 
-    private static bool Signal(string name)
+    private static int StopRunning(Mutex mutex)
     {
-        if (!EventWaitHandle.TryOpenExisting(name, out var handle))
+        try
         {
-            return false;
+            if (OperatingSystem.IsWindows() && EventWaitHandle.TryOpenExisting(QuitName, out var quit))
+            {
+                using (quit)
+                {
+                    quit.Set();
+                }
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return 1;
         }
 
-        using (handle)
+        var closed = Take(mutex, TimeSpan.FromSeconds(30));
+        if (!closed)
         {
-            return handle.Set();
+            // Hängt. Sonst käme der Installer nicht an die Dateien
+            KillOthers();
+            closed = Take(mutex, TimeSpan.FromSeconds(5));
+        }
+
+        // Danach gibt Windows die Dateien erst kurz später frei
+        Thread.Sleep(300);
+        return closed ? 0 : 1;
+    }
+
+    /// <summary>Nur Aufnahmen aus genau diesem Ordner.</summary>
+    private static void KillOthers()
+    {
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath)))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.Id != Environment.ProcessId && string.Equals(process.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        process.Kill();
+                    }
+                }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // Gerade zugegangen oder gehört jemand anderem
+                }
+            }
         }
     }
 
@@ -124,48 +122,7 @@ internal static class Program
         }
         catch (AbandonedMutexException)
         {
-            return true; // Der andere Rekorder ist abgestürzt, jetzt gehört der Mutex uns
-        }
-    }
-
-    /// <summary>Größe des Hauptmonitors in echten Pixeln (dafür sorgt PerMonitorV2 in app.manifest).</summary>
-    public static Size PrimaryMonitorPixels() => new(GetSystemMetrics(0), GetSystemMetrics(1));
-
-    [DllImport("user32.dll")]
-    private static extern int GetSystemMetrics(int index);
-
-    private static int SelfTest(string folder, PictureSource picture)
-    {
-        try
-        {
-            using var recorder = new Recorder();
-            recorder.Start(PrimaryMonitorPixels());
-            recorder.Apply(
-                new RecorderSettings { ClipFolder = Path.GetFullPath(folder), Picture = picture, ClipSeconds = 10,
-                    MusicApp = "brave.exe", BrowserApp = "zen.exe" }, PrimaryMonitorPixels());
-
-            var wait = Stopwatch.StartNew();
-            while (picture == PictureSource.Game && recorder.CurrentGame is null)
-            {
-                if (wait.Elapsed > TimeSpan.FromSeconds(30))
-                {
-                    throw new TimeoutException("Kein Spiel erfasst.");
-                }
-
-                recorder.LookForGame();
-                Thread.Sleep(500);
-            }
-
-            // Länger als der Puffer: So zeigt die Länge des Clips, ob das Wegwerfen alter Sekunden stimmt
-            Thread.Sleep(TimeSpan.FromSeconds(15));
-            var path = recorder.SaveClipAsync().GetAwaiter().GetResult();
-            Log.Write($"Selbsttest fertig: {path}");
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            Log.Write($"Selbsttest fehlgeschlagen: {ex}");
-            return 1;
+            return true; // Die andere Aufnahme ist abgestürzt, jetzt gehört der Name uns
         }
     }
 }

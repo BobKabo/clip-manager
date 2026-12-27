@@ -35,28 +35,29 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   (nur Tests, Texte hier), kommt `[skip ci]` in den Titel des Merge-Commits, sonst bekommen alle ein leeres Update.
 - **Tests, die Clippy starten:** `"LastRunVersion": "999.0.0"` in die Test-Einstellungen, sonst liegt auf `main` das Fenster „Was ist neu“ davor
   (in PRs nicht, weil es deren Release nicht gibt).
-- **Eingebaute Aufnahme** (eyt 26.12.2026, „OBS nicht extra brauchen“): `src/ClippyRekorder` = eigenes Programm `rekorder\ClippyRekorder.exe` mit dem Kern
-  von OBS (`obs-kern-holen.ps1`, feste Version + Prüfsumme) über ObsKit.NET. **Steht unter GPL-2.0, deshalb keinen Code von Clippy hinein und umgekehrt**;
-  verbunden nur über Dateien und Nachrichten: Stand in `%AppData%\Clippy-eyt\rekorder.txt` (`RecorderStatus`), Einblendung per `WM_COPYDATA`,
-  Aufrufe `--tray`/`--beenden`. OBS-Dateien nie neu bauen oder ändern (Anti-Cheats prüfen die Signatur). Standard aus. Läuft im Tray weiter, wenn Clippy zu ist. Spiele erkennt `GameFinder` (Steam, Epic, GOG, Ordner, kleine Liste, sonst Vollbild),
-  Browser und Player nie; Musik, Browser und Discord wählt man selbst (je eigene Spur, höchstens 6 Spuren). Spurnamen stehen im Clip (`Mp4File.NameTracks`),
-  an der Bildspur „ClippyVideo“ erkennt Clippy, dass sie gelten. Der Puffer fängt neu an, sobald das Bild vom Spiel da ist
-  (sonst schwarzer Anfang). Mikro-Warnung: `AudioMeter` am Mikro, unter −88 dB = digitale Stille, alle 10 s `event=mic` (`Engine.CheckMic`). Test unter Windows: Job `aufnahme-test`.
-- **Aufnahme ohne eigenes Fenster** (eyt 26.12.2026, „dass ich nicht 2 Fenster habe“): Bedient wird sie in `Views/RecorderSettings` (Einstellungen → Aufnahme),
-  der Rekorder hat nur noch sein Symbol neben der Uhr (`Engine`, `Tray`). Clippy ändert `%LocalAppData%\Clippy-eyt\rekorder\einstellungen.json` (`RecorderConfig`,
-  unbekannte Felder bleiben stehen; anlegen tut sie der Rekorder) und löst dann benannte Ereignisse aus (`RecorderLink`: neu laden, Clip speichern, nochmal versuchen).
-  Alles Angezeigte steht in `rekorder.txt` (Rekorder: `Status.cs`, Clippy: `RecorderStatus`). Neue Einstellung = Feld in beiden Programmen, ein Test vergleicht die Namen.
-  Solange Clippy eine neue Clip-Taste abfragt, gibt es einen Namen in Windows, an dem der Rekorder merkt, dass die alte Taste nichts auslösen soll.
-  Symbol neben der Uhr und `ClippyRekorder.exe` ohne Argumente starten `ClipManager.exe --aufnahme`; läuft Clippy schon, öffnet `SingleInstance` dort die Seite
-  (nicht, solange ein Dialog offen ist, sonst ginge der Editor unter einem Export zu).
-- **Mikro einstellen** (eyt 27.12.2026): Gerät, Lautstärke (−20 bis +30 dB) und Live-Ausschlag auf derselben Seite. Den Ausschlag misst Clippy selbst
-  (`Audio/MicMonitor` per NAudio, Rechnung in `Core/Recording/MicLevel`), nur solange die Karte zu sehen ist; der Regler ist im Balken schon eingerechnet.
-  Gerät und Lautstärke ändert der Rekorder an der laufenden Quelle (`Recorder.SetMic`), der Puffer fängt dabei nicht neu an. „Standard“ = Windows-Standard
-  für Kommunikation, wie bei OBS. Die Mikro-Warnung misst vor dem Regler. Testen ohne Mikro: Wine + PulseAudio mit `module-null-sink` und `module-remap-source`.
-- **Kein extra installiertes OBS mehr** (eyt 26.12.2026): Assistent, Lua-Skripte, Clip-Töne und `Core/Obs` sind ausgebaut. Wo unten steht, dass OBS oder
-  `obs/spiel-erfassung.lua` etwas meldet, erkennt oder benennt, macht das jetzt `src/ClippyRekorder`. Clips aus OBS lassen sich weiter öffnen.
+- **Eingebaute Aufnahme** (eyt 26.12.2026, „OBS nicht extra brauchen“; seit 27.12.2026 die vom Original, mit eigener Spiel-Tonspur auch beim ganzen Desktop):
+  drei Programme. `ClippyMini.exe` = einziges Symbol neben der Uhr, startet und überwacht (`aufnahme=1` in `einblendung.txt`), spielt den Clip-Ton.
+  `rekorder\ClippyRekorder.exe` (`src/ClippyRekorder`, Native AOT, ohne Fenster) nimmt mit dem Kern von OBS auf (`obs-kern-holen.ps1`, feste Version + Prüfsumme).
+  Clippy stellt nur ein (`Recording/RecordingPage`). **`src/ClippyRekorder` steht unter GPL-2.0: keinen Code von Clippy hinein und umgekehrt**, verbunden nur über
+  Dateien, `WM_COPYDATA` und die Leitung `\\.\pipe\ClippyEytRekorder-<Sitzung>-<SID>` (JSON-Zeilen, `Core/Recording/RecorderLink`). OBS-Dateien nie ändern (Anti-Cheats prüfen die Signatur).
+  - Einstellungen nur in `aufnahme.json` (`RecordingConfig`, schreibt nur Clippy), Stand in `aufnahme-stand.txt` (`RecordingStatus`). `OwnRecorder` = an/aus und speichern.
+    Einstellseiten von Kodierer, Filtern und Quellen liefert OBS selbst (`page` → `ObsForm`), nicht nachbauen.
+  - Der ganze Desktop nimmt immer den Bildschirm auf, ein erkanntes Spiel gibt nur Namen und eigene Tonspur (`Scene.RenewSound`: eigene Quelle, für jedes Spiel neu angelegt).
+    `OnlyWithGame` lässt ihn ohne Spiel ruhen. `SaveGpu` = NVENC ohne teure Extras.
+  - Spiele erkennt `GameFinder` am vordersten Fenster (Steam, Epic, GOG, Riot, Xbox, bekannte Namen, sonst nur Vollbild), Browser und Player nie, eigene Listen gehen vor.
+  - Spurnamen stehen im Clip (`Mp4File.NameTracks`, nur hier, nicht im Original). An der Bildspur „ClippyVideo“ erkennt Clippy, dass sie gelten. Platz sind 12 Byte,
+    abgeschnittene ergänzt `AppSettings.TrackNameOf` aus den Spurnamen.
+  - Absicherung: `ClippyMini` fragt alle 30 s nach und startet neu; VST-Filter, die zweimal abstürzen, bleiben aus (`VstGuard`). Beenden immer erst `ClippyMini --beenden`,
+    dann `ClippyRekorder --beenden`. Mit Adminrechten (Standard aus): `AdminSetup` kopiert die Aufnahme nach `%ProgramFiles%\Clippy eyt Aufnahme` und legt eine Windows-Aufgabe an.
+  - Einstellungen der ersten Aufnahme (bis v0.29, `rekorder\einstellungen.json`) übernimmt `RecordingMigration` beim ersten Start.
+  - Test unter Windows: Workflow „Aufnahme-Test“ (`aufnahme.yml`, `aufnahme-testen.ps1`), läuft in PRs, die daran etwas ändern. Seite ansehen geht unter Wine mit leeren
+    Dateien `ClippyMini.exe` und `rekorder\ClippyRekorder.exe`.
+- **Kein extra installiertes OBS** (eyt 26.12.2026): Der Einrichtungs-Assistent für OBS, die Lua-Skripte und das Umschalten „Mit OBS“ sind draußen. `Core/Obs` ist trotzdem
+  ganz da (auch die unbenutzten Teile), damit Zusammenführen mit dem Original leicht bleibt; gebraucht werden Tasten, Qualitätsstufen, Profil lesen („Aus OBS übernehmen“) und Clip-Töne (`obs/toene`).
+  Wo unten steht, dass OBS oder `obs/spiel-erfassung.lua` etwas meldet, macht das jetzt `src/ClippyRekorder`.
+- **Bereich „Tonspuren“** in den Einstellungen gibt es nicht mehr, Namen und Farben stehen unter Aufnahme (`TrackList`), wie im Original.
 - **Getrennt vom Original** (beide laufen nebeneinander): Namen in `Core/Toast/AppIdentity.cs`, dieselben Werte in `installer/Clippy.iss`,
-  `src/ClippyRekorder/Clippy.cs` und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
+  `src/ClippyRekorder` (`Files.cs`, `Pipe.cs`, `Program.cs`, `TrayLink.cs`) und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
   wird als „Clippy eyt“ mit eigener `AppId`.
   Geteilt bleibt der Export-Ordner in „Videos“.
 - **Sprachen** (eyt 27.12.2026): ein Programm, Deutsch und Englisch, Einstellungen → Programm → Sprache (`AppSettings.Language`: „de“, „en“, null = wie Windows).
@@ -68,7 +69,7 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   bleiben Deutsch und werden nur für die Anzeige übersetzt. Installer: `[Messages]`/`[CustomMessages]` mit `de.` und `en.`. Changelog-Texte bleiben Deutsch.
 - **Commits:** Jeder Commit nennt eyt als Mit-Autor (eyt 27.12.2026, sonst fehlt eyt bei GitHub unter „Contributors“). Letzte Zeilen der Nachricht:
   `Co-Authored-By: eyt <68346699+BobKabo@users.noreply.github.com>`, nie die echte E-Mail. Alte Commits nicht umschreiben.
-- **Neues vom Original holen** (zuletzt 27.12.2026, Stand `e749421`): `git merge` mit `KevOnFire/clip-manager` main, nie Dateien kopieren, sonst fehlt Git
+- **Neues vom Original holen** (zuletzt 27.12.2026, Stand `b1815bc`): `git merge` mit `KevOnFire/clip-manager` main, nie Dateien kopieren, sonst fehlt Git
   beim nächsten Mal der gemeinsame Stand. Bewusst draußen: Feedback-Seite samt `feedback-worker/` (landet in Kevs Discord), Startbildschirm „Aufgewacht“
   (lebt vom Auge des Wolfs), alles zu extra installiertem OBS. Danach auf `"ClipManager"` als Datenordner, auf Meldungen ohne `SiteDialog` und auf Texte ohne `L` prüfen.
   Das Spiel-Icon steht hier unter dem Bild links neben Name und Infos, scharfkantig (`GameIconTemplate` in `SiteStyles.xaml`).
@@ -146,7 +147,7 @@ src/ClipManager.Core/     Logik ohne Oberfläche (net10.0, läuft auch unter Lin
   Library/                ClipGames (Spiel aus Dateinamen, Gruppieren), ClipPreview (Vorschaubild/Hover ab geschnittenem Anfang), ClipScanner, ClipFile, LibraryDb (SQLite, inkl. eigene Kategorien), LibraryQuery (Filter/Sort/Seiten, Seitengröße aus Spalten, Auswahlbereich), ClipFileOps (Kopie/Umbenennen)
   Media/                  Ai/ (KI-Verfolgen: AiTracking, VitTracker, Sam2Tracker, Sam2Models, OnnxSessions), RawFrames (Bilder per FFmpeg-Pipe), ObjectTracker + GrayFrameReader (alter Tracker, Ausweg), FfmpegLocator, FfmpegProbe (Version + GPU-Test), MediaInfo (ffprobe), ThumbnailCache, FilmstripCache (Zeitleiste), AudioTrackCache + Waveform (Spuren als WAV), TempoStream (Ton-Tempo ohne Tonhöhe, SoundTouch), VideoColor (Farbraum des Videos), GifPreview (fertiges GIF als Einzelbilder für die Vorschau), ProcessRunner
   Export/                 ExportPlanner (Bitrate/Auflösung aus Limit), ExportCommand (FFmpeg-Filtergraph), Exporter (Lauf, Fortschritt, Größen-Check + Wiederholung), StillExporter (Standbild), GifExporter + GifPlanner + GifEstimate (GIF rechnen, verkleinern, Größe schätzen), SnapshotTexts
-  Recording/              eingebaute Aufnahme: RecorderStatus (Stand lesen), RecorderConfig (Einstellungen ändern), RecorderLink (Bescheid geben), RecorderKeys (Clip-Taste), RecorderApps
+  Recording/              eingebaute Aufnahme: RecordingConfig (aufnahme.json), RecordingStatus, RecorderLink (Leitung), RecordingSetup (Wahl im Assistenten → Einstellungen), RecordingPresets, ObsImport (aus OBS übernehmen), RecordingMigration
   Toast/                  Clip-Einblendung (Einstellungen, Platz, Designs, GDI+-Zeichenfläche); wird auch in ClippyMini eingebaut, siehe „Clip-Einblendung“
   Splash/                 EytLogo (Logo als Vektor-Teile), SplashDesigns (Liste, Farb-Mischungen, Zufall)
   Discord/                DiscordWebhook (Link prüfen/zerlegen), DiscordChannel (Einstellungen), DiscordSender (hochladen, prüfen, löschen)
@@ -209,7 +210,7 @@ src/ClipManager/          WPF-Oberfläche (net10.0-windows)
   Editor/TrackPlayer      NAudio: Spuren gemischt abspielen (an/aus, Lautstärke, stumme Stellen)
   Editor/TrackRowViewModel  Spur-Kopf (Farbstreifen, Name, Haken, Lautstärke); Namen und Farben global in settings.json
                           (TrackNames, TrackColors; Standardfarben in AppSettings.Palette)
-  Views/SettingsView      Glas-Design: links Bereiche (Allgemein, Export, Tonspuren, Design, Aufnahme, Einblendung, Programm) als Glas-Tafel (`GlassNavItem`, gewählt = Akzent + Strich), rechts nur der gewählte Bereich (blendet ein), Karten = `GlassCard`; Logo im Hintergrund wie in der Bibliothek.
+  Views/SettingsView      Glas-Design: links Bereiche (Allgemein, Export, Design, Aufnahme, Einblendung, Programm) als Glas-Tafel (`GlassNavItem`, gewählt = Akzent + Strich), rechts nur der gewählte Bereich (blendet ein), Karten = `GlassCard`; Logo im Hintergrund wie in der Bibliothek.
                           Inhalt: Ordner (+ Unterordner an/aus), Player-Farben, Discord, Export-Ordner, Tonspuren (Name, Farbe, standardmäßig an, +/–), Design (Farbverlauf + Akzentfarbe), Updates, FFmpeg/GPU, Credits ganz unten ("Credits to Yippie for the Logo and the Name", Wortlaut von Kev)
   SingleInstance          Clippy läuft nur einmal: zweiter Start holt das offene Fenster nach vorne (Mutex + EventWaitHandle), mit `--aufnahme` gleich auf Einstellungen → Aufnahme, und beendet sich
   AppUpdater, ShellFiles, ClipboardFiles (Bild/Datei für Discord kopieren), Dialogs, FolderPicker
@@ -275,8 +276,7 @@ Grundregel: Alles, was sich ohne Fenster testen lässt, gehört nach `ClipManage
 | Tonspuren als WAV (Cache, 3 Tage seit letzter Nutzung, höchstens `AudioCacheMaxGb`, Standard 5 GB) | `%LocalAppData%\Clippy-eyt\audio\` (oder eigener Ordner `CacheFolder`) |
 | Zwischen-Exporte, Standbilder und GIFs (2 Tage) | `%TEMP%\Clippy-eyt\Export\` |
 | Fehler-Log | `%LocalAppData%\Clippy-eyt\log.txt` |
-| Stand der eingebauten Aufnahme (für die Anzeige in Clippy) | `%AppData%\Clippy-eyt\rekorder.txt` |
-| Eingebaute Aufnahme: Einstellungen (`einstellungen.json`), Protokoll (`protokoll.txt`) | `%LocalAppData%\Clippy-eyt\rekorder\`, Clips in `Videos\Clippy` |
+| Eingebaute Aufnahme: Einstellungen, Stand und Protokoll | `%AppData%\Clippy-eyt\aufnahme.json`, `aufnahme-stand.txt`, `%LocalAppData%\Clippy-eyt\aufnahme\protokoll.txt`, Clips in `Videos\Clippy` |
 | Exporte (Standard) | `Videos\Clip Manager Exporte` |
 
 ## Kevs OBS-Setup (Referenz für Tests und Spuren-Namen)

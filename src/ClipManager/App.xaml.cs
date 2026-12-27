@@ -198,6 +198,13 @@ public partial class App : Application
         var localDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder);
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
+        // Für „Mit Adminrechten aufnehmen“ startet Clippy sich selbst, macht nur das und geht wieder zu
+        if (Recording.AdminSetup.RunIfAsked(e.Args) is { } done)
+        {
+            Shutdown(done);
+            return;
+        }
+
         WaitForRestart(e.Args);
 
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
@@ -266,8 +273,7 @@ public partial class App : Application
     /// <summary>Clippy neu starten, samt Aufnahme und Mini-Programm (die startet das neue Clippy wieder).</summary>
     public static async Task RestartAsync()
     {
-        ToastMini.Stop();
-        await RecorderApp.StopAsync();
+        await ToastMini.StopAsync();
         using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{RestartArgument} {Environment.ProcessId}")
         {
             UseShellExecute = false,
@@ -292,6 +298,19 @@ public partial class App : Application
         catch (ArgumentException)
         {
             // Ist schon zu
+        }
+    }
+
+    /// <summary>Die mitgelieferten Clip-Töne liegen an einem festen Ort, der auch nach einem Umzug von Clippy noch stimmt.</summary>
+    private static void CopyClipSounds()
+    {
+        try
+        {
+            Core.Obs.ObsScripts.Sync(Path.Combine(AppDirectory, "obs"), Core.Obs.ObsScripts.DefaultTarget);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Clip-Töne kopieren", ex);
         }
     }
 
@@ -374,8 +393,9 @@ public partial class App : Application
             ApplyCacheRoot();
             await Task.Run(() => AudioTracks.Cleanup());
             await Task.Run(CleanupExportTemp);
+            await Task.Run(CopyClipSounds);
+            Recording.OwnRecorder.TakeOverOldSettings();
             ToastMini.OnStartup();
-            RecorderApp.OnStartup();
 
             await Step(L.T("FFmpeg suchen …"), 40);
             var ffmpeg = LocateFfmpeg();

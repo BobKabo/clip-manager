@@ -12,6 +12,7 @@ using ClipManager.Core.Settings;
 using ClipManager.Core.Updates;
 using ClipManager.Theme;
 using ClipManager.Editor;
+using ClipManager.Recording;
 using ClipManager.Views;
 using Wpf.Ui.Controls;
 
@@ -29,7 +30,7 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         VersionText.Text = $"Version {AppUpdater.CurrentVersionText}";
         _library.SettingsRequested += (_, _) => ShowSettings();
-        _library.RecorderRequested += (_, _) => ShowRecorder();
+        _library.RecorderRequested += (_, _) => ShowRecorder(setup: true);
         _settings.LibraryRequested += (_, _) => ShowLibrary();
         _settings.MarkAllSeenRequested += (_, _) => _library.MarkAllSeen();
         FirstLoad = ShowLibrary();
@@ -170,30 +171,26 @@ public partial class MainWindow : FluentWindow
     private readonly DispatcherTimer _recorderTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private static readonly Brush RecordingBrush = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
     private static readonly Brush IdleBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private RecorderStatus? _recorder;
+    private (string Text, string State, bool NoPicture)? _recorder;
 
     /// <summary>Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Neue Clips kommen von selbst in die Bibliothek.</summary>
     private void RefreshRecorder()
     {
-        var recorder = RecorderApp.Status();
-        if (RecorderApp.AddClipFolder(recorder))
-        {
-            _ = _library.RefreshAsync();
-        }
-
-        if (recorder == _recorder)
+        var status = OwnRecorder.Status();
+        var shown = (status.Headline, status.State, status.NoPicture);
+        if (shown == _recorder)
         {
             return;
         }
 
-        _recorder = recorder;
-        RecorderPanel.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        _recorder = shown;
+        RecorderPanel.Visibility = OwnRecorder.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
         RecorderPanel.ToolTip = L.T("Klick: Aufnahme ansehen und einstellen");
-        RecorderText.Text = recorder.Text;
-        RecorderDot.Fill = recorder.State switch
+        RecorderText.Text = status.Headline;
+        RecorderDot.Fill = status switch
         {
-            RecorderState.Capturing => RecordingBrush,
-            RecorderState.Failed => WarnBrush,
+            { State: "failed" } or { NoPicture: true } => WarnBrush,
+            { State: "capturing" or "ending" } => RecordingBrush,
             _ => IdleBrush,
         };
     }
@@ -204,7 +201,8 @@ public partial class MainWindow : FluentWindow
     /// Einstellungen → Aufnahme zeigen. Kommt auch von außen (Symbol der Aufnahme neben der Uhr): Ist gerade ein Dialog offen, bleibt
     /// alles, wie es ist, sonst ginge der Editor unter einem laufenden Export zu.
     /// </summary>
-    public void ShowRecorder()
+    /// <param name="setup">Gleich einschalten, beim ersten Mal mit dem Einrichtungs-Assistenten.</param>
+    public void ShowRecorder(bool setup = false)
     {
         if (System.Windows.Interop.ComponentDispatcher.IsThreadModal)
         {
@@ -213,6 +211,10 @@ public partial class MainWindow : FluentWindow
 
         _settings.ShowRecorder();
         ShowSettings();
+        if (setup)
+        {
+            _settings.StartRecording();
+        }
     }
 
     // ---------- Speicherplatz ----------
@@ -855,6 +857,7 @@ public partial class MainWindow : FluentWindow
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         SaveBounds();
+        OwnRecorder.Flush();
         base.OnClosing(e);
     }
 

@@ -1,23 +1,23 @@
-# Testet die eingebaute Aufnahme im GitHub-Workflow unter echtem Windows: erst den Rekorder allein (Bildschirm, Vollbild-Programm),
-# dann zusammen mit Clippy (startet mit, erkennt ein "Steam-Spiel", F9 speichert, Clip-Ordner kommt in die Bibliothek)
-# und die Bedienung in Clippys Einstellungen (Clip-Länge ändern, „Clip speichern“). Die Aufnahme selbst hat kein Fenster.
+# Testet die eingebaute Aufnahme im GitHub-Workflow unter echtem Windows, zusammen mit dem Tray-Programm:
+# startet mit, erkennt ein "Steam-Spiel", F9 speichert, Benennung, Filter, Pegel, Mikro-Meldung, Neustart nach Absturz, sauberes Beenden,
+# kein Kontakt ins Internet, Verbrauch im Leerlauf und beim Aufnehmen (auf Wunsch neben dem normalen OBS).
 # ffplay spielt das Spiel. Eine Grafikkarte oder Tongeräte gibt es hier nicht, das kann nur ein echter PC zeigen.
-# Aufruf: pwsh src/ClippyRekorder/aufnahme-testen.ps1 -Programm publish -Out aufnahme-test
+# Aufruf: pwsh src/ClippyRekorder/aufnahme-testen.ps1 -Programm publish -Out aufnahme-test [-Obs <Ordner mit entpacktem OBS>]
 param(
     [Parameter(Mandatory)] [string] $Programm,
-    [Parameter(Mandatory)] [string] $Out
+    [Parameter(Mandatory)] [string] $Out,
+    [string] $Obs = ''
 )
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Drawing
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 $Programm = (Resolve-Path $Programm).Path
-$rekorder = "$Programm/rekorder/ClippyRekorder.exe"
 $ff = "$Programm/ffmpeg"
-$daten = "$env:LOCALAPPDATA/Clippy-eyt/rekorder"
-$protokoll = "$daten/protokoll.txt"
-$stand = "$env:APPDATA/Clippy-eyt/rekorder.txt"
+$daten = "$env:APPDATA/Clippy-eyt"
+$protokoll = "$env:LOCALAPPDATA/Clippy-eyt/aufnahme/protokoll.txt"
+$stand = "$daten/aufnahme-stand.txt"
+$clips = "$Out/Clips Größe"
 $testbild = '-an -f lavfi -i testsrc2=size=1280x720:rate=60'
 $fehler = 0
 
@@ -27,171 +27,320 @@ function Pruefe([bool] $ok, [string] $was) {
 }
 function Foto([string] $name) { & "$ff/ffmpeg.exe" -v error -y -f gdigrab -i desktop -frames:v 1 "$Out/$name.png" }
 function Warte([scriptblock] $bis, [int] $sekunden) {
-    for ($i = 0; $i -lt $sekunden * 2 -and -not (& $bis); $i++) { Start-Sleep -Milliseconds 500 }
+    for ($i = 0; $i -lt $sekunden * 4; $i++) { if (& $bis) { return $true }; Start-Sleep -Milliseconds 250 }
+    return $false
 }
+function Stand([string] $was) {
+    try { foreach ($z in Get-Content $stand -Encoding utf8) { if ($z.StartsWith("$was=")) { return $z.Substring($was.Length + 1) } } } catch { }
+    return ''
+}
+function Rekorder { Get-Process ClippyRekorder -ErrorAction SilentlyContinue | Select-Object -First 1 }
 
 Add-Type -Namespace Test -Name Fenster -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);
 '@
 function Taste([byte] $taste) {
     [Test.Fenster]::keybd_event($taste, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
     [Test.Fenster]::keybd_event($taste, 0, 2, [UIntPtr]::Zero)
 }
 # Windows lässt nur nach einem Tastendruck ein anderes Fenster nach vorne. Ein echtes Spiel ist beim Spielen immer vorne.
-function NachVorne($programm) {
-    $programm.Refresh()
+function NachVorne($p) {
+    [void] (Warte { $p.Refresh(); $p.MainWindowHandle -ne 0 } 10)
     [Test.Fenster]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
-    [Test.Fenster]::SetForegroundWindow($programm.MainWindowHandle) | Out-Null
+    [void] [Test.Fenster]::SetForegroundWindow($p.MainWindowHandle)
     [Test.Fenster]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
     Start-Sleep 1
-    Notiz "       Vorne: $([Test.Fenster]::GetForegroundWindow()), gewollt: $($programm.MainWindowHandle)"
+    if ([Test.Fenster]::GetForegroundWindow() -ne $p.MainWindowHandle) { Notiz '       Achtung: Fenster ist nicht vorne' }
 }
-function PruefeClip($clip, [string] $was, [string[]] $spuren) {
-    $info = & "$ff/ffprobe.exe" -v error -show_streams -show_format -of json $clip.FullName | ConvertFrom-Json
-    $namen = @(($info.streams | Where-Object codec_type -eq audio).tags.handler_name)
-    $hell = & "$ff/ffmpeg.exe" -v error -sseof -2 -i $clip.FullName -vf 'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-' -frames:v 1 -f null -
-    $wert = [double]("$hell" -replace '(?s).*YAVG=([\d.]+).*', '$1')
-    Notiz "       $($clip.Name), $($info.format.duration) s, Helligkeit $wert, Spuren: $($namen -join ', ')"
-    Pruefe (($namen -join ',') -eq ($spuren -join ',')) "${was}: Tonspuren heißen richtig"
-    Pruefe (($info.streams | Where-Object codec_type -eq video).tags.handler_name -eq 'ClippyVideo') "${was}: Clippy erkennt den Clip als eigenen"
-    Pruefe ($wert -gt 30) "${was}: Bild ist nicht schwarz"
-    if ($was -ne 'Monitor') {
-        $hell = & "$ff/ffmpeg.exe" -v error -i $clip.FullName -vf 'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-' -frames:v 1 -f null -
-        $wert = [double]("$hell" -replace '(?s).*YAVG=([\d.]+).*', '$1')
-        Pruefe ($wert -gt 30) "${was}: Clip fängt nicht schwarz an (Helligkeit $wert)"
+
+# Befehl über die Pipe, wie Clippy es macht. Ergebnis ist die Antwort.
+$leitung = "ClippyEytRekorder-$((Get-Process -Id $PID).SessionId)-$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
+function Frage([hashtable] $befehl) {
+    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut')
+    try {
+        $pipe.Connect(5000)
+        $w = [IO.StreamWriter]::new($pipe); $w.AutoFlush = $true
+        $r = [IO.StreamReader]::new($pipe)
+        $befehl.n = 1
+        $w.WriteLine(($befehl | ConvertTo-Json -Compress -Depth 9))
+        return $r.ReadLine() | ConvertFrom-Json
+    } finally { $pipe.Dispose() }
+}
+
+function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0, [bool] $spielton = $true, [bool] $nurspiel = $false) {
+    New-Item -ItemType Directory -Force $daten, $clips | Out-Null
+    $e = @{
+        video = @{ source = $quelle; fpsNum = $bps; outputHeight = $hoehe }
+        encoder = @{ id = 'obs_x264'; settings = @{ rate_control = 'CBR'; bitrate = 6000; preset = 'veryfast' } }
+        audio = @{ tracks = @(@{ name = 'Alles'; bitrate = 160 }, @{ name = 'Spiel'; bitrate = 160 }, @{ name = 'Mikro'; bitrate = 160 }, @{ name = 'Discord'; bitrate = 160 }) }
+        sources = @(
+            @{ key = 'spiel'; name = 'Spiel'; obsId = ''; mixers = 3 }
+            @{ key = 'mikro'; name = 'Mikro'; obsId = 'wasapi_input_capture'; settings = @{ device_id = 'default' }; mixers = 5
+               filters = @(
+                 @{ name = 'Rauschen'; id = 'noise_suppress_filter_v2'; settings = @{ method = 'rnnoise' } }
+                 @{ name = 'Limiter'; id = 'limiter_filter'; settings = @{ threshold = $limiter } }) }
+            @{ key = 'discord'; name = 'Discord'; obsId = 'wasapi_process_output_capture'; settings = @{ window = 'Discord:Chrome_WidgetWin_1:Discord.exe'; priority = 2 }; mixers = 9 })
+        clip = @{ seconds = $sekunden; folder = $clips; nameByGame = $true }
+        hotkeys = @{ clip = @{ key = 'OBS_KEY_F9' } }
+        onlyWithGame = $nurspiel
     }
-    return [double]$info.format.duration
+    if (-not $spielton) { $e.sources = @($e.sources | Where-Object { $_.key -ne 'spiel' }) }
+    $e | ConvertTo-Json -Depth 9 | Set-Content "$daten/aufnahme.json" -Encoding utf8NoBOM
 }
 
-# 1) Rekorder allein
-$spiel = Start-Process "$ff/ffplay.exe" -PassThru -ArgumentList "-fs $testbild"
-Start-Sleep 4
-foreach ($bild in 'Monitor', 'Game') {
-    if ($bild -eq 'Game') { NachVorne $spiel }
-    $p = Start-Process $rekorder -PassThru -ArgumentList '--selbsttest', "`"$Out/$bild`"", $bild
-    $fertig = $p.WaitForExit(90000)
-    if (-not $fertig) { $p.Kill() }
-    Copy-Item $protokoll "$Out/$bild.txt" -ErrorAction SilentlyContinue
-    Pruefe ($fertig -and $p.ExitCode -eq 0) "${bild}: Selbsttest"
-    $clip = Get-ChildItem "$Out/$bild" -Filter *.mp4 -ErrorAction SilentlyContinue | Select-Object -First 1
-    if (-not $clip) { Pruefe $false "${bild}: Clip gespeichert"; Get-Content $protokoll; continue }
-    $erste = if ($bild -eq 'Game') { 'Spiel' } else { 'PC-Ton' }
-    $dauer = (PruefeClip $clip $bild @('Alles', $erste, 'Mikro', 'Discord', 'Musik', 'Browser'))[-1]
-    Pruefe ($dauer -ge 9.5 -and $dauer -le 11.5) "${bild}: 10 s eingestellt, $dauer s bekommen"
+function PruefeClip($clip, [string] $was, [double] $sekunden) {
+    $info = & "$ff/ffprobe.exe" -v error -show_streams -show_format -of json $clip.FullName | ConvertFrom-Json
+    $namen = @(($info.streams | Where-Object codec_type -eq audio).tags.handler_name) -join ','
+    $bild = $info.streams | Where-Object codec_type -eq video
+    $dauer = [double]$info.format.duration
+    $hell = & "$ff/ffmpeg.exe" -v error -i $clip.FullName -vf 'fps=2,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-' -f null - | Select-String 'YAVG=([\d.]+)' | ForEach-Object { [double]$_.Matches[0].Groups[1].Value }
+    Notiz "       $($clip.Name): $dauer s, $($bild.width)x$($bild.height) $($bild.avg_frame_rate), Helligkeit $(($hell | Measure-Object -Minimum).Minimum) bis $(($hell | Measure-Object -Maximum).Maximum), Spuren: $namen"
+    Pruefe ($dauer -ge $sekunden - 0.5 -and $dauer -le $sekunden + 1.6) "${was}: $sekunden s eingestellt, $dauer s bekommen"
+    Pruefe ($hell.Count -gt 0 -and ($hell | Measure-Object -Minimum).Minimum -gt 30) "${was}: Bild ist nie schwarz"
+    Pruefe (@($info.streams | Where-Object codec_type -eq audio).Count -eq 4) "${was}: vier Tonspuren"
+    Pruefe ($namen -eq 'Alles,Spiel,Mikro,Discord' -and $bild.tags.handler_name -eq 'ClippyVideo') "${was}: Spurnamen stehen im Clip ($namen)"
 }
-$spiel.Kill()
 
-# 2) Mit Clippy. Ein Browser im Vollbild darf nicht als Spiel gelten. Das "Steam-Spiel" läuft im normalen Fenster und muss am Ordner
-#    erkannt und nach dem Namen aus Steam benannt werden.
+function Verbrauch([string[]] $namen, [int] $sekunden) {
+    $vorher = (Get-Process $namen -ErrorAction SilentlyContinue | Measure-Object { $_.TotalProcessorTime.TotalMilliseconds } -Sum).Sum
+    Start-Sleep $sekunden
+    $p = Get-Process $namen -ErrorAction SilentlyContinue
+    $nachher = ($p | Measure-Object { $_.TotalProcessorTime.TotalMilliseconds } -Sum).Sum
+    return [pscustomobject]@{
+        Cpu = [math]::Round(($nachher - $vorher) / $sekunden / 10 / $env:NUMBER_OF_PROCESSORS, 2)
+        Ram = [math]::Round(($p | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)
+    }
+}
+
+# ---------- Aufbau ----------
 $steam = "$Out/Steam/steamapps"
-New-Item -ItemType Directory -Force "$steam/common", "$env:APPDATA/Clippy-eyt" | Out-Null
+New-Item -ItemType Directory -Force "$steam/common", $daten | Out-Null
 Copy-Item $ff "$steam/common/testspiel_ordner" -Recurse
 Rename-Item "$steam/common/testspiel_ordner/ffplay.exe" spiel.exe
 Copy-Item $ff "$Out/browser" -Recurse
-Rename-Item "$Out/browser/ffplay.exe" zen.exe
+Rename-Item "$Out/browser/ffplay.exe" firefox.exe
 '"AppState" { "appid" "1" "name" "Mein Testspiel: Teil 2™" "installdir" "testspiel_ordner" }' | Set-Content "$steam/appmanifest_1.acf"
-# LastRunVersion: sonst kommt auf main, wo es das Release schon gibt, „Was ist neu“, und unter einem offenen Fenster wechselt Clippy die Seite nicht
-Set-Content "$env:APPDATA/Clippy-eyt/settings.json" '{ "RecorderEnabled": true, "LastRunVersion": "999.0.0" }' -Encoding utf8NoBOM
-Set-Content "$env:APPDATA/Clippy-eyt/einblendung.txt" "an=1" -Encoding utf8NoBOM
+Set-Content "$daten/einblendung.txt" "an=1`naufnahme=1`nclipton=C:\Windows\Media\chimes.wav`ncliptonlaut=40" -Encoding utf8NoBOM
+Clear-DnsClientCache
 
-$clippy = Start-Process "$Programm/ClipManager.exe" -PassThru
-Warte { (Test-Path $stand) -and (Get-Content $stand -Raw) -match 'state=waiting[\s\S]*starting=0' } 40
-Pruefe ((Test-Path $stand) -and (Get-Content $stand -Raw) -match 'state=waiting[\s\S]*starting=0') 'Aufnahme startet mit Clippy und wartet auf ein Spiel'
-Start-Sleep 6
+# ---------- 1) Nur Spiel ----------
+Einstellungen 'game'
+$mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 30) "Tray-Programm startet die Aufnahme, sie wartet auf ein Spiel (Stand: $(Stand 'recorder') $(Stand 'error'))"
+Foto '1-tray'
+$ruhe = Verbrauch 'ClippyRekorder', 'ClippyMini' 15
+Notiz "       Leerlauf ohne Spiel: $($ruhe.Cpu) % Prozessor, $($ruhe.Ram) MB"
 
-$browser = Start-Process "$Out/browser/zen.exe" -PassThru -ArgumentList "-fs $testbild"
+$browser = Start-Process "$Out/browser/firefox.exe" -PassThru -ArgumentList "-fs $testbild"
 Start-Sleep 3; NachVorne $browser; Start-Sleep 4
 $browser.Kill()
-Pruefe ((Get-Content $protokoll -Raw) -notmatch 'Spiel erkannt:[^\n]*zen\.exe') 'Browser im Vollbild gilt nicht als Spiel'
+Pruefe ((Get-Content $protokoll -Raw) -notmatch 'Spiel erkannt') 'Browser im Vollbild gilt nicht als Spiel'
 
-$spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -ArgumentList "-x 800 -y 600 $testbild"
-Start-Sleep 3; NachVorne $spiel
-Warte { (Get-Content $stand -Raw) -match 'state=capturing' } 20
-Pruefe ((Get-Content $stand -Raw) -match 'state=capturing\s+game=Mein Testspiel Teil 2\s') 'Spiel aus Steam im normalen Fenster erkannt'
-Start-Sleep 8
+$spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -ArgumentList "-x 1280 -y 720 $testbild"
+Start-Sleep 2; NachVorne $spiel
+Pruefe (Warte { (Stand 'recorder') -eq 'capturing' } 25) "Spiel aus Steam im normalen Fenster erkannt: $(Stand 'game')"
+Pruefe ((Stand 'game') -eq 'Mein Testspiel Teil 2') 'Name kommt aus Steam'
+Start-Sleep 13
+$aufnahme = Verbrauch 'ClippyRekorder', 'ClippyMini' 10
+Notiz "       Aufnahme (Prozessor rechnet das Video, keine Grafikkarte da): $($aufnahme.Cpu) % Prozessor, $($aufnahme.Ram) MB"
 Taste 0x78 # F9
-Start-Sleep -Milliseconds 2500; Foto '1-clip-im-spiel'
-Start-Sleep 3
-# Der Testrechner hat kein Mikro: Das ist dasselbe wie ein abgestecktes
-Pruefe ((Get-Content $stand -Raw) -match 'mic=silent') 'Mikro ohne Ton wird bemerkt'
-$clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter *.mp4 -ErrorAction SilentlyContinue)
-Pruefe ($clips.Count -eq 1 -and $clips[0].Name -like 'Mein Testspiel Teil 2 20*') "F9 speichert den Clip mit richtigem Namen: $($clips.Name -join ', ')"
-if ($clips) { PruefeClip $clips[0] 'Clippy' @('Alles', 'Spiel', 'Mikro', 'Discord', 'Musik', 'Browser') | Out-Null }
-
-$ordner = (Get-Content "$env:APPDATA/Clippy-eyt/settings.json" -Raw | ConvertFrom-Json).ClipFolders
-Pruefe (@(@($ordner) -like '*\Clippy').Count -eq 1) "Clip-Ordner steht in der Bibliothek: $ordner"
-Pruefe (-not $clippy.HasExited) 'Clippy läuft noch'
-NachVorne $clippy; Start-Sleep 5; Foto '2-bibliothek'
-
-# Aufnahme in Clippys Einstellungen bedienen
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-function Finde([string] $eigenschaft, [string] $wert) {
-    $clippy.Refresh()
-    $fenster = [Windows.Automation.AutomationElement]::FromHandle($clippy.MainWindowHandle)
-    $fenster.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::$eigenschaft, $wert))
-}
-function Klick([string] $name) { (Finde 'NameProperty' $name).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
-function Waehle([string] $name) { (Finde 'NameProperty' $name).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select() }
-function Gewaehlt([string] $name) { (Finde 'NameProperty' $name).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected }
-Klick 'Einstellungen'
-Start-Sleep 2
-Waehle 'einblendung'; Start-Sleep 2; Foto '4-einblendung'
-Waehle 'aufnahme'; Start-Sleep 2; Foto '4-aufnahme'
-Waehle 'Clip-Länge: 30 s'
-Warte { (Get-Content $stand -Raw) -match 'starting=0[\s\S]*length=30\s' } 20
-Pruefe ((Get-Content "$daten/einstellungen.json" -Raw | ConvertFrom-Json).ClipSeconds -eq 30) 'Clippy speichert die Clip-Länge'
-Pruefe ((Get-Content $protokoll -Raw) -match 'Puffer läuft: 30 s') 'Aufnahme übernimmt die Clip-Länge sofort'
-$starts = [regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count
-(Finde 'NameProperty' 'Mikro-Lautstärke').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(6)
-Warte { (Get-Content $protokoll -Raw) -match 'Mikro: Standard, 6 dB' } 10
+Start-Sleep -Milliseconds 1200; Foto '2-einblendung'
+Pruefe (Warte { (Stand 'clip') -ne '' } 15) 'F9 speichert einen Clip'
 Start-Sleep 1
-Pruefe ((Get-Content "$daten/einstellungen.json" -Raw | ConvertFrom-Json).MicrophoneDb -eq 6) 'Clippy speichert die Mikro-Lautstärke'
-Pruefe ((Get-Content $protokoll -Raw) -match 'Mikro: Standard, 6 dB') 'Aufnahme übernimmt die Mikro-Lautstärke'
-Pruefe ([regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count -eq $starts) 'Puffer läuft dabei weiter'
-NachVorne $spiel
-Warte { (Get-Content $stand -Raw) -match 'state=capturing' } 20
-Start-Sleep 6
-Klick 'Clip speichern'
-Warte { (Get-Content $stand -Raw) -match 'clip=[^\r\n]+' -and @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter 'Mein Testspiel*.mp4').Count -eq 2 } 20
-$clips = @(Get-ChildItem "$([Environment]::GetFolderPath('MyVideos'))/Clippy" -Filter 'Mein Testspiel*.mp4')
-Pruefe ($clips.Count -eq 2) "Knopf in Clippy speichert einen Clip: $($clips.Name -join ', ')"
-NachVorne $clippy; Start-Sleep 2; Foto '5-aufnahme-im-spiel'
-(Finde 'AutomationIdProperty' 'SectionScroller').GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(-1, 100)
-Start-Sleep 1; Foto '6-aufnahme-unten'
-$spiel.Kill()
-Pruefe (-not $clippy.HasExited) 'Clippy läuft nach dem Einstellen noch'
+$datei = @(Get-ChildItem $clips -Filter *.mp4)
+Pruefe ($datei.Count -eq 1 -and $datei[0].Name -match '^Mein Testspiel Teil 2 \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.mp4$') "Clip heißt nach dem Spiel: $($datei.Name -join ', ')"
+if ($datei) { PruefeClip $datei[0] 'Spiel' 10 }
+Pruefe ((Stand 'mic') -eq 'silent') "Mikro ohne Ton wird bemerkt (Stand: $(Stand 'mic'))"
 
-# Zweiter Start (oder Klick auf das Symbol neben der Uhr) öffnet kein eigenes Fenster, sondern Clippys Seite
-Waehle 'allgemein'; Start-Sleep 1
-Start-Process $rekorder
-Warte { Gewaehlt 'aufnahme' } 20
-Pruefe (Gewaehlt 'aufnahme') 'ClippyRekorder.exe öffnet die Seite in Clippy'
-Start-Sleep 2; Foto '3-aufnahme'
-$laeuft = @(Get-Process ClippyRekorder)
-Pruefe ($laeuft.Count -eq 1) 'Aufnahme läuft nur einmal'
-Pruefe (@($laeuft | Where-Object MainWindowHandle -ne 0).Count -eq 0) 'Aufnahme hat kein eigenes Fenster'
-Pruefe (@(Get-Process ClipManager).Count -eq 1) 'Clippy läuft nur einmal'
-
-# 3) Beenden wie Installer und Update
-$p = Start-Process $rekorder -PassThru -ArgumentList '--beenden'
-Pruefe ($p.WaitForExit(40000) -and $p.ExitCode -eq 0) 'Aufnahme lässt sich beenden'
-Pruefe ($null -eq (Get-Process ClippyRekorder -ErrorAction SilentlyContinue)) 'Aufnahme ist wirklich zu'
-Pruefe ((Get-Content $stand -Raw) -match 'state=closed') 'Clippy erfährt, dass die Aufnahme zu ist'
-$clippy.Kill()
-Start-Process "$Programm/ClippyMini.exe" '--beenden' -Wait
-Copy-Item $protokoll "$Out/clippy.txt"
-Copy-Item "$env:LOCALAPPDATA/Clippy-eyt/log.txt" "$Out/clippy-log.txt" -ErrorAction SilentlyContinue
-if ($fehler) { Get-Content "$Out/clippy.txt", "$Out/clippy-log.txt" -ErrorAction SilentlyContinue }
-Remove-Item "$Out/Steam", "$Out/browser" -Recurse -Force -ErrorAction SilentlyContinue
-Notiz "Fehler: $fehler"
-
-# Bildschirmfotos zusätzlich ins Log, damit man sie ohne Artifact-Download ansehen kann
-Write-Host '::group::Bildschirmfotos (Base64)'
-foreach ($f in Get-ChildItem $Out -Filter *.png) {
-    & "$ff/ffmpeg.exe" -v error -y -i $f.FullName -q:v 4 "$Out/$($f.BaseName).jpg"
-    Write-Host "BILD $($f.BaseName) $([Convert]::ToBase64String([IO.File]::ReadAllBytes("$Out/$($f.BaseName).jpg")))"
+# ---------- 2) Bedienen wie Clippy ----------
+$z = (Frage @{ cmd = 'state' }).data
+Notiz "       Stand: $($z | ConvertTo-Json -Compress)"
+Pruefe ($z.recording -and $z.encoder) 'Pipe antwortet'
+$pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut'); $pipe.Connect(5000)
+$besitzer = [IO.Pipes.PipesAclExtensions]::GetAccessControl($pipe).GetOwner([Security.Principal.SecurityIdentifier]).Value; $pipe.Dispose()
+Pruefe ($besitzer -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) 'Pipe gehört dem Benutzer selbst'
+$k = (Frage @{ cmd = 'catalog' }).data
+Notiz "       Filter: $($k.filters.name -join ', ')"
+Notiz "       Encoder: $($k.encoders.name -join ', ')"
+foreach ($id in 'limiter_filter', 'compressor_filter', 'noise_suppress_filter_v2', 'noise_gate_filter', 'expander_filter', 'gain_filter', 'basic_eq_filter', 'vst_filter') {
+    Pruefe ($k.filters.id -contains $id) "Filter $id ist da"
+    $seite = Frage @{ cmd = 'page'; kind = 'filter'; id = $id; settings = @{} }
+    Pruefe ($seite.ok -and $seite.data.properties.Count -gt 0) "Seite für $id hat $($seite.data.properties.Count) Einstellungen"
 }
-Write-Host '::endgroup::'
-exit $fehler
+foreach ($id in 'obs_x264', 'wasapi_input_capture') {
+    $seite = Frage @{ cmd = 'page'; kind = ($id -eq 'obs_x264' ? 'encoder' : 'input'); id = $id; settings = @{} }
+    $seite.data | ConvertTo-Json -Depth 9 | Set-Content "$Out/seite-$id.json" -Encoding utf8
+    Pruefe ($seite.ok -and $seite.data.properties.Count -gt 0) "Seite für $id"
+}
+$starts = [regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count
+Einstellungen 'game' 10 -20
+Pruefe (Frage @{ cmd = 'reload' }).ok 'Neue Einstellungen angekommen'
+Start-Sleep 2
+Pruefe ([regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count -eq $starts) 'Filter ändern unterbricht den Puffer nicht'
+function Pegel {
+    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut'); $pipe.Connect(5000)
+    try {
+        $w = [IO.StreamWriter]::new($pipe); $w.AutoFlush = $true; $w.WriteLine('{"cmd":"levels","on":true}')
+        $r = [IO.StreamReader]::new($pipe)
+        1..5 | ForEach-Object { $z = $r.ReadLine() }
+        return @(($z | ConvertFrom-Json).levels.PSObject.Properties.Name)
+    } finally { $pipe.Dispose() }
+}
+Pruefe ((Pegel) -contains 'spiel') "Pegel vom Spiel: $((Pegel) -join ', ')"
+Einstellungen 'game' 10 -20 -spielton $false
+[void] (Frage @{ cmd = 'reload' }); Start-Sleep 1
+Pruefe ((Pegel) -notcontains 'spiel') 'Ohne den Ton vom Spiel im Mixer ist er auch nicht dabei'
+Einstellungen 'game' 10 -20
+[void] (Frage @{ cmd = 'reload' }); Start-Sleep 1
+Pruefe ((Pegel) -contains 'spiel') 'Und lässt sich im Lauf wieder dazunehmen'
+
+# ---------- 3) Kein Internet ----------
+$p = Rekorder
+$netz = @(Get-NetTCPConnection -OwningProcess $p.Id -ErrorAction SilentlyContinue) + @(Get-NetUDPEndpoint -OwningProcess $p.Id -ErrorAction SilentlyContinue)
+Pruefe ($netz.Count -eq 0) "Aufnahme hat keine Netzwerk-Verbindung ($($netz.Count))"
+$namen = @(Get-DnsClientCache -ErrorAction SilentlyContinue | Where-Object Entry -Match 'obsproject|bobkabo|twitch|streamelements')
+Pruefe ($namen.Count -eq 0) "Niemand hat nach obsproject.com gefragt $($namen.Entry -join ', ')"
+
+# ---------- 4) Spiel zu, danach noch clippen ----------
+$spiel.Kill(); Start-Sleep 3
+Taste 0x78
+[void] (Warte { @(Get-ChildItem $clips -Filter 'Mein Testspiel*.mp4').Count -eq 2 } 15)
+Pruefe (@(Get-ChildItem $clips -Filter 'Mein Testspiel*.mp4').Count -eq 2) 'Clip direkt nach dem Beenden des Spiels geht noch'
+Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 25) 'Danach ruht die Aufnahme wieder'
+
+# ---------- 5) Absturz ----------
+$alt = (Rekorder).Id
+Stop-Process -Id $alt -Force
+Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'recorder') -eq 'idle' -and (Stand 'pid') -eq (Rekorder).Id } 40) 'Nach einem Absturz startet die Aufnahme von selbst neu'
+[void] (Frage @{ cmd = 'pause'; on = $true }); Start-Sleep 1
+$alt = (Rekorder).Id
+[void] [Test.Fenster]::NtSuspendProcess((Rekorder).Handle)
+$haengt = [Diagnostics.Stopwatch]::StartNew()
+Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'pid') -eq (Rekorder).Id } 170) "Hängt die Aufnahme, startet sie neu (nach $([int]$haengt.Elapsed.TotalSeconds) s)"
+Pruefe (Warte { (Stand 'recorder') -eq 'paused' } 15) 'Und die Pause bleibt dabei'
+[void] (Frage @{ cmd = 'pause'; on = $false })
+
+# ---------- 6) Ganzer Bildschirm, kleineres Bild ----------
+Einstellungen 'monitor' 8 -6 30 480
+[void] (Frage @{ cmd = 'reload' })
+Pruefe (Warte { (Stand 'recorder') -eq 'capturing' } 20) 'Ganzer Bildschirm nimmt sofort auf'
+Start-Sleep 11
+[void] (Frage @{ cmd = 'clip' })
+Pruefe (Warte { @(Get-ChildItem $clips -Filter 'Replay*.mp4').Count -eq 1 } 15) 'Clip vom Bildschirm gespeichert'
+Start-Sleep 1
+$datei = @(Get-ChildItem $clips -Filter 'Replay*.mp4')
+if ($datei) { PruefeClip $datei[0] 'Bildschirm' 8 }
+$spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -ArgumentList "-x 640 -y 360 $testbild"
+Start-Sleep 2; NachVorne $spiel
+Pruefe (Warte { (Stand 'game') -ne '' } 25) "Auch dabei wird das Spiel erkannt: $(Stand 'game')"
+Pruefe (Warte { (Get-Content $protokoll -Raw) -match "(?s)Spiel \(Ton\).{0,200}spiel\.exe" } 5) 'Und sein Ton eigens aufgenommen'
+$ton = Get-Content $protokoll -Raw
+Pruefe ($ton -notmatch "Spiel \(Ton\)'\] update settings:\s+executable: *\r?\n" -and [regex]::Matches($ton, 'initialized \(source: Spiel \(Ton\)\)').Count -le 1) 'Und zwar nur einmal'
+Pruefe ((Get-Content $protokoll -Raw) -notmatch 'title: [^…]') 'Im Protokoll stehen keine Fenstertitel'
+Start-Sleep 11
+[void] (Frage @{ cmd = 'clip' })
+Pruefe (Warte { @(Get-ChildItem $clips -Filter 'Mein Testspiel*.mp4').Count -eq 3 } 15) 'Clip vom Bildschirm mit Spiel gespeichert'
+Start-Sleep 1
+$datei = Get-ChildItem $clips -Filter 'Mein Testspiel*.mp4' | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($datei) { PruefeClip $datei 'Bildschirm mit Spiel' 8 }
+$spiel.Kill()
+Einstellungen 'monitor' 8 -6 30 480 -nurspiel $true
+[void] (Frage @{ cmd = 'reload' })
+Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 30) 'Auf Wunsch ruht auch der Bildschirm, solange kein Spiel läuft'
+$vorher = Get-Content "$daten/aufnahme.json" -Raw
+$pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut'); $pipe.Connect(5000)
+try {
+    $w = [IO.StreamWriter]::new($pipe); $w.AutoFlush = $true; $w.WriteLine('{"cmd":"test","on":true}')
+    Pruefe (Warte { (Stand 'recorder') -eq 'capturing' } 20) 'Für den Test-Clip nimmt sie kurz auch ohne Spiel auf'
+} finally { $pipe.Dispose() }
+Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 20) 'Geht Clippy dabei zu, ruht sie gleich wieder'
+Pruefe ((Get-Content "$daten/aufnahme.json" -Raw) -eq $vorher) 'Und in den Einstellungen steht davon nichts'
+Start-Sleep 5
+Notiz "       Stand in Ruhe: $((Frage @{ cmd = 'state' }).data | ConvertTo-Json -Compress)"
+
+# ---------- 7) Neben dem normalen OBS messen ----------
+if ($Obs) {
+    Einstellungen 'monitor' 30 -6 60 720
+    [void] (Frage @{ cmd = 'reload' }); Start-Sleep 12
+    $wir = Verbrauch 'ClippyRekorder', 'ClippyMini' 15
+    $e = Get-Content "$daten/aufnahme.json" -Raw | ConvertFrom-Json
+    $profil = "$Obs/config/obs-studio/basic/profiles/Test"; $szenen = "$Obs/config/obs-studio/basic/scenes"
+    New-Item -ItemType Directory -Force $profil, $szenen | Out-Null
+    Set-Content "$Obs/portable_mode.txt" ''
+    Set-Content "$Obs/config/obs-studio/user.ini" "[General]`nFirstRun=true`nConfirmOnExit=false`n[Basic]`nProfile=Test`nProfileDir=Test`nSceneCollection=Test`nSceneCollectionFile=Test" -Encoding utf8NoBOM
+    Set-Content "$Obs/config/obs-studio/global.ini" "[General]`nFirstRun=true`nEnableAutoUpdates=false" -Encoding utf8NoBOM
+    $schirm = Get-CimInstance Win32_VideoController | Select-Object -First 1
+    $b = $schirm.CurrentHorizontalResolution ?? 1024; $h = $schirm.CurrentVerticalResolution ?? 768
+    Set-Content "$profil/basic.ini" "[General]`nName=Test`n[Output]`nMode=Advanced`n[AdvOut]`nRecEncoder=obs_x264`nRecTracks=15`nRecRB=true`nRecRBTime=30`nRecRBSize=512`nRecFormat2=mp4`nRecFilePath=$($clips.Replace('\','/'))`n[Video]`nBaseCX=$b`nBaseCY=$h`nOutputCX=$([int]($b * 720 / $h) -band -bnot 3)`nOutputCY=720`nFPSType=0`nFPSCommon=60" -Encoding utf8NoBOM
+    Set-Content "$profil/recordEncoder.json" '{"rate_control":"CBR","bitrate":6000,"preset":"veryfast","keyint_sec":1}' -Encoding utf8NoBOM
+    @{ name = 'Test'; current_scene = 'Szene'; current_program_scene = 'Szene'; scene_order = @(@{ name = 'Szene' })
+       sources = @(
+         @{ id = 'scene'; name = 'Szene'; settings = @{ items = @(@{ name = 'Bild'; id = 1; visible = $true }); id_counter = 1 } }
+         @{ id = 'monitor_capture'; name = 'Bild'; settings = @{ monitor_id = ''; method = 0; monitor = 0 } }) } | ConvertTo-Json -Depth 9 | Set-Content "$szenen/Test.json" -Encoding utf8NoBOM
+    Set-Content "$daten/einblendung.txt" 'an=1' -Encoding utf8NoBOM
+    & "$Programm/ClippyMini.exe" --beenden | Out-Null
+    [void] (Warte { -not (Rekorder) } 30)
+    $o = Start-Process "$Obs/bin/64bit/obs64.exe" -PassThru -WorkingDirectory "$Obs/bin/64bit" -ArgumentList '--portable', '--multi', '--disable-shutdown-check', '--startreplaybuffer', '--minimize-to-tray'
+    Start-Sleep 30; Foto '3-obs'
+    $sie = Verbrauch 'obs64', 'obs-browser-page' 15
+    $lief = (Get-ChildItem "$Obs/config/obs-studio/logs" | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Raw)
+    Set-Content "$Out/obs-log.txt" $lief
+    Notiz "       Vergleich, gleiche Einstellungen: Clippy $($wir.Cpu) % und $($wir.Ram) MB, OBS $($sie.Cpu) % und $($sie.Ram) MB (Puffer in OBS an: $($lief -match 'Replay Buffer Start'))"
+    if (-not $o.HasExited) { $o.Kill() }
+    Set-Content "$daten/einblendung.txt" "an=1`naufnahme=1" -Encoding utf8NoBOM
+    $mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+    [void] (Warte { (Stand 'recorder') -eq 'capturing' } 30)
+}
+
+# ---------- 8) Beenden (so macht es auch der Installer) ----------
+$zeit = [Diagnostics.Stopwatch]::StartNew()
+$a = Start-Process "$Programm/ClippyMini.exe" -ArgumentList '--beenden' -PassThru -Wait
+$b = Start-Process "$Programm/rekorder/ClippyRekorder.exe" -ArgumentList '--beenden' -PassThru -Wait
+Pruefe ($a.ExitCode -eq 0 -and $b.ExitCode -eq 0 -and -not (Rekorder)) "Alles beendet nach $([int]$zeit.Elapsed.TotalSeconds) s"
+Pruefe ((Get-Content $protokoll -Raw) -notmatch 'OBS ABSTURZ|Absturz:') 'Kein Absturz im Protokoll'
+$lecks = [regex]::Matches((Get-Content $protokoll -Raw), 'Number of memory leaks: (\d+)') | ForEach-Object { $_.Groups[1].Value }
+Notiz "       Speicherlecks laut OBS: $($lecks -join ', ')"
+
+# ---------- 9) Mit Adminrechten: Kopie unter „Programme“, gestartet über eine Windows-Aufgabe ----------
+if (Test-Path "$Programm/ClipManager.exe") {
+    $ich = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $kopie = "$env:ProgramFiles/Clippy eyt Aufnahme"
+    $p = Start-Process "$Programm/ClipManager.exe" -ArgumentList "--aufnahme-admin an $ich" -PassThru -Wait
+    Pruefe ($p.ExitCode -eq 0 -and (Test-Path "$kopie/stand.txt")) "Adminrechte eingerichtet (Code $($p.ExitCode))"
+    Pruefe ((Get-Content "$kopie/stand.txt" -Raw) -eq (Get-Content "$Programm/rekorder/stand.txt" -Raw)) 'Kopie ist auf demselben Stand'
+    Pruefe (-not (Test-Path "$kopie/aufgabe.xml")) 'Beschreibung der Aufgabe ist wieder weg'
+    & schtasks /Query /TN "Clippy eyt\Aufnahme $ich" | Out-Null
+    Pruefe ($LASTEXITCODE -eq 0) 'Aufgabe ist da'
+    Einstellungen 'monitor' 8 -6 30 480
+    Set-Content "$daten/einblendung.txt" "an=1`naufnahme=1`naufnahmeadmin=1" -Encoding utf8NoBOM
+    $mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+    Pruefe (Warte { (Stand 'recorder') -eq 'capturing' -and (Rekorder) } 30) 'Aufnahme läuft über die Aufgabe an'
+    Pruefe ((Rekorder).Path -like "$env:ProgramFiles\Clippy eyt Aufnahme\*") "Es ist die geschützte Kopie: $((Rekorder).Path)"
+    Pruefe (Frage @{ cmd = 'state' }).data.recording 'Pipe antwortet auch hier'
+    $alt = (Rekorder).Id
+    Stop-Process -Id $alt -Force
+    Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'pid') -eq (Rekorder).Id } 40) 'Nach einem Absturz startet auch sie neu'
+    Pruefe ((Rekorder).Path -like "$env:ProgramFiles\Clippy eyt Aufnahme\*") "Und wieder mit Adminrechten: $((Rekorder).Path)"
+    [void] (Start-Process "$Programm/ClippyMini.exe" -ArgumentList '--beenden' -PassThru -Wait)
+    Pruefe (Warte { -not (Rekorder) } 30) 'Und geht mit dem Tray-Programm zu'
+    # Alte Kopie (nach einem Update): Dann geht es ohne Adminrechte weiter
+    Set-Content "$kopie/stand.txt" 'alt'
+    $mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+    Pruefe (Warte { (Rekorder) -and (Stand 'pid') -eq (Rekorder).Id } 30) 'Mit einer alten Kopie startet die normale Aufnahme'
+    Pruefe ((Rekorder).Path -like "$($Programm.Replace('/', '\'))\*") "Und zwar die aus Clippys Ordner: $((Rekorder).Path)"
+    [void] (Start-Process "$Programm/ClippyMini.exe" -ArgumentList '--beenden' -PassThru -Wait)
+    [void] (Warte { -not (Rekorder) } 30)
+    $p = Start-Process "$Programm/ClipManager.exe" -ArgumentList '--aufnahme-admin aus' -PassThru -Wait
+    & schtasks /Query /TN "Clippy eyt\Aufnahme $ich" 2>&1 | Out-Null
+    Pruefe ($p.ExitCode -eq 0 -and $LASTEXITCODE -ne 0 -and -not (Test-Path $kopie)) 'Beim Deinstallieren ist alles wieder weg'
+    foreach ($log in 'log.txt', 'mini-log.txt') { if (Test-Path "$env:LOCALAPPDATA/Clippy-eyt/$log") { Notiz (Get-Content "$env:LOCALAPPDATA/Clippy-eyt/$log" -Raw) } }
+    $global:LASTEXITCODE = 0
+}
+
+Copy-Item $protokoll, $stand, "$daten/aufnahme.json" $Out -ErrorAction SilentlyContinue
+Get-ChildItem "$env:LOCALAPPDATA/Clippy-eyt" -Filter '*log*.txt' -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
+Remove-Item "$Out/Steam", "$Out/browser" -Recurse -Force -ErrorAction SilentlyContinue
+if ($fehler) { throw "$fehler Prüfungen fehlgeschlagen" }

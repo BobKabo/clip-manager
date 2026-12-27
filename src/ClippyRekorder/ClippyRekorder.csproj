@@ -1,46 +1,57 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Die eingebaute Aufnahme: nimmt Clips ohne installiertes OBS auf und hat selbst kein Fenster, bedient wird sie in Clippy. Liegt in Clippys Programmordner unter „rekorder“. Der Aufnahme-Kern von OBS (libobs) liegt daneben,
-    siehe obs-kern-holen.ps1. Steht als eigenes Programm unter der GPL-2.0 (LICENSE in diesem Ordner), weil OBS und
-    ObsKit.NET darunter stehen. Deshalb hier keinen Code aus ClipManager/ClipManager.Core einbinden.
+    Die eingebaute Aufnahme: nimmt Clips ohne installiertes OBS auf. Hat kein Fenster und kein Symbol, gestartet und überwacht wird
+    sie von ClippyMini (Tray), eingestellt in Clippy. Der Kern von OBS (libobs) liegt daneben, siehe obs-kern-holen.ps1.
+    Eigenes Programm unter der GPL-2.0 (LICENSE in diesem Ordner), weil OBS und eyts Vorlage darunter stehen. Deshalb hier
+    keinen Code aus ClipManager, ClipManager.Core oder ClippyMini einbinden und von hier nichts dorthin übernehmen.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <UseWPF>true</UseWPF>
-    <!-- Nur für das Symbol neben der Uhr -->
-    <UseWindowsForms>true</UseWindowsForms>
-    <!-- Den Takt gibt WPF vor (Dispatcher), dafür gehört die Skalierung in app.manifest -->
-    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <OutputType Condition="'$(OS)' != 'Windows_NT' And '$(RuntimeIdentifier)' == ''">Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier Condition="'$(OS)' == 'Windows_NT' And '$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ClippyRekorder</RootNamespace>
     <AssemblyName>ClippyRekorder</AssemblyName>
     <Product>Clippy Aufnahme</Product>
-    <Version>0.1.0</Version>
+    <AssemblyTitle>Clippy Aufnahme</AssemblyTitle>
+    <Version>0.0.0</Version>
     <ApplicationIcon>..\ClipManager\Assets\eyt.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PackageLicenseExpression>GPL-2.0-only</PackageLicenseExpression>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Klein und sparsam wie ClippyMini -->
+  <PropertyGroup>
+    <PublishAot Condition="'$(RekorderAot)' != 'false'">true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EventSourceSupport>false</EventSourceSupport>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ObsKit.NET" Version="1.7.0" />
+    <None Update="LIESMICH.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-
-  <ItemGroup>
-    <!-- WPF lässt System.IO aus den ImplicitUsings weg. Size meint überall echte Pixel (OBS), nicht das Size von WPF. -->
-    <Using Include="System.IO" />
-    <!-- Sonst gibt es Button, Application usw. doppelt -->
-    <Using Remove="System.Windows.Forms" />
-    <Using Remove="System.Drawing" />
-    <Using Include="System.Drawing.Size" Alias="Size" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="LIESMICH.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-  </ItemGroup>
+  <!--
+    stand.txt: Prüfsumme über alles, woraus die Aufnahme besteht (ohne Versionsnummer). Wer mit Adminrechten aufnimmt, muss eine neue Kopie
+    nur bestätigen, wenn sich hier wirklich etwas geändert hat.
+  -->
+  <Target Name="StandSchreiben" AfterTargets="Publish">
+    <ItemGroup>
+      <StandDatei Include="**\*.cs;app.manifest;obs-kern-holen.ps1;$(MSBuildProjectFile)" Exclude="obj\**;bin\**" />
+    </ItemGroup>
+    <GetFileHash Files="@(StandDatei)">
+      <Output TaskParameter="Items" ItemName="StandMitHash" />
+    </GetFileHash>
+    <Hash ItemsToHash="@(StandMitHash->'%(FileHash)')">
+      <Output TaskParameter="HashResult" PropertyName="Stand" />
+    </Hash>
+    <WriteLinesToFile File="$(PublishDir)stand.txt" Lines="$(Stand)" Overwrite="true" />
+  </Target>
 </Project>

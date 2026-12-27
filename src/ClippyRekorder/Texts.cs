@@ -3,13 +3,12 @@ using System.Globalization;
 namespace ClippyRekorder;
 
 /// <summary>
-/// Sprache der Oberfläche. Der deutsche Text im Code ist zugleich der Schlüssel. Clippy schreibt seine Sprache in
-/// <c>sprache.txt</c>, ohne Clippy gilt die von Windows.
-/// Spurnamen im Clip und die Zustände für Clippy bleiben immer Deutsch, übersetzt wird nur die Anzeige.
+/// Sprache der Meldungen. Der deutsche Text im Code ist zugleich der Schlüssel. Clippy schreibt seine Sprache in
+/// <c>sprache.txt</c>, ohne Clippy gilt die von Windows. Das Protokoll und die Zustände für Clippy bleiben, wie sie sind.
 /// </summary>
 internal static class Texts
 {
-    private static readonly bool English = ReadLanguage() == "en";
+    public static bool English { get; } = ReadLanguage() == "en";
 
     public static string T(string german) => English && Table.TryGetValue(german, out var english) ? english : german;
 
@@ -20,8 +19,7 @@ internal static class Texts
     {
         try
         {
-            return File.ReadAllText(Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Clippy-eyt", "sprache.txt")).Trim();
+            return File.ReadAllText(Files.Language).Trim();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -31,28 +29,22 @@ internal static class Texts
 
     private static readonly Dictionary<string, string> Table = new()
     {
-        ["Clippy Aufnahme"] = "Clippy Recording",
-        ["Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt. Wähle einen anderen."] = "The clip folder can't be reached or is locked. Choose another one.",
-        ["Da ist etwas schiefgegangen. Genaueres steht im Protokoll."] = "Something went wrong. Details are in the log.",
-        ["Startet …"] = "Starting …",
-        ["Nimmt nicht auf"] = "Not recording",
-        ["Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll."] = "The recording was interrupted. More in the log.",
-        ["Nimmt Bildschirm auf"] = "Recording screen",
-        ["Wartet auf Spiel"] = "Waiting for a game",
-        ["Clip speichern"] = "Save clip",
-        ["Die Aufnahme ist abgestürzt. Was passiert ist, steht hier:\n{0}"] = "The recording crashed. What happened is written here:\n{0}",
+        ["Die Aufnahme wurde unterbrochen, sie startet gleich neu."] = "The recording was interrupted and will restart in a moment.",
+        ["Es ist kein Clip-Ordner eingestellt."] = "No clip folder is set.",
+        ["Die Aufnahme ist pausiert."] = "The recording is paused.",
+        ["OBS läuft gerade, solange ruht die Aufnahme hier."] = "OBS is running, so recording here is on hold.",
+        ["Es läuft gerade kein Spiel."] = "No game is running right now.",
         ["Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?"] = "The file could not be written. Is the disk full or the folder locked?",
-        ["Der letzte Clip wird noch gespeichert."] = "The last clip is still being saved.",
-        ["Der Rekorder läuft nicht."] = "The recorder isn't running.",
-        ["Das Speichern hat zu lange gedauert. Der Puffer startet neu."] = "Saving took too long. The buffer is restarting.",
-        ["Die Datei ist unvollständig. Ist der Datenträger voll?"] = "The file is incomplete. Is the disk full?",
-        ["Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal."] = "Neither the graphics card nor the processor can record right now. Close other recording programs and try again.",
-        ["Aufnahme öffnen"] = "Open recording",
-        ["Clippy öffnen"] = "Open Clippy",
-        ["Aufnahme beenden"] = "Quit recording",
-        ["Nimmt auf: {0}"] = "Recording: {0}",
-        ["Erkannt: {0}"] = "Detected: {0}",
-        ["Clip nicht gespeichert. {0}"] = "Clip not saved. {0}",
+        ["Das Speichern hat zu lange gedauert. Die Aufnahme startet neu."] = "Saving took too long. The recording is restarting.",
+        ["Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt."] = "The clip folder can't be reached or is locked.",
+        ["Da ist etwas schiefgegangen. Genaueres steht im Protokoll."] = "Something went wrong. Details are in the log.",
         ["Der Aufnahme-Kern fehlt. Installier Clippy bitte neu."] = "The recording core is missing. Please reinstall Clippy.",
+        ["Der Aufnahme-Kern startet nicht."] = "The recording core doesn't start.",
+        ["Der Aufnahme-Kern ist unvollständig. Installier Clippy bitte neu."] = "The recording core is incomplete. Please reinstall Clippy.",
+        ["Die Grafikkarte kann das nicht aufnehmen. Ist der Grafiktreiber aktuell?"] = "The graphics card can't record this. Is the graphics driver up to date?",
+        ["Das Bild ließ sich nicht einrichten (OBS-Fehler {0})."] = "The picture could not be set up (OBS error {0}).",
+        ["Der Ton ließ sich nicht einrichten."] = "The sound could not be set up.",
+        ["Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal."] = "Neither the graphics card nor the processor can record right now. Close other recording programs and try again.",
+        ["Das VST-Plugin „{0}“ hat die Aufnahme abstürzen lassen und bleibt deshalb aus. Der Rest läuft weiter."] = "The VST plugin “{0}” crashed the recording and stays off for that reason. Everything else keeps running.",
     };
 }

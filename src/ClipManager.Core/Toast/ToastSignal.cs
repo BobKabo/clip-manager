@@ -4,10 +4,10 @@ using System.Text;
 namespace ClipManager.Core.Toast;
 
 /// <summary>
-/// Nachricht an das Mini-Programm (WM_COPYDATA, UTF-8, Zeilen <c>schluessel=wert</c>). Kommt von der Aufnahme
-/// (<c>src/ClippyRekorder/Clippy.cs</c>: <c>event=clip</c>, <c>mic…</c>, <c>start</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>, <c>starttest</c>).
+/// Nachricht an das Mini-Programm (WM_COPYDATA, UTF-8, Zeilen <c>schluessel=wert</c>). Kommt von Clippys Aufnahme
+/// (<c>event=clip</c>, <c>mic…</c>, <c>start</c>) oder von Clippy (<c>event=test</c>, <c>mictest</c>, <c>starttest</c>, <c>config</c>).
 /// </summary>
-public sealed record ToastSignal(string Event, string Game = "", string Title = "", string Path = "", int Seconds = 0)
+public sealed record ToastSignal(string Event, string Game = "", string Title = "", string Path = "", int Seconds = 0, string Text = "")
 {
     public const string Clip = "clip";
     public const string Test = "test";
@@ -28,7 +28,22 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
 
     public const string StartTest = "starttest";
 
-    /// <summary>Fensterklasse des Mini-Programms, darüber finden es Aufnahme, Clippy und der Installer.</summary>
+    /// <summary>Nur eigene Aufnahme: Ein Clip ließ sich nicht speichern, <see cref="Text"/> sagt warum.</summary>
+    public const string ClipError = "cliperror";
+
+    /// <summary>Nur eigene Aufnahme: Sie kommt nicht in Gang, <see cref="Text"/> sagt warum.</summary>
+    public const string Problem = "problem";
+
+    /// <summary>Nur eigene Aufnahme: Stand hat gewechselt, <see cref="Text"/> = capturing, idle, paused …, <see cref="Game"/> = Spiel.</summary>
+    public const string State = "state";
+
+    /// <summary>Von Clippy: Aufnahme ein- oder ausgeschaltet, Einstellungsdatei neu lesen.</summary>
+    public const string Config = "config";
+
+    /// <summary>Kommt von Clippys eigener Aufnahme. Den Clip-Ton spielt dann das Mini-Programm, bei OBS macht das ein Skript.</summary>
+    public bool FromRecorder { get; init; }
+
+    /// <summary>Fensterklasse des Mini-Programms, darüber finden es OBS-Skript, Clippy und der Installer.</summary>
     public const string WindowClass = AppIdentity.MiniWindowClass;
 
     /// <summary>Kennzahl in COPYDATASTRUCT.dwData („CLIP“), damit fremde Nachrichten nicht stören.</summary>
@@ -40,18 +55,22 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     public static ToastSignal? Parse(string? content)
     {
         var v = ReadPairs(content);
-        if (!v.TryGetValue("event", out var name) || name is not (Clip or Test or MicSilent or MicBack or MicOff or MicTest or Start or StartTest))
+        if (!v.TryGetValue("event", out var name) || name is not (Clip or Test or MicSilent or MicBack or MicOff or MicTest or Start or StartTest
+                or ClipError or Problem or State or Config))
         {
             return null;
         }
 
         string Get(string key) => v.TryGetValue(key, out var s) ? s : "";
         return new ToastSignal(name, Get("game"), Get("title"), Get("path"),
-            int.TryParse(Get("seconds"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ? seconds : 0);
+            int.TryParse(Get("seconds"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ? seconds : 0, Get("text"))
+        {
+            FromRecorder = Get("source") == "clippy",
+        };
     }
 
     public byte[] ToBytes() => Encoding.UTF8.GetBytes(
-        $"event={Event}\ngame={Flat(Game)}\ntitle={Flat(Title)}\npath={Flat(Path)}\nseconds={Seconds}\n");
+        $"event={Event}\ngame={Flat(Game)}\ntitle={Flat(Title)}\npath={Flat(Path)}\nseconds={Seconds}\n{(Text.Length > 0 ? $"text={Flat(Text)}\n" : "")}");
 
     internal static Dictionary<string, string> ReadPairs(string? content)
     {

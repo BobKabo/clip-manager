@@ -14,6 +14,8 @@ using ClipManager.Core.Media;
 using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
+using ClipManager.Core.Obs;
+using ClipManager.Recording;
 
 namespace ClipManager.Views;
 
@@ -250,6 +252,10 @@ public partial class ToastSettings : UserControl
         var disk = ToastMini.Load();
         _config.Autostart = disk.Autostart;
         _config.Paused = disk.Paused;
+        // … und das hier auf der Seite „Aufnahme“. Die Schalter dieser Seite speichern sofort, was hier davon steht, kann nur älter sein
+        (_config.Enabled, _config.MicEnabled, _config.StartEnabled) = (disk.Enabled, disk.MicEnabled, disk.StartEnabled);
+        (_config.Recording, _config.RecordingAdmin) = (disk.Recording, disk.RecordingAdmin);
+        (_config.ClipSound, _config.ClipSoundVolume) = (disk.ClipSound, disk.ClipSoundVolume);
         ToastMini.Save(_config);
     }
 
@@ -772,7 +778,7 @@ public partial class ToastSettings : UserControl
             _statusTimer.Start();
         }
 
-        var recorder = RecorderApp.Status();
+        var recorder = OwnRecorder.Status();
         var (good, text) = (false, "");
         if (!ToastMini.IsAvailable)
         {
@@ -790,16 +796,20 @@ public partial class ToastSettings : UserControl
         {
             text = L.T("Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.");
         }
-        else if (recorder.State == RecorderState.Closed)
+        else if (_config is { Enabled: false, StartEnabled: false, MicEnabled: false })
         {
-            text = App.Settings.RecorderEnabled ? L.T("Die Aufnahme läuft gerade nicht. Sie startet mit Clippy oder unter „Aufnahme“.")
+            (good, text) = (true, L.T("Läuft für die Aufnahme. Einblendungen sind alle aus."));
+        }
+        else if (!recorder.IsRunning)
+        {
+            text = OwnRecorder.IsOn ? L.T("Die Aufnahme läuft gerade nicht. Schau unter „Aufnahme“ nach, was los ist.")
                 : L.T("Die Aufnahme ist aus. Schalte sie unter „Aufnahme“ ein, sonst gibt es nichts einzublenden.");
         }
         else
         {
             (good, text) = _config.Enabled ? (true, L.T("Alles bereit. Beim nächsten Clip siehst du die Einblendung."))
                 : _config.StartEnabled ? (true, L.T("Alles bereit. Beim nächsten Spielstart siehst du die Einblendung."))
-                : recorder.Mic == MicState.Off ? (false, L.T("In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen."))
+                : recorder.Audio.Mic == MicState.None ? (false, L.T("In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen."))
                 : (true, L.T("Alles bereit für die Mikro-Warnung."));
         }
 
@@ -813,13 +823,14 @@ public partial class ToastSettings : UserControl
     }
 
     /// <summary>Kommt vom Mikro gerade Ton an? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
-    private void ShowMicStatus(RecorderStatus recorder)
+    private void ShowMicStatus(RecordingStatus recorder)
     {
         var (good, text) = recorder switch
         {
-            { State: RecorderState.Closed } => (false, L.T("Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt.")),
-            { Mic: MicState.Ok } => (true, L.T("Dein Mikro kommt an.")),
-            { Mic: MicState.Silent } => (false, L.T("Vom Mikro kommt gerade nichts an.")),
+            { IsRunning: false } => (false, L.T("Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt.")),
+            { Audio.Mic: MicState.Ok } => (true, L.T("Dein Mikro kommt an.")),
+            { Audio.Mic: MicState.Silent } => (false, L.T("Vom Mikro kommt gerade nichts an.")),
+            { Audio.Mic: not MicState.None } => (true, L.T("Sobald ein Spiel läuft, siehst du hier, ob dein Mikro ankommt.")),
             _ => (false, L.T("In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen.")),
         };
         MicDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
