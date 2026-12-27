@@ -236,6 +236,8 @@ $spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -Arg
 Start-Sleep 2; NachVorne $spiel
 Pruefe (Warte { (Stand 'game') -ne '' } 25) "Auch dabei wird das Spiel erkannt: $(Stand 'game')"
 Pruefe (Warte { (Get-Content $protokoll -Raw) -match "(?s)Spiel \(Ton\).{0,200}spiel\.exe" } 5) 'Und sein Ton eigens aufgenommen'
+$ton = Get-Content $protokoll -Raw
+Pruefe ($ton -notmatch "Spiel \(Ton\)'\] update settings:\s+executable: *\r?\n" -and [regex]::Matches($ton, 'initialized \(source: Spiel \(Ton\)\)').Count -le 1) 'Und zwar nur einmal'
 Pruefe ((Get-Content $protokoll -Raw) -notmatch 'title: [^…]') 'Im Protokoll stehen keine Fenstertitel'
 Start-Sleep 11
 [void] (Frage @{ cmd = 'clip' })

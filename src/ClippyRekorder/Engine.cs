@@ -209,6 +209,11 @@ internal sealed class Engine
     {
         VstGuard.Forget(_settings);
         scene.SetSound(_settings);
+        ConnectSound(scene);
+    }
+
+    private void ConnectSound(Scene scene)
+    {
         _mixer.Apply(_settings.Sources, scene.GameSound);
         scene.DropUnusedSound();
         MeasureOnlyIfWanted();
@@ -489,6 +494,11 @@ internal sealed class Engine
         if (_scene is not null && !_paused && !_obsRuns)
         {
             _games.Look(_settings, _scene);
+            if (_scene.SoundChanged)
+            {
+                ConnectSound(_scene);
+            }
+
             _scene.ShowMonitor(!(_games.IsHooked && _scene.Game != 0) && (_buffer is not null || !NeedsGame || _games.IsHooked));
         }
 
@@ -546,7 +556,11 @@ internal sealed class Engine
             {
                 // Pro Spiel kommt nur eine Aufnahme an das Bild: hier loslassen
                 _games.Forget();
-                _scene?.SetWindow(_settings, null);
+                if (_scene is not null)
+                {
+                    _scene.SetWindow(_settings, null);
+                    ConnectSound(_scene);
+                }
             }
         }
     }

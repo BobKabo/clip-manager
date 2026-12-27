@@ -16,6 +16,7 @@ internal sealed class Scene : IDisposable
 
     private readonly nint _scene;
     private nint _monitor, _monitorItem, _gameItem, _sound;
+    private readonly List<nint> _oldSounds = [];
     private bool _monitorShown, _wantsSound;
     private string _window = "";
 
@@ -48,7 +49,7 @@ internal sealed class Scene : IDisposable
     /// <summary>Die Spielaufnahme, 0 = nur der Bildschirm.</summary>
     public nint Game { get; private set; }
 
-    /// <summary>Von hier kommt der Ton des Spiels, 0 = wird nicht aufgenommen.</summary>
+    /// <summary>Von hier kommt der Ton des Spiels, 0 = wird nicht aufgenommen oder beim ganzen Bildschirm läuft gerade kein Spiel.</summary>
     public nint GameSound => !_wantsSound ? 0 : Game != 0 ? Game : _sound;
 
     /// <summary>Ohne Spiel gibt es gar kein Bild.</summary>
@@ -85,34 +86,58 @@ internal sealed class Scene : IDisposable
         {
             Update(Game, GameOptions(settings));
         }
-        else if (wanted)
+        else
         {
-            var data = ObsCore.Data(SoundOptions());
-            _sound = Obs.obs_source_create(Platform.ProgramSound, "Spiel (Ton)", data, 0);
-            Obs.obs_data_release(data);
-            if (_sound == 0)
-            {
-                // Erst ab Windows 10 2004
-                Log.Write("Den Ton einzelner Programme kann dieses Windows nicht aufnehmen");
-                return;
-            }
-
-            Obs.obs_source_set_audio_mixers(_sound, 0);
-            Obs.obs_set_output_source(SoundChannel, _sound);
+            RenewSound();
         }
     }
 
-    private JsonObject SoundOptions() => new() { ["window"] = _window, ["priority"] = 2 };
-
-    /// <summary>Der Mixer hat die Quelle losgelassen und braucht sie nicht mehr.</summary>
-    public void DropUnusedSound()
+    /// <summary>
+    /// Für jedes Spiel eine neue Quelle, ohne Spiel gar keine. Eine, die leer wartet und dann das Fenster gesagt bekommt, probiert es in OBS
+    /// alle 3 Sekunden vergeblich und hängt sich danach zweimal direkt hintereinander an den Ton des Spiels.
+    /// </summary>
+    private void RenewSound()
     {
-        if (!_wantsSound && _sound != 0)
+        if (_sound != 0)
         {
             Obs.obs_set_output_source(SoundChannel, 0);
-            Obs.obs_source_release(_sound);
+            _oldSounds.Add(_sound);
             _sound = 0;
         }
+
+        SoundChanged = true;
+        if (!_wantsSound || _window.Length == 0)
+        {
+            return;
+        }
+
+        var data = ObsCore.Data(new JsonObject { ["window"] = _window, ["priority"] = 2 });
+        _sound = Obs.obs_source_create(Platform.ProgramSound, "Spiel (Ton)", data, 0);
+        Obs.obs_data_release(data);
+        if (_sound == 0)
+        {
+            // Erst ab Windows 10 2004
+            Log.Write("Den Ton einzelner Programme kann dieses Windows nicht aufnehmen");
+            return;
+        }
+
+        Obs.obs_source_set_audio_mixers(_sound, 0);
+        Obs.obs_set_output_source(SoundChannel, _sound);
+    }
+
+    /// <summary>Der Ton des Spiels kommt jetzt von woanders, der Mixer muss <see cref="GameSound"/> neu holen.</summary>
+    public bool SoundChanged { get; private set; }
+
+    /// <summary>Der Mixer hat die alten Quellen losgelassen und braucht sie nicht mehr.</summary>
+    public void DropUnusedSound()
+    {
+        foreach (var old in _oldSounds)
+        {
+            Obs.obs_source_release(old);
+        }
+
+        _oldSounds.Clear();
+        SoundChanged = false;
     }
 
     private static void Update(nint source, JsonObject options)
@@ -135,10 +160,9 @@ internal sealed class Scene : IDisposable
         {
             Update(Game, GameOptions(settings));
         }
-
-        if (_sound != 0)
+        else if (_wantsSound)
         {
-            Update(_sound, SoundOptions());
+            RenewSound();
         }
     }
 
@@ -199,6 +223,7 @@ internal sealed class Scene : IDisposable
         }
 
         _wantsSound = false;
+        RenewSound();
         DropUnusedSound();
         Obs.obs_scene_release(_scene);
         foreach (var source in new[] { Game, _monitor })
