@@ -69,7 +69,7 @@ public static class Sam2Models
                 {
                     output.Close();
                     File.Delete(part);
-                    throw new InvalidDataException($"{name} ist beschädigt angekommen (Prüfsumme passt nicht). Bitte nochmal versuchen.");
+                    throw new InvalidDataException(L.F($"{name} ist beschädigt angekommen (Prüfsumme passt nicht). Bitte nochmal versuchen."));
                 }
             }
 

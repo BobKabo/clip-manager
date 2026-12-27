@@ -67,15 +67,15 @@ public static partial class ToastDesigns
 
     public static IReadOnlyList<ToastDesign> All { get; } =
     [
-        new("neon", "Neon-Glas", "Dunkles Glas mit leuchtendem Rand, wie deine Bibliothek.", 350, 82, true, true, false, 90, 50, 1.4, 0.35, 60, Neon),
-        new("bild", "Vorschaubild", "Zeigt gleich ein Bild aus dem neuen Clip.", 380, 116, true, true, false, 160, 70, double.MaxValue, 0, 60, Picture),
-        new("lade", "Seiten-Lasche", "Eine Lasche klebt am Rand und schiebt sich raus.", 250, 64, true, false, true, 0, 0, 0.45, 0.35, 60, Tab),
-        new("klappe", "Filmklappe", "Klappt zu, und das Logo ploppt auf der Tafel auf.", 150, 156, false, false, false, 0, 0, 1.45, 0.3, 60, Clapper),
-        new("blende", "Blende mit Haken", "Der Aufnahme-Punkt leuchtet, die Kamera-Blende geht zu und wieder auf, und dann steht da ein Haken.", 132, 132, false, false, false, 0, 0, 1.1, 0.25, 60, IrisCheck),
-        new("blendeclippy", "Blende mit Logo", "Die Kamera-Blende geht zu und wieder auf, und das Logo springt über den Rand raus.", 140, 150, false, false, false, 0, 0, 1.65, 0.25, 60, IrisLogo),
-        new("glitch", "Glitch", "Logo und Text zucken digital ins Bild.", 300, 88, true, false, false, 60, 0, 0.55, 0.3, 30, Glitch),
-        new("klammer", "Büroklammer", "Eine Klammer biegt sich zur Ablage auf, dann fällt der Download-Pfeil rein.", 104, 116, false, false, false, 0, 0, 2.1, 0.4, 60, Paperclip),
-        new("miniwolf", "Mini-Logo", "Das Logo ploppt kurz auf und nickt.", 116, 116, false, false, false, 20, 20, 1.2, 0.25, 60, MiniLogo),
+        new("neon", L.T("Neon-Glas"), L.T("Dunkles Glas mit leuchtendem Rand, wie deine Bibliothek."), 350, 82, true, true, false, 90, 50, 1.4, 0.35, 60, Neon),
+        new("bild", L.T("Vorschaubild"), L.T("Zeigt gleich ein Bild aus dem neuen Clip."), 380, 116, true, true, false, 160, 70, double.MaxValue, 0, 60, Picture),
+        new("lade", L.T("Seiten-Lasche"), L.T("Eine Lasche klebt am Rand und schiebt sich raus."), 250, 64, true, false, true, 0, 0, 0.45, 0.35, 60, Tab),
+        new("klappe", L.T("Filmklappe"), L.T("Klappt zu, und das Logo ploppt auf der Tafel auf."), 150, 156, false, false, false, 0, 0, 1.45, 0.3, 60, Clapper),
+        new("blende", L.T("Blende mit Haken"), L.T("Der Aufnahme-Punkt leuchtet, die Kamera-Blende geht zu und wieder auf, und dann steht da ein Haken."), 132, 132, false, false, false, 0, 0, 1.1, 0.25, 60, IrisCheck),
+        new("blendeclippy", L.T("Blende mit Logo"), L.T("Die Kamera-Blende geht zu und wieder auf, und das Logo springt über den Rand raus."), 140, 150, false, false, false, 0, 0, 1.65, 0.25, 60, IrisLogo),
+        new("glitch", "Glitch", L.T("Logo und Text zucken digital ins Bild."), 300, 88, true, false, false, 60, 0, 0.55, 0.3, 30, Glitch),
+        new("klammer", L.T("Büroklammer"), L.T("Eine Klammer biegt sich zur Ablage auf, dann fällt der Download-Pfeil rein."), 104, 116, false, false, false, 0, 0, 2.1, 0.4, 60, Paperclip),
+        new("miniwolf", L.T("Mini-Logo"), L.T("Das Logo ploppt kurz auf und nickt."), 116, 116, false, false, false, 20, 20, 1.2, 0.25, 60, MiniLogo),
     ];
 
     /// <summary>Eingebautes Design oder eigenes GIF. Unbekannt (z.B. aus einer neueren Version, GIF gelöscht) = das erste.</summary>

@@ -240,12 +240,12 @@ public sealed class StillExporter
             }
 
             return (false, !string.IsNullOrWhiteSpace(result.StdErr) ? result.StdErr.Trim()
-                : result.ExitCode != 0 ? $"FFmpeg-Fehler {result.ExitCode}"
-                : "An dieser Stelle ist kein Bild im Video.");
+                : result.ExitCode != 0 ? L.F($"FFmpeg-Fehler {result.ExitCode}")
+                : L.T("An dieser Stelle ist kein Bild im Video."));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return (false, "FFmpeg hat zu lange gebraucht.");
+            return (false, L.T("FFmpeg hat zu lange gebraucht."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

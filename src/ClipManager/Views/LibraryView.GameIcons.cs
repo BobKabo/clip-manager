@@ -77,7 +77,7 @@ public partial class LibraryView
         parent.Items.Clear();
         if (!App.Settings.GameIcons)
         {
-            parent.Items.Add(new MenuItem { Header = "Spiel-Icons sind in den Einstellungen aus", IsEnabled = false });
+            parent.Items.Add(new MenuItem { Header = L.T("Spiel-Icons sind in den Einstellungen aus"), IsEnabled = false });
             return;
         }
 
@@ -95,17 +95,17 @@ public partial class LibraryView
                 catch (Exception ex)
                 {
                     Log.Error("Icon konnte nicht geändert werden", ex);
-                    await Dialogs.ErrorAsync("Das Icon konnte nicht geändert werden. Nimm am besten ein PNG, ein JPG oder die .exe des Programms.");
+                    await Dialogs.ErrorAsync(L.T("Das Icon konnte nicht geändert werden. Nimm am besten ein PNG, ein JPG oder die .exe des Programms."));
                 }
             };
             parent.Items.Add(item);
         }
 
-        Add("Bild oder Programm wählen …", Wpf.Ui.Controls.SymbolRegular.Image24, () => ChooseIconAsync(path, game));
+        Add(L.T("Bild oder Programm wählen …"), Wpf.Ui.Controls.SymbolRegular.Image24, () => ChooseIconAsync(path, game));
         var searchOff = game != null && GameIcons.IsLetterOnly(game);
         if (game != null && searchOff)
         {
-            Add($"Icon-Suche für „{game}“ wieder einschalten", Wpf.Ui.Controls.SymbolRegular.Search24, () =>
+            Add(L.F($"Icon-Suche für „{game}“ wieder einschalten"), Wpf.Ui.Controls.SymbolRegular.Search24, () =>
             {
                 GameIcons.ClearLetterOnly(game);
                 return Task.CompletedTask;
@@ -113,7 +113,7 @@ public partial class LibraryView
         }
         else if (game != null)
         {
-            Add($"Falsches Icon? Suche für „{game}“ ausschalten", Wpf.Ui.Controls.SymbolRegular.SearchInfo24, () =>
+            Add(L.F($"Falsches Icon? Suche für „{game}“ ausschalten"), Wpf.Ui.Controls.SymbolRegular.SearchInfo24, () =>
             {
                 GameIcons.SetLetterOnly(game);
                 SetClipIcon(path, null);
@@ -123,7 +123,7 @@ public partial class LibraryView
 
         if (_clipIcons.ContainsKey(path))
         {
-            Add(game != null ? $"Wieder das Icon von „{game}“ nehmen" : "Eigenes Icon entfernen", Wpf.Ui.Controls.SymbolRegular.ArrowReset24, () =>
+            Add(game != null ? L.F($"Wieder das Icon von „{game}“ nehmen") : L.T("Eigenes Icon entfernen"), Wpf.Ui.Controls.SymbolRegular.ArrowReset24, () =>
             {
                 SetClipIcon(path, null);
                 return Task.CompletedTask;
@@ -131,7 +131,7 @@ public partial class LibraryView
         }
         else if (game != null && !searchOff)
         {
-            Add($"Icon für „{game}“ neu suchen", Wpf.Ui.Controls.SymbolRegular.ArrowClockwise24, () =>
+            Add(L.F($"Icon für „{game}“ neu suchen"), Wpf.Ui.Controls.SymbolRegular.ArrowClockwise24, () =>
             {
                 GameIcons.SearchAgain(game);
                 return Task.CompletedTask;
@@ -144,8 +144,8 @@ public partial class LibraryView
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
-            Title = game != null ? $"Icon für „{game}“ wählen" : "Icon wählen",
-            Filter = "Bilder und Programme|*.png;*.jpg;*.jpeg;*.ico;*.bmp;*.gif;*.exe",
+            Title = game != null ? L.F($"Icon für „{game}“ wählen") : L.T("Icon wählen"),
+            Filter = L.T("Bilder und Programme|*.png;*.jpg;*.jpeg;*.ico;*.bmp;*.gif;*.exe"),
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true)
         {
@@ -156,10 +156,10 @@ public partial class LibraryView
         var always = game == null
             ? false
             : await Dialogs.AskAsync(
-                "Icon ändern",
-                $"Soll „{game}“ ab jetzt immer dieses Icon haben? Das gilt für alle Clips davon, auch für neue.",
-                "Ja, immer",
-                "Nur dieser Clip");
+                L.T("Icon ändern"),
+                L.F($"Soll „{game}“ ab jetzt immer dieses Icon haben? Das gilt für alle Clips davon, auch für neue."),
+                L.T("Ja, immer"),
+                L.T("Nur dieser Clip"));
         if (always == null)
         {
             return;

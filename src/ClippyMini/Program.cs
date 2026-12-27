@@ -90,6 +90,19 @@ internal static unsafe class Program
         return ok ? 0 : 2;
     }
 
+    /// <summary>Clippy schreibt seine Sprache neben die Einstellungen der Einblendung.</summary>
+    private static void ReadLanguage()
+    {
+        try
+        {
+            L.Set(File.ReadAllText(Path.Combine(Path.GetDirectoryName(ToastConfig.DefaultPath)!, L.FileName)).Trim());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Clippy lief mit dieser Version noch nicht: Deutsch
+        }
+    }
+
     private static int Run(bool once)
     {
         if (!once && !ToastConfig.Load(ToastConfig.DefaultPath).Active)
@@ -97,6 +110,7 @@ internal static unsafe class Program
             return 0; // ausgeschaltet, nur der Autostart-Eintrag war noch da
         }
 
+        ReadLanguage();
         _once = once;
         for (var i = 0; ; i++)
         {
@@ -277,7 +291,7 @@ internal static unsafe class Program
             KillTimer(_window, TimerMic);
         }
 
-        var game = signal.Event == ToastSignal.Test && signal.Game.Length == 0 ? "Dein Spiel" : signal.Game;
+        var game = signal.Event == ToastSignal.Test && signal.Game.Length == 0 ? L.T("Dein Spiel") : signal.Game;
         Play(config, config.SubLine(game, DateTime.Now), signal.Title, signal.Path);
     }
 
@@ -339,7 +353,7 @@ internal static unsafe class Program
         }
 
         Next.Clear();
-        Play(config.ForStart(), signal.Game.Length > 0 ? signal.Game : "Dein Spiel", signal.Title);
+        Play(config.ForStart(), signal.Game.Length > 0 ? signal.Game : L.T("Dein Spiel"), signal.Title);
     }
 
     // ---------- Mikro-Warnung ----------
@@ -602,7 +616,7 @@ internal static unsafe class Program
         {
             Size = (uint)sizeof(NotifyIconData), Hwnd = _window, Id = 1, Flags = 1 | 2 | 4, CallbackMessage = MsgTray, Icon = _icon,
         };
-        const string tip = "Clippy (Clip-Einblendung)";
+        var tip = L.T("Clippy (Clip-Einblendung)");
         tip.CopyTo(new Span<char>(data.Tip, 127));
         return Shell_NotifyIconW(action, &data) != 0;
     }
@@ -611,14 +625,14 @@ internal static unsafe class Program
     {
         var config = ToastConfig.Load(ToastConfig.DefaultPath);
         var menu = CreatePopupMenu();
-        AppendMenuW(menu, 0, CmdOpen, "Clippy öffnen");
+        AppendMenuW(menu, 0, CmdOpen, L.T("Clippy öffnen"));
         SetMenuDefaultItem(menu, CmdOpen, 0);
         AppendMenuW(menu, 0x800, 0, null);
-        AppendMenuW(menu, 0, CmdTest, "Einblendung testen");
-        AppendMenuW(menu, config.Paused ? 0u : 8u, CmdShow, "Einblendung zeigen");
-        AppendMenuW(menu, config.Autostart ? 8u : 0u, CmdAutostart, "Mit Windows starten");
+        AppendMenuW(menu, 0, CmdTest, L.T("Einblendung testen"));
+        AppendMenuW(menu, config.Paused ? 0u : 8u, CmdShow, L.T("Einblendung zeigen"));
+        AppendMenuW(menu, config.Autostart ? 8u : 0u, CmdAutostart, L.T("Mit Windows starten"));
         AppendMenuW(menu, 0x800, 0, null);
-        AppendMenuW(menu, 0, CmdQuit, "Beenden");
+        AppendMenuW(menu, 0, CmdQuit, L.T("Beenden"));
 
         Point pt;
         GetCursorPos(&pt);

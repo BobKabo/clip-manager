@@ -109,7 +109,7 @@ public sealed class Recorder : IDisposable
         var folder = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(folder, "obs.dll")))
         {
-            throw new RecorderException("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten.");
+            throw new RecorderException(Texts.T("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten."));
         }
 
         _canvas = Even(monitor);
@@ -168,7 +168,7 @@ public sealed class Recorder : IDisposable
         if (_saveFailed is { } failed && (message.Contains("Could not write packet") || message.Contains("Could not write headers")
             || message.Contains("Failed to create process pipe")))
         {
-            failed.TrySetException(new RecorderException("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?"));
+            failed.TrySetException(new RecorderException(Texts.T("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?")));
         }
     }
 
@@ -178,7 +178,7 @@ public sealed class Recorder : IDisposable
         // Nicht mitten im Speichern den Puffer wegziehen
         if (!_saving.Wait(TimeSpan.FromSeconds(30)))
         {
-            throw new RecorderException("Der letzte Clip wird noch gespeichert.");
+            throw new RecorderException(Texts.T("Der letzte Clip wird noch gespeichert."));
         }
 
         try
@@ -299,7 +299,7 @@ public sealed class Recorder : IDisposable
 
         try
         {
-            var buffer = _buffer ?? throw new RecorderException("Der Rekorder läuft nicht.");
+            var buffer = _buffer ?? throw new RecorderException(Texts.T("Der Rekorder läuft nicht."));
             var game = RecentGame;
             var tracks = Tracks;
             _saveFailed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -312,7 +312,7 @@ public sealed class Recorder : IDisposable
             {
                 // Eine verspätete Fertig-Meldung würde sonst zum nächsten Clip zählen. Der Puffer muss neu gestartet werden.
                 buffer.ForceStop();
-                throw new RecorderException("Das Speichern hat zu lange gedauert. Der Puffer startet neu.");
+                throw new RecorderException(Texts.T("Das Speichern hat zu lange gedauert. Der Puffer startet neu."));
             }
             finally
             {
@@ -322,7 +322,7 @@ public sealed class Recorder : IDisposable
             if (path is null || !Mp4File.IsComplete(path))
             {
                 TryDelete(path);
-                throw new RecorderException("Die Datei ist unvollständig. Ist der Datenträger voll?");
+                throw new RecorderException(Texts.T("Die Datei ist unvollständig. Ist der Datenträger voll?"));
             }
 
             try
@@ -482,7 +482,7 @@ public sealed class Recorder : IDisposable
             buffer.Dispose();
         }
 
-        throw new RecorderException("Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal.");
+        throw new RecorderException(Texts.T("Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal."));
     }
 
     /// <summary>Erst die Grafikkarte, zuletzt der Prozessor. Manche melden sich an, starten dann aber doch nicht.</summary>

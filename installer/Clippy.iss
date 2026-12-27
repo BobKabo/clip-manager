@@ -77,51 +77,68 @@ Compression=lzma2/max
 SolidCompression=yes
 
 [Languages]
+; Setup nimmt die Sprache von Windows (passt keine: die erste hier), bei Updates die von der ersten Installation.
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [Messages]
 ; Clippy duzt, also auch der Installer.
-SetupWindowTitle=%1 installieren
-PrivilegesRequiredOverrideTitle=Für wen installieren?
-PrivilegesRequiredOverrideInstruction=Für wen soll Clippy installiert werden?
-PrivilegesRequiredOverrideText1=%1 kann für alle Benutzer dieses PCs (braucht Adminrechte) oder nur für dich installiert werden.
-PrivilegesRequiredOverrideText2=%1 kann nur für dich oder für alle Benutzer dieses PCs (braucht Adminrechte) installiert werden.
-PrivilegesRequiredOverrideAllUsers=Für &alle Benutzer
-PrivilegesRequiredOverrideAllUsersRecommended=Für &alle Benutzer (empfohlen)
-PrivilegesRequiredOverrideCurrentUser=Nur für &mich
-PrivilegesRequiredOverrideCurrentUserRecommended=Nur für &mich (empfohlen)
-SetupAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klick dann auf "OK" (oder auf "Abbrechen", um aufzuhören).
-UninstallAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klick dann auf "OK" (oder auf "Abbrechen", um aufzuhören).
-ExitSetupMessage=Clippy ist noch nicht fertig installiert.%n%nDu kannst das Setup später einfach nochmal starten.%n%nSetup jetzt beenden?
-WelcomeLabel1=Willkommen beim Clippy-Setup
-WelcomeLabel2=Der Assistent installiert [name/ver] auf deinem PC.%n%nClippy nimmt deine Clips auf, zeigt sie dir, du kannst sie schneiden und passend fürs Discord-Limit exportieren.
-ClickNext=Klick auf "Weiter", um loszulegen.
-WizardSelectDir=Zielordner wählen
-SelectDirDesc=Wohin soll Clippy installiert werden?
-SelectDirLabel3=Clippy wird in diesen Ordner installiert.
-SelectDirBrowseLabel=Zum Ändern auf "Durchsuchen …" klicken. Deine Clips, Einstellungen und Schnitte liegen woanders und bleiben, egal welchen Ordner du nimmst.
-DiskSpaceMBLabel=Mindestens [mb] MB freier Speicherplatz sind nötig.
-DiskSpaceGBLabel=Mindestens [gb] GB freier Speicherplatz sind nötig.
-WizardSelectTasks=Symbole
-SelectTasksDesc=Wo soll Clippy zu finden sein?
-SelectTasksLabel2=Wähl aus, was der Assistent anlegen soll, und klick dann auf "Weiter".
-WizardReady=Bereit zur Installation
-ReadyLabel1=Clippy kann jetzt installiert werden.
-ReadyLabel2a=Klick auf "Installieren". Mit "Zurück" kannst du noch was ändern.
-ReadyLabel2b=Klick auf "Installieren", um loszulegen.
-WizardInstalling=Installiere …
-InstallingLabel=Einen Moment, Clippy wird installiert.
-FinishedHeadingLabel=Clippy ist installiert
-FinishedLabelNoIcons=Clippy ist fertig installiert.
-FinishedLabel=Clippy ist fertig installiert und lässt sich über die angelegten Symbole starten.
-ClickFinish=Klick auf "Fertigstellen", um das Setup zu schließen.
-ConfirmUninstall=Willst du %1 wirklich entfernen?
-UninstallStatusLabel=Einen Moment, %1 wird entfernt.
-UninstalledAll=%1 wurde entfernt.
+de.SetupWindowTitle=%1 installieren
+de.PrivilegesRequiredOverrideTitle=Für wen installieren?
+de.PrivilegesRequiredOverrideInstruction=Für wen soll Clippy installiert werden?
+de.PrivilegesRequiredOverrideText1=%1 kann für alle Benutzer dieses PCs (braucht Adminrechte) oder nur für dich installiert werden.
+de.PrivilegesRequiredOverrideText2=%1 kann nur für dich oder für alle Benutzer dieses PCs (braucht Adminrechte) installiert werden.
+de.PrivilegesRequiredOverrideAllUsers=Für &alle Benutzer
+de.PrivilegesRequiredOverrideAllUsersRecommended=Für &alle Benutzer (empfohlen)
+de.PrivilegesRequiredOverrideCurrentUser=Nur für &mich
+de.PrivilegesRequiredOverrideCurrentUserRecommended=Nur für &mich (empfohlen)
+de.SetupAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klick dann auf "OK" (oder auf "Abbrechen", um aufzuhören).
+de.UninstallAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klick dann auf "OK" (oder auf "Abbrechen", um aufzuhören).
+de.ExitSetupMessage=Clippy ist noch nicht fertig installiert.%n%nDu kannst das Setup später einfach nochmal starten.%n%nSetup jetzt beenden?
+de.WelcomeLabel1=Willkommen beim Clippy-Setup
+de.WelcomeLabel2=Der Assistent installiert [name/ver] auf deinem PC.%n%nClippy nimmt deine Clips auf, zeigt sie dir, du kannst sie schneiden und passend fürs Discord-Limit exportieren.
+de.ClickNext=Klick auf "Weiter", um loszulegen.
+de.WizardSelectDir=Zielordner wählen
+de.SelectDirDesc=Wohin soll Clippy installiert werden?
+de.SelectDirLabel3=Clippy wird in diesen Ordner installiert.
+de.SelectDirBrowseLabel=Zum Ändern auf "Durchsuchen …" klicken. Deine Clips, Einstellungen und Schnitte liegen woanders und bleiben, egal welchen Ordner du nimmst.
+de.DiskSpaceMBLabel=Mindestens [mb] MB freier Speicherplatz sind nötig.
+de.DiskSpaceGBLabel=Mindestens [gb] GB freier Speicherplatz sind nötig.
+de.WizardSelectTasks=Symbole
+de.SelectTasksDesc=Wo soll Clippy zu finden sein?
+de.SelectTasksLabel2=Wähl aus, was der Assistent anlegen soll, und klick dann auf "Weiter".
+de.WizardReady=Bereit zur Installation
+de.ReadyLabel1=Clippy kann jetzt installiert werden.
+de.ReadyLabel2a=Klick auf "Installieren". Mit "Zurück" kannst du noch was ändern.
+de.ReadyLabel2b=Klick auf "Installieren", um loszulegen.
+de.WizardInstalling=Installiere …
+de.InstallingLabel=Einen Moment, Clippy wird installiert.
+de.FinishedHeadingLabel=Clippy ist installiert
+de.FinishedLabelNoIcons=Clippy ist fertig installiert.
+de.FinishedLabel=Clippy ist fertig installiert und lässt sich über die angelegten Symbole starten.
+de.ClickFinish=Klick auf "Fertigstellen", um das Setup zu schließen.
+de.ConfirmUninstall=Willst du %1 wirklich entfernen?
+de.UninstallStatusLabel=Einen Moment, %1 wird entfernt.
+de.UninstalledAll=%1 wurde entfernt.
+
+en.WelcomeLabel1=Welcome to the Clippy setup
+en.WelcomeLabel2=This will install [name/ver] on your PC.%n%nClippy records your clips and shows them to you. You can cut them and export them so they fit the Discord limit.
+en.SelectDirBrowseLabel=Click "Browse" to change it. Your clips, settings and cuts are stored somewhere else and stay, no matter which folder you pick.
+en.SelectTasksDesc=Where should Clippy show up?
+
+[CustomMessages]
+de.DesktopIcon=Symbol auf dem &Desktop
+en.DesktopIcon=Icon on the &desktop
+de.StartMenuIcon=Eintrag im &Startmenü (auch über die Windows-Suche zu finden)
+en.StartMenuIcon=Entry in the &Start menu (Windows search finds it too)
+de.StartNow=Clippy jetzt starten
+en.StartNow=Start Clippy now
+de.DeleteData=Sollen auch deine Einstellungen, Favoriten, Schnitte und der Zwischenspeicher gelöscht werden?%n%nDeine Clips bleiben auf jeden Fall liegen. Nimm "Nein", wenn du Clippy später wieder installieren willst.
+en.DeleteData=Do you also want to delete your settings, favorites, cuts and the cache?%n%nYour clips stay in any case. Choose "No" if you want to install Clippy again later.
 
 [Tasks]
-Name: "desktopicon"; Description: "Symbol auf dem &Desktop"
-Name: "startmenuicon"; Description: "Eintrag im &Startmenü (auch über die Windows-Suche zu finden)"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"
+Name: "startmenuicon"; Description: "{cm:StartMenuIcon}"
 
 [InstallDelete]
 ; Bis 0.6 lagen hier die Skripte für ein extra installiertes OBS
@@ -141,7 +158,7 @@ Type: files; Name: "{autoprograms}\{#AppName}.lnk"
 
 [Run]
 ; Normale Installation: Haken "Clippy jetzt starten" auf der letzten Seite.
-Filename: "{app}\{#AppExe}"; Description: "Clippy jetzt starten"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:StartNow}"; Flags: nowait postinstall skipifsilent
 ; Update aus dem Programm (/SILENT /UPDATE): Clippy danach wieder starten, als normaler Benutzer.
 Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
@@ -189,8 +206,7 @@ begin
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Einblendung');
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Aufnahme');
     DeleteUserData := (not UninstallSilent) and (MsgBox(
-      'Sollen auch deine Einstellungen, Favoriten, Schnitte und der Zwischenspeicher gelöscht werden?' + #13#10#13#10 +
-      'Deine Clips bleiben auf jeden Fall liegen. Nimm "Nein", wenn du Clippy später wieder installieren willst.',
+      CustomMessage('DeleteData'),
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES);
   end;
 

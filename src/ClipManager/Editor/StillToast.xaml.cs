@@ -55,7 +55,7 @@ public partial class StillToast : UserControl
     public void ShowBusy(string info)
     {
         ThumbImage.ImageSource = null;
-        Show("Hole das Bild …", "", info, check: false, ready: false);
+        Show(L.T("Hole das Bild …"), "", info, check: false, ready: false);
     }
 
     public void ShowDone(string title, string hint, string info, ImageSource? image)

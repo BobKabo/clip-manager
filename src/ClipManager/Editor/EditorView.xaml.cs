@@ -60,13 +60,13 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.ScrubbingChanged += Timeline_ScrubbingChanged;
         TimelineView.RangeSelected += (_, e) => ShowRangeMenu(e.Track, e.Start, e.End);
         TimelineView.MutedClicked += (_, e) => ShowMenu(
-            ("Lautstärke ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = EditMutedAsync(e.Track, e.Time)),
-            ("Wieder laut machen", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
+            (L.T("Lautstärke ändern …"), Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = EditMutedAsync(e.Track, e.Time)),
+            (L.T("Wieder laut machen"), Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _timeline?.UnmuteTrackAt(e.Track, e.Time)));
         TimelineView.DuckClicked += (_, e) => _ = EditVolumeAsync(e.Track, e.Time);
         TimelineView.EffectRangeClicked += (_, id) => OpenEffectRange(id);
         TimelineView.EffectRangeMenuRequested += (_, id) => ShowEffectRangeMenu(id);
         TimelineView.SpeedClicked += (_, t) => ShowSpeedMenu(t);
-        TimelineView.RemovedClicked += (_, t) => ShowMenu(("Wieder reinnehmen", Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
+        TimelineView.RemovedClicked += (_, t) => ShowMenu((L.T("Wieder reinnehmen"), Wpf.Ui.Controls.SymbolRegular.ArrowUndo24, () => _timeline?.RestoreAt(t)));
         InitOverlays();
         InitZoom();
         InitSounds();
@@ -335,7 +335,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         FavoriteIcon.Foreground = _isFavorite
             ? EditorColors.Brush(EditorColors.Signal)
             : EditorColors.Brush(EditorColors.Bone);
-        FavoriteButton.ToolTip = _isFavorite ? "Favorit entfernen" : "Als Favorit markieren";
+        FavoriteButton.ToolTip = _isFavorite ? L.T("Favorit entfernen") : L.T("Als Favorit markieren");
     }
 
     private void Favorite_Click(object sender, RoutedEventArgs e)
@@ -428,7 +428,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         var duration = Player.NaturalDuration.HasTimeSpan ? Player.NaturalDuration.TimeSpan : _knownDuration ?? TimeSpan.Zero;
         if (duration <= TimeSpan.Zero)
         {
-            ShowPlayerError("Die Länge des Clips konnte nicht ermittelt werden.");
+            ShowPlayerError(L.T("Die Länge des Clips konnte nicht ermittelt werden."));
             return;
         }
 
@@ -596,9 +596,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
         TimelineView.TrackColors = Enumerable.Range(0, count).Select(i => TrackColorOf(i)).ToList();
         _audioHint = count switch
         {
-            0 => "Dieser Clip hat keinen Ton.",
-            1 => "Tonspur",
-            _ => "Haken = im Export · In einer Spur ziehen = stumm schalten oder rausschneiden",
+            0 => L.T("Dieser Clip hat keinen Ton."),
+            1 => L.T("Tonspur"),
+            _ => L.T("Haken = im Export · In einer Spur ziehen = stumm schalten oder rausschneiden"),
         };
         TracksHint.Text = _audioHint;
         UpdateTracksHint();
@@ -691,17 +691,17 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private void Player_MediaFailed(object? sender, ExceptionRoutedEventArgs e)
     {
         Log.Error($"Vorschau für \"{_clip.Path}\" kann nicht abgespielt werden", e.ErrorException);
-        ShowPlayerError(e.ErrorException?.Message ?? "Unbekannter Fehler");
+        ShowPlayerError(e.ErrorException?.Message ?? L.T("Unbekannter Fehler"));
     }
 
     private async void ShowPlayerError(string message)
     {
         _playerFailed = true;
-        LoadingText.Text = "Vorschau nicht möglich";
+        LoadingText.Text = L.T("Vorschau nicht möglich");
         var open = await Dialogs.ConfirmAsync(
-            "Vorschau nicht möglich",
-            $"Der eingebaute Player kann diesen Clip nicht abspielen:\n{message}\n\nIm Standard-Player öffnen?",
-            "Öffnen");
+            L.T("Vorschau nicht möglich"),
+            L.F($"Der eingebaute Player kann diesen Clip nicht abspielen:\n{message}\n\nIm Standard-Player öffnen?"),
+            L.T("Öffnen"));
         if (open)
         {
             ShellFiles.OpenWithDefaultApp(_clip.Path);
@@ -1073,9 +1073,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
         UndoButton.IsEnabled = _timeline.CanUndo;
         var removed = _timeline.Segments.Count(s => s.Removed);
         ResultText.Text = _timeline.IsEdited
-            ? $"Ergebnis: {TimeText.Format(_timeline.OutputDuration)} von {TimeText.Format(_timeline.Duration)}"
-              + (removed > 0 ? $" · {removed} {(removed == 1 ? "Stelle" : "Stellen")} rausgeschnitten" : string.Empty)
-            : "Noch nichts geschnitten";
+            ? L.F($"Ergebnis: {TimeText.Format(_timeline.OutputDuration)} von {TimeText.Format(_timeline.Duration)}")
+              + (removed > 0 ? L.F($" · {removed} {(removed == 1 ? L.T("Stelle") : L.T("Stellen"))} rausgeschnitten") : string.Empty)
+            : L.T("Noch nichts geschnitten");
         UpdatePositionText(Position);
     }
 
@@ -1084,7 +1084,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         if (_timeline != null)
         {
             // Angehalten: Bildnummer dazu, damit man beim Einzelbild-Schritt sieht, dass sich was tut
-            var frame = _playing ? string.Empty : $"   Bild {FrameStep.Index(pos, _fps) + 1}";
+            var frame = _playing ? string.Empty : L.F($"   Bild {FrameStep.Index(pos, _fps) + 1}");
             PositionText.Text = $"{TimeText.Format(pos)} / {TimeText.Format(_timeline.Duration)}{frame}";
         }
     }
@@ -1261,7 +1261,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private void TransportRight_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         var free = TransportRight.ActualWidth - TransportButtons.ActualWidth;
-        foreach (var text in new[] { "Schnitte in der Vorschau überspringen", "Schnitte überspringen", "" })
+        foreach (var text in new[] { L.T("Schnitte in der Vorschau überspringen"), L.T("Schnitte überspringen"), "" })
         {
             PreviewCutsCheck.Content = text;
 
@@ -1395,16 +1395,16 @@ public partial class EditorView : System.Windows.Controls.UserControl
             return;
         }
 
-        var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
+        var name = track < _trackRows.Count ? _trackRows[track].Name : L.F($"Spur {track + 1}");
         var length = TimeText.Format(end - start);
         ShowMenu(
-            ($"Lautstärke in \"{name}\" ändern …", Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
+            (L.F($"Lautstärke in \"{name}\" ändern …"), Wpf.Ui.Controls.SymbolRegular.Speaker224, () => _ = NewVolumeAsync(track, name, start, end)),
             App.Settings.VstPlugins
-                ? ($"Plugin nur hier in \"{name}\" …", Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end))
+                ? (L.F($"Plugin nur hier in \"{name}\" …"), Wpf.Ui.Controls.SymbolRegular.PlugConnected24, () => NewEffectRange(track, start, end))
                 : default,
-            ($"Aus dem ganzen Clip rausschneiden ({length})", Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
+            (L.F($"Aus dem ganzen Clip rausschneiden ({length})"), Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             SpeedMenuItem(start, end),
-            ("Ab hier abspielen", Wpf.Ui.Controls.SymbolRegular.Play24, () =>
+            (L.T("Ab hier abspielen"), Wpf.Ui.Controls.SymbolRegular.Play24, () =>
             {
                 Seek(start);
                 SetPlaying(true);
@@ -1414,7 +1414,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
     /// <summary>Neue Stelle mit geänderter Lautstärke: Fenster mit dB und Übergängen.</summary>
     private async Task NewVolumeAsync(int track, string name, TimeSpan start, TimeSpan end)
     {
-        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync($"Lautstärke ändern – {name} ({TimeText.Format(end - start)})", null);
+        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync(L.F($"Lautstärke ändern – {name} ({TimeText.Format(end - start)})"), null);
         if (choice == VolumeChoice.Apply)
         {
             _timeline?.DuckTrackRange(track, start, end, db, fadeIn, fadeOut);
@@ -1435,8 +1435,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
         }
 
         var range = timeline.Tracks[track].Muted[index];
-        var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
-        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync($"Lautstärke ändern – {name}", null, muted: true);
+        var name = track < _trackRows.Count ? _trackRows[track].Name : L.F($"Spur {track + 1}");
+        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync(L.F($"Lautstärke ändern – {name}"), null, muted: true);
         if (choice == VolumeChoice.Apply)
         {
             // Statt stumm: leiser/lauter mit Übergängen
@@ -1457,8 +1457,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
             return;
         }
 
-        var name = track < _trackRows.Count ? _trackRows[track].Name : $"Spur {track + 1}";
-        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync($"Lautstärke ändern – {name}", duck);
+        var name = track < _trackRows.Count ? _trackRows[track].Name : L.F($"Spur {track + 1}");
+        var (choice, db, fadeIn, fadeOut) = await VolumeDialog.ShowAsync(L.F($"Lautstärke ändern – {name}"), duck);
         if (choice == VolumeChoice.Apply)
         {
             _timeline?.SetDuckAt(track, time, db, fadeIn, fadeOut);
@@ -1538,10 +1538,10 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         e.Handled = true;
         var name = await Dialogs.PromptAsync(
-            "Spur umbenennen",
-            $"Name für Spur {row.Index + 1} (gilt für alle Clips):",
+            L.T("Spur umbenennen"),
+            L.F($"Name für Spur {row.Index + 1} (gilt für alle Clips):"),
             row.Name,
-            "Speichern");
+            L.T("Speichern"));
         if (name == null)
         {
             return;
@@ -1566,9 +1566,9 @@ public partial class EditorView : System.Windows.Controls.UserControl
     {
         SetPlaying(false);
         var ok = await Dialogs.ConfirmAsync(
-            "Clip löschen?",
-            $"\"{ClipTitle.Text}\" wird in den Papierkorb verschoben. Von dort kannst du ihn wiederherstellen.",
-            "Löschen");
+            L.T("Clip löschen?"),
+            L.F($"\"{ClipTitle.Text}\" wird in den Papierkorb verschoben. Von dort kannst du ihn wiederherstellen."),
+            L.T("Löschen"));
         if (!ok || _closed)
         {
             Focus();
@@ -1640,7 +1640,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         if (!_timeline.IsEdited)
         {
-            await Dialogs.ErrorAsync("Der Clip ist noch nicht geschnitten, es gibt nichts zu speichern.");
+            await Dialogs.ErrorAsync(L.T("Der Clip ist noch nicht geschnitten, es gibt nichts zu speichern."));
             return;
         }
 

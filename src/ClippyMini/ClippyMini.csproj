@@ -35,6 +35,9 @@
   <ItemGroup>
     <!-- Derselbe Code wie in Clippy (Einstellungen, Designs), aber ohne die große Core-Bibliothek -->
     <Compile Include="..\ClipManager.Core\Toast\*.cs" LinkBase="Toast" />
+    <Compile Include="..\ClipManager.Core\Language\L.cs" LinkBase="Language" />
+    <EmbeddedResource Include="..\ClipManager.Core\Language\en.txt" LogicalName="en.txt" />
+    <Using Include="ClipManager.Core.Language" />
     <EmbeddedResource Include="logo.png" LogicalName="logo.png" />
   </ItemGroup>
 </Project>

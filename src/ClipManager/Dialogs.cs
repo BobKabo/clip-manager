@@ -9,7 +9,7 @@ namespace ClipManager;
 internal static class Dialogs
 {
     public static Task<bool> ConfirmAsync(string title, string text, string primaryButton) =>
-        Task.FromResult(new SiteDialog(title, Message(text), primaryButton, "Abbrechen").Ask() == DialogAnswer.Primary);
+        Task.FromResult(new SiteDialog(title, Message(text), primaryButton, L.T("Abbrechen")).Ask() == DialogAnswer.Primary);
 
     public static Task InfoAsync(string title, string text)
     {
@@ -19,14 +19,14 @@ internal static class Dialogs
 
     /// <summary>Zwei Antworten zur Wahl: true = erste, false = zweite, null = abgebrochen.</summary>
     public static Task<bool?> AskAsync(string title, string text, string first, string second) =>
-        Task.FromResult<bool?>(new SiteDialog(title, Message(text), first, "Abbrechen", second).Ask() switch
+        Task.FromResult<bool?>(new SiteDialog(title, Message(text), first, L.T("Abbrechen"), second).Ask() switch
         {
             DialogAnswer.Primary => true,
             DialogAnswer.Secondary => false,
             _ => null,
         });
 
-    public static Task ErrorAsync(string text) => InfoAsync("Das hat nicht geklappt", text);
+    public static Task ErrorAsync(string text) => InfoAsync(L.T("Das hat nicht geklappt"), text);
 
     private static TextBlock Message(string text) =>
         new() { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 460, LineHeight = 20, HorizontalAlignment = HorizontalAlignment.Left };
@@ -45,7 +45,7 @@ internal static class Dialogs
         panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap, MaxWidth = 380 });
         panel.Children.Add(input);
 
-        var answer = new SiteDialog(title, panel, primaryButton, "Abbrechen").Ask();
+        var answer = new SiteDialog(title, panel, primaryButton, L.T("Abbrechen")).Ask();
         return Task.FromResult(answer == DialogAnswer.Primary ? input.Text : null);
     }
 
@@ -55,7 +55,7 @@ internal static class Dialogs
         var panel = new StackPanel();
         if (entries.Count == 0)
         {
-            panel.Children.Add(new TextBlock { Text = AppUpdater.LastError ?? "Keine Einträge gefunden. Bist du online?", TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = AppUpdater.LastError ?? L.T("Keine Einträge gefunden. Bist du online?"), TextWrapping = TextWrapping.Wrap });
         }
 
         foreach (var entry in entries)
@@ -63,7 +63,7 @@ internal static class Dialogs
             var header = $"Version {entry.Version.ToString(3)}{(entry.IsBeta ? $" (Beta{(entry.Prs is { } prs ? " " + prs : "")})" : "")}";
             if (entry.Date is { } date)
             {
-                header += $"  ·  {date.ToLocalTime():dd.MM.yyyy}";
+                header += "  ·  " + date.ToLocalTime().ToString(L.T("dd.MM.yyyy"), L.Culture);
             }
 
             var heading = new TextBlock
@@ -77,7 +77,7 @@ internal static class Dialogs
             heading.SetResourceReference(TextBlock.ForegroundProperty, "SiteSignalBrush");
             panel.Children.Add(heading);
 
-            var lines = entry.Lines.Count > 0 ? entry.Lines : new[] { "Kleine Verbesserungen." };
+            var lines = entry.Lines.Count > 0 ? entry.Lines : new[] { L.T("Kleine Verbesserungen.") };
             foreach (var line in lines)
             {
                 var bullet = line.StartsWith("• ", StringComparison.Ordinal);
@@ -101,7 +101,7 @@ internal static class Dialogs
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             Padding = new Thickness(0, 0, 12, 0),
         };
-        new SiteDialog(title, list, primary: null, "Schließen").Ask();
+        new SiteDialog(title, list, primary: null, L.T("Schließen")).Ask();
         return Task.CompletedTask;
     }
 }

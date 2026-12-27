@@ -254,7 +254,7 @@ public sealed class GitHubBetas
     {
         if (Token == null)
         {
-            LastError = "Kein GitHub-Schlüssel eingetragen.";
+            LastError = L.T("Kein GitHub-Schlüssel eingetragen.");
             return false;
         }
 
@@ -338,17 +338,17 @@ public sealed class GitHubBetas
         }
         catch (HttpRequestException)
         {
-            LastError = "Keine Verbindung zu GitHub. Bist du online?";
+            LastError = L.T("Keine Verbindung zu GitHub. Bist du online?");
             return null;
         }
     }
 
     public static string Describe(HttpStatusCode status, bool withToken) => status switch
     {
-        HttpStatusCode.Unauthorized => "GitHub kennt den Schlüssel nicht (falsch kopiert oder gelöscht?).",
+        HttpStatusCode.Unauthorized => L.T("GitHub kennt den Schlüssel nicht (falsch kopiert oder gelöscht?)."),
         HttpStatusCode.Forbidden or HttpStatusCode.NotFound when withToken =>
-            "Der Schlüssel darf das nicht. Beim Erstellen „clip-manager“ auswählen und bei „Actions“ Lesen und Schreiben erlauben.",
-        HttpStatusCode.UnprocessableEntity => "GitHub hat den Auftrag nicht angenommen (Workflow noch nicht auf main?).",
+            L.T("Der Schlüssel darf das nicht. Beim Erstellen „clip-manager“ auswählen und bei „Actions“ Lesen und Schreiben erlauben."),
+        HttpStatusCode.UnprocessableEntity => L.T("GitHub hat den Auftrag nicht angenommen (Workflow noch nicht auf main?)."),
         _ => UpdateChecker.DescribeStatus(status),
     };
 }

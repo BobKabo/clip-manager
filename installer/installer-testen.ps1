@@ -87,7 +87,8 @@ $startmenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Clippy eyt.ln
 
 # 1) Normale Installation, Seite für Seite mit Enter (= Standard-Knopf)
 Notiz "Installer: $Setup ($([math]::Round((Get-Item $Setup).Length / 1MB, 1)) MB)"
-$proc = Start-Process $Setup -PassThru
+# Das Windows auf GitHub ist englisch, die Tasten unten passen zum deutschen Assistenten
+$proc = Start-Process $Setup -ArgumentList '/LANG=de' -PassThru
 Start-Sleep 6; Foto '1-fuer-wen'
 Taste 'Clippy-Setup*' '{ENTER}'   # Nur für mich (empfohlen)
 Start-Sleep 4; Foto '2-willkommen'
@@ -180,6 +181,12 @@ $eintraege = Get-ItemProperty $run
 Pruefe ($null -eq $eintraege.'Clippy eyt Einblendung' -and $null -eq $eintraege.'Clippy eyt Aufnahme') 'Autostart-Einträge entfernt'
 Pruefe (-not (Test-Path $startmenu)) 'Startmenü-Eintrag entfernt'
 Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" behalten'
+
+# 5) Englischer Assistent: nur ansehen
+Start-Process $Setup -ArgumentList '/LANG=en'
+Start-Sleep 6; Foto '13-englisch-fuer-wen'
+Taste 'Clippy-Setup*' '{ENTER}'
+Start-Sleep 4; Foto '14-englisch-willkommen'
 
 Aufraeumen
 Notiz "Fehler: $fehler"

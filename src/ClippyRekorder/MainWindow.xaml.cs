@@ -59,18 +59,19 @@ internal sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Texts.Translate(this);
         _tray = new Tray(BringToFront, OnHotkey, Quit);
         MaxHeight = SystemParameters.WorkArea.Height;
         Width = Math.Min(Width, SystemParameters.WorkArea.Width);
 
-        AddChoices(PictureChoice, "Bild", s => s.Picture, (s, v) => s with { Picture = v },
-            ("Nur das Spiel", PictureSource.Game), ("Ganzer Bildschirm", PictureSource.Monitor));
-        AddChoices(LengthChoice, "Clip-Länge", s => s.ClipSeconds, (s, v) => s with { ClipSeconds = v },
+        AddChoices(PictureChoice, Texts.T("Bild"), s => s.Picture, (s, v) => s with { Picture = v },
+            (Texts.T("Nur das Spiel"), PictureSource.Game), (Texts.T("Ganzer Bildschirm"), PictureSource.Monitor));
+        AddChoices(LengthChoice, Texts.T("Clip-Länge"), s => s.ClipSeconds, (s, v) => s with { ClipSeconds = v },
             ("30 s", 30), ("1 min", 60), ("2 min", 120), ("5 min", 300));
-        AddChoices(QualityChoice, "Qualität", s => s.Bitrate, (s, v) => s with { Bitrate = v },
-            ("Spart Platz", 6000), ("Mittel", 10000), ("Hoch", 20000));
+        AddChoices(QualityChoice, Texts.T("Qualität"), s => s.Bitrate, (s, v) => s with { Bitrate = v },
+            (Texts.T("Spart Platz"), 6000), (Texts.T("Mittel"), 10000), (Texts.T("Hoch"), 20000));
         MicrophoneBox.IsChecked = _settings.Microphone;
-        AddAppChoice("Musik", s => s.MusicApp, (s, exe) => s with { MusicApp = exe });
+        AddAppChoice(Texts.T("Musik"), s => s.MusicApp, (s, exe) => s with { MusicApp = exe });
         AddAppChoice("Browser", s => s.BrowserApp, (s, exe) => s with { BrowserApp = exe });
         AddAppChoice("Discord", s => s.VoiceApp, (s, exe) => s with { VoiceApp = exe });
         ShowSettings();
@@ -156,7 +157,7 @@ internal sealed partial class MainWindow : Window
             if (!_saidHidden)
             {
                 _saidHidden = true;
-                _tray.Say("Nimmt im Hintergrund weiter auf. Beenden kannst du es über das Symbol neben der Uhr.");
+                _tray.Say(Texts.T("Nimmt im Hintergrund weiter auf. Beenden kannst du es über das Symbol neben der Uhr."));
             }
         }
         else if (_saving)
@@ -266,8 +267,8 @@ internal sealed partial class MainWindow : Window
     {
         var others = Process.GetProcessesByName("obs64");
         using var test = Mutex.TryOpenExisting(@"Local\ClippyTestrekorder", out var old) ? old : null;
-        SetText(ObsWarning, test is not null ? "Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip."
-            : others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild." : "");
+        SetText(ObsWarning, test is not null ? Texts.T("Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip.")
+            : others.Length > 0 ? Texts.T("OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild.") : "");
         foreach (var other in others)
         {
             other.Dispose();
@@ -375,7 +376,7 @@ internal sealed partial class MainWindow : Window
         {
             Log.Write($"Clip nicht gespeichert: {ex}");
             SystemSounds.Hand.Play();
-            LastTitle.Text = "Clip nicht gespeichert";
+            LastTitle.Text = Texts.T("Clip nicht gespeichert");
             LastTitle.Foreground = Paint("Bad");
             LastDetail.Text = Explain(ex);
             LastWarning.Visibility = Visibility.Collapsed;
@@ -402,7 +403,7 @@ internal sealed partial class MainWindow : Window
         (black ? SystemSounds.Exclamation : SystemSounds.Asterisk).Play();
         LastTitle.Text = Path.GetFileName(path);
         LastTitle.Foreground = Paint("Text");
-        LastDetail.Text = $"{new FileInfo(path).Length / 1024.0 / 1024:0.0} MB · {tracks} Tonspuren · Klick zeigt die Datei";
+        LastDetail.Text = Texts.F($"{new FileInfo(path).Length / 1024.0 / 1024:0.0} MB · {tracks} Tonspuren · Klick zeigt die Datei");
         LastWarning.Visibility = black ? Visibility.Visible : Visibility.Collapsed;
         LastClip.IsEnabled = true;
         if (SystemParameters.ClientAreaAnimation)
@@ -419,8 +420,8 @@ internal sealed partial class MainWindow : Window
 
     /// <summary>Eigene Meldungen sind schon verständlich, die von Windows und OBS stehen nur im Protokoll.</summary>
     private static string Explain(Exception ex) => ex is RecorderException ? ex.Message
-        : ex is IOException or UnauthorizedAccessException ? "Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt. Wähle einen anderen."
-        : "Da ist etwas schiefgegangen. Genaueres steht im Protokoll.";
+        : ex is IOException or UnauthorizedAccessException ? Texts.T("Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt. Wähle einen anderen.")
+        : Texts.T("Da ist etwas schiefgegangen. Genaueres steht im Protokoll.");
 
     private void ShowState()
     {
@@ -431,13 +432,13 @@ internal sealed partial class MainWindow : Window
         var picture = _recorder.CurrentGame is not null;
 
         var (headline, detail, color) =
-            starting ? (_started ? "Startet neu …" : "Startet …", "Gleich geht es los.", "Text")
-            : !running ? ("Nimmt nicht auf", _error ?? "Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll.", "Bad")
-            : monitor ? ("Nimmt Bildschirm auf", "Alles auf dem Hauptmonitor landet im Clip.", "Signal")
-            : game is not null && picture ? ("Nimmt auf:", "", "Signal")
-            : game is not null ? ("Erkannt:", _recorder.FoundFor < PictureTimeout ? "Das Bild kommt gleich."
-                : "Vom Spiel kommt kein Bild. Stell rechts auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so.", "Text")
-            : ("Wartet auf Spiel", "Bereit. Starte dein Spiel, der Rest geht von selbst.", "Text");
+            starting ? (_started ? Texts.T("Startet neu …") : Texts.T("Startet …"), Texts.T("Gleich geht es los."), "Text")
+            : !running ? (Texts.T("Nimmt nicht auf"), _error ?? Texts.T("Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll."), "Bad")
+            : monitor ? (Texts.T("Nimmt Bildschirm auf"), Texts.T("Alles auf dem Hauptmonitor landet im Clip."), "Signal")
+            : game is not null && picture ? (Texts.T("Nimmt auf:"), "", "Signal")
+            : game is not null ? (Texts.T("Erkannt:"), _recorder.FoundFor < PictureTimeout ? Texts.T("Das Bild kommt gleich.")
+                : Texts.T("Vom Spiel kommt kein Bild. Stell rechts auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so."), "Text")
+            : (Texts.T("Wartet auf Spiel"), Texts.T("Bereit. Starte dein Spiel, der Rest geht von selbst."), "Text");
 
         Headline.Text = headline.ToUpper();
         Headline.Foreground = Paint(color);
@@ -445,18 +446,18 @@ internal sealed partial class MainWindow : Window
         SetText(Detail, detail);
         SearchButton.Visibility = !starting && game is not null ? Visibility.Visible : Visibility.Collapsed;
         Finder.Stroke = Paint(color == "Text" ? "Edge" : color);
-        Title = $"{headline.TrimEnd(':')}{(starting || game is null ? "" : $" {game}")} · Clippy Aufnahme";
+        Title = $"{headline.TrimEnd(':')}{(starting || game is null ? "" : $" {game}")} · {Texts.T("Clippy Aufnahme")}";
         Taskbar.ProgressState = starting || running ? TaskbarItemProgressState.None : TaskbarItemProgressState.Error;
 
         var seconds = running && !starting ? (int)Math.Min(_buffered.Elapsed.TotalSeconds, _settings.ClipSeconds) : 0;
         BufferBar.Value = (double)seconds / _settings.ClipSeconds;
-        BufferText.Text = $"{seconds} von {_settings.ClipSeconds} s bereit";
+        BufferText.Text = Texts.F($"{seconds} von {_settings.ClipSeconds} s bereit");
 
         // Läuft nichts, wird derselbe Knopf zum Neustart. Fehlt der OBS-Kern, hilft nur ein neuer Programmstart
         ClipButton.IsEnabled = _started && !starting;
-        ClipButton.Content = _saving ? "Speichert …"
-            : _justSaved ? "Gespeichert"
-            : running || starting || !_started ? "Clip speichern" : "Nochmal versuchen";
+        ClipButton.Content = _saving ? Texts.T("Speichert …")
+            : _justSaved ? Texts.T("Gespeichert")
+            : running || starting || !_started ? Texts.T("Clip speichern") : Texts.T("Nochmal versuchen");
 
         KeyInfo.Visibility = running || starting ? Visibility.Visible : Visibility.Collapsed;
 
@@ -531,7 +532,7 @@ internal sealed partial class MainWindow : Window
         {
             var text = new TextBlock { FontSize = 13, Margin = new Thickness(0, 0, 20, 8) };
             text.Inlines.Add(new System.Windows.Documents.Run($"{i + 1} ") { Foreground = Paint("Signal"), FontWeight = FontWeights.Bold });
-            text.Inlines.Add(tracks[i]);
+            text.Inlines.Add(Texts.T(tracks[i]));
             TrackList.Children.Add(text);
         }
 
@@ -546,10 +547,10 @@ internal sealed partial class MainWindow : Window
         KeyCap.Text = ClipKey.Label(_settings.Hotkey);
         FolderText.Text = _settings.ClipFolder;
         var megabytes = _settings.Bitrate / 8.0 / 1000 * _settings.ClipSeconds;
-        SizeText.Text = $"Ein voller Clip hat ungefähr {megabytes:0} MB. So viel Arbeitsspeicher braucht der Rekorder auch.";
+        SizeText.Text = Texts.F($"Ein voller Clip hat ungefähr {megabytes:0} MB. So viel Arbeitsspeicher braucht der Rekorder auch.");
         _showApps?.Invoke();
         NotGames.Visibility = _settings.NotGames.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NotGamesText.Text = $"Zählt nicht als Spiel: {string.Join(", ", _settings.NotGames)}";
+        NotGamesText.Text = Texts.F($"Zählt nicht als Spiel: {string.Join(", ", _settings.NotGames)}");
         ShowKeyButton();
     }
 
@@ -578,8 +579,8 @@ internal sealed partial class MainWindow : Window
     private void AddAppChoice(string role, Func<RecorderSettings, string?> get, Func<RecorderSettings, string?, RecorderSettings> set)
     {
         var button = new Button { MinWidth = 190 };
-        AutomationProperties.SetName(button, $"Programm für {role}");
-        void Show() => button.Content = $"{(get(_settings) is { } exe ? Apps.Label(exe) : "Aus")} ▾";
+        AutomationProperties.SetName(button, Texts.F($"Programm für {role}"));
+        void Show() => button.Content = $"{(get(_settings) is { } exe ? Apps.Label(exe) : Texts.T("Aus"))} ▾";
 
         void Choose(string? exe)
         {
@@ -607,15 +608,15 @@ internal sealed partial class MainWindow : Window
                 menu.Items.Add(item);
             }
 
-            Add("Aus", () => Choose(null));
+            Add(Texts.T("Aus"), () => Choose(null));
             foreach (var exe in Apps.Choices())
             {
                 Add(Apps.Label(exe), () => Choose(exe));
             }
 
-            Add("Anderes Programm …", () =>
+            Add(Texts.T("Anderes Programm …"), () =>
             {
-                var dialog = new Microsoft.Win32.OpenFileDialog { Title = $"Programm für {role}", Filter = "Programme|*.exe" };
+                var dialog = new Microsoft.Win32.OpenFileDialog { Title = Texts.F($"Programm für {role}"), Filter = Texts.T("Programme|*.exe") };
                 if (dialog.ShowDialog(this) == true)
                 {
                     Choose(Path.GetFileName(dialog.FileName));
@@ -655,10 +656,10 @@ internal sealed partial class MainWindow : Window
 
     private void ShowKeyButton(string? hint = null)
     {
-        KeyButton.Content = _capturing ? "Drück eine Taste …" : $"{ClipKey.Label(_settings.Hotkey)} · Ändern";
+        KeyButton.Content = _capturing ? Texts.T("Drück eine Taste …") : Texts.F($"{ClipKey.Label(_settings.Hotkey)} · Ändern");
         KeyButton.BorderBrush = Paint(_capturing ? "Signal" : "Edge");
-        hint ??= _capturing ? "Auch Maus 4 und 5 (Daumentasten), dafür die Maus über dem Fenster lassen. Esc bricht ab."
-            : ClipKey.IsWritingKey(_settings.Hotkey) ? "Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip." : "";
+        hint ??= _capturing ? Texts.T("Auch Maus 4 und 5 (Daumentasten), dafür die Maus über dem Fenster lassen. Esc bricht ab.")
+            : ClipKey.IsWritingKey(_settings.Hotkey) ? Texts.T("Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip.") : "";
         SetText(KeyHint, hint);
         KeyHint.Foreground = Paint(_capturing ? "Muted" : "Warn");
     }
@@ -709,7 +710,7 @@ internal sealed partial class MainWindow : Window
         _pressedKey = name;
         if (name is null)
         {
-            ShowKeyButton("Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5.");
+            ShowKeyButton(Texts.T("Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5."));
         }
     }
 
@@ -740,7 +741,7 @@ internal sealed partial class MainWindow : Window
 
     private void OnChangeFolder(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Wohin sollen die Clips?", InitialDirectory = _settings.ClipFolder };
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Texts.T("Wohin sollen die Clips?"), InitialDirectory = _settings.ClipFolder };
         if (dialog.ShowDialog(this) == true)
         {
             Change(_settings with { ClipFolder = dialog.FolderName });
@@ -763,7 +764,7 @@ internal sealed partial class MainWindow : Window
         }
         else
         {
-            LastDetail.Text = "Die Datei liegt nicht mehr im Clip-Ordner.";
+            LastDetail.Text = Texts.T("Die Datei liegt nicht mehr im Clip-Ordner.");
         }
     }
 
@@ -776,7 +777,7 @@ internal sealed partial class MainWindow : Window
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception)
         {
             Log.Write($"Öffnen fehlgeschlagen: {ex}");
-            MessageBox.Show(this, "Das lässt sich gerade nicht öffnen.", "Clippy Aufnahme");
+            MessageBox.Show(this, Texts.T("Das lässt sich gerade nicht öffnen."), Texts.T("Clippy Aufnahme"));
         }
     }
 

@@ -33,14 +33,14 @@ internal static class ClipKey
 
     public static string Label(string name) => name switch
     {
-        "Mouse4" => "Maus 4",
-        "Mouse5" => "Maus 5",
-        "Insert" => "Einfg",
-        "Home" => "Pos1",
-        "End" => "Ende",
-        "Pageup" => "Bild auf",
-        "Pagedown" => "Bild ab",
-        "Scrolllock" => "Rollen",
+        "Mouse4" => Texts.T("Maus 4"),
+        "Mouse5" => Texts.T("Maus 5"),
+        "Insert" => Texts.T("Einfg"),
+        "Home" => Texts.T("Pos1"),
+        "End" => Texts.T("Ende"),
+        "Pageup" => Texts.T("Bild auf"),
+        "Pagedown" => Texts.T("Bild ab"),
+        "Scrolllock" => Texts.T("Rollen"),
         ['D', var digit] => digit.ToString(),
         ['N', 'u', 'm', var digit] => $"Num {digit}",
         _ => name,

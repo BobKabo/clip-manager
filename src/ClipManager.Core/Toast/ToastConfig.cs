@@ -215,7 +215,7 @@ public sealed class ToastConfig
         StartLook = new ToastLook(c.Design, c.X, c.Y, c.Margin, c.Monitor, c.Duration, c.Size, c.Tempo, c.Opacity, c.Color);
 
     /// <summary>Der Text der Einblendung (leer = Standard).</summary>
-    public string DisplayText => string.IsNullOrWhiteSpace(Text) ? DefaultText : Text.Trim();
+    public string DisplayText => string.IsNullOrWhiteSpace(Text) || Text == DefaultText ? L.T(DefaultText) : Text.Trim();
 
     /// <summary>Zweite Zeile: „Valorant · 18:52“.</summary>
     public string SubLine(string? game, DateTime now)
