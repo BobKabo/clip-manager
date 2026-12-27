@@ -190,10 +190,10 @@ $hand = Start-Process $Setup -ArgumentList '/LANG=de', '/NORESTART', "/LOG=`"$se
 Start-Sleep 6
 # Willkommen, Zielordner, Symbole, Bereit
 foreach ($seite in 1..4) { Taste 'Clippy-Setup*' '{ENTER}'; Start-Sleep 2 }
-Start-Sleep 14; Foto '9a-clippy-haengt'
+Start-Sleep 14; Foto '10-clippy-haengt'
 Taste 'Clippy-Setup*' '{ENTER}'  # Ja, beenden
 for ($i = 0; $i -lt 90 -and -not ((Test-Path $setupLog) -and (Get-Content $setupLog -Raw) -match 'Installation process succeeded'); $i++) { Start-Sleep 1 }
-Start-Sleep 5; Foto '9b-von-hand-fertig'
+Start-Sleep 5; Foto '11-von-hand-fertig'
 Pruefe ((Get-Content $setupLog -Raw) -match 'Installation process succeeded') 'Drüberinstallieren klappt'
 Pruefe $haengt.HasExited 'Hängendes Clippy wurde beendet'
 Pruefe (-not $fremd.HasExited) 'Fremdes Programm läuft weiter'
@@ -220,12 +220,12 @@ $dataDir = Join-Path $env:APPDATA 'Clippy-eyt'
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 Set-Content (Join-Path $dataDir 'test.txt') 'bleibt' -Encoding utf8
 $un = Start-Process (Join-Path $appDir 'unins000.exe') -PassThru
-Start-Sleep 4; Foto '10-deinstallieren'
+Start-Sleep 4; Foto '12-deinstallieren'
 Taste '' 'j'                     # Ja, entfernen (Standard-Knopf ist dort Nein)
-Start-Sleep 4; Foto '11-daten-frage'
+Start-Sleep 4; Foto '13-daten-frage'
 Taste '' '{ENTER}'               # Nein, behalten (Standard)
 for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
-Start-Sleep 2; Foto '12-entfernt'
+Start-Sleep 2; Foto '14-entfernt'
 Taste '' '{ENTER}'
 Start-Sleep 3
 Pruefe (-not (Test-Path $exe)) 'Programm entfernt'
@@ -238,9 +238,9 @@ Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" beha
 
 # 5) Englischer Assistent: nur ansehen
 Start-Process $Setup -ArgumentList '/LANG=en'
-Start-Sleep 6; Foto '13-englisch-fuer-wen'
+Start-Sleep 6; Foto '15-englisch-fuer-wen'
 Taste 'Clippy-Setup*' '{ENTER}'
-Start-Sleep 4; Foto '14-englisch-willkommen'
+Start-Sleep 4; Foto '16-englisch-willkommen'
 
 Aufraeumen
 Notiz "Fehler: $fehler"
