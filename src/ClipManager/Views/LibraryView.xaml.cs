@@ -963,7 +963,7 @@ public partial class LibraryView : UserControl
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer?.Stop();
-            StartPreview(grid);
+            _ = StartPreviewAsync(grid);
         };
         _hoverTimer.Start();
     }
@@ -976,7 +976,54 @@ public partial class LibraryView : UserControl
         }
     }
 
-    private void StartPreview(Grid grid)
+    /// <summary>Bricht das Erstellen der abspielbaren Kopie ab, wenn die Maus vorher weitergeht.</summary>
+    private CancellationTokenSource? _hoverCopy;
+
+    /// <summary>WebM kann der Windows-Player nicht: erst die abspielbare Kopie holen, dann loslegen.</summary>
+    private async Task StartPreviewAsync(Grid grid)
+    {
+        if (grid.DataContext is not ClipTileViewModel tile)
+        {
+            return;
+        }
+
+        var path = tile.Clip.Path;
+        if (PlayableCopies.IsNeededFor(path))
+        {
+            if (App.LocateFfmpeg() is not { } ffmpeg || !File.Exists(path))
+            {
+                return;
+            }
+
+            var cts = _hoverCopy = new CancellationTokenSource();
+            try
+            {
+                var copy = await App.PlayableCopies.GetOrCreateAsync(ffmpeg.Ffmpeg, tile.Clip, tile.Info, null, cts.Token);
+                if (copy == null || cts.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                path = copy;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Vorschau für \"{path}\" konnte nicht vorbereitet werden", ex);
+                return;
+            }
+        }
+
+        if (ReferenceEquals(grid.DataContext, tile))
+        {
+            StartPreview(grid, path);
+        }
+    }
+
+    private void StartPreview(Grid grid, string path)
     {
         if (!ReferenceEquals(grid, _hoverGrid) || grid.DataContext is not ClipTileViewModel tile || !File.Exists(tile.Clip.Path))
         {
@@ -1017,7 +1064,7 @@ public partial class LibraryView : UserControl
             player.Play();
         };
         player.MediaFailed += (_, _) => StopPreviews();
-        player.Source = new Uri(tile.Clip.Path);
+        player.Source = new Uri(path);
 
         // Über dem Vorschaubild, aber unter Dauer, Schere und Glasstreifen
         var index = Math.Min(2, grid.Children.Count);
@@ -1032,6 +1079,8 @@ public partial class LibraryView : UserControl
     {
         _hoverTimer?.Stop();
         _hoverTimer = null;
+        _hoverCopy?.Cancel();
+        _hoverCopy = null;
         if (_hoverPlayer is { } player)
         {
             player.Stop();
