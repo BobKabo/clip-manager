@@ -146,6 +146,23 @@ public class GameIconTests
     }
 
     [Fact]
+    public void Store_SearchOffAndOnAgain_KeepsOwnImage()
+    {
+        using var dir = new TempDir();
+        var store = new GameIconStore(dir.Path);
+        store.SaveCustom("eden", [2]);
+        store.MarkMissing("eden");
+
+        store.SetLetterOnly("eden");
+        Assert.Null(store.Find("eden"));
+
+        store.ClearLetterOnly("eden");
+        Assert.False(store.IsLetterOnly("eden"));
+        Assert.False(store.IsMissing("eden", DateTime.UtcNow));
+        Assert.Equal([2], File.ReadAllBytes(store.Find("eden")!));
+    }
+
+    [Fact]
     public void Store_IconForOneClip_DoesNotTouchTheGame()
     {
         using var dir = new TempDir();

@@ -188,6 +188,19 @@ internal static class GameIcons
         }
     }
 
+    /// <summary>Ist die Icon-Suche für dieses Spiel ausgeschaltet?</summary>
+    public static bool IsLetterOnly(string game) => Store.IsLetterOnly(ClipGames.Key(game));
+
+    /// <summary>Icon-Suche für dieses Spiel wieder einschalten.</summary>
+    public static void ClearLetterOnly(string game)
+    {
+        if (Get(game) is { } icon)
+        {
+            Store.ClearLetterOnly(icon.Key);
+            Load(icon);
+        }
+    }
+
     /// <summary>Gefundenes und eigenes Bild vergessen und nochmal suchen.</summary>
     public static void SearchAgain(string game)
     {

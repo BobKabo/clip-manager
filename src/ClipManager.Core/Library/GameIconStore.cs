@@ -50,6 +50,16 @@ public sealed class GameIconStore(string folder)
     /// <summary>Für dieses Spiel kein Bild zeigen, nur den Anfangsbuchstaben.</summary>
     public void SetLetterOnly(string key) => Write(PathOf(key, "buchstabe"), []);
 
+    /// <summary>Wieder das eigene oder gefundene Bild zeigen und suchen, falls noch keins da ist.</summary>
+    public void ClearLetterOnly(string key)
+    {
+        if (Directory.Exists(folder))
+        {
+            File.Delete(PathOf(key, "buchstabe"));
+            File.Delete(PathOf(key, "nichts"));
+        }
+    }
+
     public bool IsLetterOnly(string key) => File.Exists(PathOf(key, "buchstabe"));
 
     public void MarkMissing(string key) => Write(PathOf(key, "nichts"), []);

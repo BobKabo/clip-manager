@@ -88,7 +88,7 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="SPIEL-ICONS" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Zeigt kleine Icons der Spiele auf den Clips, in der Spiel-Auswahl und an Kategorien, die wie ein Spiel heißen. Clippy sucht sie zuerst auf deinem PC. Fehlt eins, wird der Name des Spiels einmal an die Steam-Suche geschickt." />
+                            <TextBlock Style="{StaticResource Hint}" Text="Zeigt kleine Icons der Spiele auf den Clips, in der Spiel-Auswahl und an Kategorien, die wie ein Spiel heißen. Clippy sucht sie zuerst auf deinem PC. Fehlt eins, wird der Name des Spiels einmal an die Steam-Suche geschickt. Ist ein Icon falsch: Rechtsklick auf den Clip, dann „Icon ändern“. Dort kannst du die Suche für dieses Spiel ausschalten." />
                             <ui:ToggleSwitch
                                 x:Name="GameIconsSwitch"
                                 Checked="GameIconsSwitch_Changed"

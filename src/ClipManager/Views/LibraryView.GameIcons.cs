@@ -102,9 +102,18 @@ public partial class LibraryView
         }
 
         Add("Bild oder Programm wählen …", Wpf.Ui.Controls.SymbolRegular.Image24, () => ChooseIconAsync(path, game));
-        if (game != null)
+        var searchOff = game != null && GameIcons.IsLetterOnly(game);
+        if (game != null && searchOff)
         {
-            Add($"Bei „{game}“ nur den Buchstaben zeigen", Wpf.Ui.Controls.SymbolRegular.TextFont24, () =>
+            Add($"Icon-Suche für „{game}“ wieder einschalten", Wpf.Ui.Controls.SymbolRegular.Search24, () =>
+            {
+                GameIcons.ClearLetterOnly(game);
+                return Task.CompletedTask;
+            });
+        }
+        else if (game != null)
+        {
+            Add($"Falsches Icon? Suche für „{game}“ ausschalten", Wpf.Ui.Controls.SymbolRegular.SearchInfo24, () =>
             {
                 GameIcons.SetLetterOnly(game);
                 SetClipIcon(path, null);
@@ -120,7 +129,7 @@ public partial class LibraryView
                 return Task.CompletedTask;
             });
         }
-        else if (game != null)
+        else if (game != null && !searchOff)
         {
             Add($"Icon für „{game}“ neu suchen", Wpf.Ui.Controls.SymbolRegular.ArrowClockwise24, () =>
             {
