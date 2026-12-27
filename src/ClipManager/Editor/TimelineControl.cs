@@ -466,7 +466,12 @@ public sealed partial class TimelineControl : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
         using (var content = _content.RenderOpen())
         {
+            // Reingezoomt liegen Griffe, Rahmen, Schnitte und Balken weit außerhalb. Ohne diesen Rand würde das
+            // zwischengespeicherte Bild so breit wie der ganze gezoomte Clip, und Windows verkleinert es dann auf
+            // die größte erlaubte Bildbreite: alles unscharf (Kev, 27.12.2026). ClipToBounds reicht dafür nicht.
+            content.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight)));
             RenderContent(content);
+            content.Pop();
         }
 
         RenderPlayhead();
