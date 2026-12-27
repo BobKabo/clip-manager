@@ -90,6 +90,33 @@ public sealed class IniFile
         return null;
     }
 
+    /// <summary>Wie <see cref="Get"/>, aber so, wie OBS den Wert versteht: Rückstriche stehen in der Datei doppelt („F:\\Clips“).</summary>
+    public string? GetText(string section, string key)
+    {
+        var raw = Get(section, key);
+        if (raw is null || !raw.Contains('\\'))
+        {
+            return raw;
+        }
+
+        var text = new StringBuilder(raw.Length);
+        for (var i = 0; i < raw.Length; i++)
+        {
+            var next = raw[i] == '\\' && i + 1 < raw.Length ? raw[i + 1] : '\0';
+            if (next is '\\' or 'r' or 'n')
+            {
+                text.Append(next switch { 'r' => '\r', 'n' => '\n', _ => '\\' });
+                i++;
+            }
+            else
+            {
+                text.Append(raw[i]);
+            }
+        }
+
+        return text.ToString();
+    }
+
     public void Set(string section, string key, string value)
     {
         var s = Find(section);

@@ -154,7 +154,7 @@ public static class ObsConfigReader
             var baseW = Int("Video", "BaseCX", o.BaseWidth);
             var baseH = Int("Video", "BaseCY", o.BaseHeight);
             var outH = Int("Video", "OutputCY", 0);
-            var folder = simple ? ini.Get("SimpleOutput", "FilePath") : ini.Get("AdvOut", "RecFilePath");
+            var folder = simple ? ini.GetText("SimpleOutput", "FilePath") : ini.GetText("AdvOut", "RecFilePath");
             var fps = ini.Get("Video", "FPSType") switch
             {
                 "1" => Int("Video", "FPSInt", o.Fps),
