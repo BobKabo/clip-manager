@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Windows;
@@ -9,7 +8,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Threading;
+using ClipManager.Audio;
 using ClipManager.Core;
+using ClipManager.Core.Language;
 using ClipManager.Core.Recording;
 using Microsoft.Win32;
 
@@ -21,7 +22,6 @@ namespace ClipManager.Views;
 /// </summary>
 public partial class RecorderSettings : UserControl
 {
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
     private static readonly TimeSpan SavedNote = TimeSpan.FromSeconds(3);
 
     /// <summary>Läuft nur, solange die Seite zu sehen ist.</summary>
@@ -29,6 +29,16 @@ public partial class RecorderSettings : UserControl
 
     /// <summary>Überträgt die Einstellungen in Knöpfe und Texte.</summary>
     private readonly List<Action<RecorderConfig>> _show = [];
+
+    // Mikro: Ausschlag nur, solange die Karte zu sehen ist
+    private readonly DispatcherTimer _micTimer = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
+
+    /// <summary>Speichert den Regler erst, wenn er kurz stillsteht.</summary>
+    private readonly DispatcherTimer _gainTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly Stopwatch _micClock = new();
+    private IReadOnlyList<MicDevice> _mics = [];
+    private MicMonitor? _mic;
+    private string? _micId;
 
     private RecorderStatus _status = RecorderStatus.Closed;
     private RecorderConfig? _config;
@@ -44,16 +54,20 @@ public partial class RecorderSettings : UserControl
     {
         _loading = true;
         InitializeComponent();
-        AddChoices(PictureChoice, "Bild", c => c.WholeScreen, (c, v) => c.WholeScreen = v, ("Nur das Spiel", false), ("Ganzer Bildschirm", true));
-        AddChoices(LengthChoice, "Clip-Länge", c => c.ClipSeconds, (c, v) => c.ClipSeconds = v,
+        MicSlider.Minimum = RecorderConfig.MinMicrophoneDb;
+        MicSlider.Maximum = RecorderConfig.MaxMicrophoneDb;
+        AddChoices(PictureChoice, L.T("Bild"), c => c.WholeScreen, (c, v) => c.WholeScreen = v, (L.T("Nur das Spiel"), false), (L.T("Ganzer Bildschirm"), true));
+        AddChoices(LengthChoice, L.T("Clip-Länge"), c => c.ClipSeconds, (c, v) => c.ClipSeconds = v,
             ("30 s", 30), ("1 min", 60), ("2 min", 120), ("5 min", 300));
-        AddChoices(QualityChoice, "Qualität", c => c.Bitrate, (c, v) => c.Bitrate = v, ("Spart Platz", 6000), ("Mittel", 10000), ("Hoch", 20000));
-        AddApp("Musik", RecorderAppRole.Music);
+        AddChoices(QualityChoice, L.T("Qualität"), c => c.Bitrate, (c, v) => c.Bitrate = v, (L.T("Spart Platz"), 6000), (L.T("Mittel"), 10000), (L.T("Hoch"), 20000));
+        AddApp(L.T("Musik"), RecorderAppRole.Music);
         AddApp("Browser", RecorderAppRole.Browser);
         AddApp("Discord", RecorderAppRole.Voice);
         _loading = false;
 
         _timer.Tick += (_, _) => Tick();
+        _micTimer.Tick += (_, _) => ShowMicLevel();
+        _gainTimer.Tick += (_, _) => SaveGain();
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible)
@@ -66,6 +80,8 @@ public partial class RecorderSettings : UserControl
             else
             {
                 _timer.Stop();
+                SaveGain();
+                StopMic();
                 KeyButton.IsChecked = false;
             }
         };
@@ -87,6 +103,7 @@ public partial class RecorderSettings : UserControl
         var window = Window.GetWindow(this);
         if (window?.WindowState == WindowState.Minimized)
         {
+            StopMic();
             return; // Beim Spielen nichts tun
         }
 
@@ -116,6 +133,8 @@ public partial class RecorderSettings : UserControl
         Show(StateCard, active);
         Show(FolderCard, active && _config is not null);
         Show(PictureCard, active && _config is not null);
+        Show(MicCard, active && _config is not null);
+        ListenToMic(active && _config is { Microphone: true });
         Show(TrackCard, active && _config is not null);
         AutostartSwitch.IsEnabled = App.Settings.RecorderEnabled;
         if (!active)
@@ -125,9 +144,9 @@ public partial class RecorderSettings : UserControl
 
         var failed = !starting && _status.State is (RecorderState.Failed or RecorderState.Closed);
         var capturing = !starting && _status.State == RecorderState.Capturing;
-        SetText(Headline, (starting ? "Startet …" : _status.Headline).ToUpper(German));
+        SetText(Headline, (starting ? L.T("Startet …") : _status.Headline).ToUpper(L.Culture));
         SetText(Subject, starting || failed ? "" : _status.Game);
-        SetText(Detail, starting ? "Gleich geht es los." : _status.Detail);
+        SetText(Detail, starting ? L.T("Gleich geht es los.") : _status.Detail);
         Headline.SetResourceReference(TextBlock.ForegroundProperty, failed ? "SiteDangerBrush" : capturing ? "SiteSignalBrush" : "SiteBoneBrush");
         Finder.SetResourceReference(Theme.CornerBrackets.BrushProperty, failed ? "SiteDangerBrush" : capturing ? "SiteSignalBrush" : "SiteSideBrush");
         Show(NotGameButton, !starting && _status.Executable.Length > 0);
@@ -136,30 +155,30 @@ public partial class RecorderSettings : UserControl
         var seconds = starting ? 0 : _status.BufferedSeconds(DateTimeOffset.UtcNow);
         BufferBar.Value = length > 0 ? (double)seconds / length : 0;
         Show(BufferBar, !failed && length > 0);
-        SetText(BufferText, !failed && length > 0 ? $"{seconds} von {length} s bereit" : "");
+        SetText(BufferText, !failed && length > 0 ? L.F($"{seconds} von {length} s bereit") : "");
 
         ShowClipButton(starting, closed, failed);
         ShowLastClip();
         ShowTracks(starting ? [] : _status.Tracks);
-        SetText(EncoderText, starting || _status.Encoder.Length == 0 ? "" : $"Video: {_status.Encoder}");
+        SetText(EncoderText, starting || _status.Encoder.Length == 0 ? "" : L.F($"Video: {_status.Encoder}"));
     }
 
     /// <summary>Nimmt nichts auf, wird derselbe Knopf zum Neustart.</summary>
     private void ShowClipButton(bool starting, bool closed, bool failed)
     {
         var saved = _status.Clip is { Error: "" } clip && DateTimeOffset.UtcNow - clip.At < SavedNote;
-        var text = starting ? "Clip speichern"
-            : closed ? "Aufnahme starten"
-            : failed ? _status.NeedsRestart ? "Aufnahme neu starten" : "Nochmal versuchen"
-            : _status.Saving ? "Speichert …"
-            : saved ? "Gespeichert" : "Clip speichern";
+        var text = starting ? L.T("Clip speichern")
+            : closed ? L.T("Aufnahme starten")
+            : failed ? _status.NeedsRestart ? L.T("Aufnahme neu starten") : L.T("Nochmal versuchen")
+            : _status.Saving ? L.T("Speichert …")
+            : saved ? L.T("Gespeichert") : L.T("Clip speichern");
         if (!Equals(ClipButton.Content, text))
         {
             ClipButton.Content = text;
         }
 
         ClipButton.IsEnabled = !starting && !_status.Saving;
-        SetText(KeyInfo, failed || _config is null ? "" : $"{RecorderKeys.Label(_config.Hotkey)} geht auch im Spiel");
+        SetText(KeyInfo, failed || _config is null ? "" : L.F($"{RecorderKeys.Label(_config.Hotkey)} geht auch im Spiel"));
     }
 
     private void ShowLastClip()
@@ -167,12 +186,12 @@ public partial class RecorderSettings : UserControl
         var clip = _status.Clip;
         var error = clip is { Error.Length: > 0 };
         var name = clip is null ? "" : Path.GetFileName(clip.Path);
-        SetText(LastTitle, clip is null ? "Noch kein Clip" : error ? "Clip nicht gespeichert" : name);
+        SetText(LastTitle, clip is null ? L.T("Noch kein Clip") : error ? L.T("Clip nicht gespeichert") : name);
         LastTitle.SetResourceReference(TextBlock.ForegroundProperty, error ? "SiteDangerBrush" : "SiteBoneBrush");
-        SetText(LastDetail, clip is null ? "Dein letzter Clip erscheint hier."
+        SetText(LastDetail, clip is null ? L.T("Dein letzter Clip erscheint hier.")
             : error ? clip.Error
-            : !File.Exists(clip.Path) ? "Die Datei liegt nicht mehr im Clip-Ordner."
-            : $"{(clip.Bytes / 1024.0 / 1024).ToString("0.0", German)} MB · {clip.Tracks} Tonspuren · Klick zeigt die Datei");
+            : !File.Exists(clip.Path) ? L.T("Die Datei liegt nicht mehr im Clip-Ordner.")
+            : L.F($"{(clip.Bytes / 1024.0 / 1024).ToString("0.0", L.Culture)} MB · {clip.Tracks} Tonspuren · Klick zeigt die Datei"));
         Show(LastWarning, clip is { Black: true } && !error);
         LastClipButton.IsEnabled = clip is not null && !error;
     }
@@ -192,7 +211,7 @@ public partial class RecorderSettings : UserControl
             number.SetResourceReference(TextElement.ForegroundProperty, "SiteSignalBrush");
             var text = new TextBlock { Margin = new Thickness(0, 0, 20, 8), Style = (Style)FindResource("Text") };
             text.Inlines.Add(number);
-            text.Inlines.Add(new Run(tracks[i]));
+            text.Inlines.Add(new Run(L.T(tracks[i])));
             TrackList.Children.Add(text);
         }
 
@@ -210,7 +229,7 @@ public partial class RecorderSettings : UserControl
             if (Mutex.TryOpenExisting(@"Local\ClippyTestrekorder", out var old))
             {
                 old.Dispose();
-                return "Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip.";
+                return L.T("Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip.");
             }
 
             var others = Process.GetProcessesByName("obs64");
@@ -219,7 +238,7 @@ public partial class RecorderSettings : UserControl
                 other.Dispose();
             }
 
-            return others.Length > 0 ? "OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild." : "";
+            return others.Length > 0 ? L.T("OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild.") : "";
         }).ContinueWith(task => task.IsCompletedSuccessfully ? task.Result : "", TaskScheduler.Default);
         SetText(OtherWarning, warning);
     }
@@ -240,7 +259,7 @@ public partial class RecorderSettings : UserControl
             if (result == SignalResult.NotRunning)
             {
                 // Abgestürzt: Der letzte Stand gilt noch ein paar Sekunden
-                await Dialogs.ErrorAsync("Die Aufnahme läuft nicht mehr. Clippy startet sie neu.");
+                await Dialogs.ErrorAsync(L.T("Die Aufnahme läuft nicht mehr. Clippy startet sie neu."));
                 RecorderApp.Start();
             }
 
@@ -254,7 +273,7 @@ public partial class RecorderSettings : UserControl
     {
         if (result == SignalResult.Denied)
         {
-            await Dialogs.ErrorAsync("Die Aufnahme läuft als Administrator, Clippy nicht. Beende sie über ihr Symbol neben der Uhr und starte sie hier neu.");
+            await Dialogs.ErrorAsync(L.T("Die Aufnahme läuft als Administrator, Clippy nicht. Beende sie über ihr Symbol neben der Uhr und starte sie hier neu."));
         }
     }
 
@@ -313,7 +332,7 @@ public partial class RecorderSettings : UserControl
         {
             Log.Error("Einstellungen der Aufnahme speichern", ex);
             Refresh();
-            await Dialogs.ErrorAsync($"Die Einstellung ließ sich nicht speichern: {ex.Message}");
+            await Dialogs.ErrorAsync(L.F($"Die Einstellung ließ sich nicht speichern: {ex.Message}"));
         }
     }
 
@@ -332,11 +351,19 @@ public partial class RecorderSettings : UserControl
         }
 
         MicSwitch.IsChecked = config.Microphone;
+        Show(MicPanel, config.Microphone);
+        ShowMicName();
+        if (!_gainTimer.IsEnabled)
+        {
+            MicSlider.Value = config.MicrophoneDb;
+            ShowGain();
+        }
+
         FolderText.Text = config.ClipFolder;
-        SizeText.Text = $"Ein voller Clip hat ungefähr {config.ClipMegabytes} MB. So viel Arbeitsspeicher braucht die Aufnahme auch.";
+        SizeText.Text = L.F($"Ein voller Clip hat ungefähr {config.ClipMegabytes} MB. So viel Arbeitsspeicher braucht die Aufnahme auch.");
         var notGames = config.NotGames;
         Show(NotGamesPanel, notGames.Count > 0);
-        NotGamesText.Text = $"Zählt nicht als Spiel: {string.Join(", ", notGames)}";
+        NotGamesText.Text = L.F($"Zählt nicht als Spiel: {string.Join(", ", notGames)}");
         _loading = false;
         ShowKey();
     }
@@ -357,7 +384,7 @@ public partial class RecorderSettings : UserControl
     private void AddApp(string name, RecorderAppRole role)
     {
         var button = new Wpf.Ui.Controls.Button { MinWidth = 200, Margin = new Thickness(0, 0, 0, 12) };
-        AutomationProperties.SetName(button, $"Programm für {name}");
+        AutomationProperties.SetName(button, L.F($"Programm für {name}"));
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false;
@@ -374,15 +401,15 @@ public partial class RecorderSettings : UserControl
                 menu.Items.Add(item);
             }
 
-            Add("Aus", () => Change(c => c.SetApp(role, null)), current is null);
+            Add(L.T("Aus"), () => Change(c => c.SetApp(role, null)), current is null);
             foreach (var exe in RecorderApps.Sorted(current is null ? apps : apps.Append(current)))
             {
                 Add(RecorderApps.Label(exe), () => Change(c => c.SetApp(role, exe)), string.Equals(exe, current, StringComparison.OrdinalIgnoreCase));
             }
 
-            Add("Anderes Programm …", () =>
+            Add(L.T("Anderes Programm …"), () =>
             {
-                var dialog = new OpenFileDialog { Title = $"Programm für {name}", Filter = "Programme|*.exe" };
+                var dialog = new OpenFileDialog { Title = L.F($"Programm für {name}"), Filter = L.T("Programme|*.exe") };
                 if (dialog.ShowDialog(Window.GetWindow(this)) == true)
                 {
                     Change(c => c.SetApp(role, Path.GetFileName(dialog.FileName)));
@@ -390,7 +417,7 @@ public partial class RecorderSettings : UserControl
             });
             menu.IsOpen = true;
         };
-        _show.Add(c => button.Content = $"{(c.AppFor(role) is { } exe ? RecorderApps.Label(exe) : "Aus")} ▾");
+        _show.Add(c => button.Content = $"{(c.AppFor(role) is { } exe ? RecorderApps.Label(exe) : L.T("Aus"))} ▾");
 
         var row = new DockPanel { LastChildFill = false };
         row.Children.Add(new TextBlock
@@ -403,13 +430,132 @@ public partial class RecorderSettings : UserControl
 
     private static ContextMenu MenuFor(UIElement button) => new() { PlacementTarget = button, Placement = PlacementMode.Bottom, MaxHeight = 420 };
 
+    private void ClearNotGames_Click(object sender, RoutedEventArgs e) => Change(c => c.ClearNotGames());
+
+    // ---------- Mikro ----------
+
     private void Mic_Changed(object sender, RoutedEventArgs e)
     {
         var on = MicSwitch.IsChecked == true;
         Change(c => c.Microphone = on);
     }
 
-    private void ClearNotGames_Click(object sender, RoutedEventArgs e) => Change(c => c.ClearNotGames());
+    private async void MicDevice_Click(object sender, RoutedEventArgs e)
+    {
+        _mics = await MicMonitor.FindDevicesAsync();
+        ShowMicName();
+        var menu = MenuFor(MicButton);
+        var current = _config?.MicrophoneDevice;
+        void Add(string name, string? id)
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = name }, IsChecked = id == current };
+            item.Click += (_, _) => Change(c => c.MicrophoneDevice = id);
+            menu.Items.Add(item);
+        }
+
+        Add(L.T("Standard von Windows"), null);
+        foreach (var mic in _mics)
+        {
+            Add(mic.Name, mic.Id);
+        }
+
+        if (current is not null && _mics.All(mic => mic.Id != current))
+        {
+            Add(L.T("Nicht angeschlossen"), current);
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void ShowMicName()
+    {
+        var id = _config?.MicrophoneDevice;
+        MicName.Text = $"{(id is null ? L.T("Standard von Windows") : _mics.FirstOrDefault(mic => mic.Id == id)?.Name ?? L.T("Nicht angeschlossen"))} ▾";
+    }
+
+    /// <summary>Hört mit, solange die Karte zu sehen ist, und wechselt mit, wenn ein anderes Mikro gewählt wird.</summary>
+    private void ListenToMic(bool on)
+    {
+        var id = _config?.MicrophoneDevice;
+        if (!on)
+        {
+            StopMic();
+        }
+        else if (_mic is null || _micId != id)
+        {
+            StopMic();
+            _micId = id;
+            _mic = new MicMonitor(id);
+            _micClock.Restart();
+            _micTimer.Start();
+            ShowMicLevel();
+            _ = FindMicsAsync();
+        }
+    }
+
+    private async Task FindMicsAsync()
+    {
+        _mics = await MicMonitor.FindDevicesAsync();
+        ShowMicName();
+    }
+
+    private void StopMic()
+    {
+        _micTimer.Stop();
+        _mic?.Dispose();
+        _mic = null;
+    }
+
+    private void ShowMicLevel()
+    {
+        if (_mic is not { } mic)
+        {
+            return;
+        }
+
+        mic.Level.Update(MicSlider.Value, _micClock.Elapsed);
+        _micClock.Restart();
+        var listening = mic.State == MicMonitorState.Listening;
+        var warning = mic.State switch
+        {
+            MicMonitorState.Opening => "",
+            MicMonitorState.Missing => L.T("Kein Mikro da. Steck es an oder wähle ein anderes."),
+            MicMonitorState.Denied => L.T("Windows lässt Clippy nicht an das Mikro. Erlaube es in den Windows-Einstellungen unter Datenschutz, Mikrofon."),
+            MicMonitorState.Failed => L.T("Das Mikro lässt sich gerade nicht anhören. Vielleicht benutzt es ein anderes Programm allein."),
+            _ when mic.Level.Silent => L.T("Von diesem Mikro kommt gar nichts. Ist es stumm geschaltet?"),
+            _ when mic.Level.TooLoud => L.T("Zu laut, das klingt im Clip verzerrt. Zieh den Regler nach links."),
+            _ => "",
+        };
+        MicBar.Value = listening ? MicLevel.Fraction(mic.Level.Db) : 0;
+        MicBar.SetResourceReference(Theme.SegmentBar.FillProperty, mic.Level.TooLoud ? "SiteDangerBrush" : "SiteSignalBrush");
+        MicPeak.Text = listening && mic.Level.HoldDb > MicLevel.MinDb ? $"{Math.Min(mic.Level.HoldDb, 0):0} dB" : "";
+        SetText(MicHint, warning.Length > 0 ? warning : L.T("Rede wie im Spiel. Gut ist es, wenn der Balken etwa drei Viertel voll wird und nie rot."));
+        MicHint.SetResourceReference(TextBlock.ForegroundProperty, warning.Length > 0 ? "SiteDangerBrush" : "SiteMutedBrush");
+    }
+
+    private void MicSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!_loading)
+        {
+            ShowGain();
+            _gainTimer.Stop();
+            _gainTimer.Start();
+        }
+    }
+
+    private void MicSlider_DoubleClick(object sender, MouseButtonEventArgs e) => MicSlider.Value = 0;
+
+    private void ShowGain() => MicGainText.Text = MicSlider.Value.ToString("+0 dB;−0 dB;0 dB", L.Culture);
+
+    private void SaveGain()
+    {
+        if (_gainTimer.IsEnabled)
+        {
+            _gainTimer.Stop();
+            var db = (int)MicSlider.Value;
+            Change(c => c.MicrophoneDb = db);
+        }
+    }
 
     // ---------- Clip-Taste ----------
 
@@ -484,7 +630,7 @@ public partial class RecorderSettings : UserControl
         _pressedKey = name;
         if (name is null)
         {
-            ShowKey("Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5.");
+            ShowKey(L.T("Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5."));
         }
     }
 
@@ -508,10 +654,10 @@ public partial class RecorderSettings : UserControl
         }
 
         var choosing = KeyButton.IsChecked == true;
-        KeyButton.Content = choosing ? "Drück eine Taste …" : $"{RecorderKeys.Label(_config.Hotkey)} · Ändern";
+        KeyButton.Content = choosing ? L.T("Drück eine Taste …") : L.F($"{RecorderKeys.Label(_config.Hotkey)} · Ändern");
         var hint = warning
-            ?? (choosing ? "Auch Maus 4 und 5 (Daumentasten), dafür die Maus über Clippy lassen. Esc bricht ab."
-                : RecorderKeys.IsUsedForWriting(_config.Hotkey) ? "Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip." : "");
+            ?? (choosing ? L.T("Auch Maus 4 und 5 (Daumentasten), dafür die Maus über Clippy lassen. Esc bricht ab.")
+                : RecorderKeys.IsUsedForWriting(_config.Hotkey) ? L.T("Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip.") : "");
         SetText(KeyHint, hint);
         KeyHint.SetResourceReference(TextBlock.ForegroundProperty, choosing && warning is null ? "SiteMutedBrush" : "SiteDangerBrush");
     }
@@ -533,7 +679,7 @@ public partial class RecorderSettings : UserControl
 
     private void ChangeFolder_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Wohin sollen die Clips?", InitialDirectory = _config?.ClipFolder ?? "" };
+        var dialog = new OpenFolderDialog { Title = L.T("Wohin sollen die Clips?"), InitialDirectory = _config?.ClipFolder ?? "" };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
         {
             Change(c => c.ClipFolder = dialog.FolderName);
@@ -559,7 +705,7 @@ public partial class RecorderSettings : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or ArgumentException)
         {
             Log.Error("Aufnahme: Öffnen", ex);
-            await Dialogs.ErrorAsync("Das lässt sich gerade nicht öffnen.");
+            await Dialogs.ErrorAsync(L.T("Das lässt sich gerade nicht öffnen."));
         }
     }
 

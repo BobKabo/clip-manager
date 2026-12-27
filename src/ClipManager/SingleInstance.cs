@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using ClipManager.Core;
+using ClipManager.Core.Language;
 using ClipManager.Core.Toast;
 
 namespace ClipManager;
@@ -79,7 +80,7 @@ internal static class SingleInstance
         catch (UnauthorizedAccessException)
         {
             // Zwei Clippys würden sich an denselben Daten in die Quere kommen
-            MessageBox.Show("Clippy läuft schon, und zwar als Administrator. Hol es über die Taskleiste nach vorne.", "Clippy");
+            MessageBox.Show(L.T("Clippy läuft schon, und zwar als Administrator. Hol es über die Taskleiste nach vorne."), "Clippy");
             return false;
         }
         catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or IOException or AbandonedMutexException)

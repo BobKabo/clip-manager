@@ -95,7 +95,7 @@ public class RecorderTests
 
         // Jedes Feld, das Clippy ändert, muss der Rekorder unter genau diesem Namen lesen
         var settings = File.ReadAllText(Path.Combine(source, "RecorderSettings.cs"));
-        Assert.All(new[] { "Picture", "ClipSeconds", "Bitrate", "Hotkey", "Microphone", "ClipFolder", "NotGames", "MusicApp", "BrowserApp", "VoiceApp" },
+        Assert.All(new[] { "Picture", "ClipSeconds", "Bitrate", "Hotkey", "Microphone", "MicrophoneDevice", "MicrophoneDb", "ClipFolder", "NotGames", "MusicApp", "BrowserApp", "VoiceApp" },
             name => Assert.Contains($" {name} {{ get; init; }}", settings));
         Assert.Contains($"\"{Path.GetFileName(RecorderConfig.DefaultPath)}\"", settings);
         Assert.Contains($"\"{AppIdentity.DataFolder}\", \"{Path.GetFileName(RecorderConfig.DataFolder)}\"", settings);

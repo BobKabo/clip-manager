@@ -217,17 +217,17 @@ public static class ToastMini
             return true;
         }, IntPtr.Zero);
 
-        var list = new List<ToastMonitor> { new(ToastConfig.MonitorGame, "Da, wo das Spiel läuft"), new(ToastConfig.MonitorPrimary, "Immer Hauptmonitor") };
+        var list = new List<ToastMonitor> { new(ToastConfig.MonitorGame, L.T("Da, wo das Spiel läuft")), new(ToastConfig.MonitorPrimary, L.T("Immer Hauptmonitor")) };
         if (screens.Count > 1)
         {
             foreach (var s in screens.Where(s => !s.Primary))
             {
                 // Nummer wie in den Windows-Einstellungen (\\.\DISPLAY2 → 2)
                 var number = new string(s.Device.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray());
-                list.Add(new ToastMonitor(s.Device, $"Immer Monitor {number} ({s.Width}×{s.Height})"));
+                list.Add(new ToastMonitor(s.Device, L.F($"Immer Monitor {number} ({s.Width}×{s.Height})")));
             }
 
-            list.Add(new ToastMonitor(ToastConfig.MonitorAll, "Auf allen Monitoren"));
+            list.Add(new ToastMonitor(ToastConfig.MonitorAll, L.T("Auf allen Monitoren")));
         }
 
         return list;

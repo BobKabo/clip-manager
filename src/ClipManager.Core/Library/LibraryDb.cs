@@ -66,6 +66,10 @@ public sealed class LibraryDb
                 path TEXT PRIMARY KEY COLLATE NOCASE,
                 game TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS clip_icons (
+                path TEXT PRIMARY KEY COLLATE NOCASE,
+                icon TEXT NOT NULL
+            );
             """);
     }
 
@@ -146,6 +150,37 @@ public sealed class LibraryDb
         }
 
         transaction.Commit();
+    }
+
+    /// <summary>Clips mit eigenem Icon nur für diesen Clip: Pfad → Schlüssel im <see cref="GameIconStore"/>.</summary>
+    public Dictionary<string, string> GetClipIcons()
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT path, icon FROM clip_icons";
+        using var reader = command.ExecuteReader();
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        while (reader.Read())
+        {
+            result[reader.GetString(0)] = reader.GetString(1);
+        }
+
+        return result;
+    }
+
+    /// <summary>Icon nur für diesen Clip merken; null = wieder das Icon des Spiels.</summary>
+    public void SetClipIcon(string path, string? icon)
+    {
+        if (icon == null)
+        {
+            Execute("DELETE FROM clip_icons WHERE path = $path", ("$path", path));
+            return;
+        }
+
+        Execute(
+            "INSERT INTO clip_icons (path, icon) VALUES ($path, $icon) ON CONFLICT(path) DO UPDATE SET icon = $icon",
+            ("$path", path),
+            ("$icon", icon));
     }
 
     /// <summary>Clips, die schon mal im Editor geöffnet (oder als gesehen markiert) wurden.</summary>
@@ -409,7 +444,7 @@ public sealed class LibraryDb
         name = name.Trim();
         if (name.Length == 0)
         {
-            throw new ArgumentException("Name fehlt", nameof(name));
+            throw new ArgumentException(L.T("Name fehlt"), nameof(name));
         }
 
         using var connection = Open();
@@ -490,7 +525,33 @@ public sealed class LibraryDb
     }
 
     /// <summary>Nach dem Umbenennen: Favorit und Infos wandern mit.</summary>
-    public void MovePath(string oldPath, string newPath) =>
+    public void MovePath(string oldPath, string newPath)
+    {
+        // Die Pfad-Spalten unterscheiden Groß/klein nicht: Bei gleichem Namen träfe das DELETE unten den eigenen
+        // Eintrag, und Stern, Schnitte und Kategorien wären weg.
+        if (string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.Equals(oldPath, newPath, StringComparison.Ordinal))
+            {
+                Execute(
+                    """
+                    UPDATE favorites SET path = $new WHERE path = $old;
+                    UPDATE media_info SET path = $new WHERE path = $old;
+                    UPDATE edits SET path = $new WHERE path = $old;
+                    UPDATE display_names SET path = $new WHERE path = $old;
+                    UPDATE clip_categories SET path = $new WHERE path = $old;
+                    UPDATE hidden SET path = $new WHERE path = $old;
+                    UPDATE clip_games SET path = $new WHERE path = $old;
+                    UPDATE clip_icons SET path = $new WHERE path = $old;
+                    UPDATE seen SET path = $new WHERE path = $old;
+                    """,
+                    ("$old", oldPath),
+                    ("$new", newPath));
+            }
+
+            return;
+        }
+
         Execute(
             """
             DELETE FROM favorites WHERE path = $new;
@@ -502,6 +563,8 @@ public sealed class LibraryDb
             UPDATE hidden SET path = $new WHERE path = $old;
             DELETE FROM clip_games WHERE path = $new;
             UPDATE clip_games SET path = $new WHERE path = $old;
+            DELETE FROM clip_icons WHERE path = $new;
+            UPDATE clip_icons SET path = $new WHERE path = $old;
             DELETE FROM seen WHERE path = $old;
             INSERT OR IGNORE INTO seen (path) VALUES ($new);
             UPDATE clip_categories SET path = $new WHERE path = $old;
@@ -512,11 +575,12 @@ public sealed class LibraryDb
             """,
             ("$old", oldPath),
             ("$new", newPath));
+    }
 
     /// <summary>Nach dem Löschen: Einträge entfernen.</summary>
     public void RemovePath(string path) =>
         Execute(
-            "DELETE FROM favorites WHERE path = $path; DELETE FROM media_info WHERE path = $path; DELETE FROM edits WHERE path = $path; DELETE FROM display_names WHERE path = $path; DELETE FROM clip_categories WHERE path = $path; DELETE FROM seen WHERE path = $path; DELETE FROM hidden WHERE path = $path; DELETE FROM clip_games WHERE path = $path;",
+            "DELETE FROM favorites WHERE path = $path; DELETE FROM media_info WHERE path = $path; DELETE FROM edits WHERE path = $path; DELETE FROM display_names WHERE path = $path; DELETE FROM clip_categories WHERE path = $path; DELETE FROM seen WHERE path = $path; DELETE FROM hidden WHERE path = $path; DELETE FROM clip_games WHERE path = $path; DELETE FROM clip_icons WHERE path = $path;",
             ("$path", path));
 
     private SqliteConnection Open()
@@ -536,6 +600,10 @@ public sealed class LibraryDb
             command.Parameters.AddWithValue(name, value);
         }
 
+        // Mehrere Befehle auf einmal: ganz oder gar nicht.
+        using var transaction = connection.BeginTransaction();
+        command.Transaction = transaction;
         command.ExecuteNonQuery();
+        transaction.Commit();
     }
 }

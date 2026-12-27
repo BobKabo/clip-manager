@@ -10,7 +10,7 @@ internal static class FolderPicker
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "Clip-Ordner auswählen",
+            Title = L.T("Clip-Ordner auswählen"),
             Multiselect = true,
         };
 

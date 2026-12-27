@@ -18,5 +18,8 @@
     <InternalsVisibleTo Include="ClipManager.Core.Tests" />
     <!-- Clippy-Kopf für die Clip-Einblendung (Vorschau in den Einstellungen und Tests, dasselbe Bild wie im Mini-Programm) -->
     <EmbeddedResource Include="..\ClippyMini\logo.png" LogicalName="logo.png" />
+    <!-- Englische Texte, siehe Language/L.cs -->
+    <EmbeddedResource Include="Language\en.txt" LogicalName="en.txt" />
+    <Using Include="ClipManager.Core.Language" />
   </ItemGroup>
 </Project>

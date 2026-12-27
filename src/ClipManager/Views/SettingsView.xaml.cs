@@ -137,8 +137,11 @@ public partial class SettingsView : UserControl
             FolderList.ItemsSource = null;
             FolderList.ItemsSource = s.ClipFolders.ToList();
             SubfoldersSwitch.IsChecked = s.ScanSubfolders;
+            GameIconsSwitch.IsChecked = s.GameIcons;
             MarkAllSeenStatus.Visibility = Visibility.Collapsed;
             BetaSwitch.IsChecked = s.BetaUpdates;
+            ShowLanguage();
+            ShowStartMenu();
             VideoColorsSwitch.IsChecked = s.CorrectVideoColors;
             VstSwitch.IsChecked = s.VstPlugins;
             Sam2Switch.IsChecked = s.Sam2Tracking && Sam2Models.IsInstalled(App.Sam2Folder);
@@ -169,7 +172,7 @@ public partial class SettingsView : UserControl
             ResetExportFolderButton.IsEnabled = !string.IsNullOrWhiteSpace(s.ExportFolder);
             if (_release == null)
             {
-                UpdateStatusText.Text = $"Installiert: Version {AppUpdater.CurrentVersionText}";
+                UpdateStatusText.Text = L.F($"Installiert: Version {AppUpdater.CurrentVersionText}");
             }
 
             ShowBetaCard();
@@ -193,7 +196,7 @@ public partial class SettingsView : UserControl
         foreach (var channel in DiscordChannels.All)
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
-            var remove = new Wpf.Ui.Controls.Button { Content = "Entfernen", Margin = new Thickness(8, 0, 0, 0) };
+            var remove = new Wpf.Ui.Controls.Button { Content = L.T("Entfernen"), Margin = new Thickness(8, 0, 0, 0) };
             remove.Click += async (_, _) =>
             {
                 if (await DiscordChannels.RemoveAsync(channel))
@@ -201,7 +204,7 @@ public partial class SettingsView : UserControl
                     FillDiscordChannels();
                 }
             };
-            var edit = new Wpf.Ui.Controls.Button { Content = "Bearbeiten", Margin = new Thickness(8, 0, 0, 0) };
+            var edit = new Wpf.Ui.Controls.Button { Content = L.T("Bearbeiten"), Margin = new Thickness(8, 0, 0, 0) };
             edit.Click += (_, _) =>
             {
                 DiscordChannels.Edit(channel, Window.GetWindow(this));
@@ -247,7 +250,7 @@ public partial class SettingsView : UserControl
         var s = App.Settings;
         TierCombo.ItemsSource = new[]
         {
-            new TierItem(DiscordTier.Free, $"Kein Nitro ({s.LimitFor(DiscordTier.Free)} MB)"),
+            new TierItem(DiscordTier.Free, L.F($"Kein Nitro ({s.LimitFor(DiscordTier.Free)} MB)")),
             new TierItem(DiscordTier.NitroBasic, $"Nitro Basic ({s.LimitFor(DiscordTier.NitroBasic)} MB)"),
             new TierItem(DiscordTier.Nitro, $"Nitro ({s.LimitFor(DiscordTier.Nitro)} MB)"),
         };
@@ -332,6 +335,17 @@ public partial class SettingsView : UserControl
         App.SaveSettings();
     }
 
+    private void GameIconsSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        App.Settings.GameIcons = GameIconsSwitch.IsChecked == true;
+        App.SaveSettings();
+    }
+
     private void VideoColorsSwitch_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading)
@@ -358,12 +372,12 @@ public partial class SettingsView : UserControl
 
     private CancellationTokenSource? _sam2Download;
 
-    private const string Sam2Explanation =
-        "SAM 2 ist eine KI von Meta, die Objekte in Videos sehr genau erkennt. Sie sieht das ganze Objekt als Form " +
-        "und findet es auch wieder, wenn es kurz verdeckt war, sich dreht oder schnell fliegt.\n\n" +
-        "Dafür lädt Clippy einmalig ca. 190 MB herunter (Lizenz: Apache 2.0, frei nutzbar). " +
-        "Mit einer Grafikkarte dauert das Verfolgen ein paar Sekunden, ohne starke Grafikkarte kann es bei langen Stellen mehrere Minuten dauern.\n\n" +
-        "Ausschalten geht jederzeit, dann nimmt Clippy wieder die kleine, schnelle KI. Die Dateien kannst du hier auch wieder löschen.";
+    private static string Sam2Explanation =>
+        L.T("SAM 2 ist eine KI von Meta, die Objekte in Videos sehr genau erkennt. Sie sieht das ganze Objekt als Form ") +
+        L.T("und findet es auch wieder, wenn es kurz verdeckt war, sich dreht oder schnell fliegt.\n\n") +
+        L.T("Dafür lädt Clippy einmalig ca. 190 MB herunter (Lizenz: Apache 2.0, frei nutzbar). ") +
+        L.T("Mit einer Grafikkarte dauert das Verfolgen ein paar Sekunden, ohne starke Grafikkarte kann es bei langen Stellen mehrere Minuten dauern.\n\n") +
+        L.T("Ausschalten geht jederzeit, dann nimmt Clippy wieder die kleine, schnelle KI. Die Dateien kannst du hier auch wieder löschen.");
 
     private void ShowSam2State()
     {
@@ -377,14 +391,14 @@ public partial class SettingsView : UserControl
         Sam2Progress.Visibility = Visibility.Collapsed;
         Sam2StatusText.Visibility = Visibility.Visible;
         Sam2StatusText.Text = App.Settings.Sam2Tracking && installed
-            ? "SAM 2 ist an. Beim Verfolgen nimmt Clippy jetzt SAM 2."
+            ? L.T("SAM 2 ist an. Beim Verfolgen nimmt Clippy jetzt SAM 2.")
             : installed
-                ? "SAM 2 ist heruntergeladen, aber aus. Verfolgt wird mit der kleinen KI."
-                : "Verfolgt wird mit der kleinen, schnellen KI.";
+                ? L.T("SAM 2 ist heruntergeladen, aber aus. Verfolgt wird mit der kleinen KI.")
+                : L.T("Verfolgt wird mit der kleinen, schnellen KI.");
     }
 
     private async void Sam2Info_Click(object sender, RoutedEventArgs e) =>
-        await Dialogs.InfoAsync("Was ist SAM 2?", Sam2Explanation);
+        await Dialogs.InfoAsync(L.T("Was ist SAM 2?"), Sam2Explanation);
 
     private async void Sam2Switch_Changed(object sender, RoutedEventArgs e)
     {
@@ -405,7 +419,7 @@ public partial class SettingsView : UserControl
         if (!Sam2Models.IsInstalled(App.Sam2Folder))
         {
             // Erst erklären, dann laden (Kev 13.12.2026)
-            var ok = await Dialogs.ConfirmAsync("SAM 2 einschalten?", Sam2Explanation, "Herunterladen und einschalten");
+            var ok = await Dialogs.ConfirmAsync(L.T("SAM 2 einschalten?"), Sam2Explanation, L.T("Herunterladen und einschalten"));
             if (!ok)
             {
                 SetSam2Switch(false);
@@ -441,11 +455,11 @@ public partial class SettingsView : UserControl
         Sam2Progress.Value = 0;
         Sam2StatusText.Visibility = Visibility.Visible;
         var totalMb = Sam2Models.TotalBytes / 1024.0 / 1024;
-        Sam2StatusText.Text = "Lade SAM 2 …";
+        Sam2StatusText.Text = L.T("Lade SAM 2 …");
         var progress = new Progress<double>(p =>
         {
             Sam2Progress.Value = p;
-            Sam2StatusText.Text = $"Lade SAM 2 … {p * totalMb:0} von {totalMb:0} MB (Schalter aus = abbrechen)";
+            Sam2StatusText.Text = L.F($"Lade SAM 2 … {p * totalMb:0} von {totalMb:0} MB (Schalter aus = abbrechen)");
         });
         try
         {
@@ -460,7 +474,7 @@ public partial class SettingsView : UserControl
         catch (Exception ex)
         {
             Log.Error("SAM 2 herunterladen fehlgeschlagen", ex);
-            await Dialogs.ErrorAsync("SAM 2 konnte nicht heruntergeladen werden: " + ex.Message);
+            await Dialogs.ErrorAsync(L.T("SAM 2 konnte nicht heruntergeladen werden: ") + ex.Message);
             return false;
         }
         finally
@@ -472,7 +486,7 @@ public partial class SettingsView : UserControl
 
     private async void Sam2Remove_Click(object sender, RoutedEventArgs e)
     {
-        if (!await Dialogs.ConfirmAsync("SAM 2 löschen?", "Die SAM-2-Dateien (~190 MB) werden gelöscht. Verfolgt wird dann wieder mit der kleinen KI. Du kannst SAM 2 jederzeit wieder einschalten.", "Löschen"))
+        if (!await Dialogs.ConfirmAsync(L.T("SAM 2 löschen?"), L.T("Die SAM-2-Dateien (~190 MB) werden gelöscht. Verfolgt wird dann wieder mit der kleinen KI. Du kannst SAM 2 jederzeit wieder einschalten."), L.T("Löschen")))
         {
             return;
         }
@@ -485,7 +499,7 @@ public partial class SettingsView : UserControl
         catch (Exception ex)
         {
             Log.Error("SAM 2 löschen fehlgeschlagen", ex);
-            await Dialogs.ErrorAsync("SAM 2 konnte nicht ganz gelöscht werden: " + ex.Message);
+            await Dialogs.ErrorAsync(L.T("SAM 2 konnte nicht ganz gelöscht werden: ") + ex.Message);
         }
 
         App.Settings.Sam2Tracking = false;
@@ -498,19 +512,19 @@ public partial class SettingsView : UserControl
     private async void ShowCacheFolder()
     {
         var root = App.CacheRoot;
-        CacheFolderText.Text = string.IsNullOrWhiteSpace(App.Settings.CacheFolder) ? $"{root} (Standard)" : root;
+        CacheFolderText.Text = string.IsNullOrWhiteSpace(App.Settings.CacheFolder) ? L.F($"{root} (Standard)") : root;
         ResetCacheButton.IsEnabled = !string.IsNullOrWhiteSpace(App.Settings.CacheFolder);
-        CacheSizeText.Text = "Belegt: wird berechnet …";
+        CacheSizeText.Text = L.T("Belegt: wird berechnet …");
         var (audio, thumbs) = await Task.Run(() => (
             Core.Storage.CacheFolder.Size(Path.Combine(root, Core.Storage.CacheFolder.AudioFolder)),
             Core.Storage.CacheFolder.Size(Path.Combine(root, Core.Storage.CacheFolder.ThumbsFolder))));
-        CacheSizeText.Text = $"Belegt: {Core.Storage.DiskUsage.FormatBytes(audio + thumbs)} " +
-            $"(Tonspuren {Core.Storage.DiskUsage.FormatBytes(audio)}, Bilder {Core.Storage.DiskUsage.FormatBytes(thumbs)})";
+        CacheSizeText.Text = L.F($"Belegt: {Core.Storage.DiskUsage.FormatBytes(audio + thumbs)} ") +
+            L.F($"(Tonspuren {Core.Storage.DiskUsage.FormatBytes(audio)}, Bilder {Core.Storage.DiskUsage.FormatBytes(thumbs)})");
     }
 
     private async void ChangeCacheFolder_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Ordner für den Zwischenspeicher auswählen" };
+        var dialog = new OpenFolderDialog { Title = L.T("Ordner für den Zwischenspeicher auswählen") };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -527,7 +541,7 @@ public partial class SettingsView : UserControl
         var oldRoot = App.CacheRoot;
         var newRoot = Core.Storage.CacheFolder.Resolve(newCustom, App.DefaultCacheRoot);
         ChangeCacheButton.IsEnabled = ResetCacheButton.IsEnabled = ClearCacheButton.IsEnabled = false;
-        CacheSizeText.Text = "Verschiebe Dateien …";
+        CacheSizeText.Text = L.T("Verschiebe Dateien …");
         try
         {
             var (moved, skipped) = await Task.Run(() =>
@@ -541,13 +555,13 @@ public partial class SettingsView : UserControl
             Log.Info($"Zwischenspeicher von \"{oldRoot}\" nach \"{newRoot}\" umgezogen ({moved} Dateien, {skipped} übersprungen)");
             if (skipped > 0)
             {
-                await Dialogs.ErrorAsync($"{skipped} Dateien waren gerade in Benutzung und sind noch im alten Ordner. Die kannst du dort einfach löschen:\n{oldRoot}");
+                await Dialogs.ErrorAsync(L.F($"{skipped} Dateien waren gerade in Benutzung und sind noch im alten Ordner. Die kannst du dort einfach löschen:\n{oldRoot}"));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             Log.Error("Zwischenspeicher konnte nicht umziehen", ex);
-            await Dialogs.ErrorAsync($"Der Ordner kann nicht benutzt werden:\n{ex.Message}");
+            await Dialogs.ErrorAsync(L.F($"Der Ordner kann nicht benutzt werden:\n{ex.Message}"));
         }
         finally
         {
@@ -633,14 +647,14 @@ public partial class SettingsView : UserControl
             return;
         }
 
-        DiskWarningText.Text = $"{DiskWarningSlider.Value:0} % voll";
+        DiskWarningText.Text = L.F($"{DiskWarningSlider.Value:0} % voll");
         DiskWarningRow.IsEnabled = DiskWarningSwitch.IsChecked == true;
         DiskWarningRow.Opacity = DiskWarningRow.IsEnabled ? 1 : 0.5;
     }
 
     private void ChangeExportFolder_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Export-Ordner auswählen" };
+        var dialog = new OpenFolderDialog { Title = L.T("Export-Ordner auswählen") };
         if (dialog.ShowDialog() != true)
         {
             return;
@@ -676,7 +690,7 @@ public partial class SettingsView : UserControl
     private async Task CheckFfmpegAsync()
     {
         CheckFfmpegButton.IsEnabled = false;
-        FfmpegStatusText.Text = "Wird geprüft …";
+        FfmpegStatusText.Text = L.T("Wird geprüft …");
         FfmpegPathText.Text = string.Empty;
         NvidiaText.Text = "…";
         AmdText.Text = "…";
@@ -687,10 +701,10 @@ public partial class SettingsView : UserControl
             var status = await new FfmpegProbe(App.ProcessRunner).CheckAsync(paths);
 
             FfmpegStatusText.Text = status.Found
-                ? $"✓ Gefunden, Version {status.Version}"
+                ? L.F($"✓ Gefunden, Version {status.Version}")
                 : App.RunsFromTempFolder
-                    ? "✗ Das Programm wurde direkt aus der ZIP-Datei gestartet. Bitte die ZIP erst komplett entpacken (Rechtsklick → Alle extrahieren) und dann die ClipManager.exe im entpackten Ordner starten."
-                    : $"✗ {status.Error} Im Ordner \"{App.AppDirectory}\" muss ein Unterordner \"ffmpeg\" mit ffmpeg.exe liegen.";
+                    ? L.T("✗ Das Programm wurde direkt aus der ZIP-Datei gestartet. Bitte die ZIP erst komplett entpacken (Rechtsklick → Alle extrahieren) und dann die ClipManager.exe im entpackten Ordner starten.")
+                    : L.F($"✗ {status.Error} Im Ordner \"{App.AppDirectory}\" muss ein Unterordner \"ffmpeg\" mit ffmpeg.exe liegen.");
             FfmpegPathText.Text = status.Paths?.Ffmpeg ?? "–";
             NvidiaText.Text = Describe(status.Nvidia);
             AmdText.Text = Describe(status.Amd);
@@ -703,21 +717,21 @@ public partial class SettingsView : UserControl
 
     private static string Describe(GpuEncoderState state) => state switch
     {
-        GpuEncoderState.Available => "✓ Funktioniert",
-        GpuEncoderState.Unavailable => "✗ Keine passende Grafikkarte gefunden",
-        _ => "✗ Nicht in diesem FFmpeg enthalten",
+        GpuEncoderState.Available => L.T("✓ Funktioniert"),
+        GpuEncoderState.Unavailable => L.T("✗ Keine passende Grafikkarte gefunden"),
+        _ => L.T("✗ Nicht in diesem FFmpeg enthalten"),
     };
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdateButton.IsEnabled = false;
-        UpdateStatusText.Text = "Suche nach Updates …";
+        UpdateStatusText.Text = L.T("Suche nach Updates …");
         try
         {
             _release = await AppUpdater.CheckAsync();
             UpdateStatusText.Text = _release == null
-                ? AppUpdater.LastError ?? $"Du hast die neueste Version ({AppUpdater.CurrentVersionText})."
-                : $"Version {BetaChoice.Display(_release)} ist verfügbar (installiert: {AppUpdater.CurrentVersionText}).";
+                ? AppUpdater.LastError ?? L.F($"Du hast die neueste Version ({AppUpdater.CurrentVersionText}).")
+                : L.F($"Version {BetaChoice.Display(_release)} ist verfügbar (installiert: {AppUpdater.CurrentVersionText}).");
             InstallUpdateButton.Visibility = _release == null ? Visibility.Collapsed : Visibility.Visible;
             (Application.Current.MainWindow as MainWindow)?.ShowUpdate(_release);
         }
@@ -738,6 +752,86 @@ public partial class SettingsView : UserControl
         App.SaveSettings();
         ShowBetaCard();
         CheckUpdate_Click(sender, e);
+    }
+
+    // ---------- Startmenü und Sprache ----------
+
+    private void ShowStartMenu()
+    {
+        var enabled = StartMenu.IsEnabled;
+        var forAll = StartMenu.IsForAllUsers;
+        StartMenuSwitch.IsChecked = enabled;
+        StartMenuSwitch.IsEnabled = !forAll && (enabled || !App.RunsFromTempFolder);
+        StartMenuHint.Text = enabled
+            ? L.T("Zum Anheften: Windows-Taste drücken, „Clippy“ tippen, Rechtsklick auf Clippy, dann „An Start anheften“.")
+                + (forAll ? L.T(" Der Eintrag gilt für alle Benutzer und kommt vom Installer.") : string.Empty)
+            : App.RunsFromTempFolder
+                ? L.T("Geht erst, wenn du die ZIP-Datei entpackt hast und Clippy von dort startest.")
+                : L.T("Einschalten, dann findet die Windows-Suche Clippy als Programm und du kannst es an Start anheften.");
+    }
+
+    private static readonly string?[] Languages = { null, L.German, L.English };
+
+    private void ShowLanguage()
+    {
+        var before = _loading;
+        _loading = true;
+        LanguageBox.SelectedIndex = Math.Max(0, Array.IndexOf(Languages, App.Settings.Language));
+        _loading = before;
+    }
+
+    private async void LanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || LanguageBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var chosen = Languages[LanguageBox.SelectedIndex];
+        var restart = App.LanguageFor(chosen) != App.LanguageFor(App.Settings.Language);
+        if (restart && !await Dialogs.ConfirmAsync(
+                L.T("Sprache ändern?"),
+                L.T("Clippy startet dafür kurz neu. Läuft gerade die Aufnahme, fängt sie dabei neu an."),
+                L.T("Neu starten")))
+        {
+            ShowLanguage();
+            return;
+        }
+
+        App.Settings.Language = chosen;
+        App.SaveSettings();
+        if (restart)
+        {
+            LanguageBox.IsEnabled = false;
+            await App.RestartAsync();
+        }
+    }
+
+    private async void StartMenuSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        string? error = null;
+        try
+        {
+            StartMenu.Set(StartMenuSwitch.IsChecked == true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Startmenü-Eintrag ändern", ex);
+            error = ex.Message;
+        }
+
+        _loading = true;
+        ShowStartMenu();
+        _loading = false;
+        if (error != null)
+        {
+            await Dialogs.ErrorAsync(L.T("Der Startmenü-Eintrag konnte nicht geändert werden: ") + error);
+        }
     }
 
     // ---------- Betas per Häkchen ----------
@@ -773,7 +867,7 @@ public partial class SettingsView : UserControl
 
         _loadingBetas = true;
         BetaListStatus.Visibility = Visibility.Visible;
-        BetaListStatus.Text = "Lade offene Betas …";
+        BetaListStatus.Text = L.T("Lade offene Betas …");
         try
         {
             var releases = await AppUpdater.GetReleasesAsync();
@@ -781,7 +875,7 @@ public partial class SettingsView : UserControl
             var prs = await betas.GetOpenPullRequestsAsync();
             if (prs == null)
             {
-                BetaListStatus.Text = betas.LastError ?? "GitHub hat keine Betas geliefert.";
+                BetaListStatus.Text = betas.LastError ?? L.T("GitHub hat keine Betas geliefert.");
                 BetaList.ItemsSource = null;
                 return;
             }
@@ -807,12 +901,12 @@ public partial class SettingsView : UserControl
                 {
                     Number = pr.Number,
                     Heading = $"PR #{pr.Number} · {pr.Title}",
-                    Details = lines.Count > 0 ? string.Join("\n", lines) : beta == null ? "Beta wird noch gebaut" : "",
-                    Tag = running.Contains(pr.Number) ? "hast du gerade" : beta == null ? "wird gebaut" : $"Beta {beta.Version.ToString(3)}",
+                    Details = lines.Count > 0 ? string.Join("\n", lines) : beta == null ? L.T("Beta wird noch gebaut") : "",
+                    Tag = running.Contains(pr.Number) ? L.T("hast du gerade") : beta == null ? L.T("wird gebaut") : $"Beta {beta.Version.ToString(3)}",
                     IsChecked = selection?.Contains(pr.Number) ?? running.Contains(pr.Number),
                 };
             }).ToList();
-            BetaListStatus.Text = "Gerade gibt es keine offenen Betas.";
+            BetaListStatus.Text = L.T("Gerade gibt es keine offenen Betas.");
             BetaListStatus.Visibility = prs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         finally
@@ -839,11 +933,11 @@ public partial class SettingsView : UserControl
         var count = CheckedBetas().Count;
         BetaSummaryText.Text = count switch
         {
-            0 => "Nichts angehakt = normale Version",
-            1 => "Eine Beta: wird direkt installiert",
-            _ => $"{count} Betas: GitHub baut sie zusammen (ca. 10 Min)",
+            0 => L.T("Nichts angehakt = normale Version"),
+            1 => L.T("Eine Beta: wird direkt installiert"),
+            _ => L.F($"{count} Betas: GitHub baut sie zusammen (ca. 10 Min)"),
         };
-        BetaInstallButton.Content = count > 1 ? "Zusammen bauen und installieren" : "Installieren";
+        BetaInstallButton.Content = count > 1 ? L.T("Zusammen bauen und installieren") : L.T("Installieren");
     }
 
     /// <summary>Stand (Kombi wird gebaut / Schlüssel fehlt / Hinweis) anzeigen.</summary>
@@ -862,8 +956,8 @@ public partial class SettingsView : UserControl
         if (AppUpdater.KombiBuilding)
         {
             var since = App.Settings.KombiRequestedAt is { } at ? (int)Math.Max(0, (DateTimeOffset.Now - at).TotalMinutes) : 0;
-            BetaBuildText.Text = $"{AppUpdater.BetaStatus} Läuft seit {since} Min, dauert meistens ca. 10 Min. " +
-                "Du kannst die Einstellungen zumachen und weiter Clips schneiden: Wenn sie fertig ist, kommt unten „Update auf …“.";
+            BetaBuildText.Text = L.F($"{AppUpdater.BetaStatus} Läuft seit {since} Min, dauert meistens ca. 10 Min. ") +
+                L.T("Du kannst die Einstellungen zumachen und weiter Clips schneiden: Wenn sie fertig ist, kommt unten „Update auf …“.");
         }
 
         TokenPanel.Visibility = AppUpdater.KombiNeedsToken && !hasToken ? Visibility.Visible : Visibility.Collapsed;
@@ -876,7 +970,7 @@ public partial class SettingsView : UserControl
         if (missing.Count > 0)
         {
             note = (note == null ? "" : note + "\n") +
-                $"{string.Join(", ", missing.Select(n => $"PR #{n}"))} passt gerade nicht mit den anderen zusammen (ändern dieselbe Stelle) und ist erstmal nicht mit drin.";
+                L.F($"{string.Join(", ", missing.Select(n => $"PR #{n}"))} passt gerade nicht mit den anderen zusammen (ändern dieselbe Stelle) und ist erstmal nicht mit drin.");
         }
 
         BetaConflictText.Text = note ?? "";
@@ -900,7 +994,7 @@ public partial class SettingsView : UserControl
             }
             else if (AppUpdater.LastPlan is { Release: { } same } && AppUpdater.IsCurrent(same))
             {
-                BetaConflictText.Text = "Genau die hast du schon drauf.";
+                BetaConflictText.Text = L.T("Genau die hast du schon drauf.");
                 BetaConflictText.Visibility = Visibility.Visible;
             }
             else if (AppUpdater.BetaStatus == null && AppUpdater.LastError is { } error)
@@ -923,18 +1017,18 @@ public partial class SettingsView : UserControl
         var token = TokenBox.Password.Trim();
         if (token.Length == 0)
         {
-            TokenStatusText.Text = "Erst den Schlüssel einfügen.";
+            TokenStatusText.Text = L.T("Erst den Schlüssel einfügen.");
             return;
         }
 
         TokenSaveButton.IsEnabled = false;
-        TokenStatusText.Text = "Prüfe …";
+        TokenStatusText.Text = L.T("Prüfe …");
         try
         {
             var betas = AppUpdater.Betas(token);
             if (!await betas.CheckTokenAsync())
             {
-                TokenStatusText.Text = betas.LastError ?? "Der Schlüssel klappt nicht.";
+                TokenStatusText.Text = betas.LastError ?? L.T("Der Schlüssel klappt nicht.");
                 return;
             }
 
@@ -1003,7 +1097,7 @@ public partial class SettingsView : UserControl
                 .ToList();
             if (items.Count == 0)
             {
-                UpdateStatusText.Text = AppUpdater.LastError ?? "GitHub hat keine Versionen geliefert.";
+                UpdateStatusText.Text = AppUpdater.LastError ?? L.T("GitHub hat keine Versionen geliefert.");
                 return;
             }
 
@@ -1023,12 +1117,12 @@ public partial class SettingsView : UserControl
         var label = BetaChoice.Display(r);
         if (r.PublishedAt is { } date)
         {
-            label += $"  ·  {date.ToLocalTime():dd.MM.yyyy}";
+            label += "  ·  " + date.ToLocalTime().ToString(L.T("dd.MM.yyyy"), L.Culture);
         }
 
         if (UpdateChecker.Normalize(r.Version) == current && r.IsBeta == AppUpdater.IsBetaBuild)
         {
-            label += "  (installiert)";
+            label += L.T("  (installiert)");
         }
 
         return label;
@@ -1066,6 +1160,7 @@ public partial class SettingsView : UserControl
                 colors.TryGetValue(i, out var c) && AppSettings.IsHexColor(c) ? c : null)
             {
                 Enabled = enabled.TryGetValue(i, out var on) ? on : rule.Contains(i),
+                EnabledChosen = enabled.ContainsKey(i),
             })
             .ToList();
         ShowTrackNames();
@@ -1090,13 +1185,22 @@ public partial class SettingsView : UserControl
         App.Settings.TrackColors = _trackNames
             .Where(r => r.Color != null)
             .ToDictionary(r => r.Index, r => r.Color!);
-        App.Settings.TrackEnabledByDefault = _trackNames.ToDictionary(r => r.Index, r => r.Enabled);
+        // Nur merken, was wirklich umgestellt wurde. Sonst schaltete schon eine neue Farbe die Spur mit dem Mix
+        // für alle Clips ein, und der Ton war doppelt.
+        App.Settings.TrackEnabledByDefault = _trackNames.Where(r => r.EnabledChosen).ToDictionary(r => r.Index, r => r.Enabled);
         App.SaveSettings();
     }
 
     private void AddTrackName_Click(object sender, RoutedEventArgs e)
     {
-        _trackNames.Add(new TrackNameRow(_trackNames.Count, string.Empty, null) { Enabled = true });
+        _trackNames.Add(new TrackNameRow(_trackNames.Count, string.Empty, null) { Enabled = true, EnabledChosen = true });
+        // Mit mehreren Spuren ist die erste normalerweise der Mix und bleibt aus.
+        var rule = Core.Export.ExportPlanner.DefaultAudioTracks(_trackNames.Count);
+        foreach (var row in _trackNames.Where(r => !r.EnabledChosen))
+        {
+            row.Enabled = rule.Contains(row.Index);
+        }
+
         ShowTrackNames();
     }
 
@@ -1112,7 +1216,15 @@ public partial class SettingsView : UserControl
 
     private void TrackName_LostFocus(object sender, RoutedEventArgs e) => SaveTrackNames();
 
-    private void TrackEnabled_Click(object sender, RoutedEventArgs e) => SaveTrackNames();
+    private void TrackEnabled_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrackNameRow row })
+        {
+            row.EnabledChosen = true;
+        }
+
+        SaveTrackNames();
+    }
 
     /// <summary>Klick aufs Farbfeld: Menü mit Farben zur Auswahl.</summary>
     private void TrackColor_Click(object sender, RoutedEventArgs e)
@@ -1148,7 +1260,7 @@ public partial class SettingsView : UserControl
         menu.Items.Add(new MenuItem { Header = swatches, StaysOpenOnClick = true });
         if (row.Color != null)
         {
-            var reset = new MenuItem { Header = "Standardfarbe" };
+            var reset = new MenuItem { Header = L.T("Standardfarbe") };
             reset.Click += (_, _) =>
             {
                 row.Color = null;
@@ -1225,9 +1337,9 @@ public partial class SettingsView : UserControl
         var isAuto = !isWindows && !isOwn;
 
         AccentModeList.Children.Clear();
-        AccentModeList.Children.Add(AccentChip("Passend zum Design", isAuto, AccentColors.Auto,
-            App.Settings.Theme.Enabled ? "Die kräftigste Farbe deines Farbverlaufs" : "Das Lime von eyt.to"));
-        AccentModeList.Children.Add(AccentChip("Windows-Farbe", isWindows, AccentColors.Windows, "Die Akzentfarbe aus den Windows-Einstellungen"));
+        AccentModeList.Children.Add(AccentChip(L.T("Passend zum Design"), isAuto, AccentColors.Auto,
+            App.Settings.Theme.Enabled ? L.T("Die kräftigste Farbe deines Farbverlaufs") : L.T("Das Lime von eyt.to")));
+        AccentModeList.Children.Add(AccentChip(L.T("Windows-Farbe"), isWindows, AccentColors.Windows, L.T("Die Akzentfarbe aus den Windows-Einstellungen")));
 
         AccentColorList.Children.Clear();
         var choices = App.Settings.AccentChoiceList();
@@ -1246,9 +1358,9 @@ public partial class SettingsView : UserControl
         {
             Height = 36,
             Margin = new Thickness(0, 0, 10, 12),
-            Content = "+ Farbe",
+            Content = L.T("+ Farbe"),
             Style = (Style)FindResource("ChipButtonAdd"),
-            ToolTip = "Eigene Farbe im Farbkreis aussuchen. Sie bleibt in der Auswahl gespeichert.",
+            ToolTip = L.T("Eigene Farbe im Farbkreis aussuchen. Sie bleibt in der Auswahl gespeichert."),
         };
         custom.Click += (_, _) =>
         {
@@ -1286,9 +1398,9 @@ public partial class SettingsView : UserControl
             {
                 Height = 36,
                 Margin = new Thickness(0, 0, 10, 12),
-                Content = "Standardfarben",
+                Content = L.T("Standardfarben"),
                 Style = (Style)FindResource("ChipButton"),
-                ToolTip = "Auswahl auf die Standardfarben zurücksetzen (eigene Farben fallen weg)",
+                ToolTip = L.T("Auswahl auf die Standardfarben zurücksetzen (eigene Farben fallen weg)"),
             };
             reset.Click += (_, _) =>
             {
@@ -1322,7 +1434,7 @@ public partial class SettingsView : UserControl
             Height = 36,
             Margin = new Thickness(0, 0, 12, 12),
             Cursor = System.Windows.Input.Cursors.Hand,
-            ToolTip = $"{hex} (Rechtsklick: entfernen)",
+            ToolTip = L.F($"{hex} (Rechtsklick: entfernen)"),
             Template = Swatches.Template(ToBrush(hex), selected),
         };
         swatch.Click += (_, _) => SetAccent(hex);
@@ -1330,7 +1442,7 @@ public partial class SettingsView : UserControl
         // Rechtsklick = aus der Auswahl entfernen (wie bei den Kategorien)
         var remove = new MenuItem
         {
-            Header = "Farbe entfernen",
+            Header = L.T("Farbe entfernen"),
             Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Delete24 },
         };
         remove.Click += (_, _) =>
@@ -1415,9 +1527,9 @@ public partial class SettingsView : UserControl
             {
                 Height = 40,
                 Margin = new Thickness(0, 0, 8, 8),
-                Content = "Farbe",
+                Content = L.T("Farbe"),
                 Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24 },
-                ToolTip = "Weitere Farbe zum Verlauf hinzufügen",
+                ToolTip = L.T("Weitere Farbe zum Verlauf hinzufügen"),
             };
             add.Click += (_, _) =>
             {
@@ -1501,7 +1613,7 @@ public partial class SettingsView : UserControl
             {
                 Margin = new Thickness(0, 12, 0, 4),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = "Farbe entfernen",
+                Content = L.T("Farbe entfernen"),
                 Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Delete24 },
             };
             removeButton.Click += (_, _) =>
@@ -1565,6 +1677,9 @@ public partial class SettingsView : UserControl
         /// <summary>Spur ist beim Öffnen eines Clips an.</summary>
         public bool Enabled { get; set; } = true;
 
+        /// <summary>An/aus wurde von Hand (oder vom OBS-Assistenten) festgelegt, sonst gilt die Regel „Mix aus, Rest an“.</summary>
+        public bool EnabledChosen { get; set; }
+
         /// <summary>Eigene Farbe oder null (= Standardfarbe).</summary>
         public string? Color { get; set; }
 
@@ -1578,9 +1693,9 @@ public partial class SettingsView : UserControl
 
         public bool IsLast { get; set; }
 
-        public string Label => $"Spur {Index + 1}";
+        public string Label => L.F($"Spur {Index + 1}");
 
-        public string Placeholder => Index == 0 ? "z.B. Alles" : $"Spur {Index + 1}";
+        public string Placeholder => Index == 0 ? L.T("z.B. Alles") : L.F($"Spur {Index + 1}");
 
         public Visibility RemoveVisibility => IsLast ? Visibility.Visible : Visibility.Hidden;
     }

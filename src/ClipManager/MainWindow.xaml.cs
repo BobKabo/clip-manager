@@ -188,7 +188,7 @@ public partial class MainWindow : FluentWindow
 
         _recorder = recorder;
         RecorderPanel.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-        RecorderPanel.ToolTip = "Klick: Aufnahme ansehen und einstellen";
+        RecorderPanel.ToolTip = L.T("Klick: Aufnahme ansehen und einstellen");
         RecorderText.Text = recorder.Text;
         RecorderDot.Fill = recorder.State switch
         {
@@ -247,10 +247,10 @@ public partial class MainWindow : FluentWindow
                 else if (warn && _diskWarned.Add(usage.Drive))
                 {
                     await Dialogs.ConfirmAsync(
-                        "Festplatte fast voll",
-                        $"Laufwerk {usage.Label} ist zu {usage.UsedPercent:0} % belegt, nur noch {DiskUsage.FormatBytes(usage.FreeBytes)} frei.\n\n" +
-                        "Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n" +
-                        "Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten.",
+                        L.T("Festplatte fast voll"),
+                        L.F($"Laufwerk {usage.Label} ist zu {usage.UsedPercent:0} % belegt, nur noch {DiskUsage.FormatBytes(usage.FreeBytes)} frei.\n\n") +
+                        L.T("Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n") +
+                        L.T("Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten."),
                         "OK");
                 }
             }
@@ -271,7 +271,7 @@ public partial class MainWindow : FluentWindow
     {
         var bar = new SegmentBar { Width = 58, Value = usage.UsedPercent / 100, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var icon = new SymbolIcon { Symbol = SymbolRegular.HardDrive20, FontSize = 15, Margin = new Thickness(0, 0, 6, 0) };
-        var text = new Wc.TextBlock { Text = $"{usage.Label} {DiskUsage.FormatBytes(usage.FreeBytes)} frei", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var text = new Wc.TextBlock { Text = L.F($"{usage.Label} {DiskUsage.FormatBytes(usage.FreeBytes)} frei"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         if (warn)
         {
             bar.Fill = WarnBrush;
@@ -295,8 +295,8 @@ public partial class MainWindow : FluentWindow
             CornerRadius = new CornerRadius(6),
             Background = System.Windows.Media.Brushes.Transparent,
             Child = panel,
-            ToolTip = $"Laufwerk {usage.Label}: {usage.UsedPercent:0} % belegt, {DiskUsage.FormatBytes(usage.FreeBytes)} von {DiskUsage.FormatBytes(usage.TotalBytes)} frei" +
-                (warn ? " – fast voll!" : ""),
+            ToolTip = L.F($"Laufwerk {usage.Label}: {usage.UsedPercent:0} % belegt, {DiskUsage.FormatBytes(usage.FreeBytes)} von {DiskUsage.FormatBytes(usage.TotalBytes)} frei") +
+                (warn ? L.T(" – fast voll!") : ""),
         };
         return item;
     }
@@ -375,7 +375,7 @@ public partial class MainWindow : FluentWindow
             var entries = Changelog.Between(releases, last, current, App.Settings.BetaUpdates);
             if (entries.Count > 0)
             {
-                await Dialogs.ShowChangelogAsync($"Was ist neu in Clippy {AppUpdater.CurrentVersionText}", entries);
+                await Dialogs.ShowChangelogAsync(L.F($"Was ist neu in Clippy {AppUpdater.CurrentVersionText}"), entries);
             }
         }
         catch (Exception ex)
@@ -444,7 +444,7 @@ public partial class MainWindow : FluentWindow
         UpdateButton.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
         if (release != null && !_installing)
         {
-            UpdateButton.Content = $"Update auf {BetaChoice.Display(release)}";
+            UpdateButton.Content = L.F($"Update auf {BetaChoice.Display(release)}");
         }
     }
 
@@ -460,28 +460,28 @@ public partial class MainWindow : FluentWindow
         if (!AppUpdater.CanInstall(release))
         {
             await Dialogs.ErrorAsync(
-                "Das Programm liegt in einem geschützten Ordner (z.B. \"Programme\") und kann sich dort nicht selbst aktualisieren. " +
-                "Installier Clippy am besten mit Clippy-Setup.exe von der GitHub-Seite, dann klappt der Update-Knopf auch dort.");
+                L.T("Das Programm liegt in einem geschützten Ordner (z.B. \"Programme\") und kann sich dort nicht selbst aktualisieren. ") +
+                L.T("Installier Clippy am besten mit Clippy-Setup.exe von der GitHub-Seite, dann klappt der Update-Knopf auch dort."));
             return;
         }
 
         // Unter "Programme" installiert: Der Installer braucht Adminrechte, Windows fragt einmal nach.
         var adminHint = AppUpdater.UsesInstaller(release) && !AppUpdater.CanWriteAppDirectory()
-            ? " Windows fragt dabei einmal nach Adminrechten."
+            ? L.T(" Windows fragt dabei einmal nach Adminrechten.")
             : "";
         var older = !UpdateChecker.IsNewer(release.Version, AppUpdater.CurrentVersion);
         var name = BetaChoice.Display(release);
         var ok = chosenVersion && older
             ? await Dialogs.ConfirmAsync(
-                $"Version {name} installieren?",
-                $"Clippy wechselt auf Version {name} und startet kurz neu.{adminHint} " +
-                "Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Was es in der älteren Version noch nicht gab, fehlt dort, " +
-                "kommt aber mit dem nächsten Update zurück. Der Update-Knopf bietet dir danach wieder die neueste Version an.",
-                "Installieren")
+                L.F($"Version {name} installieren?"),
+                L.F($"Clippy wechselt auf Version {name} und startet kurz neu.{adminHint} ") +
+                L.T("Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Was es in der älteren Version noch nicht gab, fehlt dort, ") +
+                L.T("kommt aber mit dem nächsten Update zurück. Der Update-Knopf bietet dir danach wieder die neueste Version an."),
+                L.T("Installieren"))
             : await Dialogs.ConfirmAsync(
-                "Update installieren?",
-                $"Version {name} wird heruntergeladen. Danach startet Clippy kurz neu.{adminHint}",
-                "Installieren");
+                L.T("Update installieren?"),
+                L.F($"Version {name} wird heruntergeladen. Danach startet Clippy kurz neu.{adminHint}"),
+                L.T("Installieren"));
         if (!ok)
         {
             return;
@@ -490,7 +490,7 @@ public partial class MainWindow : FluentWindow
         _installing = true;
         UpdateButton.Visibility = Visibility.Visible;
         UpdateButton.IsEnabled = false;
-        var progress = new Progress<double>(p => UpdateButton.Content = $"Lade … {p:P0}");
+        var progress = new Progress<double>(p => UpdateButton.Content = L.F($"Lade … {p:P0}"));
         try
         {
             await AppUpdater.PrepareAsync(release, progress);
@@ -501,7 +501,7 @@ public partial class MainWindow : FluentWindow
                 App.SettingsStore.BackupForVersionChange();
             }
 
-            UpdateButton.Content = "Starte neu …";
+            UpdateButton.Content = L.T("Starte neu …");
             Application.Current.Shutdown();
         }
         catch (Exception ex)
@@ -509,7 +509,7 @@ public partial class MainWindow : FluentWindow
             _installing = false;
             UpdateButton.IsEnabled = true;
             ShowUpdate(release);
-            await Dialogs.ErrorAsync($"Das Update konnte nicht installiert werden:\n{ex.Message}");
+            await Dialogs.ErrorAsync(L.F($"Das Update konnte nicht installiert werden:\n{ex.Message}"));
         }
     }
 

@@ -1,4 +1,6 @@
 using ClipManager.Core.Toast;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -192,6 +194,8 @@ public partial class App : Application
         var localDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder);
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
+        WaitForRestart(e.Args);
+
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
         _openRecorder = e.Args.Contains("--aufnahme");
         if (!SingleInstance.TryStart(_openRecorder, OnSecondStart))
@@ -202,6 +206,8 @@ public partial class App : Application
         }
 
         Log.Info($"Start, Version {AppUpdater.CurrentVersionText}, Ordner {AppDirectory} (BaseDirectory {AppContext.BaseDirectory})");
+
+        ApplyLanguage();
 
         // Einstellungen zuerst (geht schnell): da steht drin, welcher Startbildschirm kommt.
         LoadSettings();
@@ -230,9 +236,63 @@ public partial class App : Application
     private static string DataFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder);
 
-    private static void LoadSettings()
+    /// <summary>„de“ oder „en“ für eine Einstellung (null = wie Windows).</summary>
+    public static string LanguageFor(string? setting) => L.Resolve(setting, CultureInfo.CurrentUICulture);
+
+    private static void ApplyLanguage()
     {
         SettingsStore = new SettingsStore(Path.Combine(DataFolder, "settings.json"));
+        var language = LanguageFor(SettingsStore.ReadLanguage());
+        L.Set(language);
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = L.Culture;
+        try
+        {
+            // Für die Aufnahme und das Mini-Programm
+            Directory.CreateDirectory(DataFolder);
+            File.WriteAllText(Path.Combine(DataFolder, L.FileName), language);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Sprache weitergeben", ex);
+        }
+    }
+
+    private const string RestartArgument = "--neustart";
+
+    /// <summary>Clippy neu starten, samt Aufnahme und Mini-Programm (die startet das neue Clippy wieder).</summary>
+    public static async Task RestartAsync()
+    {
+        ToastMini.Stop();
+        await RecorderApp.StopAsync();
+        using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{RestartArgument} {Environment.ProcessId}")
+        {
+            UseShellExecute = false,
+            WorkingDirectory = AppDirectory,
+        });
+        Current.Shutdown();
+    }
+
+    /// <summary>Nach <see cref="RestartAsync"/>: warten, bis das alte Clippy zu ist.</summary>
+    private static void WaitForRestart(string[] args)
+    {
+        if (args is not [RestartArgument, var id] || !int.TryParse(id, out var processId))
+        {
+            return;
+        }
+
+        try
+        {
+            using var old = Process.GetProcessById(processId);
+            old.WaitForExit(15000);
+        }
+        catch (ArgumentException)
+        {
+            // Ist schon zu
+        }
+    }
+
+    private static void LoadSettings()
+    {
         try
         {
             Settings = SettingsStore.Load();
@@ -295,7 +355,7 @@ public partial class App : Application
 
         try
         {
-            await Step("Einstellungen laden …", 12);
+            await Step(L.T("Einstellungen laden …"), 12);
             Settings ??= SettingsStore.Load();
             if (Settings.NewClipsSince == null)
             {
@@ -305,7 +365,7 @@ public partial class App : Application
             }
             Db = new LibraryDb(Path.Combine(DataFolder, "library.db"));
 
-            await Step("Zwischenspeicher vorbereiten …", 25);
+            await Step(L.T("Zwischenspeicher vorbereiten …"), 25);
             DefaultCacheRoot = localDir;
             ApplyCacheRoot();
             await Task.Run(() => AudioTracks.Cleanup());
@@ -313,21 +373,21 @@ public partial class App : Application
             ToastMini.OnStartup();
             RecorderApp.OnStartup();
 
-            await Step("FFmpeg suchen …", 40);
+            await Step(L.T("FFmpeg suchen …"), 40);
             var ffmpeg = LocateFfmpeg();
             Log.Info(ffmpeg == null ? "FFmpeg nicht gefunden" : $"FFmpeg: {ffmpeg.Ffmpeg}, ffprobe: {ffmpeg.Ffprobe ?? "fehlt"}");
 
             // Grafikkarten-Test läuft im Hintergrund weiter; höchstens kurz darauf warten.
-            await Step("Grafikkarte prüfen …", 55);
+            await Step(L.T("Grafikkarte prüfen …"), 55);
             await Task.WhenAny(GetFfmpegStatusAsync(), Task.Delay(1500));
 
-            await Step("Clips einlesen …", 75);
+            await Step(L.T("Clips einlesen …"), 75);
             // Farben vor dem ersten Fenster setzen: im Code gebaute Symbole übernehmen später geänderte Farben nicht
             ApplyAccent();
             var window = new MainWindow();
             await Task.WhenAny(window.FirstLoad, Task.Delay(5000));
 
-            await Step("Fertig", 100);
+            await Step(L.T("Fertig"), 100);
 
             // Animation zu Ende spielen lassen, dann verschwindet sie über dem Hauptfenster.
             if (splash != null)
@@ -350,7 +410,7 @@ public partial class App : Application
             Log.Error("Fehler beim Start", ex);
             splash?.Close();
             MessageBox.Show(
-                $"Clippy konnte nicht starten:\n\n{ex.Message}",
+                L.F($"Clippy konnte nicht starten:\n\n{ex.Message}"),
                 "Clippy",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
@@ -376,7 +436,7 @@ public partial class App : Application
     {
         Log.Error("Unbehandelter Fehler", e.Exception);
         MessageBox.Show(
-            $"Da ist etwas schiefgelaufen:\n\n{e.Exception.Message}",
+            L.F($"Da ist etwas schiefgelaufen:\n\n{e.Exception.Message}"),
             "Clippy",
             MessageBoxButton.OK,
             MessageBoxImage.Error);

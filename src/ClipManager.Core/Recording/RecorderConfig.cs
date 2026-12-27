@@ -60,6 +60,24 @@ public sealed class RecorderConfig
         set => _json["Microphone"] = value;
     }
 
+    /// <summary>Kennung des Mikros in Windows, null = das Standard-Mikro.</summary>
+    public string? MicrophoneDevice
+    {
+        get => Text("MicrophoneDevice");
+        set => _json["MicrophoneDevice"] = value;
+    }
+
+    /// <summary>Leiseste und lauteste Einstellung für <see cref="MicrophoneDb"/>, dieselben Grenzen prüft der Rekorder.</summary>
+    public const int MinMicrophoneDb = -20;
+    public const int MaxMicrophoneDb = 30;
+
+    /// <summary>So viel lauter oder leiser kommt das Mikro in den Clip.</summary>
+    public int MicrophoneDb
+    {
+        get => _json["MicrophoneDb"] is JsonValue value && value.TryGetValue(out int db) ? Math.Clamp(db, MinMicrophoneDb, MaxMicrophoneDb) : 0;
+        set => _json["MicrophoneDb"] = Math.Clamp(value, MinMicrophoneDb, MaxMicrophoneDb);
+    }
+
     public string ClipFolder
     {
         get => Text("ClipFolder") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Clippy");

@@ -109,6 +109,25 @@ public class RecorderControlTests
     }
 
     [Fact]
+    public void Config_Microphone_DeviceAndVolume()
+    {
+        var config = RecorderConfig.Parse(Written)!;
+        Assert.Null(config.MicrophoneDevice);
+        Assert.Equal(0, config.MicrophoneDb);
+
+        config.MicrophoneDevice = "{0.0.1.00000000}.{abc}";
+        config.MicrophoneDb = 99;
+        var again = RecorderConfig.Parse(config.ToString())!;
+        Assert.Equal("{0.0.1.00000000}.{abc}", again.MicrophoneDevice);
+        Assert.Equal(RecorderConfig.MaxMicrophoneDb, again.MicrophoneDb);
+
+        again.MicrophoneDevice = null;
+        Assert.Null(RecorderConfig.Parse(again.ToString())!.MicrophoneDevice);
+        Assert.Equal(-20, RecorderConfig.Parse("""{ "MicrophoneDb": -500 }""")!.MicrophoneDb);
+        Assert.Equal(0, RecorderConfig.Parse("""{ "MicrophoneDb": "laut" }""")!.MicrophoneDb);
+    }
+
+    [Fact]
     public void Config_AppGetsOnlyOneTrack()
     {
         var config = RecorderConfig.Parse(Written)!;

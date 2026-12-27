@@ -1,4 +1,5 @@
 using System.Globalization;
+using ClipManager.Core.Language;
 using ClipManager.Core.Toast;
 
 namespace ClipManager.Core.Recording;
@@ -140,35 +141,35 @@ public sealed record RecorderStatus(RecorderState State, string Game = "", strin
     /// <summary>Große Zeile auf der Seite „Aufnahme“. Endet sie mit einem Doppelpunkt, gehört der Name des Spiels darunter.</summary>
     public string Headline => State switch
     {
-        RecorderState.Closed => "Aufnahme läuft nicht",
-        RecorderState.Failed => "Nimmt nicht auf",
-        _ when Starting => "Startet …",
-        _ when WholeScreen => "Nimmt Bildschirm auf",
-        RecorderState.Capturing => Game.Length > 0 ? "Nimmt auf:" : "Nimmt auf",
-        _ => Game.Length > 0 ? "Erkannt:" : "Wartet auf Spiel",
+        RecorderState.Closed => L.T("Aufnahme läuft nicht"),
+        RecorderState.Failed => L.T("Nimmt nicht auf"),
+        _ when Starting => L.T("Startet …"),
+        _ when WholeScreen => L.T("Nimmt Bildschirm auf"),
+        RecorderState.Capturing => Game.Length > 0 ? L.T("Nimmt auf:") : L.T("Nimmt auf"),
+        _ => Game.Length > 0 ? L.T("Erkannt:") : L.T("Wartet auf Spiel"),
     };
 
     /// <summary>Erklärung unter <see cref="Headline"/>, leer = nichts zu erklären.</summary>
     public string Detail => State switch
     {
-        RecorderState.Closed => "Ohne sie wird kein Clip gespeichert.",
-        RecorderState.Failed => Error.Length > 0 ? Error : "Genaueres steht im Protokoll.",
-        _ when Starting => "Gleich geht es los.",
-        _ when WholeScreen => "Alles auf dem Hauptmonitor landet im Clip.",
+        RecorderState.Closed => L.T("Ohne sie wird kein Clip gespeichert."),
+        RecorderState.Failed => Error.Length > 0 ? Error : L.T("Genaueres steht im Protokoll."),
+        _ when Starting => L.T("Gleich geht es los."),
+        _ when WholeScreen => L.T("Alles auf dem Hauptmonitor landet im Clip."),
         RecorderState.Capturing => "",
-        _ when NoPicture => "Vom Spiel kommt kein Bild. Stell „Bild“ auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so.",
-        _ => Game.Length > 0 ? "Das Bild kommt gleich." : "Bereit. Starte dein Spiel, der Rest geht von selbst.",
+        _ when NoPicture => L.T("Vom Spiel kommt kein Bild. Stell „Bild“ auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so."),
+        _ => Game.Length > 0 ? L.T("Das Bild kommt gleich.") : L.T("Bereit. Starte dein Spiel, der Rest geht von selbst."),
     };
 
     /// <summary>Text für die Anzeige unten in der Bibliothek.</summary>
     public string Text => State switch
     {
-        RecorderState.Waiting when Starting => "Aufnahme startet",
-        RecorderState.Capturing when Game.Length > 0 => $"Nimmt auf: {Game}",
-        RecorderState.Capturing => "Nimmt Bildschirm auf",
-        RecorderState.Waiting when Game.Length > 0 => $"{Game} erkannt",
-        RecorderState.Waiting => "Wartet auf Spiel",
-        RecorderState.Failed => "Aufnahme geht nicht",
-        _ => "Aufnahme aus",
+        RecorderState.Waiting when Starting => L.T("Aufnahme startet"),
+        RecorderState.Capturing when Game.Length > 0 => L.F($"Nimmt auf: {Game}"),
+        RecorderState.Capturing => L.T("Nimmt Bildschirm auf"),
+        RecorderState.Waiting when Game.Length > 0 => L.F($"{Game} erkannt"),
+        RecorderState.Waiting => L.T("Wartet auf Spiel"),
+        RecorderState.Failed => L.T("Aufnahme geht nicht"),
+        _ => L.T("Aufnahme aus"),
     };
 }

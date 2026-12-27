@@ -142,6 +142,13 @@ Waehle 'Clip-Länge: 30 s'
 Warte { (Get-Content $stand -Raw) -match 'starting=0[\s\S]*length=30\s' } 20
 Pruefe ((Get-Content "$daten/einstellungen.json" -Raw | ConvertFrom-Json).ClipSeconds -eq 30) 'Clippy speichert die Clip-Länge'
 Pruefe ((Get-Content $protokoll -Raw) -match 'Puffer läuft: 30 s') 'Aufnahme übernimmt die Clip-Länge sofort'
+$starts = [regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count
+(Finde 'NameProperty' 'Mikro-Lautstärke').GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).SetValue(6)
+Warte { (Get-Content $protokoll -Raw) -match 'Mikro: Standard, 6 dB' } 10
+Start-Sleep 1
+Pruefe ((Get-Content "$daten/einstellungen.json" -Raw | ConvertFrom-Json).MicrophoneDb -eq 6) 'Clippy speichert die Mikro-Lautstärke'
+Pruefe ((Get-Content $protokoll -Raw) -match 'Mikro: Standard, 6 dB') 'Aufnahme übernimmt die Mikro-Lautstärke'
+Pruefe ([regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count -eq $starts) 'Puffer läuft dabei weiter'
 NachVorne $spiel
 Warte { (Get-Content $stand -Raw) -match 'state=capturing' } 20
 Start-Sleep 6

@@ -27,6 +27,12 @@ public sealed record RecorderSettings
     public string Hotkey { get; init; } = "F9";
     public bool Microphone { get; init; } = true;
 
+    /// <summary>Kennung des Mikros in Windows, null = das Standard-Mikro.</summary>
+    public string? MicrophoneDevice { get; init; }
+
+    /// <summary>So viel lauter oder leiser kommt das Mikro in den Clip (dB).</summary>
+    public int MicrophoneDb { get; init; }
+
     /// <summary>Programme mit eigener Tonspur als exe-Name, null = aus.</summary>
     public string? MusicApp { get; init; } = "Spotify.exe";
     public string? BrowserApp { get; init; } = Apps.DefaultBrowser;
@@ -126,6 +132,8 @@ public sealed record RecorderSettings
     {
         ClipSeconds = Math.Clamp(ClipSeconds, 5, 600),
         Bitrate = Math.Clamp(Bitrate, 1000, 100000),
+        MicrophoneDevice = string.IsNullOrWhiteSpace(MicrophoneDevice) ? null : MicrophoneDevice,
+        MicrophoneDb = Math.Clamp(MicrophoneDb, -20, 30),
         NotGames = NotGames ?? [],
         ClipFolder = string.IsNullOrWhiteSpace(ClipFolder) ? new RecorderSettings().ClipFolder : ClipFolder,
     };
@@ -133,4 +141,8 @@ public sealed record RecorderSettings
     /// <summary>Records vergleichen Listen nur nach Adresse, nicht nach Inhalt.</summary>
     public bool IsSameAs(RecorderSettings other) =>
         NotGames.SequenceEqual(other.NotGames) && this with { NotGames = other.NotGames } == other;
+
+    /// <summary>Nur Gerät oder Lautstärke vom Mikro sind anders. Das geht, ohne den Puffer neu zu starten.</summary>
+    public bool DiffersOnlyInMic(RecorderSettings other) =>
+        IsSameAs(other with { MicrophoneDevice = MicrophoneDevice, MicrophoneDb = MicrophoneDb });
 }

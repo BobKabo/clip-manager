@@ -129,6 +129,13 @@ public static class RecorderApp
         }
     }
 
+    /// <summary>Beenden und warten, bis sie zu ist (ein Clip, der gerade geschrieben wird, wird noch fertig).</summary>
+    public static Task StopAsync()
+    {
+        Enqueue("--beenden");
+        return _queue;
+    }
+
     private static void Run(string argument)
     {
         try

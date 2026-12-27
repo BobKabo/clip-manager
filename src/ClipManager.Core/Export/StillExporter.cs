@@ -231,7 +231,8 @@ public sealed class StillExporter
         {
             CreateFolder(output);
             await TempFiles.DeleteFileAsync(partial).ConfigureAwait(false);
-            var result = await _runner.RunAsync(ffmpeg, args(partial), Timeout, ct).ConfigureAwait(false);
+            var result = await LongFilter.RunAsync(
+                args(partial), a => _runner.RunAsync(ffmpeg, a, Timeout, ct), r => (r.ExitCode, r.StdErr)).ConfigureAwait(false);
             if (result.ExitCode == 0 && File.Exists(partial) && new FileInfo(partial).Length > 0)
             {
                 File.Move(partial, output, overwrite: true);
@@ -239,12 +240,12 @@ public sealed class StillExporter
             }
 
             return (false, !string.IsNullOrWhiteSpace(result.StdErr) ? result.StdErr.Trim()
-                : result.ExitCode != 0 ? $"FFmpeg-Fehler {result.ExitCode}"
-                : "An dieser Stelle ist kein Bild im Video.");
+                : result.ExitCode != 0 ? L.F($"FFmpeg-Fehler {result.ExitCode}")
+                : L.T("An dieser Stelle ist kein Bild im Video."));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return (false, "FFmpeg hat zu lange gebraucht.");
+            return (false, L.T("FFmpeg hat zu lange gebraucht."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {

@@ -1,0 +1,3678 @@
+# Englische Texte: eine Zeile Deutsch (genau wie im Code), darunter "= " und Englisch.
+# \n = neue Zeile, \s = Leerzeichen am Rand, \\ = ein \. {0}, {1} … sind eingesetzte Werte.
+
+Einstellungen laden …
+= Loading settings …
+
+Zwischenspeicher vorbereiten …
+= Preparing cache …
+
+FFmpeg suchen …
+= Looking for FFmpeg …
+
+Grafikkarte prüfen …
+= Checking graphics card …
+
+Clips einlesen …
+= Reading clips …
+
+Fertig
+= Done
+
+Clippy konnte nicht starten:\n\n{0}
+= Clippy could not start:\n\n{0}
+
+Da ist etwas schiefgelaufen:\n\n{0}
+= Something went wrong:\n\n{0}
+
+Keine Verbindung zu GitHub. Bist du online?
+= No connection to GitHub. Are you online?
+
+Die Beta von PR #{0} wird gerade noch gebaut. Schau in ein paar Minuten nochmal.
+= The beta of PR #{0} is still being built. Check again in a few minutes.
+
+Für mehrere Betas zusammen braucht Clippy einmal einen Schlüssel von GitHub.
+= To combine several betas, Clippy needs a key from GitHub once.
+
+GitHub baut deine Kombi (PR {0}) …
+= GitHub is building your combo (PR {0}) …
+
+Kombi konnte nicht bestellt werden: {0}
+= The combo could not be ordered: {0}
+
+GitHub konnte die Kombi nicht bauen (Tests oder Bauen fehlgeschlagen). Sag Claude Bescheid.
+= GitHub could not build the combo (tests or build failed). Let Claude know.
+
+Das Update-Paket ist unvollständig (ClipManager.exe fehlt).
+= The update package is incomplete (ClipManager.exe is missing).
+
+Ließ sich nicht laden.
+= Could not be loaded.
+
+Das Plugin ist nicht geladen.
+= The plugin is not loaded.
+
+„{0}“ hat kein eigenes Fenster.
+= “{0}” has no window of its own.
+
+Das Fenster von „{0}“ ließ sich nicht öffnen: {1}
+= The window of “{0}” could not be opened: {1}
+
+Plugin „{0}“ ließ sich nicht laden: {1}
+= Plugin “{0}” could not be loaded: {1}
+
+Fenster für das Plugin konnte nicht angelegt werden (Fehler {0}).
+= The plugin window could not be created (error {0}).
+
+Fensterklasse für Plugins konnte nicht angelegt werden.
+= The window class for plugins could not be created.
+
+Prüfe Plugins … {0}/{1}: {2}
+= Checking plugins … {0}/{1}: {2}
+
+Gesperrt, weil Clippy damit abgestürzt ist.
+= Blocked because it crashed Clippy.
+
+Plugin ist auf diesem PC nicht (mehr) installiert.
+= Plugin is not installed on this PC (anymore).
+
+Plugin steckt nicht mehr in der Datei (anderes Update?).
+= Plugin is no longer in the file (different update?).
+
+Plugin hat keinen Ton-Eingang (Instrument?).
+= Plugin has no audio input (an instrument?).
+
+Abbrechen
+= Cancel
+
+Das hat nicht geklappt
+= That didn't work
+
+Keine Einträge gefunden. Bist du online?
+= No entries found. Are you online?
+
+Kleine Verbesserungen.
+= Small improvements.
+
+Schließen
+= Close
+
+{0} entfernen?
+= Remove {0}?
+
+Clippy vergisst den Link zu diesem Channel. Schon gesendete Clips bleiben in Discord.
+= Clippy forgets the link to this channel. Clips you already sent stay in Discord.
+
+Entfernen
+= Remove
+
+Helligkeit
+= Brightness
+
+Channel hinzufügen
+= Add channel
+
+Bearbeiten …
+= Edit …
+
+Gar nicht oder Level 1 (max. 20 MB)
+= Not at all or level 1 (max. 20 MB)
+
+Channel bearbeiten
+= Edit channel
+
+Neuer Link (nur wenn der alte nicht mehr geht)
+= New link (only if the old one stopped working)
+
+In der Zwischenablage ist kein Webhook-Link. Kopier ihn in Discord mit „Webhook-URL kopieren“.
+= There is no webhook link in the clipboard. Copy it in Discord with “Copy Webhook URL”.
+
+Das ist noch kein Webhook-Link. Er fängt mit https://discord.com/api/webhooks/ an.
+= That's not a webhook link yet. It starts with https://discord.com/api/webhooks/.
+
+Diesen Link hast du schon als {0} eingerichtet.
+= You already set up this link as {0}.
+
+Prüfe den Link …
+= Checking the link …
+
+✓ Link funktioniert
+= ✓ Link works
+
+Clippy ist beim letzten Mal mit diesem Plugin abgestürzt, es wird nicht mehr geladen:\n{0}
+= Clippy crashed with this plugin last time, so it won't be loaded anymore:\n{0}
+
+Effekte · Alle Spuren
+= Effects · All tracks
+
+Effekte · {0} · {1}–{2}
+= Effects · {0} · {1}–{2}
+
+Effekte · {0}
+= Effects · {0}
+
+Plugins bearbeiten …
+= Edit plugins …
+
+Fenster von „{0}“ öffnen
+= Open window of “{0}”
+
+Plugin-Bereich löschen
+= Delete plugin range
+
+Spur {0}
+= Track {0}
+
+Wirkt auf den fertigen Mix aller Spuren. Reihenfolge: oben zuerst.
+= Applies to the finished mix of all tracks. Order: top first.
+
+Wirkt nur im markierten Bereich. Hall und Echo klingen danach noch aus. Ränder in der Spur ziehen = Bereich ändern.
+= Only applies to the marked range. Reverb and echo still ring out afterwards. Drag the edges in the track = change the range.
+
+Reihenfolge: oben zuerst, dann Lautstärke und stumme Stellen der Spur.
+= Order: top first, then the volume and muted parts of the track.
+
+An/Aus (aus = Ton läuft unverändert durch)
+= On/off (off = audio passes through unchanged)
+
+Nach unten (später)
+= Move down (later)
+
+Nach oben (früher)
+= Move up (earlier)
+
+Fenster
+= Window
+
+Plugin-Fenster öffnen
+= Open plugin window
+
+Alle Spuren
+= All tracks
+
+Gesperrte Plugins
+= Blocked plugins
+
+Diese Plugins haben Clippy abstürzen lassen und sind gesperrt:\n{0}\n\nWieder freigeben und neu versuchen?
+= These plugins crashed Clippy and are blocked:\n{0}\n\nUnblock them and try again?
+
+Freigeben
+= Unblock
+
+Ordner mit VST3-Plugins auswählen
+= Choose a folder with VST3 plugins
+
+Suche Plugins …
+= Looking for plugins …
+
+Andere
+= Others
+
+Keine VST3-Plugins gefunden. Gesucht in:\s
+= No VST3 plugins found. Searched in:\s
+
+. Nur 64-Bit-VST3 geht (kein VST2).
+= . Only 64-bit VST3 works (no VST2).
+
+Nichts gefunden.
+= Nothing found.
+
+\s· {0} gesperrt (Absturz), „Neu suchen“ kann sie freigeben
+= \s· {0} blocked (crash), “Search again” can unblock them
+
+Als GIF … ({0})
+= As GIF … ({0})
+
+Nichts zu sehen
+= Nothing to see
+
+Diese Stelle ist rausgeschnitten. Zieh den blauen Bereich woanders hin.
+= This part is cut out. Drag the blue range somewhere else.
+
+Zu lang
+= Too long
+
+Hier wären es {0}, höchstens {1:0} s gehen. Nimm eine kürzere Stelle.
+= This would be {0}, the maximum is {1:0} s. Pick a shorter part.
+
+FFmpeg wurde nicht gefunden. Ohne FFmpeg geht kein GIF (siehe Einstellungen).
+= FFmpeg was not found. GIFs need FFmpeg (see Settings).
+
+Das GIF hat nicht geklappt.\n\n{0}
+= The GIF didn't work.\n\n{0}
+
+passt für Discord
+= fits Discord
+
+zu groß für Discord
+= too big for Discord
+
+War noch zu groß, mache es kleiner …
+= Still too big, making it smaller …
+
+Mache GIF …
+= Making GIF …
+
+Bild {0:0} von {1} · {2}
+= Frame {0:0} of {1} · {2}
+
+Das GIF liegt nicht mehr im Zwischenspeicher. Mach es über „Nochmal anpassen“ einfach neu.
+= The GIF is no longer in the cache. Just make it again with “Adjust again”.
+
+Kopiert. In Discord einfach Strg+V drücken.
+= Copied. Just press Ctrl+V in Discord.
+
+Kopieren ging nicht, ein anderes Programm blockiert die Zwischenablage. Nochmal drücken oder das GIF reinziehen.
+= Copying didn't work, another program is blocking the clipboard. Try again or drag the GIF in.
+
+GIF speichern
+= Save GIF
+
+Gespeichert in {0}.
+= Saved in {0}.
+
+Speichern ging nicht: {0}
+= Saving didn't work: {0}
+
+Größe ändern (Shift: Seitenverhältnis behalten)
+= Resize (Shift: keep aspect ratio)
+
+Drehen (Shift: in 15°-Schritten)
+= Rotate (Shift: in 15° steps)
+
+Ins Video malen. Fertig: Stift-Knopf oder Esc
+= Draw on the video. When done: pen button or Esc
+
+Bild einfügen
+= Insert image
+
+Bilder|
+= Images|
+
+|Alle Dateien|*.*
+= |All files|*.*
+
+Das Bild konnte nicht geladen werden: {0}
+= The image could not be loaded: {0}
+
+{0} · Rechtsklick zum Entfernen
+= {0} · right-click to remove
+
+Farbe entfernen
+= Remove color
+
+Eigene Farbe (Farbkreis)
+= Custom color (color wheel)
+
+Gefüllt
+= Filled
+
+Nur Rand
+= Outline only
+
+Zwischen gefüllt und nur Rand wechseln
+= Switch between filled and outline only
+
+Viereck
+= Rectangle
+
+Unschärfe als Viereck
+= Blur as a rectangle
+
+Kreis
+= Circle
+
+Unschärfe als Kreis/Oval
+= Blur as a circle/oval
+
+Unschärfe
+= Blur
+
+Seitenverhältnis
+= Aspect ratio
+
+Seitenverhältnis ist gesperrt: Größe ändern behält die Form. Klicken zum Entsperren
+= Aspect ratio is locked: resizing keeps the shape. Click to unlock
+
+Seitenverhältnis sperren: Größe ändern behält die Form (geht auch mit Shift beim Ziehen)
+= Lock aspect ratio: resizing keeps the shape (also works with Shift while dragging)
+
+Dicke
+= Thickness
+
+Nach vorne
+= Bring forward
+
+Eine Ebene nach vorne (Strg+↑)
+= One layer forward (Ctrl+↑)
+
+Nach hinten
+= Send backward
+
+Eine Ebene nach hinten (Strg+↓)
+= One layer backward (Ctrl+↓)
+
+Löschen
+= Delete
+
+Objekt löschen (Entf)
+= Delete object (Del)
+
+Stiftfarbe
+= Pen color
+
+Zoom · Raute anklicken = einstellen · Rechtsklick in die Spur = neuer Zoom
+= Zoom · click a diamond = adjust · right-click the track = new zoom
+
+Objekte · Liste: oben = ganz vorne, zum Umsortieren ziehen · Balken ziehen = Zeit ändern
+= Objects · list: top = in front, drag to reorder · drag a bar = change its time
+
+Noch keine Objekte. Unten links im Video auf den Stift klicken.
+= No objects yet. Click the pen at the bottom left of the video.
+
+Ziehen zum Umsortieren (oben = ganz vorne)
+= Drag to reorder (top = in front)
+
+Bearbeiten
+= Edit
+
+„{0}“ löschen
+= Delete “{0}”
+
+Doppeln
+= Duplicate
+
+Zum Anfang springen
+= Jump to start
+
+Rausschneiden ({0})
+= Cut out ({0})
+
+Nur das behalten ({0})
+= Keep only this ({0})
+
+Ab hier abspielen
+= Play from here
+
+Box hier einfügen
+= Insert box here
+
+Kreis hier einfügen
+= Insert circle here
+
+Unschärfe hier einfügen
+= Insert blur here
+
+Text hier einfügen
+= Insert text here
+
+Bild hier einfügen …
+= Insert image here …
+
+Sound hier einfügen …
+= Insert sound here …
+
+Sound einfügen
+= Insert sound
+
+Der Sound konnte nicht geladen werden: {0}
+= The sound could not be loaded: {0}
+
+Länge {0}
+= Length {0}
+
+\s· ab {0}
+= \s· from {0}
+
+Die Sound-Datei fehlt, der Sound ist stumm.
+= The sound file is missing, the sound is silent.
+
+Lautstärke
+= Volume
+
+Einblenden
+= Fade in
+
+Ausblenden
+= Fade out
+
+Clip-Ton leiser, solange er läuft
+= Lower clip audio while it plays
+
+Für Musik: die Tonspuren des Clips werden um 12 dB leiser, mit weichem Übergang
+= For music: the clip's audio tracks get 12 dB quieter, with a soft transition
+
+Wiederholen
+= Repeat
+
+Am Ende von vorne anfangen. Dann kann der Balken länger sein als der Sound
+= Start over at the end. The bar can then be longer than the sound
+
+Zeitlupe / Zeitraffer ignorieren
+= Ignore slow motion / time-lapse
+
+Der Sound läuft immer normal schnell, auch wenn der Clip an der Stelle langsamer oder schneller ist
+= The sound always plays at normal speed, even where the clip is slower or faster
+
+Anhören
+= Listen
+
+Ab dem Anfang des Sounds abspielen
+= Play from the start of the sound
+
+Tempo ändern – {0} ausgewählt
+= Change speed – {0} selected
+
+Tempo ändern
+= Change speed
+
+Zeitlupe
+= Slow motion
+
+Zeitraffer
+= Time-lapse
+
+{0} ändern ({1}) …
+= Change {0} ({1}) …
+
+{0} löschen
+= Delete {0}
+
+Zeitlupe / Zeitraffer ({0}) …
+= Slow motion / time-lapse ({0}) …
+
+FFmpeg wurde nicht gefunden. Ohne FFmpeg geht kein Bild (siehe Einstellungen).
+= FFmpeg was not found. Images need FFmpeg (see Settings).
+
+{0}×{1} · Bild {2}
+= {0}×{1} · frame {2}
+
+Bild {0}
+= Frame {0}
+
+Das Bild ließ sich nicht holen
+= The image could not be captured
+
+Bild ist fertig
+= Image is ready
+
+Bild kopiert
+= Image copied
+
+In Discord einfach Strg+V – oder das Bild links reinziehen.
+= Just press Ctrl+V in Discord – or drag in the image on the left.
+
+Kopieren ging nicht
+= Copying didn't work
+
+Ein anderes Programm blockiert die Zwischenablage. Nochmal Strg+C drücken oder das Bild links reinziehen.
+= Another program is blocking the clipboard. Press Ctrl+C again or drag in the image on the left.
+
+{0} · {1}{2} · Bild {3}
+= {0} · {1}{2} · frame {3}
+
+Bild gespeichert
+= Image saved
+
+Liegt jetzt in {0}
+= Now in {0}
+
+Speichern ging nicht
+= Saving didn't work
+
+Bild speichern
+= Save image
+
+PNG-Bild|*.png|JPG-Bild|*.jpg
+= PNG image|*.png|JPG image|*.jpg
+
+Bild kopieren
+= Copy image
+
+GIF von dieser Stelle …
+= GIF from here …
+
+Strg+C
+= Ctrl+C
+
+Unbekannter Fehler
+= Unknown error
+
+Stärke P{0}
+= Strength P{0}
+
+Stärke alle
+= Strength (all)
+
+Stärke
+= Strength
+
+Steht der Abspielkopf auf einem Punkt, gilt die Stärke nur für diesen Punkt, sonst für alle
+= If the playhead is on a point, the strength only applies to that point, otherwise to all
+
+sofort
+= instant
+
+Ergebnis ansehen
+= View result
+
+Punkte setzen
+= Set points
+
+Ausschnitt ändern
+= Change framing
+
+Rahmen ausblenden und zeigen, wie es im Export aussieht
+= Hide the frame and show how it looks in the export
+
+Ganzes Bild mit Pfad zeigen: Klick ins Bild = Punkt zur aktuellen Zeit
+= Show the full picture with the path: click the picture = point at the current time
+
+Ganzes Bild mit Rahmen zeigen: Rahmen ziehen = verschieben, Ecke = Größe
+= Show the full picture with the frame: drag the frame = move, corner = size
+
+Den Rahmen im Video an die Stelle ziehen, auf die gezoomt werden soll. Ecke ziehen = Größe.
+= Drag the frame in the video to the spot you want to zoom in on. Drag a corner = size.
+
+„Ausschnitt ändern“ zeigt den Rahmen im Video.
+= “Change framing” shows the frame in the video.
+
+1 Punkt
+= 1 point
+
+{0} Punkte
+= {0} points
+
+Kleine KI
+= Small AI
+
+{0} · Bild {1} von {2} · {3}
+= {0} · frame {1} of {2} · {3}
+
+Ins Video klicken = Punkt hier. Danach springt das Video {0} weiter.
+= Click the video = point here. The video then jumps ahead by {0}.
+
+Ins Video klicken = Punkt hier. Dann „Weiter ▶“ und wieder klicken.
+= Click the video = point here. Then “Next ▶” and click again.
+
+aus
+= off
+
+bleibt
+= stays
+
+Rahmen um das Objekt ziehen
+= Draw a frame around the object
+
+Weiter ▶  +{0}
+= Next ▶  +{0}
+
+Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {0}).
+= Now draw a frame in the video around what you want to track (frame at {0}).
+
+Zieh den orangen Balken „Verfolgen“ unten in der Zoom-Spur über die Stelle (Ränder = Anfang/Ende) oder nimm Von/bis vom Abspielkopf.
+= Drag the orange “Track” bar at the bottom of the zoom track over the part (edges = start/end) or take From/to from the playhead.
+
+Jetzt auf „Rahmen um das Objekt ziehen“ klicken und im Video einen Rahmen um das Objekt ziehen.
+= Now click “Draw a frame around the object” and draw a frame around the object in the video.
+
+Fertig verfolgt. Rote Punkte kannst du per Hand korrigieren.
+= Tracking done. You can fix red points by hand.
+
+Zeitraum {0} – {1} übernehmen ✓
+= Use range {0} – {1} ✓
+
+{0} verfolgt …
+= {0} is tracking …
+
+Bild {0} von {1} · {2}
+= Frame {0} of {1} · {2}
+
+Zoom hier hinzufügen
+= Add zoom here
+
+Einstellen …
+= Adjust …
+
+Zoom löschen
+= Delete zoom
+
+Auf ganzes Bild (1×)
+= To full picture (1×)
+
+Dorthin springen
+= Jump there
+
+{0} verfolgt … {1} %
+= {0} is tracking … {1} %
+
+\s· Esc = abbrechen
+= \s· Esc = cancel
+
+Zieh einen Rahmen um das, was verfolgt werden soll · {0} bis {1} · Esc = abbrechen
+= Draw a frame around what you want to track · {0} to {1} · Esc = cancel
+
+Schritt 1: Zeitraum festlegen · orangen Balken unten in der Zoom-Spur ziehen
+= Step 1: set the range · drag the orange bar at the bottom of the zoom track
+
+Schritt 2: in der Karte „Rahmen um das Objekt ziehen“ klicken
+= Step 2: click “Draw a frame around the object” in the card
+
+Klick ins Bild = Punkt bei {0}
+= Click the picture = point at {0}
+
+\s· danach geht's {0} weiter
+= \s· then it moves ahead by {0}
+
+\s· dann „Weiter ▶“ in der Karte (+{0})
+= \s· then “Next ▶” in the card (+{0})
+
+\s· Punkt ziehen = verschieben · Rechtsklick = löschen
+= \s· drag a point = move · right-click = delete
+
+KI startet …
+= AI is starting …
+
+gleich fertig
+= almost done
+
+noch ~{0:0} s
+= ~{0:0} s left
+
+noch ~{0:0} min
+= ~{0:0} min left
+
+„Bis“ muss nach „Von“ liegen.
+= “To” has to be after “From”.
+
+„Bis“ muss nach „Von“ liegen: erst weiterspulen, dann „bis“ anklicken.
+= “To” has to be after “From”: move ahead first, then click “to”.
+
+Höchstens {0:0} s am Stück, „bis“ ist auf {1} gesetzt.
+= {0:0} s at a time at most, “to” was set to {1}.
+
+Punkt bei {0} gesetzt. Zieh ihn im Video an die richtige Stelle.
+= Point set at {0}. Drag it to the right spot in the video.
+
+Punkt löschen
+= Delete point
+
+Der letzte Punkt bleibt (oben „Fest“ = normaler Zoom)
+= The last point stays (“Fixed” above = normal zoom)
+
+\s· unsicher
+= \s· unsure
+
+Hinspringen
+= Jump there
+
+FFmpeg fehlt, Verfolgen geht nicht.
+= FFmpeg is missing, tracking doesn't work.
+
+KI
+= AI
+
+Nicht gefunden. Zieh den Rahmen etwas größer um das Objekt, oder setz die Punkte per Hand.
+= Not found. Draw the frame a bit larger around the object, or set the points by hand.
+
+ohne KI
+= without AI
+
+{0} bis {1} verfolgt ({2}, {3}), {4} Punkte
+= Tracked {0} to {1} ({2}, {3}), {4} points
+
+, {0} unsicher (rot, bitte prüfen)
+= , {0} unsure (red, please check)
+
+\sBei {0} verloren: dort einen Punkt per Hand setzen und von da neu verfolgen.
+= \sLost at {0}: set a point there by hand and track again from there.
+
+Verfolgen hat nicht geklappt (Details im Log).
+= Tracking didn't work (details in the log).
+
+Lautstärke ändern …
+= Change volume …
+
+Wieder laut machen
+= Unmute
+
+Wieder reinnehmen
+= Bring back
+
+Favorit entfernen
+= Remove favorite
+
+Als Favorit markieren
+= Mark as favorite
+
+Die Länge des Clips konnte nicht ermittelt werden.
+= The length of the clip could not be determined.
+
+Dieser Clip hat keinen Ton.
+= This clip has no audio.
+
+Tonspur
+= Audio track
+
+Haken = im Export · In einer Spur ziehen = stumm schalten oder rausschneiden
+= Check mark = in the export · Drag in a track = mute or cut out
+
+Vorschau nicht möglich
+= Preview not possible
+
+Der eingebaute Player kann diesen Clip nicht abspielen:\n{0}\n\nIm Standard-Player öffnen?
+= The built-in player can't play this clip:\n{0}\n\nOpen it in the default player?
+
+Öffnen
+= Open
+
+Ergebnis: {0} von {1}
+= Result: {0} of {1}
+
+\s· {0} {1} rausgeschnitten
+= \s· {0} {1} cut out
+
+Stelle
+= part
+
+Stellen
+= parts
+
+Noch nichts geschnitten
+= Nothing cut yet
+
+\s  Bild {0}
+= \s  Frame {0}
+
+Schnitte in der Vorschau überspringen
+= Skip cuts in the preview
+
+Schnitte überspringen
+= Skip cuts
+
+Lautstärke in "{0}" ändern …
+= Change volume in "{0}" …
+
+Plugin nur hier in "{0}" …
+= Plugin only here in "{0}" …
+
+Aus dem ganzen Clip rausschneiden ({0})
+= Cut out of the whole clip ({0})
+
+Lautstärke ändern – {0} ({1})
+= Change volume – {0} ({1})
+
+Lautstärke ändern – {0}
+= Change volume – {0}
+
+Spur umbenennen
+= Rename track
+
+Name für Spur {0} (gilt für alle Clips):
+= Name for track {0} (applies to all clips):
+
+Speichern
+= Save
+
+Clip löschen?
+= Delete clip?
+
+"{0}" wird in den Papierkorb verschoben. Von dort kannst du ihn wiederherstellen.
+= "{0}" will be moved to the Recycle Bin. You can restore it from there.
+
+Der Clip ist noch nicht geschnitten, es gibt nichts zu speichern.
+= The clip hasn't been cut yet, there is nothing to save.
+
+Erst einen Channel hinzufügen
+= Add a channel first
+
+An {0} senden
+= Send to {0}
+
+Der Clip ist zu lang für {0} (max. {1} MB). Kürzer schneiden hilft.
+= The clip is too long for {0} (max. {1} MB). Cutting it shorter helps.
+
+Der Link zu {0} lässt sich nicht mehr lesen. Rechtsklick auf den Channel, „Bearbeiten“ und den Link neu eintragen.
+= The link to {0} can't be read anymore. Right-click the channel, “Edit”, and enter the link again.
+
+Lade hoch in {0} …
+= Uploading to {0} …
+
+Discord verarbeitet den Clip …
+= Discord is processing the clip …
+
+Abgebrochen, aber der Clip war schon hochgeladen. Schau kurz im Channel nach, ob er angekommen ist.
+= Canceled, but the clip was already uploaded. Take a quick look in the channel to see if it arrived.
+
+Abgebrochen.
+= Canceled.
+
+Das Senden hat nicht geklappt.
+= Sending didn't work.
+
+✓ Ist in {0}
+= ✓ Is in {0}
+
+Aus {0} gelöscht
+= Deleted from {0}
+
+Discord ohne Nitro (max. {0} MB)
+= Discord without Nitro (max. {0} MB)
+
+Volle Qualität als Kopie (ohne Größenlimit)
+= Full quality as a copy (no size limit)
+
+Fertig machen
+= Get it ready
+
+In Discord senden
+= Send to Discord
+
+Schnellspeichern
+= Quick save
+
+FFmpeg wurde nicht gefunden. Ohne FFmpeg kann nicht exportiert werden (siehe Einstellungen).
+= FFmpeg was not found. Exporting needs FFmpeg (see Settings).
+
+Prüfe Clip und Grafikkarte …
+= Checking clip and graphics card …
+
+Länge {0} · {1}p{2} · ca. {3} MB
+= Length {0} · {1}p{2} · approx. {3} MB
+
+NVIDIA-Grafikkarte
+= NVIDIA graphics card
+
+AMD-Grafikkarte
+= AMD graphics card
+
+Prozessor (langsamer)
+= processor (slower)
+
+ohne Ton
+= no audio
+
+Ton:\s
+= Audio:\s
+
+\s· mit VST-Plugins
+= \s· with VST plugins
+
+{0} · {1} · Kodiert mit {2}
+= {0} · {1} · encoded with {2}
+
+Der Clip ist für dieses Limit ziemlich lang, die Qualität wird schlecht. Kürzer schneiden hilft.
+= The clip is quite long for this limit, the quality will be poor. Cutting it shorter helps.
+
+Schnitt
+= Cut
+
+Zielordner nicht nutzbar: {0}
+= Target folder can't be used: {0}
+
+Die Objekte im Video konnten nicht vorbereitet werden: {0}
+= The objects in the video could not be prepared: {0}
+
+Plugins rechnen den Ton …
+= Plugins are processing the audio …
+
+Die Tonspuren konnten nicht geholt werden.
+= The audio tracks could not be extracted.
+
+Der Ton mit den VST-Plugins konnte nicht gerechnet werden.\n\n{0}
+= The audio with the VST plugins could not be rendered.\n\n{0}
+
+Grafikkarte klappt nicht, versuche es mit dem Prozessor …
+= Graphics card doesn't work, trying the processor …
+
+Export fehlgeschlagen.\n\n{0}
+= Export failed.\n\n{0}
+
+Fertig!
+= Done!
+
+Fertig, aber etwas zu groß
+= Done, but a bit too big
+
+\s· Zum Speichern unten wählen, wohin.
+= \s· To save it, choose where below.
+
+MP4-Video|*.mp4
+= MP4 video|*.mp4
+
+Um das Original zu überschreiben, nimm bitte "Original ersetzen". Dann landet das alte im Papierkorb.
+= To overwrite the original, please use "Replace original". The old one then goes to the Recycle Bin.
+
+Kopie
+= Copy
+
+Gespeichert: {0}
+= Saved: {0}
+
+Speichern fehlgeschlagen: {0}
+= Saving failed: {0}
+
+Es gibt schon eine Datei "{0}". Nimm lieber "Als Kopie speichern".
+= There is already a file "{0}". Use "Save as copy" instead.
+
+\n\nAchtung: Das ist die verkleinerte Discord-Version. Für volle Qualität im Editor auf "Speichern unter …" gehen.
+= \n\nCareful: this is the smaller Discord version. For full quality, use "Save as …" in the editor.
+
+Original ersetzen?
+= Replace original?
+
+Das Original kommt in den Papierkorb (dort kannst du es zurückholen) und der geschnittene Clip nimmt seinen Platz ein.{0}
+= The original goes to the Recycle Bin (you can get it back from there) and the cut clip takes its place.{0}
+
+Ersetzen
+= Replace
+
+Original wird ersetzt …
+= Replacing original …
+
+Ersetzen hat nicht geklappt: {0}\n\nDein Original ist unverändert. Der neue Clip liegt noch hier: {1}
+= Replacing didn't work: {0}\n\nYour original is unchanged. The new clip is still here: {1}
+
+Ersetzen hat nicht geklappt: {0}\n\nDas Original liegt im Papierkorb, dort kannst du es wiederherstellen. Der neue Clip liegt noch hier: {1}
+= Replacing didn't work: {0}\n\nThe original is in the Recycle Bin, you can restore it there. The new clip is still here: {1}
+
+Das Original ist unverändert.
+= The original is unchanged.
+
+{0} – {1} · {2} · ohne Ton
+= {0} – {1} · {2} · no audio
+
+Immer passend für Discord (bis {0:0.#} MB)
+= Always fit Discord (up to {0:0.#} MB)
+
+Zu groß
+= Too big
+
+Knapp, passt
+= Just about fits
+
+Passt für Discord
+= Fits Discord
+
+{0} · Discord{1}: bis {2}
+= {0} · Discord{1}: up to {2}
+
+\sohne Nitro
+= \swithout Nitro
+
+Zu groß für Discord ({0}). Hilft: {1}weniger Bilder/s oder kürzer.
+= Too big for Discord ({0}). What helps: {1}fewer frames/s or shorter.
+
+kleiner (480),\s
+= smaller (480),\s
+
+Wäre zu groß für {0}. Clippy macht es von selbst kleiner: etwa {1} px, {2}.
+= Would be too big for {0}. Clippy shrinks it automatically: about {1} px, {2}.
+
+Übergang am Anfang
+= Transition at the start
+
+Übergang am Ende
+= Transition at the end
+
+So lange dauert es, bis das neue Tempo erreicht ist (und wieder zurück). 0 = sofort.
+= How long it takes to reach the new speed (and to go back). 0 = instant.
+
+Flüssige Zeitlupe (Zwischenbilder berechnen)
+= Smooth slow motion (calculate in-between frames)
+
+Sonst ruckelt starke Zeitlupe etwas. Nur im Export zu sehen, der dauert damit länger.
+= Otherwise strong slow motion stutters a bit. Only visible in the export, which takes longer.
+
+Der Ton wird mit gestreckt, bleibt aber in der Tonhöhe gleich (keine Mickymaus-Stimme).
+= The audio is stretched too, but keeps its pitch (no chipmunk voice).
+
+Zeitlupe, {0}× so lang
+= Slow motion, {0}× as long
+
+Zeitraffer, {0}× so schnell
+= Time-lapse, {0}× as fast
+
+Die Stelle dauert danach ca. {0} statt {1} (ohne Übergänge gerechnet).
+= This part will take about {0} instead of {1} (not counting transitions).
+
+Übernehmen
+= Apply
+
+Wieder normal
+= Back to normal
+
+Hole das Bild …
+= Getting the image …
+
+Verfolgen
+= Track
+
+\s· Pfad
+= \s· path
+
+Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle (oder links „+ Zoom hier“).
+= No zoom yet. Right-click the track = zoom at that spot (or “+ Zoom here” on the left).
+
+Raute anklicken = einstellen · ziehen = Zeit ändern · Rechtsklick in die Spur = neuer Zoom
+= Click a diamond = adjust · drag = change time · right-click the track = new zoom
+
+Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle.
+= No zoom yet. Right-click the track = zoom at that spot.
+
+Hier hast du auch geclippt: {0} ({1:HH:mm:ss})\nKlick öffnet diesen Clip an derselben Stelle
+= You also clipped here: {0} ({1:HH:mm:ss})\nClick opens that clip at the same spot
+
+\s(aus)
+= \s(off)
+
+Minus = leiser, plus = lauter. −6 dB ist etwa halb so laut, −20 dB fast weg.
+= Minus = quieter, plus = louder. −6 dB is about half as loud, −20 dB almost gone.
+
+Ganz stumm schalten
+= Mute completely
+
+So lange dauert es, bis die neue Lautstärke erreicht ist (und wieder zurück). 0 = sofort.
+= How long it takes to reach the new volume (and to go back). 0 = instant.
+
+dB eintippen ({0:0} bis +{1:0}), Enter = übernehmen
+= Type in dB ({0:0} to +{1:0}), Enter = apply
+
+Clip-Ordner auswählen
+= Choose clip folder
+
+Klick: Clippy nimmt deine Spiele auf
+= Click: let Clippy record your games
+
+Klick: Aufnahme öffnen
+= Click: open recording
+
+Festplatte fast voll
+= Disk almost full
+
+Laufwerk {0} ist zu {1:0} % belegt, nur noch {2} frei.\n\n
+= Drive {0} is {1:0} % full, only {2} left.\n\n
+
+Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n
+= Best delete a few old clips, otherwise new ones soon won't fit.\n
+
+Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten.
+= You can change or turn off this warning in Settings under “General”.
+
+{0} {1} frei
+= {0} {1} free
+
+Laufwerk {0}: {1:0} % belegt, {2} von {3} frei
+= Drive {0}: {1:0} % used, {2} of {3} free
+
+\s– fast voll!
+= \s– almost full!
+
+Was ist neu in Clippy {0}
+= What's new in Clippy {0}
+
+Update auf {0}
+= Update to {0}
+
+Das Programm liegt in einem geschützten Ordner (z.B. "Programme") und kann sich dort nicht selbst aktualisieren.\s
+= The program is in a protected folder (e.g. "Program Files") and can't update itself there.\s
+
+Installier Clippy am besten mit Clippy-Setup.exe von der GitHub-Seite, dann klappt der Update-Knopf auch dort.
+= Best install Clippy with Clippy-Setup.exe from the GitHub page, then the update button works there too.
+
+\sWindows fragt dabei einmal nach Adminrechten.
+= \sWindows will ask for admin rights once.
+
+Version {0} installieren?
+= Install version {0}?
+
+Clippy wechselt auf Version {0} und startet kurz neu.{1}\s
+= Clippy switches to version {0} and restarts briefly.{1}\s
+
+Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Was es in der älteren Version noch nicht gab, fehlt dort,\s
+= Your clips, favorites, cuts and settings stay. Anything that didn't exist in the older version yet is missing there,\s
+
+kommt aber mit dem nächsten Update zurück. Der Update-Knopf bietet dir danach wieder die neueste Version an.
+= but comes back with the next update. The update button then offers you the newest version again.
+
+Installieren
+= Install
+
+Update installieren?
+= Install update?
+
+Version {0} wird heruntergeladen. Danach startet Clippy kurz neu.{1}
+= Version {0} will be downloaded. Clippy then restarts briefly.{1}
+
+Lade … {0:P0}
+= Downloading … {0:P0}
+
+Starte neu …
+= Restarting …
+
+Das Update konnte nicht installiert werden:\n{0}
+= The update could not be installed:\n{0}
+
+Nichts gelöscht, die Datei ist noch da.
+= Nothing deleted, the file is still there.
+
+Die Datei konnte nicht in den Papierkorb verschoben werden (Fehler {0}). Ist sie noch in einem anderen Programm offen?
+= The file could not be moved to the Recycle Bin (error {0}). Is it still open in another program?
+
+Windows-Verknüpfungen gehen hier nicht.
+= Windows shortcuts don't work here.
+
+Clips aufnehmen & teilen
+= Record & share clips
+
+Von KevOnFire · Design: eyt
+= By KevOnFire · Design: eyt
+
+Startet …
+= Starting …
+
+Der Ort von Clippy ist nicht bekannt.
+= Clippy's location is unknown.
+
+Clips anschauen, schneiden und exportieren
+= Watch, cut and export clips
+
+Da, wo das Spiel läuft
+= Wherever the game is running
+
+Immer Hauptmonitor
+= Always main monitor
+
+Immer Monitor {0} ({1}×{2})
+= Always monitor {0} ({1}×{2})
+
+Auf allen Monitoren
+= On all monitors
+
+{0}\nDatei: {1}
+= {0}\nFile: {1}
+
+dd.MM.yyyy · HH:mm
+= dd MMM yyyy · HH:mm
+
+1 Spur
+= 1 track
+
+{0} Spuren
+= {0} tracks
+
+Eigenes Icon
+= Custom icon
+
+Kein Icon in der Datei
+= No icon in the file
+
+Channel hinzufügen …
+= Add channel …
+
+Der Clip konnte nicht gesendet werden: {0}
+= The clip could not be sent: {0}
+
+Spiel-Icons sind in den Einstellungen aus
+= Game icons are turned off in Settings
+
+Das Icon konnte nicht geändert werden. Nimm am besten ein PNG, ein JPG oder die .exe des Programms.
+= The icon could not be changed. Best use a PNG, a JPG or the program's .exe.
+
+Bild oder Programm wählen …
+= Choose image or program …
+
+Icon-Suche für „{0}“ wieder einschalten
+= Turn icon search for “{0}” back on
+
+Falsches Icon? Suche für „{0}“ ausschalten
+= Wrong icon? Turn off the search for “{0}”
+
+Wieder das Icon von „{0}“ nehmen
+= Use the icon of “{0}” again
+
+Eigenes Icon entfernen
+= Remove custom icon
+
+Icon für „{0}“ neu suchen
+= Search icon for “{0}” again
+
+Icon für „{0}“ wählen
+= Choose icon for “{0}”
+
+Icon wählen
+= Choose icon
+
+Bilder und Programme|*.png;*.jpg;*.jpeg;*.ico;*.bmp;*.gif;*.exe
+= Images and programs|*.png;*.jpg;*.jpeg;*.ico;*.bmp;*.gif;*.exe
+
+Icon ändern
+= Change icon
+
+Soll „{0}“ ab jetzt immer dieses Icon haben? Das gilt für alle Clips davon, auch für neue.
+= Should “{0}” always have this icon from now on? This applies to all of its clips, including new ones.
+
+Ja, immer
+= Yes, always
+
+Nur dieser Clip
+= Only this clip
+
+Clips anklicken oder gedrückt über Clips ziehen
+= Click clips or hold and drag across them
+
+Suche Clips …
+= Looking for clips …
+
+Noch keine Clip-Ordner
+= No clip folders yet
+
+Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen.
+= Let Clippy record or add the folder your clips are in.
+
+Keine Clips gefunden
+= No clips found
+
+In deinen Clip-Ordnern liegen noch keine Videos.
+= There are no videos in your clip folders yet.
+
+Keine versteckten Clips
+= No hidden clips
+
+Versteck einen Clip per Rechtsklick → „Verstecken“, dann taucht er hier auf.
+= Hide a clip by right-click → “Hide” and it shows up here.
+
+Nichts gefunden
+= Nothing found
+
+Kein Clip passt zu deinem Filter.
+= No clip matches your filter.
+
+{0} Clips · {1} · {2} Ordner
+= {0} clips · {1} · folders: {2}
+
+\s· {0} Ordner nicht gefunden
+= \s· {0} folders not found
+
+\s· ⚠ FFmpeg fehlt, keine Vorschaubilder (siehe Einstellungen)
+= \s· ⚠ FFmpeg is missing, no thumbnails (see Settings)
+
+\s· analysiere {0} …
+= \s· analyzing {0} …
+
+Alle Spiele
+= All games
+
+Nicht erkannt
+= Not recognized
+
+SPIELE
+= GAMES
+
+ORDNER
+= FOLDERS
+
+\s· Clip-Infos {0}/{1}
+= \s· clip info {0}/{1}
+
+Namen im Programm ändern
+= Change name in Clippy
+
+So heißt der Clip nur hier in Clippy, die Datei bleibt "{0}". Leer lassen = Dateiname.
+= This name is only used here in Clippy, the file stays "{0}". Leave empty = file name.
+
+Datei umbenennen
+= Rename file
+
+Neuer Dateiname:
+= New file name:
+
+Umbenennen
+= Rename
+
+Kopiere …
+= Copying …
+
+Der ausgewählte Clip wird
+= The selected clip will be
+
+Die {0} ausgewählten Clips werden
+= The {0} selected clips will be
+
+{0} Clips löschen?
+= Delete {0} clips?
+
+{0} in den Papierkorb verschoben. Von dort kannst du {1} wiederherstellen.
+= {0} moved to the Recycle Bin. You can restore {1} from there.
+
+ihn
+= it
+
+sie
+= them
+
+\n… und {0} weitere
+= \n… and {0} more
+
+Diese Clips konnten nicht gelöscht werden (evtl. gerade geöffnet):\n{0}
+= These clips could not be deleted (maybe open right now):\n{0}
+
+Favoriten
+= Favorites
+
+Geschnitten
+= Cut
+
+Ungeschnitten
+= Uncut
+
+Versteckt
+= Hidden
+
+Einstellungen
+= Settings
+
+Rechtsklick: umbenennen oder löschen
+= Right-click: rename or delete
+
+Neue Kategorie
+= New category
+
+Kategorie umbenennen oder löschen
+= Rename or delete category
+
+Aus „{0}“ entfernen
+= Remove from “{0}”
+
+Name der Kategorie (z.B. Aces, Lustig, Fails):
+= Name of the category (e.g. Aces, Funny, Fails):
+
+Anlegen
+= Create
+
+Kategorie umbenennen
+= Rename category
+
+Neuer Name:
+= New name:
+
+Der Name ist leer oder schon vergeben.
+= The name is empty or already taken.
+
+Kategorie löschen
+= Delete category
+
+Kategorie „{0}“ löschen? Die Clips selbst bleiben, sie sind nur nicht mehr in dieser Kategorie.
+= Delete category “{0}”? The clips themselves stay, they just won't be in this category anymore.
+
+1 Clip ausgewählt
+= 1 clip selected
+
+{0} Clips ausgewählt
+= {0} clips selected
+
+Wieder anzeigen
+= Show again
+
+Verstecken
+= Hide
+
+Neue Kategorie …
+= New category …
+
+1 Clip zu „{0}“ hinzugefügt
+= 1 clip added to “{0}”
+
+{0} Clips zu „{1}“ hinzugefügt
+= {0} clips added to “{1}”
+
+Erst Clips auswählen
+= Select clips first
+
+Neues Spiel …
+= New game …
+
+Spiel zuordnen
+= Assign game
+
+Name des Spiels (z.B. Valorant, Minecraft):
+= Name of the game (e.g. Valorant, Minecraft):
+
+Zuordnen
+= Assign
+
+Kein Spiel (Nicht erkannt)
+= No game (not recognized)
+
+Automatisch (aus dem Dateinamen)
+= Automatic (from the file name)
+
+1 Clip
+= 1 clip
+
+{0} Clips
+= {0} clips
+
+{0}: Spiel wieder automatisch aus dem Namen
+= {0}: game taken from the name again
+
+{0} bei „Nicht erkannt“
+= {0} under “Not recognized”
+
+{0} zu „{1}“ zugeordnet
+= {0} assigned to “{1}”
+
+Installiert: Version {0}
+= Installed: version {0}
+
+Kein Nitro ({0} MB)
+= No Nitro ({0} MB)
+
+SAM 2 ist eine KI von Meta, die Objekte in Videos sehr genau erkennt. Sie sieht das ganze Objekt als Form\s
+= SAM 2 is an AI by Meta that recognizes objects in videos very precisely. It sees the whole object as a shape\s
+
+und findet es auch wieder, wenn es kurz verdeckt war, sich dreht oder schnell fliegt.\n\n
+= and finds it again even if it was briefly covered, turns or flies fast.\n\n
+
+Dafür lädt Clippy einmalig ca. 190 MB herunter (Lizenz: Apache 2.0, frei nutzbar).\s
+= For this, Clippy downloads about 190 MB once (license: Apache 2.0, free to use).\s
+
+Mit einer Grafikkarte dauert das Verfolgen ein paar Sekunden, ohne starke Grafikkarte kann es bei langen Stellen mehrere Minuten dauern.\n\n
+= With a graphics card, tracking takes a few seconds. Without a strong graphics card, long parts can take several minutes.\n\n
+
+Ausschalten geht jederzeit, dann nimmt Clippy wieder die kleine, schnelle KI. Die Dateien kannst du hier auch wieder löschen.
+= You can turn it off at any time, Clippy then uses the small, fast AI again. You can also delete the files here.
+
+SAM 2 ist an. Beim Verfolgen nimmt Clippy jetzt SAM 2.
+= SAM 2 is on. Clippy now uses SAM 2 for tracking.
+
+SAM 2 ist heruntergeladen, aber aus. Verfolgt wird mit der kleinen KI.
+= SAM 2 is downloaded, but off. The small AI does the tracking.
+
+Verfolgt wird mit der kleinen, schnellen KI.
+= The small, fast AI does the tracking.
+
+Was ist SAM 2?
+= What is SAM 2?
+
+SAM 2 einschalten?
+= Turn on SAM 2?
+
+Herunterladen und einschalten
+= Download and turn on
+
+Lade SAM 2 …
+= Downloading SAM 2 …
+
+Lade SAM 2 … {0:0} von {1:0} MB (Schalter aus = abbrechen)
+= Downloading SAM 2 … {0:0} of {1:0} MB (switch off = cancel)
+
+SAM 2 konnte nicht heruntergeladen werden:\s
+= SAM 2 could not be downloaded:\s
+
+SAM 2 löschen?
+= Delete SAM 2?
+
+Die SAM-2-Dateien (~190 MB) werden gelöscht. Verfolgt wird dann wieder mit der kleinen KI. Du kannst SAM 2 jederzeit wieder einschalten.
+= The SAM 2 files (~190 MB) will be deleted. The small AI then does the tracking again. You can turn SAM 2 back on at any time.
+
+SAM 2 konnte nicht ganz gelöscht werden:\s
+= SAM 2 could not be deleted completely:\s
+
+{0} (Standard)
+= {0} (default)
+
+Belegt: wird berechnet …
+= Used: calculating …
+
+Belegt: {0}\s
+= Used: {0}\s
+
+(Tonspuren {0}, Bilder {1})
+= (audio tracks {0}, images {1})
+
+Ordner für den Zwischenspeicher auswählen
+= Choose folder for the cache
+
+Verschiebe Dateien …
+= Moving files …
+
+{0} Dateien waren gerade in Benutzung und sind noch im alten Ordner. Die kannst du dort einfach löschen:\n{1}
+= {0} files were in use and are still in the old folder. You can simply delete them there:\n{1}
+
+Der Ordner kann nicht benutzt werden:\n{0}
+= The folder can't be used:\n{0}
+
+{0:0} % voll
+= {0:0} % full
+
+Export-Ordner auswählen
+= Choose export folder
+
+Wird geprüft …
+= Checking …
+
+✓ Gefunden, Version {0}
+= ✓ Found, version {0}
+
+✗ Das Programm wurde direkt aus der ZIP-Datei gestartet. Bitte die ZIP erst komplett entpacken (Rechtsklick → Alle extrahieren) und dann die ClipManager.exe im entpackten Ordner starten.
+= ✗ The program was started directly from the ZIP file. Please extract the whole ZIP first (right-click → Extract All) and then start ClipManager.exe in the extracted folder.
+
+✗ {0} Im Ordner "{1}" muss ein Unterordner "ffmpeg" mit ffmpeg.exe liegen.
+= ✗ {0} The folder "{1}" must contain a subfolder "ffmpeg" with ffmpeg.exe.
+
+✓ Funktioniert
+= ✓ Works
+
+✗ Keine passende Grafikkarte gefunden
+= ✗ No suitable graphics card found
+
+✗ Nicht in diesem FFmpeg enthalten
+= ✗ Not included in this FFmpeg
+
+Suche nach Updates …
+= Checking for updates …
+
+Du hast die neueste Version ({0}).
+= You have the newest version ({0}).
+
+Version {0} ist verfügbar (installiert: {1}).
+= Version {0} is available (installed: {1}).
+
+Zum Anheften: Windows-Taste drücken, „Clippy“ tippen, Rechtsklick auf Clippy, dann „An Start anheften“.
+= To pin it: press the Windows key, type “Clippy”, right-click Clippy, then “Pin to Start”.
+
+\sDer Eintrag gilt für alle Benutzer und kommt vom Installer.
+= \sThe entry applies to all users and comes from the installer.
+
+Geht erst, wenn du die ZIP-Datei entpackt hast und Clippy von dort startest.
+= Only works once you have extracted the ZIP file and start Clippy from there.
+
+Einschalten, dann findet die Windows-Suche Clippy als Programm und du kannst es an Start anheften.
+= Turn this on and Windows search finds Clippy as a program and you can pin it to Start.
+
+Der Startmenü-Eintrag konnte nicht geändert werden:\s
+= The Start menu entry could not be changed:\s
+
+Lade offene Betas …
+= Loading open betas …
+
+GitHub hat keine Betas geliefert.
+= GitHub returned no betas.
+
+Beta wird noch gebaut
+= Beta is still being built
+
+Gerade gibt es keine offenen Betas.
+= There are no open betas right now.
+
+Nichts angehakt = normale Version
+= Nothing checked = normal version
+
+Eine Beta: wird direkt installiert
+= One beta: installed directly
+
+{0} Betas: GitHub baut sie zusammen (ca. 10 Min)
+= {0} betas: GitHub builds them together (approx. 10 min)
+
+Zusammen bauen und installieren
+= Build together and install
+
+{0} Läuft seit {1} Min, dauert meistens ca. 10 Min.\s
+= {0} Running for {1} min, usually takes about 10 min.\s
+
+Du kannst die Einstellungen zumachen und weiter Clips schneiden: Wenn sie fertig ist, kommt unten „Update auf …“.
+= You can close Settings and keep cutting clips: when it's ready, “Update to …” appears at the bottom.
+
+{0} passt gerade nicht mit den anderen zusammen (ändern dieselbe Stelle) und ist erstmal nicht mit drin.
+= {0} currently doesn't fit with the others (they change the same spot) and is left out for now.
+
+Genau die hast du schon drauf.
+= You already have exactly those.
+
+Erst den Schlüssel einfügen.
+= Paste the key first.
+
+Prüfe …
+= Checking …
+
+Der Schlüssel klappt nicht.
+= The key doesn't work.
+
+GitHub hat keine Versionen geliefert.
+= GitHub returned no versions.
+
+\s (installiert)
+= \s (installed)
+
+Standardfarbe
+= Default color
+
+Passend zum Design
+= Match the design
+
+Die kräftigste Farbe deines Farbverlaufs
+= The strongest color of your gradient
+
+Das Lime von eyt.to
+= The lime of eyt.to
+
+Windows-Farbe
+= Windows color
+
+Die Akzentfarbe aus den Windows-Einstellungen
+= The accent color from Windows settings
+
++ Farbe
+= + Color
+
+Eigene Farbe im Farbkreis aussuchen. Sie bleibt in der Auswahl gespeichert.
+= Pick a custom color from the color wheel. It stays saved in the selection.
+
+Standardfarben
+= Default colors
+
+Auswahl auf die Standardfarben zurücksetzen (eigene Farben fallen weg)
+= Reset the selection to the default colors (custom colors are removed)
+
+{0} (Rechtsklick: entfernen)
+= {0} (right-click: remove)
+
+Farbe
+= Color
+
+Weitere Farbe zum Verlauf hinzufügen
+= Add another color to the gradient
+
+z.B. Alles
+= e.g. Everything
+
+Zufällig
+= Random
+
+Bei jedem Start ein anderer.
+= A different one at every start.
+
+Bei jedem Start kommt ein anderer. Jeder behält seine eigenen Farben: Zum Ändern kurz den gewünschten anklicken, danach wieder „Zufällig“.
+= A different one appears at every start. Each keeps its own colors: to change them, briefly click the one you want, then “Random” again.
+
+Farben von „{0}“
+= Colors of “{0}”
+
+Weitere Farbe unten anhängen
+= Add another color at the bottom
+
+Eigene Farben für diesen Startbildschirm verwerfen
+= Discard custom colors for this splash screen
+
+{0}\nKlicken: ändern · Ziehen: verschieben
+= {0}\nClick: change · drag: move
+
+Nach links
+= Move left
+
+Nach rechts
+= Move right
+
+Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.
+= Drag a GIF in here and it gets its own tile.
+
+1 Minute
+= 1 minute
+
+{0:0} Minuten
+= {0:0} minutes
+
+Eigenes GIF wählen
+= Choose your own GIF
+
+FFmpeg fehlt, ohne das kann Clippy keine GIFs lesen (Einstellungen → Programm).
+= FFmpeg is missing, Clippy can't read GIFs without it (Settings → Program).
+
+Übernehme GIF {0} von {1} …
+= Importing GIF {0} of {1} …
+
+Übernehme „{0}“ …
+= Importing “{0}” …
+
+„{0}“ ließ sich nicht übernehmen: {1}
+= “{0}” could not be imported: {1}
+
+Dein GIF ist {0:0.0} s lang und\s
+= Your GIF is {0:0.0} s long and\s
+
+wird nach {0:0.0} s ausgeblendet.
+= fades out after {0:0.0} s.
+
+läuft einmal ganz durch.
+= plays through once.
+
+läuft {0:0}× ganz durch ({1:0.0} s).
+= plays through {0:0}× ({1:0.0} s).
+
+Warn-Orange
+= Warning orange
+
+Aufnahme-Rot
+= Recording red
+
+Passend zu Clippy
+= Match Clippy
+
+Wie im Design
+= As in the design
+
+Automatisch
+= Automatic
+
+ohne Kasten
+= no box
+
+Eigene …
+= Custom …
+
+ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.
+= ClippyMini.exe is missing in the program folder. Please reinstall Clippy.
+
+Das Mini-Programm startet …
+= The mini program is starting …
+
+Das Mini-Programm läuft gerade nicht. Schalte es hier aus und wieder ein.
+= The mini program isn't running right now. Turn it off and on again here.
+
+Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.
+= Paused: “Show overlay” is turned off in the tray menu.
+
+Die Aufnahme läuft gerade nicht. Sie startet mit Clippy oder unter „Aufnahme“.
+= The recording isn't running right now. It starts with Clippy or under “Recording”.
+
+Die Aufnahme ist aus. Schalte sie unter „Aufnahme“ ein, sonst gibt es nichts einzublenden.
+= The recording is off. Turn it on under “Recording”, otherwise there is nothing to show.
+
+Alles bereit. Beim nächsten Clip siehst du die Einblendung.
+= All set. You'll see the overlay at your next clip.
+
+Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.
+= All set. You'll see the overlay the next time you start a game.
+
+In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen.
+= The mic is turned off in the recording, so there is nothing to warn about.
+
+Alles bereit für die Mikro-Warnung.
+= All set for the mic warning.
+
+Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt.
+= Once the recording is running, you'll see here whether your mic comes through.
+
+Dein Mikro kommt an.
+= Your mic is coming through.
+
+Vom Mikro kommt gerade nichts an.
+= Nothing is coming from the mic right now.
+
+Das Mini-Programm hat nicht geantwortet. Versuch es bitte noch einmal.
+= The mini program didn't respond. Please try again.
+
+Dein Spiel
+= Your game
+
+Effekt
+= Effect
+
+Discord erlaubt deinen Absender-Namen nicht. Ändere ihn in den Einstellungen unter Export → Discord-Channels.
+= Discord doesn't allow your sender name. Change it in Settings under Export → Discord channels.
+
+Keine Verbindung zu Discord. Prüf dein Internet und versuch es nochmal.
+= No connection to Discord. Check your internet and try again.
+
+Die Verbindung ist beim Senden abgebrochen. Schau kurz im Channel nach, ob der Clip angekommen ist, bevor du ihn nochmal schickst.
+= The connection dropped while sending. Take a quick look in the channel to see if the clip arrived before you send it again.
+
+Discord hat komisch geantwortet. Schau kurz im Channel nach, ob der Clip angekommen ist.
+= Discord sent a strange reply. Take a quick look in the channel to see if the clip arrived.
+
+Die fertige Datei ist nicht mehr da. Mach den Clip bitte nochmal.
+= The finished file is gone. Please make the clip again.
+
+Die fertige Datei wird gerade von einem anderen Programm benutzt. Versuch es gleich nochmal.
+= Another program is using the finished file right now. Try again in a moment.
+
+Den Thread oder Channel gibt es nicht mehr.
+= The thread or channel no longer exists.
+
+Discord nimmt den Link nicht mehr an. Wahrscheinlich wurde der Webhook gelöscht. Leg in Discord einen neuen an und trag ihn hier ein.
+= Discord no longer accepts the link. The webhook was probably deleted. Create a new one in Discord and enter it here.
+
+Gerade zu viel an Discord geschickt. Warte kurz und versuch es nochmal.
+= Too much sent to Discord right now. Wait a moment and try again.
+
+Discord hat gerade Probleme. Versuch es gleich nochmal.
+= Discord is having problems right now. Try again in a moment.
+
+Discord hat den Clip nicht angenommen (Fehler {0}{1}).
+= Discord didn't accept the clip (error {0}{1}).
+
+Der Clip ist für diesen Server zu groß. Stell beim Channel ein kleineres Limit ein.
+= The clip is too big for this server. Set a smaller limit for the channel.
+
+Unschärfe (Kreis)
+= Blur (circle)
+
+Stift
+= Pen
+
+Bild
+= Image
+
+Objekt
+= Object
+
+Es muss mindestens ein Bereich übrig bleiben.
+= At least one part has to remain.
+
+Exportiere
+= Exporting
+
+Noch zu groß, Versuch {0}
+= Still too big, attempt {0}
+
+FFmpeg-Fehler {0}
+= FFmpeg error {0}
+
+Die Datei ist trotz mehrerer Versuche etwas zu groß. Clip kürzen hilft.
+= The file is still a bit too big after several attempts. Shortening the clip helps.
+
+In der Stelle ist nichts übrig (alles rausgeschnitten).
+= Nothing is left in this part (everything is cut out).
+
+Ein GIF darf höchstens {0:0} Sekunden lang sein.
+= A GIF can be at most {0:0} seconds long.
+
+Das GIF ist trotz mehrerer Versuche zu groß für Discord. Eine kürzere Stelle hilft.
+= The GIF is still too big for Discord after several attempts. A shorter part helps.
+
+An dieser Stelle ist kein Bild im Video.
+= There is no picture in the video at this spot.
+
+\s· {0} Farben
+= \s· {0} colors
+
+{0} Bilder/s
+= {0} frames/s
+
+FFmpeg hat zu lange gebraucht.
+= FFmpeg took too long.
+
+Der Name darf nicht leer sein.
+= The name can't be empty.
+
+Diese Zeichen sind nicht erlaubt: < > : " / \\ | ? *
+= These characters are not allowed: < > : " / \\ | ? *
+
+Der Name darf nicht mit einem Punkt enden.
+= The name can't end with a period.
+
+Der Name ist zu lang.
+= The name is too long.
+
+Es gibt schon einen Clip namens "{0}".
+= There is already a clip named "{0}".
+
+dd.MM. HH:mm
+= dd MMM HH:mm
+
+dd.MM.yy HH:mm
+= dd MMM yy HH:mm
+
+Name fehlt
+= Name is missing
+
+Prozessor
+= processor
+
+Grafikkarte
+= graphics card
+
+{0} ist beschädigt angekommen (Prüfsumme passt nicht). Bitte nochmal versuchen.
+= {0} arrived damaged (checksum doesn't match). Please try again.
+
+Keine WAV-Datei
+= Not a WAV file
+
+FFmpeg wurde nicht gefunden.
+= FFmpeg was not found.
+
+FFmpeg startet, liefert aber keine gültige Version.
+= FFmpeg starts but doesn't return a valid version.
+
+FFmpeg konnte nicht gestartet werden: {0}
+= FFmpeg could not be started: {0}
+
+Sounds und Videos|
+= Sounds and videos|
+
+Die Datei hat keinen Ton.
+= The file has no audio.
+
+FFmpeg konnte die Datei nicht lesen.
+= FFmpeg could not read the file.
+
+GIFs, Bilder und kurze Videos|*.gif;*.webp;*.png;*.apng;*.jpg;*.jpeg;*.mp4;*.webm|Alle Dateien|*.*
+= GIFs, images and short videos|*.gif;*.webp;*.png;*.apng;*.jpg;*.jpeg;*.mp4;*.webm|All files|*.*
+
+„{0}“ gibt es nicht.
+= “{0}” doesn't exist.
+
+„{0}“ ist zu groß. Nimm ein GIF oder ein kurzes Video von ein paar Sekunden.
+= “{0}” is too big. Use a GIF or a short video of a few seconds.
+
+„{0}“ kann Clippy leider nicht lesen.
+= Sorry, Clippy can't read “{0}”.
+
+Mein GIF
+= My GIF
+
+Nimmt auf: {0}
+= Recording: {0}
+
+Nimmt Bildschirm auf
+= Recording screen
+
+{0} erkannt
+= {0} detected
+
+Wartet auf Spiel
+= Waiting for a game
+
+Aufnahme geht nicht
+= Recording not working
+
+Aufnahme aus
+= Recording off
+
+Spur 1 (Mix)
+= Track 1 (mix)
+
+Lila Nacht
+= Purple night
+
+Sonnenuntergang
+= Sunset
+
+Ozean
+= Ocean
+
+Wald
+= Forest
+
+Glut
+= Embers
+
+Der Name lädt Streifen für Streifen, dahinter das Zeichen-Raster der Webseite.
+= The name loads stripe by stripe, with the website's glyph grid behind it.
+
+Baukasten
+= Building blocks
+
+Das Logo fliegt in Einzelteilen rein und rastet Stück für Stück ein.
+= The logo flies in as separate pieces and snaps together bit by bit.
+
+Neonschild
+= Neon sign
+
+Leuchtröhren gehen flackernd an, eine nach der anderen.
+= Neon tubes flicker on, one after another.
+
+Vollgetankt
+= Full tank
+
+Das Logo ist aus Glas und füllt sich beim Laden mit leuchtender Flüssigkeit.
+= The logo is made of glass and fills with glowing liquid while loading.
+
+Holo-Sticker
+= Holo sticker
+
+Ein Glitzer-Sticker wird direkt auf den Bildschirm geklebt.
+= A glitter sticker is stuck right onto the screen.
+
+Ein Strich
+= One line
+
+Eine einzige leuchtende Linie zeichnet das Logo.
+= A single glowing line draws the logo.
+
+Karte
+= Card
+
+Der bisherige Startbildschirm mit Logo und Ladebalken.
+= The previous splash screen with logo and loading bar.
+
+Lila
+= Purple
+
+Gift
+= Poison
+
+Eis
+= Ice
+
+Regenbogen
+= Rainbow
+
+Clip gespeichert
+= Clip saved
+
+Nur Zeichen
+= Symbol only
+
+Rundes Mikro, der Strich zieht durch.
+= A round mic, the line crosses it out.
+
+Mini-Logo
+= Mini logo
+
+Das Logo will was sagen, aber in der Sprechblase ist das Mikro durchgestrichen.
+= The logo wants to say something, but the mic in the speech bubble is crossed out.
+
+Klammer wird Mikro
+= Paper clip becomes mic
+
+Eine Klammer biegt sich zum Mikro um, dann geht der Strich durch.
+= A paper clip bends into a mic, then the line crosses it out.
+
+Neon-Glas
+= Neon glass
+
+Dunkles Glas mit leuchtendem Rand und pulsierendem Punkt.
+= Dark glass with a glowing edge and a pulsing dot.
+
+Punkt klappt auf
+= Dot unfolds
+
+Erst nur der Punkt, dann zieht er sich zur Pille auf und am Ende wieder zu.
+= First just the dot, then it stretches into a pill and closes again at the end.
+
+Seiten-Lasche
+= Side tab
+
+Schiebt sich vom Bildschirmrand rein.
+= Slides in from the edge of the screen.
+
+Das Logo ploppt rein und sagt, was aufgenommen wird.
+= The logo pops in and says what is being recorded.
+
+Zuckt ins Bild wie eine alte Kassette, dann steht der Name da.
+= Jerks into the picture like an old tape, then the name appears.
+
+Spielmodul
+= Game cartridge
+
+Ein Spielmodul rutscht in die Konsole, klick, Lampe an.
+= A cartridge slides into the console, click, light on.
+
+Linie
+= Line
+
+Ein feiner Strich zieht sich auf, der Name steigt dahinter hoch.
+= A fine line stretches out, the name rises behind it.
+
+Ein dünner Ring zeichnet sich um den Aufnahmepunkt und läuft leise ab.
+= A thin ring draws itself around the recording dot and quietly runs down.
+
+Kante
+= Edge
+
+Eine schmale Farbkante wächst hoch, die Schrift gleitet dahinter hervor.
+= A narrow colored edge grows up, the text glides out from behind it.
+
+Tippen
+= Typing
+
+Ein Cursor tippt den Namen und löscht ihn am Ende wieder.
+= A cursor types the name and deletes it again at the end.
+
+Wechsel
+= Switch
+
+Eine Zeile: „Recording“ rollt weg und wird zum Namen.
+= One line: “Recording” rolls away and becomes the name.
+
+Kontur
+= Outline
+
+Die Umrisse der Buchstaben zeichnen sich, dann füllen sie sich.
+= The outlines of the letters are drawn, then they fill in.
+
+Feiner Staub
+= Fine dust
+
+Feine Punkte setzen sich zum Namen und wehen am Ende leise davon.
+= Fine dots settle into the name and quietly drift away at the end.
+
+Lichtstreif
+= Streak of light
+
+Ein Lichtschein wandert durch und lässt nur die Schrift zurück.
+= A glow moves across and leaves only the text behind.
+
+Partikelsturm
+= Particle storm
+
+Hunderte Lichtpunkte wirbeln rein und bauen den Namen, am Ende weht der Wind ihn weg.
+= Hundreds of light dots swirl in and build the name, at the end the wind blows it away.
+
+Wie im E-Sport-Finale: Streifen peitschen rein, jeder Buchstabe schlägt einzeln ein.
+= Like an esports final: stripes whip in, every letter hits one by one.
+
+Dunkles Glas mit leuchtendem Rand, wie deine Bibliothek.
+= Dark glass with a glowing edge, like your library.
+
+Vorschaubild
+= Thumbnail
+
+Zeigt gleich ein Bild aus dem neuen Clip.
+= Shows a picture from the new clip right away.
+
+Eine Lasche klebt am Rand und schiebt sich raus.
+= A tab sticks to the edge and slides out.
+
+Filmklappe
+= Clapperboard
+
+Klappt zu, und das Logo ploppt auf der Tafel auf.
+= Snaps shut and the logo pops up on the board.
+
+Blende mit Haken
+= Shutter with check mark
+
+Der Aufnahme-Punkt leuchtet, die Kamera-Blende geht zu und wieder auf, und dann steht da ein Haken.
+= The recording dot lights up, the camera shutter closes and opens again, and then there's a check mark.
+
+Blende mit Logo
+= Shutter with logo
+
+Die Kamera-Blende geht zu und wieder auf, und das Logo springt über den Rand raus.
+= The camera shutter closes and opens again, and the logo jumps out over the edge.
+
+Logo und Text zucken digital ins Bild.
+= Logo and text glitch into the picture.
+
+Büroklammer
+= Paper clip
+
+Eine Klammer biegt sich zur Ablage auf, dann fällt der Download-Pfeil rein.
+= A paper clip bends into a tray, then the download arrow drops in.
+
+Das Logo ploppt kurz auf und nickt.
+= The logo pops up briefly and nods.
+
+Dein eigenes GIF.
+= Your own GIF.
+
+Kein GitHub-Schlüssel eingetragen.
+= No GitHub key entered.
+
+GitHub kennt den Schlüssel nicht (falsch kopiert oder gelöscht?).
+= GitHub doesn't know the key (copied wrong or deleted?).
+
+Der Schlüssel darf das nicht. Beim Erstellen „clip-manager“ auswählen und bei „Actions“ Lesen und Schreiben erlauben.
+= The key isn't allowed to do that. When creating it, select “clip-manager” and allow read and write for “Actions”.
+
+GitHub hat den Auftrag nicht angenommen (Workflow noch nicht auf main?).
+= GitHub didn't accept the request (workflow not on main yet?).
+
+GitHub lässt gerade keine Abfragen zu (zu viele von deinem Internet-Anschluss). In einer Stunde klappt's wieder.
+= GitHub isn't allowing requests right now (too many from your internet connection). It'll work again in an hour.
+
+GitHub antwortet nicht richtig (Fehler {0}).
+= GitHub isn't responding properly (error {0}).
+
+Clippy (Clip-Einblendung)
+= Clippy (clip overlay)
+
+Clippy öffnen
+= Open Clippy
+
+Einblendung testen
+= Test overlay
+
+Einblendung zeigen
+= Show overlay
+
+Mit Windows starten
+= Start with Windows
+
+Beenden
+= Quit
+
+hast du gerade
+= you have this one
+
+wird gebaut
+= being built
+
+Einmal einen Channel hinzufügen, dann geht das Senden mit einem Klick.
+= Add a channel once, then sending takes a single click.
+
+Nachricht dazu (kannst du leer lassen)
+= Message to go with it (can be left empty)
+
+1.  Zahnrad neben dem Channel anklicken, dann\s
+= 1.  Click the gear next to the channel, then\s
+
+Integrationen
+= Integrations
+
+\sund\s
+= \sand\s
+
+Neuer Webhook
+= New Webhook
+
+\sanklicken
+= \s
+
+3.  Den neuen Webhook aufklappen,\s
+= 3.  Expand the new webhook,\s
+
+Webhook-URL kopieren
+= Copy Webhook URL
+
+\sund zurück zu Clippy
+= \sand back to Clippy
+
+Geht auf deinem eigenen Server oder mit dem Recht „Webhooks verwalten“. Sonst kann dir ein Admin den Link schicken. Gib den Link nicht weiter: Wer ihn hat, kann in den Channel schreiben. Clippy speichert ihn verschlüsselt.
+= Works on your own server or with the “Manage Webhooks” permission. Otherwise an admin can send you the link. Don't share the link: whoever has it can post in the channel. Clippy stores it encrypted.
+
+Link aus Discord
+= Link from Discord
+
+Einfügen
+= Paste
+
+Kommt nach dem Kopieren von selbst
+= Appears by itself after copying
+
+Wie heißt der Channel?
+= What is the channel called?
+
+z. B. clips
+= e.g. clips
+
+Server (kannst du leer lassen)
+= Server (can be left empty)
+
+Wie stark ist der Server geboostet?
+= How boosted is the server?
+
+Bibliothek
+= Library
+
+Zurück zur Bibliothek (Schnitte sind schon gemerkt)
+= Back to the library (cuts are already saved)
+
+Diesen Clip in den Papierkorb verschieben
+= Move this clip to the Recycle Bin
+
+Favorit (Stern)
+= Favorite (star)
+
+Verfolgen abbrechen (Esc)
+= Cancel tracking (Esc)
+
+Lädt …
+= Loading …
+
+Lade Audio …
+= Loading audio …
+
+Unschärfe (zum Zensieren)
+= Blur (for censoring)
+
+Stift (malen)
+= Pen (draw)
+
+Bild (PNG, JPG …)
+= Image (PNG, JPG …)
+
+Sound (mp3, wav, Ton aus Videos …)
+= Sound (mp3, wav, audio from videos …)
+
+Objekte: Box, Kreis, Unschärfe, Text, Bild
+= Objects: box, circle, blur, text, image
+
+Vorheriger Clip (Strg+←)
+= Previous clip (Ctrl+←)
+
+Nächster Clip (Strg+→)
+= Next clip (Ctrl+→)
+
+1 Bild zurück (Komma ,)
+= 1 frame back (comma ,)
+
+Abspielen / Pause (Leertaste)
+= Play / pause (space bar)
+
+1 Bild vor (Punkt .)
+= 1 frame forward (period .)
+
+Lautstärke der Vorschau
+= Preview volume
+
+Bild kopieren (Strg+C)
+= Copy image (Ctrl+C)
+
+GIF aus dieser Stelle
+= GIF from this part
+
+Vollbild (F, Doppelklick aufs Video, Esc zum Beenden)
+= Full screen (F, double-click the video, Esc to exit)
+
+Spuren einklappen, damit das Video mehr Platz hat
+= Collapse tracks to give the video more room
+
+Ton
+= Audio
+
+Tonspuren zeigen
+= Show audio tracks
+
+Objekte
+= Objects
+
+Objekte (Boxen, Text, Unschärfe …) zeigen, mit Ebenen
+= Show objects (boxes, text, blur …) with layers
+
+Zoom-Spur: ins Bild reinzoomen, von Stelle zu Stelle fahren
+= Zoom track: zoom into the picture, move from spot to spot
+
+VST-Plugins für alle Spuren zusammen
+= VST plugins for all tracks together
+
+Tonspuren werden geladen …
+= Loading audio tracks …
+
+Zoom im Video zeigen
+= Show zoom in the video
+
+Aus = ganzes Bild, praktisch zum Platzieren von Objekten
+= Off = full picture, handy for placing objects
+
+Zoom hier
+= Zoom here
+
+Neuer Zoom-Keyframe am Abspielkopf
+= New zoom keyframe at the playhead
+
+Rechtsklick in die Zoom-Spur = Zoom an der Stelle. Raute anklicken = einstellen.
+= Right-click the zoom track = zoom at that spot. Click a diamond = adjust.
+
+Spur an/aus
+= Track on/off
+
+VST-Plugins für diese Spur
+= VST plugins for this track
+
+Lautstärke dieser Spur
+= Volume of this track
+
+Doppelklick zum Umbenennen
+= Double-click to rename
+
+Effekte
+= Effects
+
+Noch keine Plugins auf dieser Spur.
+= No plugins on this track yet.
+
+Auf alle Spuren kopieren
+= Copy to all tracks
+
+Gleiche Plugins mit gleichen Einstellungen auf alle anderen Spuren (deren Plugins werden ersetzt)
+= Same plugins with the same settings on all other tracks (replaces their plugins)
+
+Bereich löschen
+= Delete range
+
+Plugin-Bereich samt seiner Plugins entfernen
+= Remove the plugin range and its plugins
+
+Suchen, z.B. Hall, OTT, EQ …
+= Search, e.g. reverb, OTT, EQ …
+
+Zurück
+= Back
+
+Ordner hinzufügen …
+= Add folder …
+
+Weiterer Ordner, in dem VST3-Plugins liegen
+= Another folder that contains VST3 plugins
+
+Neu suchen
+= Search again
+
+Tonspuren wieder ausklappen
+= Expand audio tracks again
+
+Exportieren
+= Export
+
+Clip passend fürs Discord-Limit exportieren
+= Export the clip to fit the Discord limit
+
+Speichern unter …
+= Save as …
+
+Öffnet den Speichern-Dialog: in voller Qualität als Kopie, an einen anderen Ort oder Original ersetzen
+= Opens the save dialog: in full quality as a copy, somewhere else, or replace the original
+
+Original überschreiben
+= Overwrite original
+
+Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb)
+= Quick save without asking: the original is replaced by the cut clip (full quality, the old original goes to the Recycle Bin)
+
+Alles vor dem Abspielkopf fällt weg
+= Drops everything before the playhead
+
+Anfang hier
+= Start here
+
+Alles nach dem Abspielkopf fällt weg
+= Drops everything after the playhead
+
+Ende hier
+= End here
+
+Setzt einen Schnitt am Abspielkopf. Danach kann ein Teil entfernt werden.
+= Makes a cut at the playhead. You can then remove a part.
+
+Schneiden
+= Split
+
+Entfernt den Teil unter dem Abspielkopf oder holt ihn zurück
+= Removes the part under the playhead or brings it back
+
+Teil entfernen
+= Remove part
+
+Entf
+= Del
+
+Rückgängig (Strg+Z)
+= Undo (Ctrl+Z)
+
+Alles zurücksetzen
+= Reset everything
+
+1 · Erst hier den Zeitraum festlegen: Griffe ziehen
+= 1 · Set the range here first: drag the handles
+
+Hier anfassen und ziehen = Karte verschieben
+= Grab here and drag = move the card
+
+Fertig (Esc)
+= Done (Esc)
+
+Zoom löschen (Entf)
+= Delete zoom (Del)
+
+WAS SOLL DER ZOOM MACHEN?
+= WHAT SHOULD THE ZOOM DO?
+
+Fest
+= Fixed
+
+zoomt auf eine Stelle
+= zooms in on one spot
+
+Punkte
+= Points
+
+du klickst, wo er hin soll
+= you click where it goes
+
+KI folgt einem Objekt
+= AI follows an object
+
+Ganzes Bild (zum Rauszoomen)
+= Full picture (to zoom out)
+
+Übergang
+= Transition
+
+So lange dauert die Fahrt ab der Raute
+= How long the move takes, starting at the diamond
+
+Bewegung
+= Movement
+
+Weich
+= Smooth
+
+Langsam los, schneller, langsam an
+= Starts slow, speeds up, ends slow
+
+Gleichmäßig
+= Even
+
+Sofort
+= Instant
+
+Springt ohne Fahrt
+= Jumps without moving
+
+Abstand
+= Step
+
+◀ Zurück
+= ◀ Back
+
+Video um den Abstand zurück
+= Move the video back by one step
+
+Video um den Abstand weiter, dann den nächsten Punkt setzen
+= Move the video ahead by one step, then set the next point
+
+1 · ZEITRAUM FESTLEGEN
+= 1 · SET THE RANGE
+
+Von wann bis wann soll die KI das Objekt verfolgen?
+= From when to when should the AI track the object?
+
+Zieh unten in der Zoom-Spur die orangen Griffe des Balkens „Verfolgen“ auf Anfang und Ende, oder spul hin und nimm die Stelle per Knopf.
+= In the zoom track below, drag the orange handles of the “Track” bar to the start and end, or move there and take the position with the button.
+
+Von
+= From
+
+Klick = aktuelle Stelle (Abspielkopf) als Anfang nehmen
+= Click = use the current position (playhead) as the start
+
+bis
+= to
+
+Klick = aktuelle Stelle (Abspielkopf) als Ende nehmen
+= Click = use the current position (playhead) as the end
+
+Welche KI verfolgt und ob die Grafikkarte (GPU) oder der Prozessor (CPU) rechnet. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen
+= Which AI does the tracking, and whether the graphics card (GPU) or the processor (CPU) is used. More precise: SAM 2 in Settings → General → AI for tracking
+
+Zeitraum passt so ✓
+= Range is fine ✓
+
+Den orangen Bereich so übernehmen, wie er ist
+= Use the orange range as it is
+
+2 · OBJEKT MARKIEREN
+= 2 · MARK THE OBJECT
+
+Springt zu „Von“, dann Rahmen um das Objekt ziehen
+= Jumps to “From”, then draw a frame around the object
+
+Glätten
+= Smoothing
+
+Ruhigere Fahrt, kleine Wackler zwischen den Punkten werden ausgeglichen
+= Calmer movement, small wobbles between the points are evened out
+
+Am Ende raus
+= Zoom out at end
+
+Nach dem letzten Punkt wieder rauszoomen (0 = bleibt drin)
+= Zoom out again after the last point (0 = stays in)
+
+Sound löschen (Entf)
+= Delete sound (Del)
+
+Wofür?
+= What for?
+
+Exportiere …
+= Exporting …
+
+In Discord öffnen
+= Open in Discord
+
+Wieder löschen
+= Delete again
+
+Löscht den Clip wieder aus dem Channel
+= Deletes the clip from the channel again
+
+Nochmal senden
+= Send again
+
+Anfassen und z.B. in Discord ziehen
+= Grab it and drag it into Discord, for example
+
+Ton an/aus
+= Sound on/off
+
+Einfach in Discord, den Explorer oder WhatsApp Web ziehen
+= Just drag it into Discord, File Explorer or WhatsApp Web
+
+Direkt senden an
+= Send directly to
+
+Kopieren (in Discord Strg+V)
+= Copy (Ctrl+V in Discord)
+
+Im Explorer zeigen
+= Show in File Explorer
+
+Zum Reinziehen oder Kopieren musst du nichts speichern. Die Datei liegt nur zwischengespeichert und wird nach 2 Tagen weggeräumt.
+= You don't have to save anything to drag or copy. The file is only cached and gets cleaned up after 2 days.
+
+Original ersetzen
+= Replace original
+
+Das Original kommt in den Papierkorb, der geschnittene Clip nimmt seinen Platz ein
+= The original goes to the Recycle Bin, the cut clip takes its place
+
+Als Kopie speichern
+= Save as copy
+
+Neue Datei neben dem Original, das Original bleibt
+= New file next to the original, the original stays
+
+Schließen (Esc)
+= Close (Esc)
+
+Größe
+= Size
+
+Breite in Pixeln
+= Width in pixels
+
+Bilder/s
+= Frames/s
+
+Mehr = flüssiger, aber größere Datei
+= More = smoother, but a bigger file
+
+Bereich
+= Range
+
+Anfang 0,5 s früher
+= Start 0.5 s earlier
+
+Anfang 0,5 s später
+= Start 0.5 s later
+
+Ende 0,5 s früher
+= End 0.5 s earlier
+
+Ende 0,5 s später
+= End 0.5 s later
+
+oder den blauen Bereich im Filmstreifen ziehen
+= or drag the blue range in the filmstrip
+
+Ganz schön lang für ein GIF: wird groß und ruckelt eher. 2–6 s sind ideal.
+= Pretty long for a GIF: it gets big and tends to stutter. 2–6 s are ideal.
+
+Rausgeschnittenes fehlt, Zeitlupe, Objekte und Zoom sind drin, so wie im Video.
+= Cut-out parts are missing, slow motion, objects and zoom are included, just like in the video.
+
+GIF machen
+= Make GIF
+
+In Discord oder einen Ordner ziehen
+= Drag into Discord or a folder
+
+Einfach in Discord ziehen
+= Just drag it into Discord
+
+Speichern …
+= Save …
+
+Im Explorer
+= In File Explorer
+
+Nochmal anpassen
+= Adjust again
+
+Liegt 2 Tage im Zwischenspeicher
+= Stays in the cache for 2 days
+
+ziehen
+= drag
+
+Beste Qualität (fürs Speichern und Ziehen)
+= Best quality (for saving and dragging)
+
+Kleinere Datei (fürs Speichern und Ziehen)
+= Smaller file (for saving and dragging)
+
+Update verfügbar
+= Update available
+
+Auswählen (mehrere Clips)
+= Select (several clips)
+
+Abspielen
+= Play
+
+Als angeschaut markieren
+= Mark as watched
+
+Kopie erstellen
+= Make a copy
+
+Löschen (Papierkorb)
+= Delete (Recycle Bin)
+
+Neuer Clip, noch nicht angeschaut
+= New clip, not watched yet
+
+NEU
+= NEW
+
+Geschnitten (Original unverändert)
+= Cut (original unchanged)
+
+Länge, ein Strich = 3 Sekunden
+= Length, one dash = 3 seconds
+
+Favorit
+= Favorite
+
+Mehr
+= More
+
+Clips nach Spiel (oder Ordner) anzeigen
+= Show clips by game (or folder)
+
+Spiel suchen …
+= Search games …
+
+Kein Spiel gefunden
+= No game found
+
+Neueste zuerst
+= Newest first
+
+Älteste zuerst
+= Oldest first
+
+Längste zuerst
+= Longest first
+
+Größte zuerst
+= Biggest first
+
+Geschnittene zuerst
+= Cut ones first
+
+Mehrere Clips auswählen
+= Select several clips
+
+Aktualisieren
+= Refresh
+
+Ordner mit Clips hinzufügen
+= Add a folder with clips
+
+Ordner hinzufügen
+= Add folder
+
+Mit Clippy aufnehmen
+= Record with Clippy
+
+Vorherige Seite
+= Previous page
+
+Seitenzahl eingeben und Enter drücken
+= Type a page number and press Enter
+
+Nächste Seite
+= Next page
+
+clips suchen
+= search clips
+
+Clips nach Namen durchsuchen
+= Search clips by name
+
+Auswahl beenden (Esc)
+= End selection (Esc)
+
+Tipp: gedrückt halten und über Clips ziehen
+= Tip: hold and drag across clips
+
+Zu Kategorie hinzufügen
+= Add to category
+
+Aus Kategorie entfernen
+= Remove from category
+
+Ausgewählte Clips einem Spiel zuordnen (nur in Clippy gemerkt, Datei bleibt)
+= Assign the selected clips to a game (only remembered in Clippy, the file stays)
+
+Ausgewählte Clips verstecken (Reiter „Versteckt“ zeigt sie wieder)
+= Hide the selected clips (the “Hidden” tab shows them again)
+
+Ausgewählte Clips in den Papierkorb verschieben
+= Move the selected clips to the Recycle Bin
+
+Ganze Seite
+= Whole page
+
+Alle Clips auf dieser Seite auswählen
+= Select all clips on this page
+
+Nichts
+= None
+
+Auswahl leeren
+= Clear selection
+
+Wieder weg damit
+= Make it go away
+
+ALLGEMEIN
+= GENERAL
+
+Wo deine Clips liegen und wie sie angezeigt werden.
+= Where your clips are and how they are shown.
+
+CLIP-ORDNER
+= CLIP FOLDERS
+
+Hier sucht das Programm nach deinen Clips.
+= This is where the program looks for your clips.
+
+Unterordner mit durchsuchen
+= Search subfolders too
+
+SPIEL-ICONS
+= GAME ICONS
+
+Zeigt kleine Icons der Spiele auf den Clips, in der Spiel-Auswahl und an Kategorien, die wie ein Spiel heißen. Clippy sucht sie zuerst auf deinem PC. Fehlt eins, wird der Name des Spiels einmal an die Steam-Suche geschickt. Ist ein Icon falsch: Rechtsklick auf den Clip, dann „Icon ändern“. Dort kannst du die Suche für dieses Spiel ausschalten.
+= Shows small game icons on the clips, in the game picker and on categories named like a game. Clippy looks for them on your PC first. If one is missing, the name of the game is sent to Steam search once. If an icon is wrong: right-click the clip, then “Change icon”. You can turn off the search for that game there.
+
+Spiel-Icons zeigen
+= Show game icons
+
+NEUE CLIPS
+= NEW CLIPS
+
+Nimmt bei allen Clips das „NEU“ weg, zum Beispiel wenn du viele alte Clips auf einmal hinzugefügt hast. Clips, die danach dazukommen, werden wieder als neu markiert.
+= Removes “NEW” from all clips, for example if you added many old clips at once. Clips that are added afterwards are marked as new again.
+
+Alle als gelesen markieren
+= Mark all as read
+
+Fertig, alle Clips sind gelesen.
+= Done, all clips are read.
+
+Wie Clips im Editor angezeigt werden.
+= How clips are shown in the editor.
+
+Kräftigere Farben im Player (aus, falls das Bild zu dunkel wirkt)
+= Stronger colors in the player (off if the picture looks too dark)
+
+VST-PLUGINS
+= VST PLUGINS
+
+Effekte wie Hall, EQ oder Kompressor auf einzelne Tonspuren, alle Spuren oder nur einen Bereich legen. Geht mit 64-Bit-VST3-Plugins. Eingeschaltet gibt es im Editor an jeder Spur einen FX-Knopf.
+= Put effects like reverb, EQ or compressor on single audio tracks, all tracks or just a range. Works with 64-bit VST3 plugins. When turned on, every track in the editor gets an FX button.
+
+VST-Plugins im Editor
+= VST plugins in the editor
+
+KI FÜRS VERFOLGEN
+= AI FOR TRACKING
+
+Beim erweiterten Zoom kann Clippy ein Objekt automatisch verfolgen. Normal macht das eine kleine, schnelle KI, die schon dabei ist. Sie rechnet auf deiner Grafikkarte (NVIDIA, AMD oder Intel), sonst auf dem Prozessor.
+= With the advanced zoom, Clippy can track an object automatically. Normally a small, fast AI that is already included does this. It runs on your graphics card (NVIDIA, AMD or Intel), otherwise on the processor.
+
+SAM 2 benutzen (sehr genau, lädt einmal ~190 MB)
+= Use SAM 2 (very precise, downloads ~190 MB once)
+
+SAM 2 löschen
+= Delete SAM 2
+
+SPEICHERPLATZ
+= DISK SPACE
+
+Rechts oben siehst du, wie viel Platz auf der Festplatte mit deinen Clips frei ist. Clippy warnt dich einmal, wenn sie fast voll ist.
+= At the top right you can see how much space is left on the disk with your clips. Clippy warns you once when it's almost full.
+
+Warnen, wenn die Festplatte fast voll ist
+= Warn when the disk is almost full
+
+Warnen ab
+= Warn from
+
+ZWISCHENSPEICHER
+= CACHE
+
+Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst) und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu.
+= This is where Clippy stores the audio tracks for the editor (as WAV, so you can hear each track separately) and the thumbnails. Everything in here can be deleted, Clippy creates it again when needed.
+
+Belegt: …
+= Used: …
+
+Ordner ändern …
+= Change folder …
+
+Standard
+= Default
+
+Tonspuren leeren
+= Clear audio tracks
+
+Tonspuren höchstens
+= Audio tracks at most
+
+Wird es mehr, löscht Clippy die Tonspuren, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus.
+= If it gets more, Clippy deletes the audio tracks that haven't been used for the longest time. After 3 days without use they go anyway.
+
+Wie groß Clips für Discord werden dürfen und wo fertige Exporte landen.
+= How big clips for Discord can be and where finished exports go.
+
+Deine Stufe ist beim Export vorausgewählt. Falls Discord die Limits ändert, kannst du sie hier anpassen.
+= Your tier is preselected when exporting. If Discord changes the limits, you can adjust them here.
+
+Ich habe
+= I have
+
+Limit ohne Nitro (MB)
+= No Nitro limit (MB)
+
+Limit Nitro Basic (MB)
+= Nitro Basic limit (MB)
+
+Limit Nitro (MB)
+= Nitro limit (MB)
+
+DISCORD-CHANNELS
+= DISCORD CHANNELS
+
+In diese Channels kannst du Clips direkt senden, nach dem Exportieren oder per Rechtsklick in der Bibliothek.
+= You can send clips directly to these channels, after exporting or by right-click in the library.
+
+Dein Name (steht in Discord über dem Clip)
+= Your name (shown above the clip in Discord)
+
+Diesen Namen erlaubt Discord nicht (z. B. darf „Discord“ nicht drin vorkommen).
+= Discord doesn't allow this name (e.g. it can't contain “Discord”).
+
+EXPORT-ORDNER
+= EXPORT FOLDER
+
+Hier landen fertig komprimierte Clips. Clips in diesem Ordner tauchen nicht in der Bibliothek auf.
+= Finished, compressed clips go here. Clips in this folder don't show up in the library.
+
+Ändern
+= Change
+
+Namen, Farben und welche Spuren beim Öffnen an sind.
+= Names, colors and which tracks are on when you open a clip.
+
+TONSPUREN
+= AUDIO TRACKS
+
+Farbe ändern
+= Change color
+
+Letzte Spur entfernen
+= Remove last track
+
+Standardmäßig an
+= On by default
+
+Ist diese Spur beim Öffnen eines Clips angehakt (im Export)?
+= Is this track checked (in the export) when you open a clip?
+
+Spur hinzufügen
+= Add track
+
+WAS IST WAS?
+= WHAT IS WHAT?
+
+So heißen die Spuren im Editor bei jedem Clip, zum Beispiel Spur 1 = Alles, Spur 2 = Spiel, Spur 3 = Mikro. Leer lassen = „Spur N“.
+= These are the track names in the editor for every clip, for example track 1 = Everything, track 2 = Game, track 3 = Mic. Leave empty = “Track N”.
+
+In der Farbe wird die Wellenform gezeichnet. Klick auf das Farbfeld, um sie zu ändern.
+= The waveform is drawn in this color. Click the color field to change it.
+
+Mit dem Haken legst du fest, welche Spuren beim Öffnen eines Clips an sind.
+= The check mark sets which tracks are on when you open a clip.
+
+Die Farbe von Clippy, der Hintergrund und was beim Start zu sehen ist.
+= Clippy's color, the background and what you see at startup.
+
+FARBE
+= COLOR
+
+Eine Farbe für alles: Knöpfe, Karten, Ränder und Hintergrund werden daraus gemischt. „Passend zum Design“ ist das Lime von eyt.to, mit eigenem Farbverlauf dessen kräftigste Farbe.
+= One color for everything: buttons, cards, borders and background are mixed from it. “Match the design” is the lime of eyt.to, or with your own gradient its strongest color.
+
+Eigene Farben mit „+ Farbe“, entfernen per Rechtsklick. Sehr dunkle Farben macht Clippy heller, damit man alles lesen kann.
+= Add custom colors with “+ Color”, remove them by right-click. Clippy makes very dark colors lighter so everything stays readable.
+
+FARBVERLAUF
+= GRADIENT
+
+Statt des ruhigen Hintergrunds von eyt.to ein eigener Farbverlauf hinter dem Programm.
+= Your own gradient behind the program instead of the calm eyt.to background.
+
+Eigener Farbverlauf
+= Custom gradient
+
+Vorlagen
+= Presets
+
+Farben (auf ein Feld klicken zum Ändern)
+= Colors (click a field to change it)
+
+Richtung
+= Direction
+
+Clippy hält die letzten Sekunden deines Spiels fest. Drückst du die Clip-Taste, wird ein Clip daraus.
+= Clippy keeps the last seconds of your game. Press the clip key and they become a clip.
+
+CLIPS AUFNEHMEN
+= RECORD CLIPS
+
+Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek. Läuft gerade ein anderes Aufnahme-Programm wie OBS, mach es zu: Pro Spiel kommt nur eins an das Bild.
+= Keeps running next to the clock even when Clippy is closed. Detects games by itself, new clips go straight into the library. If another recording program like OBS is running, close it: only one at a time can capture a game's picture.
+
+Clips mit Clippy aufnehmen
+= Record clips with Clippy
+
+Aufnahme schon mit Windows starten
+= Start recording with Windows
+
+Taste, Qualität und Tonspuren einstellen …
+= Set key, quality and audio tracks …
+
+Kleine Animation auf deinem Monitor, wenn ein Clip gespeichert wurde, ein Spiel aufgenommen wird oder dein Mikro nichts aufnimmt.
+= A small animation on your monitor when a clip was saved, a game is being recorded or your mic isn't picking anything up.
+
+Updates, FFmpeg und wer mitgeholfen hat.
+= Updates, FFmpeg and who helped.
+
+Neue Versionen kommen direkt von GitHub. Beim Start wird automatisch nachgeschaut.
+= New versions come straight from GitHub. Clippy checks automatically at startup.
+
+Nach Updates suchen
+= Check for updates
+
+Was sich in jeder Version geändert hat
+= What changed in each version
+
+Andere Version …
+= Other version …
+
+Eine ältere (oder andere) Version installieren
+= Install an older (or different) version
+
+Diese Version installieren
+= Install this version
+
+Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Zurück zur neuesten Version kommst du jederzeit über den Update-Knopf.
+= Your clips, favorites, cuts and settings stay. You can always get back to the newest version with the update button.
+
+Beta-Versionen bekommen
+= Get beta versions
+
+Beta = neue Sachen zum Testen, bevor sie für alle kommen. Kann noch Fehler haben. Ausschalten: beim nächsten normalen Update bist du wieder auf der normalen Version.
+= Beta = new things to test before everyone gets them. May still have bugs. Turning it off: the next normal update brings you back to the normal version.
+
+STARTMENÜ
+= START MENU
+
+Clippy im Startmenü
+= Clippy in the Start menu
+
+WELCHE BETAS WILLST DU HABEN?
+= WHICH BETAS DO YOU WANT?
+
+Hak an, was du testen willst. Mehrere geht auch: dann baut GitHub eine Version mit allen zusammen (dauert ca. 10 Minuten). Nichts angehakt = normale Version.
+= Check what you want to test. Several work too: GitHub then builds one version with all of them (takes about 10 minutes). Nothing checked = normal version.
+
+EINMALIG: SCHLÜSSEL VON GITHUB
+= ONE TIME: KEY FROM GITHUB
+
+Damit Clippy für dich bei GitHub eine Kombi bauen lassen darf. Der Schlüssel kann nur Builds starten, sonst nichts. Er wird verschlüsselt nur auf deinem PC gespeichert.
+= So that Clippy can have GitHub build a combo for you. The key can only start builds, nothing else. It is stored encrypted and only on your PC.
+
+Bei GitHub erstellen
+= Create on GitHub
+
+Speichern und bauen
+= Save and build
+
+GitHub-Schlüssel entfernen
+= Remove GitHub key
+
+FFMPEG UND GRAFIKKARTE
+= FFMPEG AND GRAPHICS CARD
+
+FFmpeg schneidet und komprimiert die Clips. Mit NVIDIA oder AMD geht der Export über die Grafikkarte deutlich schneller.
+= FFmpeg cuts and compresses the clips. With NVIDIA or AMD, exporting on the graphics card is much faster.
+
+Pfad
+= Path
+
+Erneut prüfen
+= Check again
+
+Log-Ordner öffnen
+= Open log folder
+
+Für die Fehlersuche: log.txt aus diesem Ordner an Claude schicken
+= For troubleshooting: send log.txt from this folder to Claude
+
+Der Name Clippy stammt von Yippie, das Logo von eyt.to.
+= The name Clippy comes from Yippie, the logo from eyt.to.
+
+Basiert auf Clippy von KevOnFire (github.com/KevOnFire/clip-manager)
+= Based on Clippy by KevOnFire (github.com/KevOnFire/clip-manager)
+
+Das Design kommt von eyt.to: Farben, Schrift, Hintergrund und Knöpfe.
+= The design comes from eyt.to: colors, font, background and buttons.
+
+KI fürs Verfolgen: VitTrack aus dem OpenCV Zoo und SAM 2.1 von Meta (ONNX-Fassung von square-zero-labs), beide unter Apache-Lizenz 2.0.
+= AI for tracking: VitTrack from the OpenCV Zoo and SAM 2.1 by Meta (ONNX version by square-zero-labs), both under the Apache License 2.0.
+
+Clippy auf GitHub
+= Clippy on GitHub
+
+allgemein
+= general
+
+tonspuren
+= audio tracks
+
+aufnahme
+= recording
+
+einblendung
+= overlay
+
+programm
+= program
+
+Zurück zu deinen Clips
+= Back to your clips
+
+/allgemein
+= /general
+
+1. Auf „Bei GitHub erstellen“ klicken (ist schon ausgefüllt)
+= 1. Click “Create on GitHub” (already filled in)
+
+2. Bei „Repository access“ „Only select repositories“ und dann clip-manager auswählen
+= 2. Under “Repository access”, choose “Only select repositories” and then clip-manager
+
+3. Unten auf „Generate token“ klicken und den Schlüssel kopieren
+= 3. Click “Generate token” at the bottom and copy the key
+
+4. Hier einfügen und speichern
+= 4. Paste it here and save
+
+STARTBILDSCHIRM
+= SPLASH SCREEN
+
+Was beim Öffnen von Clippy zu sehen ist. Anklicken wählt ihn aus.
+= What you see when Clippy opens. Click one to choose it.
+
+Auf dem Bildschirm zeigen
+= Show on screen
+
+Links ist oben im Logo, rechts ist unten. Anklicken ändert eine Farbe, Ziehen ändert die Reihenfolge, Rechtsklick entfernt sie.
+= Left is the top of the logo, right is the bottom. Click changes a color, dragging changes the order, right-click removes it.
+
+Fertige Mischungen
+= Ready-made mixes
+
+GIF entfernen
+= Remove GIF
+
+Aus Clippy entfernen (deine Datei bleibt)
+= Remove from Clippy (your file stays)
+
+Spiel gestartet
+= Game started
+
+Mikro-Warnung
+= Mic warning
+
+BEIM CLIPPEN KURZ EINBLENDEN
+= SHOW BRIEFLY WHEN CLIPPING
+
+Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis die Aufnahme sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden.
+= A tiny separate program at the bottom right in the tray does this, Clippy itself doesn't have to run. It sleeps until the recording calls. Right-click the icon: open Clippy, test or quit.
+
+Einblendung an
+= Overlay on
+
+ZEIGEN, WELCHES SPIEL AUFGENOMMEN WIRD
+= SHOW WHICH GAME IS BEING RECORDED
+
+Startest du ein Spiel, kommt kurz „Recording: Valorant“. Beim Raus- und Reintabben kommt es nicht nochmal, beim Beenden kommt nichts.
+= When you start a game, “Recording: Valorant” appears briefly. It doesn't appear again when you tab out and back in, and nothing appears when you quit.
+
+Beim Spielstart einblenden
+= Show when a game starts
+
+WARNEN, WENN DAS MIKRO NICHTS AUFNIMMT
+= WARN WHEN THE MIC ISN'T PICKING ANYTHING UP
+
+Kommt, wenn du spielst und so lange gar kein Ton vom Mikro ankommt: stumm, abgesteckt oder kaputt. Nur mal nicht reden reicht nicht, ein Mikro rauscht immer ein bisschen.
+= Appears when you are playing and no sound at all comes from the mic for this long: muted, unplugged or broken. Just not talking isn't enough, a mic always has a little noise.
+
+Mikro-Warnung an
+= Mic warning on
+
+Warnen nach
+= Warn after
+
+Warnen nach so vielen Minuten
+= Warn after this many minutes
+
+Danach bleibt ein kleines Symbol, bis das Mikro wieder geht
+= Then keep a small symbol until the mic works again
+
+Filtert dein Headset oder ein Programm das Rauschen ganz weg (z.B. Noise Gate), ist es auch beim Schweigen komplett still: Stell die Zeit dann höher.
+= If your headset or a program removes the noise completely (e.g. a noise gate), it's fully silent even when you're just not talking: set a longer time then.
+
+MINI-PROGRAMM
+= MINI PROGRAM
+
+Eigenes GIF …
+= Your own GIF …
+
+AUSSEHEN
+= LOOK
+
+KASTEN UND SCHRIFT
+= BOX AND TEXT
+
+Der Kasten ist das Feld hinter dem Text, beim Mini-Logo die Sprechblase und beim Spielmodul die Anzeige.
+= The box is the area behind the text, the speech bubble for the mini logo and the display for the game cartridge.
+
+Deckkraft
+= Opacity
+
+Deckkraft des Kastens
+= Opacity of the box
+
+Schriftfarbe
+= Text color
+
+Aufnahme-Punkt zeigen
+= Show recording dot
+
+Auf dem Bildschirm testen
+= Test on screen
+
+WO?
+= WHERE?
+
+Zieh die Einblendung dahin, wo du sie haben willst. An Rändern und in der Mitte rastet sie ein.
+= Drag the overlay to where you want it. It snaps to the edges and the center.
+
+WIE LANGE UND WIE GROSS?
+= HOW LONG AND HOW BIG?
+
+Dauer
+= Duration
+
+Tempo
+= Speed
+
+Spiel anzeigen
+= Show game
+
+Uhrzeit anzeigen
+= Show time
+
+IN CLIPS ZU SEHEN?
+= VISIBLE IN CLIPS?
+
+Steht die Aufnahme auf „Nur das Spiel“, ist die Einblendung nie im Clip. Nimmst du den ganzen Bildschirm auf, kannst du sie hier verstecken. Lass das aus, wenn du es nicht brauchst: Manche Anti-Cheats mögen Fenster nicht, die sich vor Aufnahmen verstecken.
+= If the recording is set to “Game only”, the overlay is never in the clip. If you record the whole screen, you can hide it here. Leave this off if you don't need it: some anti-cheats don't like windows that hide from recordings.
+
+Vor Bildschirmaufnahmen verstecken
+= Hide from screen recordings
+
+Über Spielen im exklusiven Vollbild kann Windows keine Einblendung zeigen. Stell das Spiel dann auf „Randloses Fenster“ oder „Rahmenlos“.
+= Windows can't show overlays on top of games in exclusive full screen. Set the game to “Borderless window” or “Windowed borderless” instead.
+
+Alles
+= Everything
+
+Spiel
+= Game
+
+Mikro
+= Mic
+
+Musik
+= Music
+
+PC-Ton
+= PC audio
+
+Bildschirm
+= Screen
+
+dd.MM.yyyy
+= dd MMM yyyy
+
+SPRACHE / LANGUAGE
+= LANGUAGE / SPRACHE
+
+Wie Windows
+= Same as Windows
+
+Gilt auch für die Aufnahme und die Einblendungen.
+= Also applies to the recording and the overlays.
+
+Sprache ändern?
+= Change language?
+
+Clippy startet dafür kurz neu. Läuft gerade die Aufnahme, fängt sie dabei neu an.
+= Clippy restarts briefly for this. If the recording is running, it starts over.
+
+Neu starten
+= Restart
+
+# Aufnahme (Einstellungen)
+{0} geht auch im Spiel
+= {0} also works in-game
+
+Noch kein Clip
+= No clip yet
+
+Clip nicht gespeichert
+= Clip not saved
+
+Dein letzter Clip erscheint hier.
+= Your latest clip shows up here.
+
+Die Datei liegt nicht mehr im Clip-Ordner.
+= The file is no longer in the clip folder.
+
+{0} MB · {1} Tonspuren · Klick zeigt die Datei
+= {0} MB · {1} audio tracks · click shows the file
+
+Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip.
+= The old test recorder is still running too. Close it, otherwise both save the same clip.
+
+OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild.
+= OBS is running too. Close it, otherwise Clippy might not get a picture of the game.
+
+Die Aufnahme läuft nicht mehr. Clippy startet sie neu.
+= The recording isn't running anymore. Clippy is restarting it.
+
+Die Aufnahme läuft als Administrator, Clippy nicht. Beende sie über ihr Symbol neben der Uhr und starte sie hier neu.
+= The recording runs as administrator, Clippy doesn't. Quit it with its icon next to the clock and start it again here.
+
+Die Einstellung ließ sich nicht speichern: {0}
+= The setting could not be saved: {0}
+
+Ein voller Clip hat ungefähr {0} MB. So viel Arbeitsspeicher braucht die Aufnahme auch.
+= A full clip is about {0} MB. The recording needs that much memory too.
+
+Zählt nicht als Spiel: {0}
+= Doesn't count as a game: {0}
+
+Programm für {0}
+= Program for {0}
+
+Aus
+= Off
+
+Anderes Programm …
+= Other program …
+
+Programme|*.exe
+= Programs|*.exe
+
+Standard von Windows
+= Windows default
+
+Nicht angeschlossen
+= Not connected
+
+Kein Mikro da. Steck es an oder wähle ein anderes.
+= No mic found. Plug it in or choose another one.
+
+Windows lässt Clippy nicht an das Mikro. Erlaube es in den Windows-Einstellungen unter Datenschutz, Mikrofon.
+= Windows doesn't let Clippy use the mic. Allow it in the Windows settings under Privacy, Microphone.
+
+Das Mikro lässt sich gerade nicht anhören. Vielleicht benutzt es ein anderes Programm allein.
+= Can't listen to the mic right now. Another program may have it all to itself.
+
+Von diesem Mikro kommt gar nichts. Ist es stumm geschaltet?
+= Nothing at all is coming from this mic. Is it muted?
+
+Zu laut, das klingt im Clip verzerrt. Zieh den Regler nach links.
+= Too loud, this will sound distorted in the clip. Move the slider to the left.
+
+Rede wie im Spiel. Gut ist es, wenn der Balken etwa drei Viertel voll wird und nie rot.
+= Talk like you do in-game. It's good when the bar gets about three quarters full and never turns red.
+
+Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5.
+= This key doesn't work. Use an F key, a letter, a digit or mouse 4/5.
+
+Drück eine Taste …
+= Press a key …
+
+{0} · Ändern
+= {0} · Change
+
+Auch Maus 4 und 5 (Daumentasten), dafür die Maus über Clippy lassen. Esc bricht ab.
+= Mouse 4 and 5 (thumb buttons) work too, keep the mouse over Clippy for that. Esc cancels.
+
+Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip.
+= Careful: this key also saves a clip every time you type it.
+
+Wohin sollen die Clips?
+= Where should the clips go?
+
+Das lässt sich gerade nicht öffnen.
+= This can't be opened right now.
+
+Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek.
+= Keeps running next to the clock, even when Clippy is closed. Detects games by itself, new clips go straight to the library.
+
+Das ist kein Spiel
+= This isn't a game
+
+Clip speichern
+= Save clip
+
+Letzten Clip zeigen
+= Show latest clip
+
+Kein Spiel erfasst, das Bild ist vermutlich schwarz.
+= No game captured, the picture is probably black.
+
+Tonspuren im Clip
+= Audio tracks in the clip
+
+Clip-Ordner öffnen
+= Open clip folder
+
+Clip-Ordner ändern
+= Change clip folder
+
+Ändern …
+= Change …
+
+Protokoll öffnen
+= Open log
+
+Hilft beim Suchen, wenn etwas nicht klappt
+= Helps find out what went wrong
+
+BILD UND TASTE
+= PICTURE AND KEY
+
+Gilt sofort. Bei jeder Änderung fängt der Puffer von vorne an.
+= Applies right away. Every change starts the buffer over.
+
+Clip-Taste
+= Clip key
+
+Clip-Taste ändern
+= Change clip key
+
+Aus Liste
+= From list
+
+Clip-Länge
+= Clip length
+
+Qualität
+= Quality
+
+MIKRO
+= MIC
+
+Kommt auf eine eigene Tonspur. Gerät und Lautstärke kannst du auch mitten im Spiel ändern, der Puffer läuft weiter.
+= Goes on its own audio track. You can change device and volume even mid-game, the buffer keeps running.
+
+Mikro mit aufnehmen
+= Record the mic too
+
+Gerät
+= Device
+
+Mikro auswählen
+= Choose mic
+
+So laut bist du im Clip
+= How loud you are in the clip
+
+Lauter oder leiser
+= Louder or quieter
+
+Mikro-Lautstärke
+= Mic volume
+
+Doppelklick: zurück auf 0 dB
+= Double-click: back to 0 dB
+
+EIGENE TONSPUREN
+= OWN AUDIO TRACKS
+
+Diese Programme kannst du später einzeln lauter, leiser oder stumm schalten. Mikro und Spiel haben schon eine eigene Spur, das Spiel nur nicht beim ganzen Bildschirm.
+= You can later make each of these programs louder, quieter or silent. Mic and game already have their own track, except the game when recording the whole screen.
+
+Liste leeren
+= Clear list
+
+Aufnahme läuft nicht
+= Recording isn't running
+
+Nimmt nicht auf
+= Not recording
+
+Nimmt auf:
+= Recording:
+
+Nimmt auf
+= Recording
+
+Erkannt:
+= Detected:
+
+Ohne sie wird kein Clip gespeichert.
+= Without it no clip gets saved.
+
+Genaueres steht im Protokoll.
+= Details are in the log.
+
+Gleich geht es los.
+= Just a moment.
+
+Alles auf dem Hauptmonitor landet im Clip.
+= Everything on your main monitor ends up in the clip.
+
+Vom Spiel kommt kein Bild. Stell „Bild“ auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so.
+= No picture from the game. Set “Image” to “Whole screen”. If the game runs as administrator, start Clippy that way too.
+
+Das Bild kommt gleich.
+= The picture is on its way.
+
+Bereit. Starte dein Spiel, der Rest geht von selbst.
+= Ready. Start your game, the rest happens by itself.
+
+Aufnahme startet
+= Recording is starting
+
+Speichert …
+= Saving …
+
+Gespeichert
+= Saved
+
+Nochmal versuchen
+= Try again
+
+Aufnahme starten
+= Start recording
+
+Aufnahme neu starten
+= Restart recording
+
+Nur das Spiel
+= Only the game
+
+Ganzer Bildschirm
+= Whole screen
+
+Spart Platz
+= Saves space
+
+Mittel
+= Medium
+
+Hoch
+= High
+
+{0} von {1} s bereit
+= {0} of {1} s ready
+
+Video: {0}
+= Video: {0}
+
+Clippy läuft schon, und zwar als Administrator. Hol es über die Taskleiste nach vorne.
+= Clippy is already running, as administrator. Bring it to the front from the taskbar.
+
+Klick: Aufnahme ansehen und einstellen
+= Click: view and set up the recording
+
+Einfg
+= Ins
+
+Pos1
+= Home
+
+Ende
+= End
+
+Bild auf
+= Page up
+
+Bild ab
+= Page down
+
+Rollen
+= Scroll lock
+
+Maus 4
+= Mouse 4
+
+Maus 5
+= Mouse 5

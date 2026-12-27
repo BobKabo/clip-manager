@@ -6,7 +6,11 @@
 
 <p align="center">
   Spiele-Clips aufnehmen, nach Spiel sortieren, schneiden und passend für Discord exportieren.<br />
-  Windows-Programm, komplett auf Deutsch.
+  Windows-Programm auf Deutsch und Englisch.
+</p>
+
+<p align="center">
+  <b>Deutsch</b> · <a href="README.en.md">English</a>
 </p>
 
 <p align="center">
@@ -31,6 +35,7 @@ Drück beim Spielen **F9** und Clippy speichert die letzte Minute als Clip. Dana
 - **Clip per Taste:** F9 (änderbar) speichert die letzten 30 Sekunden bis 5 Minuten. Bis dahin liegt alles nur im Arbeitsspeicher
 - **Spiele von selbst erkennen:** Nur das Spiel kommt ins Bild, nicht der Desktop. Der Clip heißt gleich nach dem Spiel
 - **Bis zu sechs Tonspuren:** alles gemischt, Spiel, Mikro, Discord, Musik und Browser. Welche Programme das sind, wählst du aus
+- **Mikro einstellen:** Gerät auswählen, live sehen, wie laut du im Clip bist, und lauter oder leiser stellen, auch mitten im Spiel
 - **Läuft nebenher:** sitzt neben der Uhr, auch wenn Clippy zu ist, und startet auf Wunsch mit Windows
 - **Schnell:** nimmt mit der Grafikkarte auf (NVIDIA, AMD oder Intel), sonst mit dem Prozessor
 - **Einblendungen auf dem Monitor:** wenn ein Clip gespeichert wurde, wenn ein Spiel aufgenommen wird („Recording: Valorant“) und wenn dein Mikro länger nichts aufnimmt. Viele Designs, für den Clip auch eigene GIFs. Alle drei sind am Anfang aus
@@ -65,6 +70,7 @@ Drück beim Spielen **F9** und Clippy speichert die letzte Minute als Clip. Dana
 
 - **Eine Farbe für alles:** Knöpfe, Karten, Ränder und Hintergrund werden aus einer Farbe gemischt. Standard ist das Lime von eyt.to, ändern kannst du es unter **Einstellungen → Design**
 - **Extras:** eigener Farbverlauf im Hintergrund und animierte Startbildschirme
+- **Sprache:** Deutsch oder Englisch unter **Einstellungen → Programm**
 
 ![Einstellungen mit blauer Farbe](docs/farbe.png)
 

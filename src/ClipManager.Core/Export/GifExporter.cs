@@ -180,13 +180,13 @@ public sealed class GifExporter
     {
         if (request.Ranges.Count == 0 || request.Duration <= TimeSpan.Zero)
         {
-            return new GifResult(false, null, 0, null, "In der Stelle ist nichts übrig (alles rausgeschnitten).", 0);
+            return new GifResult(false, null, 0, null, L.T("In der Stelle ist nichts übrig (alles rausgeschnitten)."), 0);
         }
 
         var seconds = request.Duration.TotalSeconds;
         if (seconds > ClipSelection.MaxSeconds + 0.05)
         {
-            return new GifResult(false, null, 0, null, $"Ein GIF darf höchstens {ClipSelection.MaxSeconds:0} Sekunden lang sein.", 0);
+            return new GifResult(false, null, 0, null, L.F($"Ein GIF darf höchstens {ClipSelection.MaxSeconds:0} Sekunden lang sein."), 0);
         }
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(request.Output))!;
@@ -275,7 +275,7 @@ public sealed class GifExporter
                     request.Output,
                     bytes,
                     attempt,
-                    fits ? null : "Das GIF ist trotz mehrerer Versuche zu groß für Discord. Eine kürzere Stelle hilft.",
+                    fits ? null : L.T("Das GIF ist trotz mehrerer Versuche zu groß für Discord. Eine kürzere Stelle hilft."),
                     n,
                     !fits);
             }
@@ -293,12 +293,12 @@ public sealed class GifExporter
     /// </summary>
     private static string? WithoutPicture(string intermediate, string? error) =>
         error?.Contains("Error opening input", StringComparison.OrdinalIgnoreCase) == true && new FileInfo(intermediate) is { Exists: true, Length: < 2048 }
-            ? "An dieser Stelle ist kein Bild im Video."
+            ? L.T("An dieser Stelle ist kein Bild im Video.")
             : null;
 
     private static GifResult Failed(string? stderr, int exit, int attempts)
     {
-        var message = string.IsNullOrWhiteSpace(stderr) ? $"FFmpeg-Fehler {exit}" : stderr.Trim();
+        var message = string.IsNullOrWhiteSpace(stderr) ? L.F($"FFmpeg-Fehler {exit}") : stderr.Trim();
         Log.Error($"GIF fehlgeschlagen (Exit {exit}): {message}");
         return new GifResult(false, null, 0, null, message, attempts);
     }

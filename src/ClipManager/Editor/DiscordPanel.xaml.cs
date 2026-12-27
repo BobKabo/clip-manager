@@ -46,7 +46,7 @@ public partial class DiscordPanel : UserControl
             Chips.Children.Add(chip);
         }
 
-        var add = Chip("+ Channel", "ChipButtonAdd", "Channel hinzufügen");
+        var add = Chip("+ Channel", "ChipButtonAdd", L.T("Channel hinzufügen"));
         add.Click += (_, _) =>
         {
             if (DiscordChannels.Add(Window.GetWindow(this)) is { } added)
@@ -71,7 +71,7 @@ public partial class DiscordPanel : UserControl
 
     private ContextMenu Menu(DiscordChannel channel)
     {
-        var edit = new MenuItem { Header = "Bearbeiten …" };
+        var edit = new MenuItem { Header = L.T("Bearbeiten …") };
         edit.Click += (_, _) =>
         {
             if (DiscordChannels.Edit(channel, Window.GetWindow(this)) != null)
@@ -79,7 +79,7 @@ public partial class DiscordPanel : UserControl
                 Select(channel);
             }
         };
-        var remove = new MenuItem { Header = "Entfernen" };
+        var remove = new MenuItem { Header = L.T("Entfernen") };
         remove.Click += async (_, _) =>
         {
             if (await DiscordChannels.RemoveAsync(channel))

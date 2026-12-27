@@ -42,6 +42,8 @@ public sealed class Recorder : IDisposable
 
     /// <summary>Leiser ist nur noch digitale Stille (dB). Echte Mikros rauschen lauter, auch wenn niemand redet.</summary>
     private const float MicSilenceDb = -88;
+    private AudioInputCapture? _mic;
+    private string? _micDevice;
     private AudioMeter? _micMeter;
     private DateTime _micStarted;
     private long _micHeard; // Ticks, geschrieben vom Ton-Thread
@@ -109,7 +111,7 @@ public sealed class Recorder : IDisposable
         var folder = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(folder, "obs.dll")))
         {
-            throw new RecorderException("Der Aufnahme-Kern fehlt. Installier Clippy bitte neu.");
+            throw new RecorderException(Texts.T("Der Aufnahme-Kern fehlt. Installier Clippy bitte neu."));
         }
 
         _canvas = Even(monitor);
@@ -168,7 +170,7 @@ public sealed class Recorder : IDisposable
         if (_saveFailed is { } failed && (message.Contains("Could not write packet") || message.Contains("Could not write headers")
             || message.Contains("Failed to create process pipe")))
         {
-            failed.TrySetException(new RecorderException("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?"));
+            failed.TrySetException(new RecorderException(Texts.T("Die Datei ließ sich nicht schreiben. Ist der Datenträger voll oder der Ordner gesperrt?")));
         }
     }
 
@@ -178,7 +180,7 @@ public sealed class Recorder : IDisposable
         // Nicht mitten im Speichern den Puffer wegziehen
         if (!_saving.Wait(TimeSpan.FromSeconds(30)))
         {
-            throw new RecorderException("Der letzte Clip wird noch gespeichert.");
+            throw new RecorderException(Texts.T("Der letzte Clip wird noch gespeichert."));
         }
 
         try
@@ -299,7 +301,7 @@ public sealed class Recorder : IDisposable
 
         try
         {
-            var buffer = _buffer ?? throw new RecorderException("Der Rekorder läuft nicht.");
+            var buffer = _buffer ?? throw new RecorderException(Texts.T("Der Rekorder läuft nicht."));
             var game = RecentGame;
             var tracks = Tracks;
             _saveFailed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -312,7 +314,7 @@ public sealed class Recorder : IDisposable
             {
                 // Eine verspätete Fertig-Meldung würde sonst zum nächsten Clip zählen. Der Puffer muss neu gestartet werden.
                 buffer.ForceStop();
-                throw new RecorderException("Das Speichern hat zu lange gedauert. Der Puffer startet neu.");
+                throw new RecorderException(Texts.T("Das Speichern hat zu lange gedauert. Der Puffer startet neu."));
             }
             finally
             {
@@ -322,7 +324,7 @@ public sealed class Recorder : IDisposable
             if (path is null || !Mp4File.IsComplete(path))
             {
                 TryDelete(path);
-                throw new RecorderException("Die Datei ist unvollständig. Ist der Datenträger voll?");
+                throw new RecorderException(Texts.T("Die Datei ist unvollständig. Ist der Datenträger voll?"));
             }
 
             try
@@ -414,9 +416,11 @@ public sealed class Recorder : IDisposable
 
         if (settings.Microphone)
         {
-            var mic = AudioInputCapture.FromDefault("Mikro");
-            AddTrack("Mikro", inMix: true, mic);
-            ListenTo(mic);
+            _micDevice = settings.MicrophoneDevice;
+            _mic = _micDevice is null ? AudioInputCapture.FromDefault("Mikro") : AudioInputCapture.FromDevice(_micDevice, "Mikro");
+            _mic.VolumeDb = settings.MicrophoneDb;
+            AddTrack("Mikro", inMix: true, _mic);
+            ListenTo(_mic);
         }
 
         // Beim Bildschirm steckt der Ton dieser Programme schon im PC-Ton: nicht doppelt auf Spur 1
@@ -436,14 +440,39 @@ public sealed class Recorder : IDisposable
         Tracks = tracks;
     }
 
-    private void ListenTo(Source mic)
+    /// <summary>Anderes Mikro oder andere Lautstärke, der Puffer läuft dabei weiter. Vom selben Thread wie <see cref="Apply"/>.</summary>
+    public void SetMic(RecorderSettings settings)
+    {
+        if (_mic is null)
+        {
+            return; // Gerade läuft nichts, Apply nimmt gleich die neuen Werte
+        }
+
+        _mic.VolumeDb = settings.MicrophoneDb;
+        if (settings.MicrophoneDevice != _micDevice)
+        {
+            _micDevice = settings.MicrophoneDevice;
+            _mic.SetDevice(_micDevice ?? "default");
+            ResetMicSilence();
+        }
+
+        Log.Write($"Mikro: {_micDevice ?? "Standard"}, {settings.MicrophoneDb} dB");
+    }
+
+    private void ResetMicSilence()
     {
         _micStarted = DateTime.UtcNow;
-        _micHeard = 0;
+        Interlocked.Exchange(ref _micHeard, 0);
+    }
+
+    private void ListenTo(Source mic)
+    {
+        ResetMicSilence();
         _micMeter = new AudioMeter(FaderType.Log);
         _micMeter.LevelsUpdated += (_, levels) =>
         {
-            foreach (var peak in levels.Peak)
+            // Vor dem Regler gemessen, sonst gälte ein leise gestelltes Mikro als stumm
+            foreach (var peak in levels.InputPeak)
             {
                 if (peak > MicSilenceDb)
                 {
@@ -482,7 +511,7 @@ public sealed class Recorder : IDisposable
             buffer.Dispose();
         }
 
-        throw new RecorderException("Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal.");
+        throw new RecorderException(Texts.T("Weder die Grafikkarte noch der Prozessor kann gerade aufnehmen. Schließ andere Aufnahme-Programme und versuch es nochmal."));
     }
 
     /// <summary>Erst die Grafikkarte, zuletzt der Prozessor. Manche melden sich an, starten dann aber doch nicht.</summary>
@@ -556,6 +585,7 @@ public sealed class Recorder : IDisposable
 
         _micMeter?.Dispose();
         _micMeter = null;
+        _mic = null;
         _scene?.Dispose();
         _scene = null;
         _game = null;

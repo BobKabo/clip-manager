@@ -22,12 +22,12 @@ public sealed class ThemeSettings
     /// <summary>Fertige Verläufe zum Ausprobieren.</summary>
     public static readonly IReadOnlyList<ThemePreset> Presets = new[]
     {
-        new ThemePreset("Lila Nacht", new[] { "#2B1055", "#7597DE" }, 135),
-        new ThemePreset("Sonnenuntergang", new[] { "#3A1C71", "#D76D77", "#FFAF7B" }, 120),
-        new ThemePreset("Ozean", new[] { "#0F2027", "#203A43", "#2C5364" }, 90),
+        new ThemePreset(L.T("Lila Nacht"), new[] { "#2B1055", "#7597DE" }, 135),
+        new ThemePreset(L.T("Sonnenuntergang"), new[] { "#3A1C71", "#D76D77", "#FFAF7B" }, 120),
+        new ThemePreset(L.T("Ozean"), new[] { "#0F2027", "#203A43", "#2C5364" }, 90),
         new ThemePreset("Neon", new[] { "#FC466B", "#3F5EFB" }, 45),
-        new ThemePreset("Wald", new[] { "#0B3D2E", "#3A7D44", "#A8C686" }, 160),
-        new ThemePreset("Glut", new[] { "#200122", "#6F0000" }, 90),
+        new ThemePreset(L.T("Wald"), new[] { "#0B3D2E", "#3A7D44", "#A8C686" }, 160),
+        new ThemePreset(L.T("Glut"), new[] { "#200122", "#6F0000" }, 90),
         new ThemePreset("Pink", new[] { "#41295A", "#FF5FA2" }, 135),
     };
 

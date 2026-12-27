@@ -1,3 +1,5 @@
+using ClipManager.Core.Language;
+
 namespace ClipManager.Core.Recording;
 
 /// <summary>Clip-Taste: übersetzt die Tasten-Namen von WPF in die, die in den Einstellungen der Aufnahme stehen, und in lesbaren Text.</summary>
@@ -45,7 +47,7 @@ public static class RecorderKeys
     {
         if (Special.FirstOrDefault(key => key.Name == name).Label is { } label)
         {
-            return label;
+            return L.T(label);
         }
 
         return IsDigitKey(name) ? name[1..] : IsNumPadKey(name) ? $"Num {name[3]}" : name;

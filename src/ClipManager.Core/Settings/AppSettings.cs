@@ -18,7 +18,10 @@ public sealed class AppSettings
     /// <summary>Stand der Einstellungsdatei, für Umstellungen alter Werte (siehe SettingsStore.Migrate).</summary>
     public int Version { get; set; } = CurrentVersion;
 
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 3;
+
+    /// <summary>Sprache der Oberfläche: „de“, „en“ oder null (wie Windows).</summary>
+    public string? Language { get; set; }
 
     /// <summary>Eigene Namen für Tonspuren (Index ab 0), z.B. 2 → "Mikro". Gilt für alle Clips.</summary>
     public Dictionary<int, string> TrackNames { get; set; } = new();
@@ -36,18 +39,21 @@ public sealed class AppSettings
             return titleFromFile;
         }
 
-        return index == 0 && trackCount > 1 ? "Spur 1 (Mix)" : $"Spur {index + 1}";
+        return index == 0 && trackCount > 1 ? L.T("Spur 1 (Mix)") : L.F($"Spur {index + 1}");
     }
 
     /// <summary>
     /// Wie oben. Bei Clips der eingebauten Aufnahme gilt immer der Name aus der Datei: Dort hängt es von den Einstellungen ab,
-    /// was auf welcher Spur ist, die eigenen Namen gelten aber für alle Clips.
+    /// was auf welcher Spur ist, die eigenen Namen gelten aber für alle Clips. In der Datei stehen sie immer auf Deutsch.
     /// </summary>
     public string TrackNameOf(int index, Media.AudioTrackInfo? track, int trackCount) =>
-        track is { FromRecorder: true, Title: { } title } ? title : TrackName(index, track?.Title, trackCount);
+        track is { FromRecorder: true, Title: { } title } ? L.T(title) : TrackName(index, track?.Title, trackCount);
 
     /// <summary>Auch Unterordner der Clip-Ordner nach Clips durchsuchen.</summary>
     public bool ScanSubfolders { get; set; } = true;
+
+    /// <summary>Kleine Spiel-Icons auf Kacheln, in der Spiel-Auswahl und an Kategorien (fehlende werden bei Steam gesucht).</summary>
+    public bool GameIcons { get; set; } = true;
 
     /// <summary>
     /// Welche Spuren beim Öffnen eines Clips an sind (Index ab 0). Fehlt eine Spur hier, gilt die

@@ -117,6 +117,14 @@ internal sealed class Engine
             return;
         }
 
+        if (settings.DiffersOnlyInMic(_settings))
+        {
+            _settings = settings;
+            _recorder.SetMic(settings);
+            ShowState();
+            return;
+        }
+
         Log.Write($"Neue Einstellungen: {settings.Picture}, {settings.ClipSeconds} s, {settings.Bitrate} kbit/s, Taste {settings.Hotkey}");
         _settings = settings;
         _failures = 0;
@@ -272,7 +280,7 @@ internal sealed class Engine
             Log.Write($"Clip nicht gespeichert: {ex}");
             SystemSounds.Hand.Play();
             _lastClip = new LastClip(DateTimeOffset.UtcNow, Error: Explain(ex));
-            _tray.Say($"Clip nicht gespeichert. {Explain(ex)}", warning: true);
+            _tray.Say(Texts.F($"Clip nicht gespeichert. {Explain(ex)}"), warning: true);
         }
 
         _saving = false;
@@ -293,8 +301,8 @@ internal sealed class Engine
 
     /// <summary>Eigene Meldungen sind schon verständlich, die von Windows und OBS stehen nur im Protokoll.</summary>
     private static string Explain(Exception ex) => ex is RecorderException ? ex.Message
-        : ex is IOException or UnauthorizedAccessException ? "Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt. Wähle einen anderen."
-        : "Da ist etwas schiefgegangen. Genaueres steht im Protokoll.";
+        : ex is IOException or UnauthorizedAccessException ? Texts.T("Der Clip-Ordner ist gerade nicht erreichbar oder gesperrt. Wähle einen anderen.")
+        : Texts.T("Da ist etwas schiefgegangen. Genaueres steht im Protokoll.");
 
     /// <summary>Sagt Clippy und dem Symbol neben der Uhr, was gerade los ist.</summary>
     private void ShowState()
@@ -318,7 +326,7 @@ internal sealed class Engine
             Starting = starting,
             Monitor = monitor,
             NoPicture = game is not null && !picture && !monitor && _recorder.FoundFor > PictureTimeout,
-            Error = failed ? _error ?? "Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll." : null,
+            Error = failed ? _error ?? Texts.T("Die Aufnahme wurde unterbrochen. Mehr steht im Protokoll.") : null,
             NeedsRestart = !_started && !starting,
             Mic = _recorder.MicSilence is not { } silence ? "off" : silence < MicReport ? "ok" : "silent",
             BufferedSince = running && !starting ? _bufferedSince : null,
@@ -329,8 +337,8 @@ internal sealed class Engine
             Clip = _lastClip,
         };
         Clippy.WriteStatus(status);
-        _tray.Show(starting ? "Startet …" : failed ? "Nimmt nicht auf" : monitor ? "Nimmt Bildschirm auf"
-            : game is null ? "Wartet auf Spiel" : picture ? $"Nimmt auf: {game}" : $"Erkannt: {game}", running && !starting);
+        _tray.Show(starting ? Texts.T("Startet …") : failed ? Texts.T("Nimmt nicht auf") : monitor ? Texts.T("Nimmt Bildschirm auf")
+            : game is null ? Texts.T("Wartet auf Spiel") : picture ? Texts.F($"Nimmt auf: {game}") : Texts.F($"Erkannt: {game}"), running && !starting);
         SayError(status.Error);
         AnnounceGame();
     }

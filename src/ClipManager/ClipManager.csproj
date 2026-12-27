@@ -48,5 +48,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ClipManager.Core\ClipManager.Core.csproj" />
+    <Using Include="ClipManager.Core.Language" />
   </ItemGroup>
 </Project>
