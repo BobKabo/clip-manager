@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Die eingebaute Aufnahme: nimmt Clips ohne installiertes OBS auf. Hat kein Fenster und kein Symbol, gestartet und überwacht wird
+    sie von ClippyMini (Tray), eingestellt in Clippy. Der Kern von OBS (libobs) liegt daneben, siehe obs-kern-holen.ps1.
+    Eigenes Programm unter der GPL-2.0 (LICENSE in diesem Ordner), weil OBS und eyts Vorlage darunter stehen. Deshalb hier
+    keinen Code aus ClipManager, ClipManager.Core oder ClippyMini einbinden und von hier nichts dorthin übernehmen.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <OutputType Condition="'$(OS)' != 'Windows_NT' And '$(RuntimeIdentifier)' == ''">Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier Condition="'$(OS)' == 'Windows_NT' And '$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>ClippyRekorder</RootNamespace>
+    <AssemblyName>ClippyRekorder</AssemblyName>
+    <Product>Clippy Aufnahme</Product>
+    <AssemblyTitle>Clippy Aufnahme</AssemblyTitle>
+    <Version>0.0.0</Version>
+    <ApplicationIcon>..\ClipManager\Assets\clippy.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PackageLicenseExpression>GPL-2.0-only</PackageLicenseExpression>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Klein und sparsam wie ClippyMini -->
+  <PropertyGroup>
+    <PublishAot Condition="'$(RekorderAot)' != 'false'">true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EventSourceSupport>false</EventSourceSupport>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="LIESMICH.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

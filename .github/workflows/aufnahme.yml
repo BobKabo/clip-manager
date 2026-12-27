@@ -1,0 +1,65 @@
+# Eingebaute Aufnahme (src/ClippyRekorder) unter echtem Windows testen: nur Tray-Programm und Aufnahme, ohne Clippy selbst.
+# Eigener Ablauf statt eines Jobs in build.yml: läuft nur, wenn sich daran etwas ändert, und hält die Beta nicht auf.
+name: Aufnahme-Test
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['src/ClippyRekorder/**', 'src/ClippyMini/**', 'src/ClipManager.Core/Toast/**', '.github/workflows/aufnahme.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aufnahme-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      OBS_ZIP_ORDNER: ${{ github.workspace }}/obs-zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/cache@v4
+        with:
+          path: obs-zip
+          key: obs-${{ hashFiles('src/ClippyRekorder/obs-kern-holen.ps1') }}
+          restore-keys: obs-
+
+      - name: Bauen
+        shell: pwsh
+        run: |
+          foreach ($p in 'ClippyMini', 'ClippyRekorder') {
+            dotnet publish "src/$p/$p.csproj" -c Release -o ($p -eq 'ClippyMini' ? 'publish' : 'publish/rekorder')
+            if ($LASTEXITCODE -ne 0) { throw "$p konnte nicht gebaut werden" }
+          }
+          if (Test-Path publish/rekorder/ClippyRekorder.dll) { throw 'ClippyRekorder wurde nicht als Native AOT gebaut' }
+          ./src/ClippyRekorder/obs-kern-holen.ps1 -Ziel publish/rekorder
+
+      - name: FFmpeg zum Prüfen
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl-shared.zip' -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath ffmpeg-tmp
+          New-Item -ItemType Directory publish/ffmpeg | Out-Null
+          Copy-Item "$((Get-ChildItem ffmpeg-tmp -Recurse -Directory -Filter bin | Select-Object -First 1).FullName)/*" publish/ffmpeg
+
+      - name: Aufnahme testen
+        shell: pwsh
+        timeout-minutes: 12
+        run: pwsh -File src/ClippyRekorder/aufnahme-testen.ps1 -Programm publish -Out aufnahme-test -Obs (Get-Item "$([IO.Path]::GetTempPath())/obs-kern-*" | Where-Object PSIsContainer | Select-Object -First 1).FullName
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Aufnahme-Test
+          path: aufnahme-test/
+          retention-days: 7

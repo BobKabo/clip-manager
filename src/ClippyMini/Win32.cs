@@ -99,6 +99,23 @@ internal static unsafe class Win32
         public byte Op, Flags, Alpha, Format;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct StartupInfo
+    {
+        public uint Size;
+        public IntPtr Reserved, Desktop, Title;
+        public uint X, Y, Width, Height, CharsX, CharsY, Fill, Flags;
+        public ushort Show, Reserved2;
+        public IntPtr Reserved3, Input, Output, Error;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessInfo
+    {
+        public IntPtr Process, Thread;
+        public uint ProcessId, ThreadId;
+    }
+
     [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandleW(char* name);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr CreateMutexW(IntPtr attributes, int owner, string name);
     [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
@@ -109,6 +126,19 @@ internal static unsafe class Win32
     [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, int inherit, uint pid);
     [DllImport("kernel32.dll")] public static extern uint WaitForSingleObject(IntPtr handle, uint ms);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern int CreateProcessW(string? app, char* line, IntPtr processAttributes,
+        IntPtr threadAttributes, int inherit, uint flags, IntPtr environment, string? folder, StartupInfo* startup, ProcessInfo* process);
+    [DllImport("kernel32.dll")] public static extern int GetExitCodeProcess(IntPtr process, uint* code);
+    [DllImport("kernel32.dll")] public static extern int RegisterWaitForSingleObject(IntPtr* wait, IntPtr handle, delegate* unmanaged<IntPtr, byte, void> callback,
+        IntPtr context, uint ms, uint flags);
+    [DllImport("kernel32.dll")] public static extern int UnregisterWaitEx(IntPtr wait, IntPtr done);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr attributes, uint mode, uint flags, IntPtr template);
+    [DllImport("kernel32.dll")] public static extern int WriteFile(IntPtr file, byte* data, uint bytes, uint* written, IntPtr overlapped);
+    [DllImport("winmm.dll")] public static extern int PlaySoundW(char* sound, IntPtr module, uint flags);
+
+    [DllImport("user32.dll")] public static extern int MessageBeep(uint type);
+    [DllImport("user32.dll")] public static extern IntPtr CreateIconFromResourceEx(byte* data, uint bytes, int isIcon, uint version, int w, int h, uint flags);
+    [DllImport("user32.dll")] public static extern int DestroyIcon(IntPtr icon);
     [DllImport("user32.dll")] public static extern ushort RegisterClassExW(WndClassEx* wc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateWindowExW(uint exStyle, string className, string? title, uint style,
         int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);

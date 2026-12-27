@@ -1,0 +1,24 @@
+CLIPPY AUFNAHME
+
+Nimmt Clips auf, ohne dass OBS laufen oder installiert sein muss. Gehört zu Clippy, ist aber ein eigenes Programm. Ein Fenster hat es
+nicht: Zu sehen ist nur Clippys Symbol neben der Uhr, einstellen kann man alles in Clippy unter Einstellungen, Aufnahme.
+
+Es schickt nichts ins Internet: keine Statistik, keine Kennung, keine Fehlerberichte. Auch die Nachfrage, mit der OBS sonst beim Start
+eine Liste mit Spielen bei obsproject.com holt, ist hier ausgeschaltet.
+
+Läuft ein Spiel als Administrator, muss auch die Aufnahme als Administrator laufen, sonst bleibt das Bild schwarz.
+Laptop mit zwei Grafikkarten und kein Bild? Windows-Einstellungen, Bildschirm, Grafik: ClippyRekorder.exe auf "Höchstleistung".
+
+Der OBS-Kern legt Dateien in "C:\ProgramData\obs-studio-hook" ab und trägt sie für Vulkan-Spiele in der Registry ein
+(Khronos\Vulkan\ImplicitLayers). Beides benutzt auch ein normal installiertes OBS, deshalb bleibt es beim Deinstallieren da.
+
+LIZENZEN
+Nur die Aufnahme (dieser Ordner) steht unter der GNU GPL Version 2, siehe Datei LICENSE. Du darfst sie weitergeben und ändern.
+Quelltext: https://github.com/KevOnFire/clip-manager/tree/@COMMIT@/src/ClippyRekorder
+Vorlage für einige Teile (Spielerkennung, Puffer): ClippyRekorder von BobKabo, https://github.com/BobKabo/clip-manager (GPL-2.0)
+
+Unverändert mitgeliefert werden Teile von OBS Studio @OBS@ (GPL-2.0-or-later) samt FFmpeg, x264 und Qt (LGPL-3.0):
+https://github.com/obsproject/obs-studio/tree/@OBS@
+https://github.com/obsproject/obs-deps
+
+Außerdem drin: die .NET-Laufzeit (MIT, https://github.com/dotnet) und die Visual-C++-Laufzeit von Microsoft.
