@@ -490,7 +490,7 @@ internal static class SplashScenes
             }
 
             Rise(p, t, 0.45, () => p.Write("Clippy", left + 140, top + 75, 40, Solid("#F1EEF8"), FontWeights.SemiBold));
-            Rise(p, t, 0.6, () => p.Write("Clips aufnehmen & teilen", left + 142, top + 102, 14, Solid("#A39CB8")));
+            Rise(p, t, 0.6, () => p.Write(L.T("Clips aufnehmen & teilen"), left + 142, top + 102, 14, Solid("#A39CB8")));
             Rise(p, t, 0.75, () =>
             {
                 const double x = left + 26, width = w - 52, y = top + 142;
@@ -501,7 +501,7 @@ internal static class SplashScenes
                 p.Write(f.Step, x, y + 27, 12, TextMain);
                 p.Write(Percent(f), x + width, y + 27, 12, TextMain, align: TextAlignment.Right);
                 p.Write("Version " + f.Version, x, y + 58, 11, TextSoft);
-                p.Write("Von KevOnFire · Design: eyt", x + width, y + 58, 11, TextSoft, align: TextAlignment.Right);
+                p.Write(L.T("Von KevOnFire · Design: eyt"), x + width, y + 58, 11, TextSoft, align: TextAlignment.Right);
             });
         }
     }
@@ -556,7 +556,7 @@ internal static class SplashScenes
         p.Write(f.Step, left, line, 14, TextMain);
         p.Write(Percent(f), left + inner, line, 14, TextMain, FontWeights.SemiBold, align: TextAlignment.Right);
         p.Write("Version " + f.Version, left, line + 19, 11.5, TextSoft);
-        p.Write(width < 300 ? "KevOnFire & eyt" : "Von KevOnFire · Design: eyt", left + inner, line + 19, 11.5, TextSoft, align: TextAlignment.Right);
+        p.Write(width < 300 ? "KevOnFire & eyt" : L.T("Von KevOnFire · Design: eyt"), left + inner, line + 19, 11.5, TextSoft, align: TextAlignment.Right);
     }
 
     private static string Percent(SplashFrame f) => $"{Math.Round(f.Progress * 100):0} %";

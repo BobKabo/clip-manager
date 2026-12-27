@@ -64,7 +64,7 @@ internal static class Program
         app.DispatcherUnhandledException += (_, e) =>
         {
             Log.Write($"Absturz: {e.Exception}");
-            MessageBox.Show($"Die Aufnahme ist abgestürzt. Was passiert ist, steht hier:\n{Log.FilePath}", "Clippy Aufnahme");
+            MessageBox.Show(Texts.F($"Die Aufnahme ist abgestürzt. Was passiert ist, steht hier:\n{Log.FilePath}"), Texts.T("Clippy Aufnahme"));
             e.Handled = true;
             app.Shutdown(1);
         };

@@ -30,8 +30,8 @@ internal static class StartMenu
             return;
         }
 
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Der Ort von Clippy ist nicht bekannt.");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(L.T("Der Ort von Clippy ist nicht bekannt."));
         Directory.CreateDirectory(Path.GetDirectoryName(UserShortcut)!);
-        ShellFiles.CreateShortcut(UserShortcut, exe, "Clips anschauen, schneiden und exportieren");
+        ShellFiles.CreateShortcut(UserShortcut, exe, L.T("Clips anschauen, schneiden und exportieren"));
     }
 }

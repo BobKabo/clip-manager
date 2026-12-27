@@ -137,6 +137,39 @@ public sealed class SettingsStore
 
             settings.Version = 2;
         }
+
+        if (settings.Version < 3)
+        {
+            // Vorher gab es Clippy nur auf Deutsch: Wer es schon hat, behält das, egal wie Windows eingestellt ist.
+            settings.Language ??= L.German;
+            settings.Version = 3;
+        }
+    }
+
+    /// <summary>
+    /// Nur die Sprache lesen. Sie muss feststehen, bevor <see cref="Load"/> Listen mit Texten anlegt (z.B. Farb-Vorlagen).
+    /// </summary>
+    public string? ReadLanguage()
+    {
+        try
+        {
+            if (!File.Exists(FilePath) || JsonNode.Parse(File.ReadAllText(FilePath)) is not JsonObject json)
+            {
+                return null;
+            }
+
+            var settings = new AppSettings
+            {
+                Language = json[nameof(AppSettings.Language)]?.GetValue<string>(),
+                Version = json[nameof(AppSettings.Version)]?.GetValue<int>() ?? 0,
+            };
+            Migrate(settings, json.ToJsonString());
+            return settings.Language;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        {
+            return null; // Load meldet das und nimmt Standardwerte
+        }
     }
 
     public AppSettings Load()

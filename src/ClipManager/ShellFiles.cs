@@ -23,7 +23,7 @@ internal static class ShellFiles
     public sealed class RecycleCanceledException : IOException
     {
         public RecycleCanceledException()
-            : base("Nichts gelöscht, die Datei ist noch da.")
+            : base(L.T("Nichts gelöscht, die Datei ist noch da."))
         {
         }
     }
@@ -73,7 +73,7 @@ internal static class ShellFiles
 
         if (result != 0 || op.fAnyOperationsAborted)
         {
-            throw new IOException($"Die Datei konnte nicht in den Papierkorb verschoben werden (Fehler {result}). Ist sie noch in einem anderen Programm offen?");
+            throw new IOException(L.F($"Die Datei konnte nicht in den Papierkorb verschoben werden (Fehler {result}). Ist sie noch in einem anderen Programm offen?"));
         }
     }
 
@@ -110,7 +110,7 @@ internal static class ShellFiles
     public static void CreateShortcut(
         string shortcut, string target, string description, string arguments = "", string? workingDirectory = null, int windowStyle = 1)
     {
-        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("Windows-Verknüpfungen gehen hier nicht.");
+        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException(L.T("Windows-Verknüpfungen gehen hier nicht."));
         dynamic shell = Activator.CreateInstance(shellType)!;
         try
         {

@@ -66,6 +66,25 @@ public static class RecorderApp
         return added;
     }
 
+    /// <summary>Beenden und warten, bis sie zu ist (ein Clip, der gerade geschrieben wird, wird noch fertig).</summary>
+    public static async Task StopAsync()
+    {
+        if (!IsAvailable)
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(ExePath, "--beenden") { UseShellExecute = false });
+            await (process?.WaitForExitAsync() ?? Task.CompletedTask);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        {
+            Log.Error("Aufnahme beenden", ex);
+        }
+    }
+
     private static void Run(string argument)
     {
         if (!IsAvailable)

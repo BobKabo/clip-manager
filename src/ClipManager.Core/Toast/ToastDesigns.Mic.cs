@@ -19,9 +19,9 @@ public static partial class ToastDesigns
 
     public static IReadOnlyList<ToastDesign> Mic { get; } =
     [
-        new("mikro", "Nur Zeichen", "Rundes Mikro, der Strich zieht durch.", 124, 124, false, false, false, 0, 0, 2.4, 0.25, 60, MicSign),
-        new("mikrowolf", "Mini-Logo", "Das Logo will was sagen, aber in der Sprechblase ist das Mikro durchgestrichen.", 196, 126, false, false, false, 20, 20, 2, 0.25, 60, MicLogo),
-        new("mikroklammer", "Klammer wird Mikro", "Eine Klammer biegt sich zum Mikro um, dann geht der Strich durch.", 112, 122, false, false, false, 0, 0, 2.15, 0.3, 60, MicPaperclip),
+        new("mikro", L.T("Nur Zeichen"), L.T("Rundes Mikro, der Strich zieht durch."), 124, 124, false, false, false, 0, 0, 2.4, 0.25, 60, MicSign),
+        new("mikrowolf", L.T("Mini-Logo"), L.T("Das Logo will was sagen, aber in der Sprechblase ist das Mikro durchgestrichen."), 196, 126, false, false, false, 20, 20, 2, 0.25, 60, MicLogo),
+        new("mikroklammer", L.T("Klammer wird Mikro"), L.T("Eine Klammer biegt sich zum Mikro um, dann geht der Strich durch."), 112, 122, false, false, false, 0, 0, 2.15, 0.3, 60, MicPaperclip),
     ];
 
     private static readonly ToastDesign[] MicParts =

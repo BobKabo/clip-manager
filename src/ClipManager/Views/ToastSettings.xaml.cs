@@ -55,7 +55,7 @@ public partial class ToastSettings : UserControl
 {
     private enum Tab { Clip, Start, Mic }
 
-    private const string GifHelp = "Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.";
+    private static string GifHelp => L.T("Zieh ein GIF hier rein, dann bekommt es eine eigene Kachel.");
     private const int TileWidth = 226, TileHeight = 86;
 
     /// <summary>Pause in der Vorschau, bevor die Animation wieder von vorne läuft.</summary>
@@ -211,8 +211,8 @@ public partial class ToastSettings : UserControl
     {
         MarginSlider.Value = Look.Margin;
         DurationSlider.Minimum = _tab switch { Tab.Mic => ToastDesigns.MicShortest, Tab.Start => ToastDesigns.StartShortest, _ => 1 };
-        TextBoxInput.Text = _tab == Tab.Start ? _config.StartText : _config.Text;
-        TextBoxInput.PlaceholderText = _tab == Tab.Start ? ToastConfig.DefaultStartText : ToastConfig.DefaultText;
+        TextBoxInput.Text = _tab == Tab.Start ? _config.StartText : _config.Text == ToastConfig.DefaultText ? L.T(ToastConfig.DefaultText) : _config.Text;
+        TextBoxInput.PlaceholderText = _tab == Tab.Start ? ToastConfig.DefaultStartText : L.T(ToastConfig.DefaultText);
         DurationSlider.Value = Look.Duration;
         SizeSlider.Value = Look.Size;
         TempoSlider.Value = Look.Tempo;
@@ -388,7 +388,7 @@ public partial class ToastSettings : UserControl
             }
             else
             {
-                _config.Text = TextBoxInput.Text;
+                _config.Text = TextBoxInput.Text == L.T(ToastConfig.DefaultText) ? ToastConfig.DefaultText : TextBoxInput.Text;
             }
 
             Changed(tiles: true);
@@ -428,13 +428,13 @@ public partial class ToastSettings : UserControl
 
     private void ShowTexts()
     {
-        var de = CultureInfo.GetCultureInfo("de-DE");
+        var numbers = L.Culture;
         MarginText.Text = $"{Look.Margin:0} px";
-        DurationText.Text = string.Create(de, $"{Look.Duration:0.0} s");
+        DurationText.Text = string.Create(numbers, $"{Look.Duration:0.0} s");
         SizeText.Text = $"{Look.Size:0} %";
-        TempoText.Text = string.Create(de, $"{Look.Tempo:0.0}×");
+        TempoText.Text = string.Create(numbers, $"{Look.Tempo:0.0}×");
         OpacityText.Text = $"{Look.Opacity:0} %";
-        MicMinutesText.Text = _config.MicMinutes < 1.5 ? "1 Minute" : $"{_config.MicMinutes:0} Minuten";
+        MicMinutesText.Text = _config.MicMinutes < 1.5 ? L.T("1 Minute") : L.F($"{_config.MicMinutes:0} Minuten");
         ShowGifLength();
     }
 
@@ -496,7 +496,7 @@ public partial class ToastSettings : UserControl
 
     private async void Gif_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Eigenes GIF wählen", Filter = ToastGifImport.DialogFilter, Multiselect = true };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = L.T("Eigenes GIF wählen"), Filter = ToastGifImport.DialogFilter, Multiselect = true };
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
         {
             await AddGifsAsync(dialog.FileNames);
@@ -536,14 +536,14 @@ public partial class ToastSettings : UserControl
         {
             if (App.LocateFfmpeg() is not { } ffmpeg)
             {
-                errors.Add("FFmpeg fehlt, ohne das kann Clippy keine GIFs lesen (Einstellungen → Programm).");
+                errors.Add(L.T("FFmpeg fehlt, ohne das kann Clippy keine GIFs lesen (Einstellungen → Programm)."));
                 return;
             }
 
             for (var i = 0; i < files.Count; i++)
             {
                 var file = files[i];
-                GifHint.Text = files.Count > 1 ? $"Übernehme GIF {i + 1} von {files.Count} …" : $"Übernehme „{Path.GetFileName(file)}“ …";
+                GifHint.Text = files.Count > 1 ? L.F($"Übernehme GIF {i + 1} von {files.Count} …") : L.F($"Übernehme „{Path.GetFileName(file)}“ …");
                 try
                 {
                     added = (await Task.Run(() => ToastGifImport.AddAsync(App.ProcessRunner, ffmpeg, file))).Id;
@@ -555,7 +555,7 @@ public partial class ToastSettings : UserControl
                 catch (Exception ex)
                 {
                     Log.Error("Eigenes GIF übernehmen", ex);
-                    errors.Add($"„{Path.GetFileName(file)}“ ließ sich nicht übernehmen: {ex.Message}");
+                    errors.Add(L.F($"„{Path.GetFileName(file)}“ ließ sich nicht übernehmen: {ex.Message}"));
                 }
             }
         }
@@ -623,12 +623,12 @@ public partial class ToastSettings : UserControl
         GifLengthText.Visibility = run > 0 && _tab == Tab.Clip ? Visibility.Visible : Visibility.Collapsed;
         if (run > 0)
         {
-            var de = CultureInfo.GetCultureInfo("de-DE");
+            var numbers = L.Culture;
             var seconds = design.Seconds(_config);
             var runs = Math.Round(seconds / run);
-            GifLengthText.Text = string.Create(de, $"Dein GIF ist {run:0.0} s lang und ") + (seconds < run - 0.001
-                ? string.Create(de, $"wird nach {seconds:0.0} s ausgeblendet.")
-                : runs < 2 ? "läuft einmal ganz durch." : string.Create(de, $"läuft {runs:0}× ganz durch ({seconds:0.0} s)."));
+            GifLengthText.Text = L.F(numbers, $"Dein GIF ist {run:0.0} s lang und ") + (seconds < run - 0.001
+                ? L.F(numbers, $"wird nach {seconds:0.0} s ausgeblendet.")
+                : runs < 2 ? L.T("läuft einmal ganz durch.") : L.F(numbers, $"läuft {runs:0}× ganz durch ({seconds:0.0} s)."));
         }
     }
 
@@ -637,14 +637,14 @@ public partial class ToastSettings : UserControl
     private void ShowColors()
     {
         var look = Look;
-        var auto = _tab switch { Tab.Mic => "Warn-Orange", Tab.Start => "Aufnahme-Rot", _ => "Passend zu Clippy" };
+        var auto = _tab switch { Tab.Mic => L.T("Warn-Orange"), Tab.Start => L.T("Aufnahme-Rot"), _ => L.T("Passend zu Clippy") };
         FillColors(ColorList, auto, AccentColors.Choices, look.Color, look.Accent, hex => look.Color = hex, ShowColors);
     }
 
     /// <summary>Farbe des Kastens und der Schrift von „Recording: Spiel“.</summary>
     private void ShowBox()
     {
-        FillColors(BoxColorList, "Wie im Design", BoxColors, _config.StartBoxColor, "#6D3BD6", hex =>
+        FillColors(BoxColorList, L.T("Wie im Design"), BoxColors, _config.StartBoxColor, "#6D3BD6", hex =>
         {
             _config.StartBoxColor = hex;
             if (hex == ToastConfig.AutoColor)
@@ -659,7 +659,7 @@ public partial class ToastSettings : UserControl
 
             ShowBoxOpacity();
         }, ShowBox);
-        FillColors(TextColorList, "Automatisch", TextColors, _config.StartTextColor, TextColors[0], hex => _config.StartTextColor = hex, ShowBox);
+        FillColors(TextColorList, L.T("Automatisch"), TextColors, _config.StartTextColor, TextColors[0], hex => _config.StartTextColor = hex, ShowBox);
         ShowBoxOpacity();
     }
 
@@ -669,7 +669,7 @@ public partial class ToastSettings : UserControl
     private void ShowBoxOpacity()
     {
         var percent = _config.StartBoxOpacity < 0 ? Math.Round(ToastDesigns.StartBoxOpacity(_start.Design) * 100) : _config.StartBoxOpacity;
-        BoxOpacityText.Text = percent < 1 ? "ohne Kasten" : $"{percent:0} %";
+        BoxOpacityText.Text = percent < 1 ? L.T("ohne Kasten") : $"{percent:0} %";
         var before = _loading;
         _loading = true;
         BoxOpacitySlider.Value = percent;
@@ -744,7 +744,7 @@ public partial class ToastSettings : UserControl
         {
             Height = 36,
             Margin = new Thickness(0, 0, 0, 12),
-            Content = "Eigene …",
+            Content = L.T("Eigene …"),
             Style = (Style)FindResource("ChipButton"),
         };
         // Mit Schwarz wäre der ganze Farbkreis schwarz
@@ -776,31 +776,31 @@ public partial class ToastSettings : UserControl
         var (good, text) = (false, "");
         if (!ToastMini.IsAvailable)
         {
-            text = "ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.";
+            text = L.T("ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.");
         }
         else if (!ToastMini.IsRunning && _miniStarting)
         {
-            text = "Das Mini-Programm startet …";
+            text = L.T("Das Mini-Programm startet …");
         }
         else if (!ToastMini.IsRunning)
         {
-            text = "Das Mini-Programm läuft gerade nicht. Schalte es hier aus und wieder ein.";
+            text = L.T("Das Mini-Programm läuft gerade nicht. Schalte es hier aus und wieder ein.");
         }
         else if (ToastMini.Load().Paused)
         {
-            text = "Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.";
+            text = L.T("Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.");
         }
         else if (recorder.State == RecorderState.Closed)
         {
-            text = App.Settings.RecorderEnabled ? "Die Aufnahme läuft gerade nicht. Sie startet mit Clippy oder unter „Aufnahme“."
-                : "Die Aufnahme ist aus. Schalte sie unter „Aufnahme“ ein, sonst gibt es nichts einzublenden.";
+            text = App.Settings.RecorderEnabled ? L.T("Die Aufnahme läuft gerade nicht. Sie startet mit Clippy oder unter „Aufnahme“.")
+                : L.T("Die Aufnahme ist aus. Schalte sie unter „Aufnahme“ ein, sonst gibt es nichts einzublenden.");
         }
         else
         {
-            (good, text) = _config.Enabled ? (true, "Alles bereit. Beim nächsten Clip siehst du die Einblendung.")
-                : _config.StartEnabled ? (true, "Alles bereit. Beim nächsten Spielstart siehst du die Einblendung.")
-                : recorder.Mic == MicState.Off ? (false, "In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen.")
-                : (true, "Alles bereit für die Mikro-Warnung.");
+            (good, text) = _config.Enabled ? (true, L.T("Alles bereit. Beim nächsten Clip siehst du die Einblendung."))
+                : _config.StartEnabled ? (true, L.T("Alles bereit. Beim nächsten Spielstart siehst du die Einblendung."))
+                : recorder.Mic == MicState.Off ? (false, L.T("In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen."))
+                : (true, L.T("Alles bereit für die Mikro-Warnung."));
         }
 
         StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
@@ -817,10 +817,10 @@ public partial class ToastSettings : UserControl
     {
         var (good, text) = recorder switch
         {
-            { State: RecorderState.Closed } => (false, "Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt."),
-            { Mic: MicState.Ok } => (true, "Dein Mikro kommt an."),
-            { Mic: MicState.Silent } => (false, "Vom Mikro kommt gerade nichts an."),
-            _ => (false, "In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen."),
+            { State: RecorderState.Closed } => (false, L.T("Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt.")),
+            { Mic: MicState.Ok } => (true, L.T("Dein Mikro kommt an.")),
+            { Mic: MicState.Silent } => (false, L.T("Vom Mikro kommt gerade nichts an.")),
+            _ => (false, L.T("In der Aufnahme ist das Mikro ausgeschaltet, deshalb gibt es nichts zu warnen.")),
         };
         MicDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, good ? "SiteSignalBrush" : "SiteDangerBrush");
         if (MicText.Text != text)
@@ -840,7 +840,7 @@ public partial class ToastSettings : UserControl
     {
         if (!ToastMini.IsAvailable)
         {
-            await Dialogs.ErrorAsync("ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu.");
+            await Dialogs.ErrorAsync(L.T("ClippyMini.exe fehlt im Programmordner. Installier Clippy bitte neu."));
             return;
         }
 
@@ -850,7 +850,7 @@ public partial class ToastSettings : UserControl
             Flush();
             if (!await test())
             {
-                await Dialogs.ErrorAsync("Das Mini-Programm hat nicht geantwortet. Versuch es bitte noch einmal.");
+                await Dialogs.ErrorAsync(L.T("Das Mini-Programm hat nicht geantwortet. Versuch es bitte noch einmal."));
             }
         }
         finally
@@ -974,7 +974,7 @@ public partial class ToastSettings : UserControl
     private ToastScene Scene(ToastConfig look)
     {
         var (a, b) = look.Colors();
-        var game = _clipGame.Length > 0 ? _clipGame : "Dein Spiel";
+        var game = _clipGame.Length > 0 ? _clipGame : L.T("Dein Spiel");
         var start = ToastDesigns.Start.Any(d => d.Id == look.Design);
         return new ToastScene(a, b, look.DisplayText, start ? game : _config.SubLine(game, DateTime.Now), _logo, _shot, "0:30", 0, 0);
     }

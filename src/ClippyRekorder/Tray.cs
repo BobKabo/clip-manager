@@ -11,21 +11,21 @@ internal sealed class Tray : IDisposable
     public Tray(Action show, Action clip, Action quit)
     {
         var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Aufnahme öffnen", null, (_, _) => show());
-        _clip = menu.Items.Add("Clip speichern", null, (_, _) => clip());
+        menu.Items.Add(Texts.T("Aufnahme öffnen"), null, (_, _) => show());
+        _clip = menu.Items.Add(Texts.T("Clip speichern"), null, (_, _) => clip());
         if (Clippy.IsInstalled)
         {
-            menu.Items.Add("Clippy öffnen", null, (_, _) => Clippy.Open());
+            menu.Items.Add(Texts.T("Clippy öffnen"), null, (_, _) => Clippy.Open());
         }
 
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Aufnahme beenden", null, (_, _) => quit());
+        menu.Items.Add(Texts.T("Aufnahme beenden"), null, (_, _) => quit());
 
         _icon = new Forms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
             ContextMenuStrip = menu,
-            Text = "Clippy Aufnahme",
+            Text = Texts.T("Clippy Aufnahme"),
             Visible = true,
         };
         _icon.MouseClick += (_, e) =>
@@ -45,7 +45,7 @@ internal sealed class Tray : IDisposable
     }
 
     public void Say(string text, bool warning = false) =>
-        _icon.ShowBalloonTip(5000, "Clippy Aufnahme", text, warning ? Forms.ToolTipIcon.Warning : Forms.ToolTipIcon.Info);
+        _icon.ShowBalloonTip(5000, Texts.T("Clippy Aufnahme"), text, warning ? Forms.ToolTipIcon.Warning : Forms.ToolTipIcon.Info);
 
     public void Dispose()
     {

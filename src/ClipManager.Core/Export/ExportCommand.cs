@@ -67,7 +67,7 @@ public static class ExportCommand
     {
         if (ranges.Count == 0)
         {
-            throw new ArgumentException("Es muss mindestens ein Bereich übrig bleiben.", nameof(ranges));
+            throw new ArgumentException(L.T("Es muss mindestens ein Bereich übrig bleiben."), nameof(ranges));
         }
 
         // Schnelles Springen zum ersten Bereich; danach zählen die Zeiten ab diesem Punkt.

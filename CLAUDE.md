@@ -46,11 +46,18 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   `src/ClippyRekorder/Clippy.cs` und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
   wird als „Clippy eyt“ mit eigener `AppId`.
   Geteilt bleibt der Export-Ordner in „Videos“.
+- **Sprachen** (eyt 27.12.2026): ein Programm, Deutsch und Englisch, Einstellungen → Programm → Sprache (`AppSettings.Language`: „de“, „en“, null = wie Windows).
+  Wer Clippy schon vorher hatte, bleibt auf Deutsch (`SettingsStore.Migrate`). Der deutsche Text im Code ist der Schlüssel: **jeder sichtbare Text** kommt in
+  `L.T("…")`, mit Werten in `L.F($"…")`, im XAML in `{l:T '…'}`, und bekommt einen Eintrag in `Core/Language/en.txt` (Test `AllTexts_HaveEnglish` meldet
+  fehlende, aber keine Texte ganz ohne `L`). Nie auf übersetzten Text vergleichen und ihn nicht speichern; Zahlen und Tage mit `L.Culture`.
+  `App` setzt die Sprache vor dem Laden der Einstellungen (Listen mit Texten entstehen nur einmal), ein Wechsel startet Clippy, Mini-Programm und Aufnahme neu.
+  Diese beiden lesen `%AppData%\Clippy-eyt\sprache.txt`. Die Aufnahme hat wegen der GPL eine eigene Liste (`ClippyRekorder/Texts.cs`), ihre Spurnamen im Clip
+  bleiben Deutsch und werden nur für die Anzeige übersetzt. Installer: `[Messages]`/`[CustomMessages]` mit `de.` und `en.`. Changelog-Texte bleiben Deutsch.
 - **Commits:** Jeder Commit nennt eyt als Mit-Autor (eyt 27.12.2026, sonst fehlt eyt bei GitHub unter „Contributors“). Letzte Zeilen der Nachricht:
   `Co-Authored-By: eyt <68346699+BobKabo@users.noreply.github.com>`, nie die echte E-Mail. Alte Commits nicht umschreiben.
 - **Neues vom Original holen** (zuletzt 27.12.2026, Stand `e749421`): `git merge` mit `KevOnFire/clip-manager` main, nie Dateien kopieren, sonst fehlt Git
   beim nächsten Mal der gemeinsame Stand. Bewusst draußen: Feedback-Seite samt `feedback-worker/` (landet in Kevs Discord), Startbildschirm „Aufgewacht“
-  (lebt vom Auge des Wolfs), alles zu extra installiertem OBS. Danach auf `"ClipManager"` als Datenordner und auf Meldungen ohne `SiteDialog` prüfen.
+  (lebt vom Auge des Wolfs), alles zu extra installiertem OBS. Danach auf `"ClipManager"` als Datenordner, auf Meldungen ohne `SiteDialog` und auf Texte ohne `L` prüfen.
   Das Spiel-Icon steht hier unter dem Bild links neben Name und Infos, scharfkantig (`GameIconTemplate` in `SiteStyles.xaml`).
 
 ## Ziel
@@ -68,7 +75,7 @@ Aufnehmen macht die eingebaute Aufnahme (Original: OBS mit Replay-Puffer).
 
 - Kev schreibt Deutsch, locker. Antworten auf Deutsch, kurz, ohne Fachchinesisch.
 - Kev programmiert nicht selbst. Er testet die fertige .exe und mergt PRs per Klick.
-- Alle Texte in der Oberfläche sind Deutsch. Code-Kommentare auch Deutsch.
+- Texte in der Oberfläche: Deutsch, dazu Englisch (siehe „Sprachen“ oben). Code-Kommentare Deutsch.
 
 ## Feste Entscheidungen
 
@@ -116,6 +123,7 @@ Falls MediaElement bei manchen Formaten (MKV, HEVC) nicht reicht: LibVLC/mpv nur
 
 ```
 src/ClipManager.Core/     Logik ohne Oberfläche (net10.0, läuft auch unter Linux, hat Tests)
+  Language/               L (Sprache, Texte nachschlagen), en.txt (englische Texte)
   Settings/               AppSettings, SettingsStore (JSON), DiscordTier, WindowBounds (Fenstergröße merken), ThemeSettings (Farbverlauf-Design), AccentColors (Akzentfarbe + Abstufungen), SnapshotSettings (Standbild PNG/JPG, GIF-Einstellungen)
   Screen/                 TaskbarGap (2 px frei an der Kante einer automatisch ausgeblendeten Taskleiste)
   Editing/                EditTimeline (Anfang/Ende, Schnitte, entfernte Teile, Spuren, Tempo-Stellen, Zoom-Keyframes, Rückgängig), TrackEdit, SpeedRange + SpeedMap (Zeitlupe/Zeitraffer), ZoomKey + ZoomPath (Zoom-Kurve + FFmpeg-Filter), RangeSet, ClipSelection (Stelle fürs GIF: verschieben, begrenzen, Länge im Ergebnis), ClipEditState (JSON), TimeText

@@ -12,7 +12,7 @@ namespace ClipManager.Views;
 /// <summary>Daten für eine Kachel in der Bibliothek.</summary>
 public sealed class ClipTileViewModel : INotifyPropertyChanged
 {
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    private static readonly CultureInfo Numbers = L.Culture;
 
     private bool _isFavorite;
     private bool _isEdited;
@@ -48,23 +48,23 @@ public sealed class ClipTileViewModel : INotifyPropertyChanged
         }
     }
 
-    public string ToolTipText => string.IsNullOrWhiteSpace(_displayName) ? Clip.Name : $"{_displayName}\nDatei: {Path.GetFileName(Clip.Path)}";
+    public string ToolTipText => string.IsNullOrWhiteSpace(_displayName) ? Clip.Name : L.F($"{_displayName}\nDatei: {Path.GetFileName(Clip.Path)}");
 
-    public string DateText => Clip.RecordedLocal.ToString("dd.MM.yyyy · HH:mm", German);
+    public string DateText => Clip.RecordedLocal.ToString(L.T("dd.MM.yyyy · HH:mm"), Numbers);
 
     public string Details
     {
         get
         {
             var size = Clip.SizeBytes >= 1024L * 1024 * 1024
-                ? (Clip.SizeBytes / (1024d * 1024 * 1024)).ToString("0.0", German) + " GB"
-                : (Clip.SizeBytes / (1024d * 1024)).ToString("0", German) + " MB";
+                ? (Clip.SizeBytes / (1024d * 1024 * 1024)).ToString("0.0", Numbers) + " GB"
+                : (Clip.SizeBytes / (1024d * 1024)).ToString("0", Numbers) + " MB";
             if (_info is not { Height: > 0 } info)
             {
                 return size;
             }
 
-            var tracks = info.AudioTracks.Count == 1 ? "1 Spur" : $"{info.AudioTracks.Count} Spuren";
+            var tracks = info.AudioTracks.Count == 1 ? L.T("1 Spur") : L.F($"{info.AudioTracks.Count} Spuren");
             return $"{info.Height}p{Math.Round(info.Fps)} · {tracks} · {size}";
         }
     }
@@ -278,7 +278,7 @@ public sealed class ClipTileViewModel : INotifyPropertyChanged
     }
 
     public static string FormatDuration(TimeSpan d) =>
-        d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss", German) : d.ToString(@"mm\:ss", German);
+        d.TotalHours >= 1 ? d.ToString(@"h\:mm\:ss", Numbers) : d.ToString(@"mm\:ss", Numbers);
 
     private void OnPropertyChanged([CallerMemberName] string? name = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

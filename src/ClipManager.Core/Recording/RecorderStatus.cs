@@ -81,11 +81,11 @@ public sealed record RecorderStatus(RecorderState State, string Game = "", strin
     /// <summary>Text für die Anzeige unten in der Bibliothek.</summary>
     public string Text => State switch
     {
-        RecorderState.Capturing when Game.Length > 0 => $"Nimmt auf: {Game}",
-        RecorderState.Capturing => "Nimmt Bildschirm auf",
-        RecorderState.Waiting when Game.Length > 0 => $"{Game} erkannt",
-        RecorderState.Waiting => "Wartet auf Spiel",
-        RecorderState.Failed => "Aufnahme geht nicht",
-        _ => "Aufnahme aus",
+        RecorderState.Capturing when Game.Length > 0 => L.F($"Nimmt auf: {Game}"),
+        RecorderState.Capturing => L.T("Nimmt Bildschirm auf"),
+        RecorderState.Waiting when Game.Length > 0 => L.F($"{Game} erkannt"),
+        RecorderState.Waiting => L.T("Wartet auf Spiel"),
+        RecorderState.Failed => L.T("Aufnahme geht nicht"),
+        _ => L.T("Aufnahme aus"),
     };
 }

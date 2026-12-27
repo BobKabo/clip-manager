@@ -26,24 +26,24 @@ public static class ClipFileOps
         var name = newName?.Trim() ?? string.Empty;
         if (name.Length == 0)
         {
-            return "Der Name darf nicht leer sein.";
+            return L.T("Der Name darf nicht leer sein.");
         }
 
         // Windows-Regeln gelten immer, auch wenn die Tests unter Linux laufen.
         const string invalid = "<>:\"/\\|?*";
         if (name.Any(c => invalid.Contains(c) || c < 32))
         {
-            return "Diese Zeichen sind nicht erlaubt: < > : \" / \\ | ? *";
+            return L.T("Diese Zeichen sind nicht erlaubt: < > : \" / \\ | ? *");
         }
 
         if (name.EndsWith('.'))
         {
-            return "Der Name darf nicht mit einem Punkt enden.";
+            return L.T("Der Name darf nicht mit einem Punkt enden.");
         }
 
         if (name.Length > 200)
         {
-            return "Der Name ist zu lang.";
+            return L.T("Der Name ist zu lang.");
         }
 
         return null;
@@ -68,7 +68,7 @@ public static class ClipFileOps
         var sameFile = string.Equals(target, path, StringComparison.OrdinalIgnoreCase);
         if (!sameFile && File.Exists(target))
         {
-            throw new IOException($"Es gibt schon einen Clip namens \"{Path.GetFileName(target)}\".");
+            throw new IOException(L.F($"Es gibt schon einen Clip namens \"{Path.GetFileName(target)}\"."));
         }
 
         File.Move(path, target);

@@ -28,25 +28,25 @@ public static class SplashDesigns
 
     public static readonly IReadOnlyList<SplashDesign> All = new SplashDesign[]
     {
-        new(Eyt, "eyt.to", "Der Name lädt Streifen für Streifen, dahinter das Zeichen-Raster der Webseite.", new[] { SiteColors.DefaultSignal }),
-        new(Build, "Baukasten", "Das Logo fliegt in Einzelteilen rein und rastet Stück für Stück ein.", Lime),
-        new(Neon, "Neonschild", "Leuchtröhren gehen flackernd an, eine nach der anderen.", Lime),
-        new(Fill, "Vollgetankt", "Das Logo ist aus Glas und füllt sich beim Laden mit leuchtender Flüssigkeit.", Lime),
-        new(Sticker, "Holo-Sticker", "Ein Glitzer-Sticker wird direkt auf den Bildschirm geklebt.", Lime),
-        new(Line, "Ein Strich", "Eine einzige leuchtende Linie zeichnet das Logo.", Lime),
-        new(Card, "Karte", "Der bisherige Startbildschirm mit Logo und Ladebalken.", Lime),
+        new(Eyt, "eyt.to", L.T("Der Name lädt Streifen für Streifen, dahinter das Zeichen-Raster der Webseite."), new[] { SiteColors.DefaultSignal }),
+        new(Build, L.T("Baukasten"), L.T("Das Logo fliegt in Einzelteilen rein und rastet Stück für Stück ein."), Lime),
+        new(Neon, L.T("Neonschild"), L.T("Leuchtröhren gehen flackernd an, eine nach der anderen."), Lime),
+        new(Fill, L.T("Vollgetankt"), L.T("Das Logo ist aus Glas und füllt sich beim Laden mit leuchtender Flüssigkeit."), Lime),
+        new(Sticker, L.T("Holo-Sticker"), L.T("Ein Glitzer-Sticker wird direkt auf den Bildschirm geklebt."), Lime),
+        new(Line, L.T("Ein Strich"), L.T("Eine einzige leuchtende Linie zeichnet das Logo."), Lime),
+        new(Card, L.T("Karte"), L.T("Der bisherige Startbildschirm mit Logo und Ladebalken."), Lime),
     };
 
     public static readonly IReadOnlyList<SplashPreset> Presets = new SplashPreset[]
     {
         new("eyt.to", new[] { SiteColors.DefaultSignal }),
         new("Lime", Lime),
-        new("Lila", new[] { "#8B6CFF", "#C564CB", "#FF5C9A" }),
-        new("Ozean", new[] { "#7CF5D9", "#19B8E0", "#2456E8" }),
+        new(L.T("Lila"), new[] { "#8B6CFF", "#C564CB", "#FF5C9A" }),
+        new(L.T("Ozean"), new[] { "#7CF5D9", "#19B8E0", "#2456E8" }),
         new("Lava", new[] { "#FFD23F", "#FF7A18", "#D7263D" }),
-        new("Gift", new[] { "#D9FF4A", "#4CD964", "#0B8F6A" }),
-        new("Eis", new[] { "#FFFFFF", "#A9E4FF", "#5B9DFF" }),
-        new("Regenbogen", new[] { "#FF4D5E", "#FF9F1C", "#FFE14D", "#3DDC84", "#3DA5FF", "#A06CFF" }),
+        new(L.T("Gift"), new[] { "#D9FF4A", "#4CD964", "#0B8F6A" }),
+        new(L.T("Eis"), new[] { "#FFFFFF", "#A9E4FF", "#5B9DFF" }),
+        new(L.T("Regenbogen"), new[] { "#FF4D5E", "#FF9F1C", "#FFE14D", "#3DDC84", "#3DA5FF", "#A06CFF" }),
     };
 
     /// <summary>Design zur Kennung; unbekannt oder leer = Standard.</summary>

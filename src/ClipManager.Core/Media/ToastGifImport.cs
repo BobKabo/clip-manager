@@ -19,7 +19,8 @@ public static class ToastGifImport
 
     public const long MaxBytes = 200L * 1024 * 1024;
 
-    public const string DialogFilter = "GIFs, Bilder und kurze Videos|*.gif;*.webp;*.png;*.apng;*.jpg;*.jpeg;*.mp4;*.webm|Alle Dateien|*.*";
+    public static string DialogFilter =>
+        L.T("GIFs, Bilder und kurze Videos|*.gif;*.webp;*.png;*.apng;*.jpg;*.jpeg;*.mp4;*.webm|Alle Dateien|*.*");
 
     /// <summary>Gibt das fertige GIF zurück. Fehlermeldungen (<see cref="InvalidDataException"/>) sind für den Nutzer geschrieben.</summary>
     public static async Task<ToastGif> AddAsync(
@@ -29,12 +30,12 @@ public static class ToastGifImport
         var file = new FileInfo(source);
         if (!file.Exists)
         {
-            throw new InvalidDataException($"„{file.Name}“ gibt es nicht.");
+            throw new InvalidDataException(L.F($"„{file.Name}“ gibt es nicht."));
         }
 
         if (file.Length > MaxBytes)
         {
-            throw new InvalidDataException($"„{file.Name}“ ist zu groß. Nimm ein GIF oder ein kurzes Video von ein paar Sekunden.");
+            throw new InvalidDataException(L.F($"„{file.Name}“ ist zu groß. Nimm ein GIF oder ein kurzes Video von ein paar Sekunden."));
         }
 
         // Dasselbe GIF nochmal = dieselbe Kachel
@@ -55,10 +56,10 @@ public static class ToastGifImport
         try
         {
             var frames = await GifFrames.ExtractToAsync(runner, paths, source, temp, MaxSize, MaxFrames, minFrames: 1, cancellationToken).ConfigureAwait(false)
-                ?? throw new InvalidDataException($"„{file.Name}“ kann Clippy leider nicht lesen.");
+                ?? throw new InvalidDataException(L.F($"„{file.Name}“ kann Clippy leider nicht lesen."));
             var (width, height) = PngSize(frames.FramePath(0));
             var name = Path.GetFileNameWithoutExtension(source).Trim();
-            var gif = new ToastGif(id, name.Length > 0 ? name : "Mein GIF", ToastGifs.FolderFor(id, root), frames.Fps, frames.Count, width, height,
+            var gif = new ToastGif(id, name.Length > 0 ? name : L.T("Mein GIF"), ToastGifs.FolderFor(id, root), frames.Fps, frames.Count, width, height,
                 await IsTransparentAsync(runner, paths.Ffmpeg, temp, cancellationToken).ConfigureAwait(false), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             await File.WriteAllTextAsync(Path.Combine(temp, ToastGifs.InfoFile), ToastGifs.Info(gif), cancellationToken).ConfigureAwait(false);
             if (Directory.Exists(gif.Folder))
