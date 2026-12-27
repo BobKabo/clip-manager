@@ -35,6 +35,7 @@ Drück beim Spielen **F9** und Clippy speichert die letzte Minute als Clip. Dana
 - **Clip per Taste:** F9 (änderbar) speichert die letzten 30 Sekunden bis 5 Minuten. Bis dahin liegt alles nur im Arbeitsspeicher
 - **Spiele von selbst erkennen:** Nur das Spiel kommt ins Bild, nicht der Desktop. Der Clip heißt gleich nach dem Spiel
 - **Bis zu sechs Tonspuren:** alles gemischt, Spiel, Mikro, Discord, Musik und Browser. Welche Programme das sind, wählst du aus
+- **Mikro einstellen:** Gerät auswählen, live sehen, wie laut du im Clip bist, und lauter oder leiser stellen, auch mitten im Spiel
 - **Läuft nebenher:** sitzt neben der Uhr, auch wenn Clippy zu ist, und startet auf Wunsch mit Windows
 - **Schnell:** nimmt mit der Grafikkarte auf (NVIDIA, AMD oder Intel), sonst mit dem Prozessor
 - **Einblendungen auf dem Monitor:** wenn ein Clip gespeichert wurde, wenn ein Spiel aufgenommen wird („Recording: Valorant“) und wenn dein Mikro länger nichts aufnimmt. Viele Designs, für den Clip auch eigene GIFs. Alle drei sind am Anfang aus
@@ -78,7 +79,7 @@ Drück beim Spielen **F9** und Clippy speichert die letzte Minute als Clip. Dana
 Neue Clips heißen nach dem Spiel, zum Beispiel `Valorant 2026-12-11 20-15-03.mp4`.
 
 - **Welche Spiele?** Alles aus Steam, Epic, GOG, Riot und anderen Bibliotheken. Unbekannte Programme zählen nur im Vollbild als Spiel, Browser und Videoplayer nie.
-- **Doch kein Spiel?** Im Fenster der Aufnahme auf **Das ist kein Spiel** klicken, dann lässt Clippy das Programm in Ruhe.
+- **Doch kein Spiel?** Unter **Einstellungen → Aufnahme** auf **Das ist kein Spiel** klicken, dann lässt Clippy das Programm in Ruhe.
 - **Kein Bild vom Spiel?** Stell die Aufnahme auf **Ganzer Bildschirm**. Läuft das Spiel als Administrator, starte auch Clippy so.
 - **In der Bibliothek:** Oben unter **Alle Spiele** wählst du ein Spiel aus oder suchst danach.
 - **Clips aus anderen Programmen:** Auch Dateinamen von OBS, SteelSeries und NVIDIA werden erkannt, wenn das Spiel vor dem Datum steht.
@@ -108,7 +109,7 @@ Die Datei heißt aus technischen Gründen weiter `ClipManager.exe`, genau wie im
 ## Erste Schritte
 
 1. **Aufnahme einschalten:** Beim ersten Start auf **Mit Clippy aufnehmen** klicken, später geht das unter **Einstellungen → Aufnahme**. Dort lässt du sie auf Wunsch auch mit Windows starten.
-2. **Programme auswählen:** Im Fenster der Aufnahme festlegen, was Musik, Browser und Discord ist. Jedes bekommt eine eigene Tonspur.
+2. **Programme auswählen:** Auf derselben Seite festlegen, was Musik, Browser und Discord ist. Jedes bekommt eine eigene Tonspur.
 3. **Spielen und F9 drücken.** Der Clip liegt danach in „Videos\Clippy“ und steht von selbst in der Bibliothek.
 4. **Clip anklicken, schneiden, exportieren.**
 

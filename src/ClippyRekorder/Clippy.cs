@@ -5,8 +5,9 @@ using System.Text;
 namespace ClippyRekorder;
 
 /// <summary>
-/// Verbindung zu Clippy. Beide bleiben eigene Programme: Clippy liest nur eine kleine Textdatei mit dem Stand, das Mini-Programm
-/// für die Einblendungen bekommt eine kurze Nachricht. Läuft beides nicht, nimmt der Rekorder trotzdem auf.
+/// Verbindung zu Clippy. Beide bleiben eigene Programme: Clippy liest eine kleine Textdatei mit dem Stand, ändert die
+/// Einstellungen in <see cref="RecorderSettings"/> und meldet sich über benannte Ereignisse (<see cref="Program"/>). Das Mini-Programm für die
+/// Einblendungen bekommt eine kurze Nachricht. Läuft beides nicht, nimmt der Rekorder trotzdem auf.
 /// </summary>
 internal static class Clippy
 {
@@ -14,6 +15,7 @@ internal static class Clippy
     private static readonly string StatusFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Clippy-eyt", "rekorder.txt");
 
+    private const string ChoosingKey = @"Local\ClippyEytRekorderTasteWaehlen";
     private static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(5);
     private static readonly string AppPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "ClipManager.exe"));
 
@@ -23,11 +25,12 @@ internal static class Clippy
     /// <summary>Der Rekorder liegt in Clippys Programmordner unter „rekorder“.</summary>
     public static bool IsInstalled => File.Exists(AppPath);
 
-    public static void Open()
+    /// <param name="recorderPage">Gleich Einstellungen → Aufnahme zeigen. Läuft Clippy schon, kommt es damit nach vorne.</param>
+    public static void Open(bool recorderPage = false)
     {
         try
         {
-            Process.Start(new ProcessStartInfo(AppPath) { UseShellExecute = true })?.Dispose();
+            Process.Start(new ProcessStartInfo(AppPath, recorderPage ? "--aufnahme" : "") { UseShellExecute = true })?.Dispose();
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
         {
@@ -35,27 +38,55 @@ internal static class Clippy
         }
     }
 
-    /// <param name="state">capturing, waiting, failed oder closed.</param>
-    /// <param name="mic">ok, silent oder off (kein Mikro eingestellt).</param>
-    public static void WriteStatus(string state, string game, string clipFolder, string mic)
+    /// <summary>Schreibt den Stand, wenn er sich geändert hat, sonst alle 5 s als Lebenszeichen.</summary>
+    public static void WriteStatus(Status status)
     {
-        var text = $"state={state}\ngame={game}\nfolder={clipFolder}\nmic={mic}\n";
+        var text = status.ToText();
         if (text == _written && DateTime.UtcNow - _writtenAt < Heartbeat)
         {
             return;
         }
 
-        _written = text;
-        _writtenAt = DateTime.UtcNow;
         try
         {
+            // Erst daneben schreiben und dann tauschen: So liest Clippy nie eine halbe Datei
             Directory.CreateDirectory(Path.GetDirectoryName(StatusFile)!);
-            File.WriteAllText(StatusFile, $"{text}time={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}\n");
+            var part = StatusFile + ".neu";
+            File.WriteAllText(part, $"{text}time={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}\n");
+            File.Move(part, StatusFile, overwrite: true);
+            _written = text;
+            _writtenAt = DateTime.UtcNow;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Clippy liest gerade, beim nächsten Mal klappt es
             _written = "";
+        }
+    }
+
+    /// <summary>Clippy fragt gerade eine neue Clip-Taste ab. Solange gibt es diesen Namen in Windows.</summary>
+    public static bool IsChoosingKey
+    {
+        get
+        {
+            try
+            {
+                if (!EventWaitHandle.TryOpenExisting(ChoosingKey, out var handle))
+                {
+                    return false;
+                }
+
+                handle.Dispose();
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true; // Es gibt ihn, Clippy läuft nur als Administrator
+            }
+            catch (IOException)
+            {
+                return false;
+            }
         }
     }
 

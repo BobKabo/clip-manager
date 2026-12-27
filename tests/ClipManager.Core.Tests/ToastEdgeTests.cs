@@ -288,10 +288,10 @@ public partial class ToastEdgeTests
         Assert.Contains($"FindWindow(\"{ToastSignal.WindowClass}\"", recorder);
         Assert.Contains($"0x{ToastSignal.CopyDataId:X}", recorder);
         Assert.Contains($"\"{AppIdentity.DataFolder}\", \"{Path.GetFileName(RecorderStatus.DefaultPath)}\"", recorder);
-        var window = File.ReadAllText(RepoFile("src", "ClippyRekorder", "MainWindow.xaml.cs"));
+        var engine = File.ReadAllText(RepoFile("src", "ClippyRekorder", "Engine.cs"));
         foreach (var name in new[] { ToastSignal.Clip, ToastSignal.Start, ToastSignal.MicSilent, ToastSignal.MicBack, ToastSignal.MicOff })
         {
-            Assert.Contains($"\"{name}\"", window);
+            Assert.Contains($"\"{name}\"", engine);
         }
     }
 

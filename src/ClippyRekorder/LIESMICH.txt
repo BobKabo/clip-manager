@@ -1,6 +1,7 @@
 CLIPPY AUFNAHME
 
-Nimmt Clips auf, ohne dass OBS installiert ist. Gehört zu Clippy, ist aber ein eigenes Programm.
+Nimmt Clips auf, ohne dass OBS installiert ist. Gehört zu Clippy, ist aber ein eigenes Programm. Ein Fenster hat es nicht:
+Zu sehen ist nur das Symbol neben der Uhr, einstellen kann man alles in Clippy unter Einstellungen, Aufnahme.
 
 Unbekannte Spiele erkennt die Aufnahme nur im Vollbild. Wird ein Spiel nicht erkannt, unter "Bild" auf "Ganzer Bildschirm" stellen.
 Läuft das Spiel als Administrator, muss auch Clippy als Administrator laufen.
@@ -21,5 +22,4 @@ https://github.com/obsproject/obs-deps
 
 ObsKit.NET 1.7.0 (GPL-2.0-only): https://github.com/Segergren/ObsKit.NET
 
-Außerdem drin: die .NET-Laufzeit (MIT, https://github.com/dotnet), die Visual-C++-Laufzeit von Microsoft
-und die Schrift JetBrains Mono (SIL Open Font License 1.1, https://github.com/JetBrains/JetBrainsMono).
+Außerdem drin: die .NET-Laufzeit (MIT, https://github.com/dotnet) und die Visual-C++-Laufzeit von Microsoft.

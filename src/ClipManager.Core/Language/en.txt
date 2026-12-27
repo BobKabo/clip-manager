@@ -3384,3 +3384,295 @@ Clippy startet dafür kurz neu. Läuft gerade die Aufnahme, fängt sie dabei neu
 
 Neu starten
 = Restart
+
+# Aufnahme (Einstellungen)
+{0} geht auch im Spiel
+= {0} also works in-game
+
+Noch kein Clip
+= No clip yet
+
+Clip nicht gespeichert
+= Clip not saved
+
+Dein letzter Clip erscheint hier.
+= Your latest clip shows up here.
+
+Die Datei liegt nicht mehr im Clip-Ordner.
+= The file is no longer in the clip folder.
+
+{0} MB · {1} Tonspuren · Klick zeigt die Datei
+= {0} MB · {1} audio tracks · click shows the file
+
+Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip.
+= The old test recorder is still running too. Close it, otherwise both save the same clip.
+
+OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild.
+= OBS is running too. Close it, otherwise Clippy might not get a picture of the game.
+
+Die Aufnahme läuft nicht mehr. Clippy startet sie neu.
+= The recording isn't running anymore. Clippy is restarting it.
+
+Die Aufnahme läuft als Administrator, Clippy nicht. Beende sie über ihr Symbol neben der Uhr und starte sie hier neu.
+= The recording runs as administrator, Clippy doesn't. Quit it with its icon next to the clock and start it again here.
+
+Die Einstellung ließ sich nicht speichern: {0}
+= The setting could not be saved: {0}
+
+Ein voller Clip hat ungefähr {0} MB. So viel Arbeitsspeicher braucht die Aufnahme auch.
+= A full clip is about {0} MB. The recording needs that much memory too.
+
+Zählt nicht als Spiel: {0}
+= Doesn't count as a game: {0}
+
+Programm für {0}
+= Program for {0}
+
+Aus
+= Off
+
+Anderes Programm …
+= Other program …
+
+Programme|*.exe
+= Programs|*.exe
+
+Standard von Windows
+= Windows default
+
+Nicht angeschlossen
+= Not connected
+
+Kein Mikro da. Steck es an oder wähle ein anderes.
+= No mic found. Plug it in or choose another one.
+
+Windows lässt Clippy nicht an das Mikro. Erlaube es in den Windows-Einstellungen unter Datenschutz, Mikrofon.
+= Windows doesn't let Clippy use the mic. Allow it in the Windows settings under Privacy, Microphone.
+
+Das Mikro lässt sich gerade nicht anhören. Vielleicht benutzt es ein anderes Programm allein.
+= Can't listen to the mic right now. Another program may have it all to itself.
+
+Von diesem Mikro kommt gar nichts. Ist es stumm geschaltet?
+= Nothing at all is coming from this mic. Is it muted?
+
+Zu laut, das klingt im Clip verzerrt. Zieh den Regler nach links.
+= Too loud, this will sound distorted in the clip. Move the slider to the left.
+
+Rede wie im Spiel. Gut ist es, wenn der Balken etwa drei Viertel voll wird und nie rot.
+= Talk like you do in-game. It's good when the bar gets about three quarters full and never turns red.
+
+Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5.
+= This key doesn't work. Use an F key, a letter, a digit or mouse 4/5.
+
+Drück eine Taste …
+= Press a key …
+
+{0} · Ändern
+= {0} · Change
+
+Auch Maus 4 und 5 (Daumentasten), dafür die Maus über Clippy lassen. Esc bricht ab.
+= Mouse 4 and 5 (thumb buttons) work too, keep the mouse over Clippy for that. Esc cancels.
+
+Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip.
+= Careful: this key also saves a clip every time you type it.
+
+Wohin sollen die Clips?
+= Where should the clips go?
+
+Das lässt sich gerade nicht öffnen.
+= This can't be opened right now.
+
+Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek.
+= Keeps running next to the clock, even when Clippy is closed. Detects games by itself, new clips go straight to the library.
+
+Das ist kein Spiel
+= This isn't a game
+
+Clip speichern
+= Save clip
+
+Letzten Clip zeigen
+= Show latest clip
+
+Kein Spiel erfasst, das Bild ist vermutlich schwarz.
+= No game captured, the picture is probably black.
+
+Tonspuren im Clip
+= Audio tracks in the clip
+
+Clip-Ordner öffnen
+= Open clip folder
+
+Clip-Ordner ändern
+= Change clip folder
+
+Ändern …
+= Change …
+
+Protokoll öffnen
+= Open log
+
+Hilft beim Suchen, wenn etwas nicht klappt
+= Helps find out what went wrong
+
+BILD UND TASTE
+= PICTURE AND KEY
+
+Gilt sofort. Bei jeder Änderung fängt der Puffer von vorne an.
+= Applies right away. Every change starts the buffer over.
+
+Clip-Taste
+= Clip key
+
+Clip-Taste ändern
+= Change clip key
+
+Aus Liste
+= From list
+
+Clip-Länge
+= Clip length
+
+Qualität
+= Quality
+
+MIKRO
+= MIC
+
+Kommt auf eine eigene Tonspur. Gerät und Lautstärke kannst du auch mitten im Spiel ändern, der Puffer läuft weiter.
+= Goes on its own audio track. You can change device and volume even mid-game, the buffer keeps running.
+
+Mikro mit aufnehmen
+= Record the mic too
+
+Gerät
+= Device
+
+Mikro auswählen
+= Choose mic
+
+So laut bist du im Clip
+= How loud you are in the clip
+
+Lauter oder leiser
+= Louder or quieter
+
+Mikro-Lautstärke
+= Mic volume
+
+Doppelklick: zurück auf 0 dB
+= Double-click: back to 0 dB
+
+EIGENE TONSPUREN
+= OWN AUDIO TRACKS
+
+Diese Programme kannst du später einzeln lauter, leiser oder stumm schalten. Mikro und Spiel haben schon eine eigene Spur, das Spiel nur nicht beim ganzen Bildschirm.
+= You can later make each of these programs louder, quieter or silent. Mic and game already have their own track, except the game when recording the whole screen.
+
+Liste leeren
+= Clear list
+
+Aufnahme läuft nicht
+= Recording isn't running
+
+Nimmt nicht auf
+= Not recording
+
+Nimmt auf:
+= Recording:
+
+Nimmt auf
+= Recording
+
+Erkannt:
+= Detected:
+
+Ohne sie wird kein Clip gespeichert.
+= Without it no clip gets saved.
+
+Genaueres steht im Protokoll.
+= Details are in the log.
+
+Gleich geht es los.
+= Just a moment.
+
+Alles auf dem Hauptmonitor landet im Clip.
+= Everything on your main monitor ends up in the clip.
+
+Vom Spiel kommt kein Bild. Stell „Bild“ auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so.
+= No picture from the game. Set “Image” to “Whole screen”. If the game runs as administrator, start Clippy that way too.
+
+Das Bild kommt gleich.
+= The picture is on its way.
+
+Bereit. Starte dein Spiel, der Rest geht von selbst.
+= Ready. Start your game, the rest happens by itself.
+
+Aufnahme startet
+= Recording is starting
+
+Speichert …
+= Saving …
+
+Gespeichert
+= Saved
+
+Nochmal versuchen
+= Try again
+
+Aufnahme starten
+= Start recording
+
+Aufnahme neu starten
+= Restart recording
+
+Nur das Spiel
+= Only the game
+
+Ganzer Bildschirm
+= Whole screen
+
+Spart Platz
+= Saves space
+
+Mittel
+= Medium
+
+Hoch
+= High
+
+{0} von {1} s bereit
+= {0} of {1} s ready
+
+Video: {0}
+= Video: {0}
+
+Clippy läuft schon, und zwar als Administrator. Hol es über die Taskleiste nach vorne.
+= Clippy is already running, as administrator. Bring it to the front from the taskbar.
+
+Klick: Aufnahme ansehen und einstellen
+= Click: view and set up the recording
+
+Einfg
+= Ins
+
+Pos1
+= Home
+
+Ende
+= End
+
+Bild auf
+= Page up
+
+Bild ab
+= Page down
+
+Rollen
+= Scroll lock
+
+Maus 4
+= Mouse 4
+
+Maus 5
+= Mouse 5

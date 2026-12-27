@@ -42,6 +42,8 @@ public sealed class Recorder : IDisposable
 
     /// <summary>Leiser ist nur noch digitale Stille (dB). Echte Mikros rauschen lauter, auch wenn niemand redet.</summary>
     private const float MicSilenceDb = -88;
+    private AudioInputCapture? _mic;
+    private string? _micDevice;
     private AudioMeter? _micMeter;
     private DateTime _micStarted;
     private long _micHeard; // Ticks, geschrieben vom Ton-Thread
@@ -109,7 +111,7 @@ public sealed class Recorder : IDisposable
         var folder = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(folder, "obs.dll")))
         {
-            throw new RecorderException(Texts.T("Der OBS-Kern fehlt. Bitte das ZIP ganz entpacken und das Programm aus diesem Ordner starten."));
+            throw new RecorderException(Texts.T("Der Aufnahme-Kern fehlt. Installier Clippy bitte neu."));
         }
 
         _canvas = Even(monitor);
@@ -255,7 +257,7 @@ public sealed class Recorder : IDisposable
 
     /// <summary>
     /// Wirft das schwarze Warten aufs Spiel weg, sonst fängt jeder Clip aus der ersten Minute damit an. false = es wird gerade gespeichert.
-    /// Startet der Puffer nicht wieder, ist <see cref="IsRunning"/> false und das Fenster baut alles neu auf.
+    /// Startet der Puffer nicht wieder, ist <see cref="IsRunning"/> false und <see cref="Engine"/> baut alles neu auf.
     /// </summary>
     private bool EmptyBuffer()
     {
@@ -414,9 +416,11 @@ public sealed class Recorder : IDisposable
 
         if (settings.Microphone)
         {
-            var mic = AudioInputCapture.FromDefault("Mikro");
-            AddTrack("Mikro", inMix: true, mic);
-            ListenTo(mic);
+            _micDevice = settings.MicrophoneDevice;
+            _mic = _micDevice is null ? AudioInputCapture.FromDefault("Mikro") : AudioInputCapture.FromDevice(_micDevice, "Mikro");
+            _mic.VolumeDb = settings.MicrophoneDb;
+            AddTrack("Mikro", inMix: true, _mic);
+            ListenTo(_mic);
         }
 
         // Beim Bildschirm steckt der Ton dieser Programme schon im PC-Ton: nicht doppelt auf Spur 1
@@ -436,14 +440,39 @@ public sealed class Recorder : IDisposable
         Tracks = tracks;
     }
 
-    private void ListenTo(Source mic)
+    /// <summary>Anderes Mikro oder andere Lautstärke, der Puffer läuft dabei weiter. Vom selben Thread wie <see cref="Apply"/>.</summary>
+    public void SetMic(RecorderSettings settings)
+    {
+        if (_mic is null)
+        {
+            return; // Gerade läuft nichts, Apply nimmt gleich die neuen Werte
+        }
+
+        _mic.VolumeDb = settings.MicrophoneDb;
+        if (settings.MicrophoneDevice != _micDevice)
+        {
+            _micDevice = settings.MicrophoneDevice;
+            _mic.SetDevice(_micDevice ?? "default");
+            ResetMicSilence();
+        }
+
+        Log.Write($"Mikro: {_micDevice ?? "Standard"}, {settings.MicrophoneDb} dB");
+    }
+
+    private void ResetMicSilence()
     {
         _micStarted = DateTime.UtcNow;
-        _micHeard = 0;
+        Interlocked.Exchange(ref _micHeard, 0);
+    }
+
+    private void ListenTo(Source mic)
+    {
+        ResetMicSilence();
         _micMeter = new AudioMeter(FaderType.Log);
         _micMeter.LevelsUpdated += (_, levels) =>
         {
-            foreach (var peak in levels.Peak)
+            // Vor dem Regler gemessen, sonst gälte ein leise gestelltes Mikro als stumm
+            foreach (var peak in levels.InputPeak)
             {
                 if (peak > MicSilenceDb)
                 {
@@ -556,6 +585,7 @@ public sealed class Recorder : IDisposable
 
         _micMeter?.Dispose();
         _micMeter = null;
+        _mic = null;
         _scene?.Dispose();
         _scene = null;
         _game = null;
