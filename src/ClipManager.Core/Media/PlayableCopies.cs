@@ -32,6 +32,9 @@ public sealed class PlayableCopies
         return Path.Combine(_cacheDirectory, Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(key))) + Extension);
     }
 
+    /// <summary>Gibt es schon eine Kopie, kam der Player mit dem Original nicht klar: dann gleich die Kopie nehmen.</summary>
+    public bool Exists(ClipFile clip) => File.Exists(PathFor(clip));
+
     /// <summary>
     /// FFmpeg-Argumente. Viele Schlüsselbilder und keine B-Bilder, damit das Springen in der Zeitleiste flott ist.
     /// Bild und Ton fangen beide bei 0 an, damit die Zeiten zu Schnitten und Tonspuren passen.

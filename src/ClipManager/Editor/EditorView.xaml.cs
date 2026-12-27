@@ -93,7 +93,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             // Erstes Bild anzeigen, ohne abzuspielen.
             _started = true;
-            if (PlayableCopies.IsNeededFor(_clip.Path))
+            if (PlayableCopies.IsNeededFor(_clip.Path) || App.PlayableCopies.Exists(_clip))
             {
                 _ = OpenCopyAsync(null);
             }
@@ -203,7 +203,6 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private IntPtr _monitor;
     private DispatcherTimer? _monitorTimer;
     private bool _reopening;
-    private TimeSpan _reopenAt;
     private bool _reopenPlay;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -393,13 +392,68 @@ public partial class EditorView : System.Windows.Controls.UserControl
             SetPlaying(false);
         }
 
-        _reopenAt = _pausedAt;
         _reopening = true;
         LoadingText.Visibility = Visibility.Visible;
         Player.Close();
         Player.Source = null;
         OpenPlayer(_playPath);
     }
+
+    private int _failuresOfFile;
+    private bool _recoveryQueued;
+
+    /// <summary>
+    /// Der Windows-Player ist mitten im Clip ausgestiegen. Kommt bei manchen MOV vor, wenn man sie nach dem Ende
+    /// nochmal abspielt (27.12.2026). An derselben Stelle weitermachen statt nur eine Meldung zu zeigen.
+    /// </summary>
+    private void RecoverPlayer(string message)
+    {
+        if (_closed || _clipReleased || _copying || _playerFailed)
+        {
+            return;
+        }
+
+        // Fällt der Player beim Neuöffnen nochmal aus, zählt weiter, was vor dem ersten Mal lief.
+        if (!_reopening || _playing)
+        {
+            _reopenPlay = _playing;
+        }
+
+        _reopening = true;
+        if (_playing)
+        {
+            SetPlaying(false);
+        }
+
+        LoadingText.Visibility = Visibility.Visible;
+        Player.Close();
+        Player.Source = null;
+        switch (PlayerRecovery.Next(++_failuresOfFile, _copyTried))
+        {
+            case PlayerRecoveryStep.Reopen:
+                OpenPlayer(_playPath);
+                _ = ReopenWatchdogAsync(_failuresOfFile);
+                break;
+            case PlayerRecoveryStep.UseCopy:
+                _failuresOfFile = 0;
+                _ = OpenCopyAsync(message);
+                break;
+            default:
+                ShowPlayerError(message);
+                break;
+        }
+    }
+
+    /// <summary>Öffnet der Player nach einem Ausfall gar nicht mehr (ohne Fehler), geht es mit dem nächsten Schritt weiter.</summary>
+    private async Task ReopenWatchdogAsync(int failure)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        if (_reopening && _failuresOfFile == failure)
+        {
+            RecoverPlayer("Der Clip ließ sich nicht wieder öffnen.");
+        }
+    }
+
     private bool _closed;
 
     /// <summary>Bricht das Auslesen von Ton und Filmstreifen ab, wenn der Clip gelöscht oder ersetzt wird (FFmpeg hält ihn sonst fest).</summary>
@@ -512,11 +566,14 @@ public partial class EditorView : System.Windows.Controls.UserControl
         LoadingText.Visibility = Visibility.Collapsed;
         if (_reopening)
         {
-            // Player wurde nach einem Bildschirmwechsel neu geöffnet: nur die alte Stelle wiederherstellen.
+            // Player wurde neu geöffnet (Bildschirmwechsel oder Ausfall): nur die alte Stelle wiederherstellen.
+            // Wer inzwischen gesprungen ist oder auf Play gedrückt hat, bleibt dort.
             _reopening = false;
-            Seek(_reopenAt);
-            _pendingSeek = _reopenAt;
-            if (_reopenPlay)
+            var at = _audio != null ? Position : _pausedAt;
+            Seek(at);
+            _pendingSeek = at;
+            _ = LoadVideoEndAsync(App.LocateFfmpeg()?.Ffprobe);
+            if (_reopenPlay || _playing)
             {
                 SetPlaying(true);
             }
@@ -793,12 +850,29 @@ public partial class EditorView : System.Windows.Controls.UserControl
             return;
         }
 
+        if (_timeline != null)
+        {
+            // Nicht mitten in der Meldung des Players schließen und neu öffnen. Manchmal meldet er denselben Ausfall zweimal.
+            if (!_recoveryQueued)
+            {
+                _recoveryQueued = true;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    _recoveryQueued = false;
+                    RecoverPlayer(message);
+                });
+            }
+
+            return;
+        }
+
         ShowPlayerError(message);
     }
 
     private async void ShowPlayerError(string message)
     {
         _playerFailed = true;
+        _reopening = false;
         LoadingText.Text = "Vorschau nicht möglich";
         var open = await Dialogs.ConfirmAsync(
             "Vorschau nicht möglich",
@@ -879,7 +953,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             // Bild am Ton ausrichten, wenn sie auseinanderlaufen (der Ton wird nie zurückgesetzt).
             // Nach einem Sprung braucht der Windows-Player etwas, bis seine Position wieder stimmt.
-            if (_audio != null && !_videoEnded && DateTime.UtcNow - _lastAudioSync > TimeSpan.FromMilliseconds(400)
+            if (_audio != null && !_videoEnded && !_reopening && DateTime.UtcNow - _lastAudioSync > TimeSpan.FromMilliseconds(400)
                 && DateTime.UtcNow - _lastSeekAt > TimeSpan.FromMilliseconds(1500))
             {
                 SyncVideoToAudio(pos);
@@ -1029,6 +1103,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         // Selbst gestartet oder angehalten: nicht mehr von selbst starten, wenn der Ton fertig ist.
         _autoStartPending = false;
+        _reopenPlay = false;
 
         if (!_playing && PreviewCutsCheck.IsChecked == true)
         {
