@@ -509,7 +509,7 @@ public partial class LibraryView : UserControl
 
     /// <summary>
     /// Baut die Einträge der Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, Nicht erkannt, dann alle erkannten
-    /// Spiele (meiste Clips zuerst) und bei mehreren Clip-Ordnern die Ordner. Gezählt werden die nicht versteckten Clips.
+    /// Spiele (meiste Clips zuerst) und die Clip-Ordner mit Unterordnern (ein einzelner ohne Unterordner wäre dasselbe wie „Alle Spiele“). Gezählt werden die nicht versteckten Clips.
     /// Die bisherige Auswahl bleibt, solange es sie noch gibt.
     /// </summary>
     private void UpdateGameChoices()
@@ -524,13 +524,17 @@ public partial class LibraryView : UserControl
         };
         items.AddRange(games.Select(g => new GameChoice(g.Name, Game: g.Key, Count: g.Count)));
 
-        var folders = App.Settings.ClipFolders;
+        var folders = ClipFolders.Tree(visible, App.Settings.ClipFolders);
         if (folders.Count > 1)
         {
-            items.AddRange(folders.Select(f => new GameChoice(
-                Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : f,
-                Folder: f,
-                Count: visible.Count(c => AppSettingsPathEquals(f, c.RootFolder)))));
+            var arrows = folders.Any(f => f.HasChildren);
+            items.AddRange(folders.Select(f => new GameChoice(f.Name, Folder: f.Path, Count: f.Count)
+            {
+                ParentFolder = f.Parent,
+                Depth = f.Depth,
+                CanExpand = f.HasChildren,
+                HasArrowSpace = arrows,
+            }));
         }
 
         _gameChoices = items;
@@ -565,8 +569,15 @@ public partial class LibraryView : UserControl
             .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
         var games = _gameChoices.Where(c => c.Game is { } g && g != ClipGames.UnknownKey)
             .Where(c => ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+
+        // Ordner: normal zum Aufklappen, bei der Suche alle Treffer flach mit dem Ordner darüber dahinter.
         var folders = _gameChoices.Where(c => c.Folder != null)
-            .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+            .Where(c => searching ? ClipGames.Matches(c.Label, search) : IsShownInTree(c))
+            .Select(Mark)
+            .Select(c => searching
+                ? c with { Depth = 0, CanExpand = false, HasArrowSpace = false, Hint = FolderChoice(c.ParentFolder) is { } p ? $"  in {p.Label}" : string.Empty }
+                : c with { IsExpanded = c.CanExpand && _openFolders.Contains(c.Folder!) })
+            .ToList();
 
         var list = new List<GameChoice>(top);
         if (games.Count > 0)
@@ -595,6 +606,7 @@ public partial class LibraryView : UserControl
             return;
         }
 
+        OpenFoldersToSelection();
         GameSearch.Text = string.Empty;
         FillGameList();
         GamePopup.IsOpen = true;
@@ -672,7 +684,15 @@ public partial class LibraryView : UserControl
     {
         if (sender is ListBoxItem { DataContext: GameChoice { IsHeader: false } choice })
         {
-            PickGame(choice);
+            if (choice.CanExpand && IsOnArrow(e.OriginalSource as DependencyObject))
+            {
+                ToggleFolder(choice);
+            }
+            else
+            {
+                PickGame(choice);
+            }
+
             e.Handled = true;
         }
     }
@@ -684,9 +704,6 @@ public partial class LibraryView : UserControl
         ShowGameChoice();
         ApplyFilter(resetPage: true);
     }
-
-    private static bool AppSettingsPathEquals(string a, string? b) =>
-        b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // ---------- Vorschaubilder und Infos ----------
 
@@ -953,7 +970,7 @@ public partial class LibraryView : UserControl
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer?.Stop();
-            StartPreview(grid);
+            _ = StartPreviewAsync(grid);
         };
         _hoverTimer.Start();
     }
@@ -966,7 +983,54 @@ public partial class LibraryView : UserControl
         }
     }
 
-    private void StartPreview(Grid grid)
+    /// <summary>Bricht das Erstellen der abspielbaren Kopie ab, wenn die Maus vorher weitergeht.</summary>
+    private CancellationTokenSource? _hoverCopy;
+
+    /// <summary>WebM kann der Windows-Player nicht: erst die abspielbare Kopie holen, dann loslegen.</summary>
+    private async Task StartPreviewAsync(Grid grid)
+    {
+        if (grid.DataContext is not ClipTileViewModel tile)
+        {
+            return;
+        }
+
+        var path = tile.Clip.Path;
+        if (PlayableCopies.IsNeededFor(path))
+        {
+            if (App.LocateFfmpeg() is not { } ffmpeg || !File.Exists(path))
+            {
+                return;
+            }
+
+            var cts = _hoverCopy = new CancellationTokenSource();
+            try
+            {
+                var copy = await App.PlayableCopies.GetOrCreateAsync(ffmpeg.Ffmpeg, tile.Clip, tile.Info, null, cts.Token);
+                if (copy == null || cts.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                path = copy;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Vorschau für \"{path}\" konnte nicht vorbereitet werden", ex);
+                return;
+            }
+        }
+
+        if (ReferenceEquals(grid.DataContext, tile))
+        {
+            StartPreview(grid, path);
+        }
+    }
+
+    private void StartPreview(Grid grid, string path)
     {
         if (!ReferenceEquals(grid, _hoverGrid) || grid.DataContext is not ClipTileViewModel tile || !File.Exists(tile.Clip.Path))
         {
@@ -1007,7 +1071,7 @@ public partial class LibraryView : UserControl
             player.Play();
         };
         player.MediaFailed += (_, _) => StopPreviews();
-        player.Source = new Uri(tile.Clip.Path);
+        player.Source = new Uri(path);
 
         // Über dem Vorschaubild, aber unter Dauer, Schere und Glasstreifen
         var index = Math.Min(2, grid.Children.Count);
@@ -1022,6 +1086,8 @@ public partial class LibraryView : UserControl
     {
         _hoverTimer?.Stop();
         _hoverTimer = null;
+        _hoverCopy?.Cancel();
+        _hoverCopy = null;
         if (_hoverPlayer is { } player)
         {
             player.Stop();
@@ -1044,7 +1110,8 @@ public partial class LibraryView : UserControl
 
     private void UpdatePreviewProgress()
     {
-        if (_hoverPlayer is not { } player || _hoverTile is not { } tile || !player.NaturalDuration.HasTimeSpan)
+        if (_hoverPlayer is not { } player || _hoverTile is not { } tile
+            || ClipLength.Best(tile.Info?.Duration, player.NaturalDuration.HasTimeSpan ? player.NaturalDuration.TimeSpan : null) is not { } length)
         {
             return;
         }
@@ -1056,7 +1123,7 @@ public partial class LibraryView : UserControl
             position = jump;
         }
 
-        tile.PreviewProgress = ClipPreview.Progress(tile.KeptRanges, position, player.NaturalDuration.TimeSpan);
+        tile.PreviewProgress = ClipPreview.Progress(tile.KeptRanges, position, length);
     }
 
     /// <summary>Clip neben <paramref name="path"/> in der aktuellen Reihenfolge (Filter + Sortierung), sonst null.</summary>

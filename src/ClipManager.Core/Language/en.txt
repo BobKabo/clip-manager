@@ -2785,12 +2785,6 @@ Mehr
 Clips nach Spiel (oder Ordner) anzeigen
 = Show clips by game (or folder)
 
-Spiel suchen …
-= Search games …
-
-Kein Spiel gefunden
-= No game found
-
 Neueste zuerst
 = Newest first
 
@@ -2950,8 +2944,8 @@ Warnen ab
 ZWISCHENSPEICHER
 = CACHE
 
-Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst) und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu.
-= This is where Clippy stores the audio tracks for the editor (as WAV, so you can hear each track separately) and the thumbnails. Everything in here can be deleted, Clippy creates it again when needed.
+Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst), abspielbare Kopien von WebM-Videos und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu.
+= This is where Clippy stores the audio tracks for the editor (as WAV, so you can hear each track separately), playable copies of WebM videos and the thumbnails. Everything in here can be deleted, Clippy creates it again when needed.
 
 Belegt: …
 = Used: …
@@ -2968,8 +2962,8 @@ Tonspuren leeren
 Tonspuren höchstens
 = Audio tracks at most
 
-Wird es mehr, löscht Clippy die Tonspuren, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus.
-= If it gets more, Clippy deletes the audio tracks that haven't been used for the longest time. After 3 days without use they go anyway.
+Wird es mehr, löscht Clippy die Tonspuren und WebM-Kopien, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus.
+= If it gets more, Clippy deletes the audio tracks and WebM copies that haven't been used for the longest time. After 3 days without use they go anyway.
 
 Wie groß Clips für Discord werden dürfen und wo fertige Exporte landen.
 = How big clips for Discord can be and where finished exports go.
@@ -3676,3 +3670,18 @@ Maus 4
 
 Maus 5
 = Mouse 5
+
+Spiel oder Ordner suchen …
+= Search game or folder …
+
+Video wird vorbereitet …
+= Preparing video …
+
+Video wird vorbereitet … {0:0} %
+= Preparing video … {0:0} %
+
+Das Video konnte nicht umgewandelt werden.
+= The video couldn't be converted.
+
+Der Clip ließ sich nicht wieder öffnen.
+= The clip couldn't be reopened.

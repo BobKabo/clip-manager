@@ -222,7 +222,7 @@
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'ZWISCHENSPEICHER'}" />
-                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst) und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu.'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst), abspielbare Kopien von WebM-Videos und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu.'}" />
                             <TextBlock
                                 x:Name="CacheFolderText"
                                 Style="{StaticResource Label}"
@@ -284,7 +284,7 @@
                             <TextBlock
                                 Margin="0,12,0,0"
                                 Style="{StaticResource Hint}"
-                                Text="{l:T 'Wird es mehr, löscht Clippy die Tonspuren, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus.'}" />
+                                Text="{l:T 'Wird es mehr, löscht Clippy die Tonspuren und WebM-Kopien, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus.'}" />
                         </StackPanel>
                     </Border>
                 </views:ColumnsPanel>

@@ -113,9 +113,10 @@ public static class LibraryQuery
             query = query.Where(c => favorites.Contains(c.Path));
         }
 
+        // Clip-Ordner oder Unterordner, jeweils samt allem darunter.
         if (!string.IsNullOrWhiteSpace(filter.Folder))
         {
-            query = query.Where(c => string.Equals(c.RootFolder, filter.Folder, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(c => ClipFolders.Contains(filter.Folder, c));
         }
 
         // Spiel (Schlüssel aus ClipGames.Key, oder ClipGames.UnknownKey für „Nicht erkannt“).

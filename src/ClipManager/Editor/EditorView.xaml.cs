@@ -20,7 +20,6 @@ namespace ClipManager.Editor;
 public partial class EditorView : System.Windows.Controls.UserControl
 {
     private readonly ClipFile _clip;
-    private readonly TimeSpan? _knownDuration;
     private MediaInfo? _info;
     private TrackPlayer? _audio;
     private List<TrackRowViewModel> _trackRows = new();
@@ -41,7 +40,6 @@ public partial class EditorView : System.Windows.Controls.UserControl
         InitializeComponent();
         VolumeSlider.Value = volume;
         _clip = clip;
-        _knownDuration = info?.Duration;
         _info = info;
         if (info is { Fps: > 1 })
         {
@@ -84,7 +82,6 @@ public partial class EditorView : System.Windows.Controls.UserControl
             Player.Effect = VideoLevelsEffect.TryCreate();
         }
 
-        Player.Source = new Uri(clip.Path);
         SetTracksCollapsed(App.Settings.TracksCollapsed, animate: false);
         Loaded += (_, _) =>
         {
@@ -96,9 +93,15 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             // Erstes Bild anzeigen, ohne abzuspielen.
             _started = true;
-            Player.Play();
-            Player.Pause();
-            _ = OpenWatchdogAsync();
+            if (PlayableCopies.IsNeededFor(_clip.Path) || App.PlayableCopies.Exists(_clip))
+            {
+                _ = OpenCopyAsync(null);
+            }
+            else
+            {
+                OpenPlayer(_clip.Path);
+                _ = OpenWatchdogAsync();
+            }
         };
     }
 
@@ -200,7 +203,6 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private IntPtr _monitor;
     private DispatcherTimer? _monitorTimer;
     private bool _reopening;
-    private TimeSpan _reopenAt;
     private bool _reopenPlay;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -255,6 +257,105 @@ public partial class EditorView : System.Windows.Controls.UserControl
         _monitorTimer.Start();
     }
 
+    /// <summary>Datei, die der Player gerade zeigt: der Clip selbst oder seine Kopie (<see cref="PlayableCopies"/>).</summary>
+    private string _playPath = "";
+
+    private bool _copying;
+    private bool _copyTried;
+
+    /// <summary>Datei öffnen und das erste Bild anzeigen, ohne abzuspielen.</summary>
+    private void OpenPlayer(string path)
+    {
+        _playPath = path;
+        Player.Source = new Uri(path);
+        Player.Play();
+        Player.Pause();
+    }
+
+    /// <summary>
+    /// Der Windows-Player kann das Format nicht: Kopie als MP4 erstellen und die abspielen.
+    /// Geht das auch nicht, kommt die Meldung mit <paramref name="playerError"/>.
+    /// </summary>
+    private async Task OpenCopyAsync(string? playerError)
+    {
+        _copying = _copyTried = true;
+        LoadingText.Text = L.T("Video wird vorbereitet …");
+        LoadingText.Visibility = Visibility.Visible;
+        try
+        {
+            string? copy = null;
+            if (App.LocateFfmpeg() is { } ffmpeg)
+            {
+                await LoadInfoAsync(ffmpeg);
+                var progress = new Progress<double>(f =>
+                {
+                    if (_copying)
+                    {
+                        LoadingText.Text = L.F($"Video wird vorbereitet … {f * 100:0} %");
+                    }
+                });
+                copy = await App.PlayableCopies.GetOrCreateAsync(
+                    ffmpeg.Ffmpeg, _clip, _info, ((IProgress<double>)progress).Report, _loadCts.Token);
+            }
+
+            _copying = false;
+            if (_closed || _clipReleased)
+            {
+                return;
+            }
+
+            LoadingText.Text = L.T("Lädt …");
+            if (copy == null)
+            {
+                ShowPlayerError(playerError ?? L.T("Das Video konnte nicht umgewandelt werden."));
+                return;
+            }
+
+            OpenPlayer(copy);
+            _ = OpenWatchdogAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Editor zu oder Clip gelöscht
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Vorschau-Kopie für \"{_clip.Path}\" konnte nicht geöffnet werden", ex);
+            if (!_closed)
+            {
+                ShowPlayerError(playerError ?? ex.Message);
+            }
+        }
+        finally
+        {
+            _copying = false;
+        }
+    }
+
+    /// <summary>Clip-Infos lesen, falls sie beim Öffnen noch nicht bekannt waren (z.B. über die Pfeile geöffnet).</summary>
+    private async Task LoadInfoAsync(FfmpegPaths? ffmpeg)
+    {
+        if (_info?.Duration > TimeSpan.Zero || ffmpeg?.Ffprobe == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _info = await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffmpeg.Ffprobe, _clip.Path) ?? _info;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Clip-Infos für \"{_clip.Path}\" konnten nicht gelesen werden", ex);
+        }
+
+        // Bildrate erst jetzt bekannt (Bildnummer, Einzelbild, GIF)
+        if (_info is { Fps: > 1 } loaded)
+        {
+            _fps = loaded.Fps;
+        }
+    }
+
     /// <summary>
     /// Der Windows-Player öffnet manche Clips beim ersten Mal nicht (kein Fehler, einfach nichts).
     /// Dann nach ein paar Sekunden einmal neu versuchen.
@@ -262,7 +363,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private async Task OpenWatchdogAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(6));
-        if (_closed || _timeline != null || _openRetried || _playerFailed)
+        if (_closed || _clipReleased || _opened || _openRetried || _playerFailed || _copying)
         {
             return;
         }
@@ -271,12 +372,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         Log.Error($"Vorschau für \"{_clip.Path}\" ist nach 6 s nicht geöffnet, neuer Versuch");
         Player.Close();
         Player.Source = null;
-        Player.Source = new Uri(_clip.Path);
-        Player.Play();
-        Player.Pause();
+        OpenPlayer(_playPath);
     }
 
     private bool _openRetried;
+    private bool _opened;
     private bool _playerFailed;
 
     private void ReopenPlayer()
@@ -292,15 +392,68 @@ public partial class EditorView : System.Windows.Controls.UserControl
             SetPlaying(false);
         }
 
-        _reopenAt = _pausedAt;
         _reopening = true;
         LoadingText.Visibility = Visibility.Visible;
         Player.Close();
         Player.Source = null;
-        Player.Source = new Uri(_clip.Path);
-        Player.Play();
-        Player.Pause();
+        OpenPlayer(_playPath);
     }
+
+    private int _failuresOfFile;
+    private bool _recoveryQueued;
+
+    /// <summary>
+    /// Der Windows-Player ist mitten im Clip ausgestiegen. Kommt bei manchen MOV vor, wenn man sie nach dem Ende
+    /// nochmal abspielt (27.12.2026). An derselben Stelle weitermachen statt nur eine Meldung zu zeigen.
+    /// </summary>
+    private void RecoverPlayer(string message)
+    {
+        if (_closed || _clipReleased || _copying || _playerFailed)
+        {
+            return;
+        }
+
+        // Fällt der Player beim Neuöffnen nochmal aus, zählt weiter, was vor dem ersten Mal lief.
+        if (!_reopening || _playing)
+        {
+            _reopenPlay = _playing;
+        }
+
+        _reopening = true;
+        if (_playing)
+        {
+            SetPlaying(false);
+        }
+
+        LoadingText.Visibility = Visibility.Visible;
+        Player.Close();
+        Player.Source = null;
+        switch (PlayerRecovery.Next(++_failuresOfFile, _copyTried))
+        {
+            case PlayerRecoveryStep.Reopen:
+                OpenPlayer(_playPath);
+                _ = ReopenWatchdogAsync(_failuresOfFile);
+                break;
+            case PlayerRecoveryStep.UseCopy:
+                _failuresOfFile = 0;
+                _ = OpenCopyAsync(message);
+                break;
+            default:
+                ShowPlayerError(message);
+                break;
+        }
+    }
+
+    /// <summary>Öffnet der Player nach einem Ausfall gar nicht mehr (ohne Fehler), geht es mit dem nächsten Schritt weiter.</summary>
+    private async Task ReopenWatchdogAsync(int failure)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        if (_reopening && _failuresOfFile == failure)
+        {
+            RecoverPlayer(L.T("Der Clip ließ sich nicht wieder öffnen."));
+        }
+    }
+
     private bool _closed;
 
     /// <summary>Bricht das Auslesen von Ton und Filmstreifen ab, wenn der Clip gelöscht oder ersetzt wird (FFmpeg hält ihn sonst fest).</summary>
@@ -413,11 +566,14 @@ public partial class EditorView : System.Windows.Controls.UserControl
         LoadingText.Visibility = Visibility.Collapsed;
         if (_reopening)
         {
-            // Player wurde nach einem Bildschirmwechsel neu geöffnet: nur die alte Stelle wiederherstellen.
+            // Player wurde neu geöffnet (Bildschirmwechsel oder Ausfall): nur die alte Stelle wiederherstellen.
+            // Wer inzwischen gesprungen ist oder auf Play gedrückt hat, bleibt dort.
             _reopening = false;
-            Seek(_reopenAt);
-            _pendingSeek = _reopenAt;
-            if (_reopenPlay)
+            var at = _audio != null ? Position : _pausedAt;
+            Seek(at);
+            _pendingSeek = at;
+            _ = LoadVideoEndAsync(App.LocateFfmpeg()?.Ffprobe);
+            if (_reopenPlay || _playing)
             {
                 SetPlaying(true);
             }
@@ -425,39 +581,30 @@ public partial class EditorView : System.Windows.Controls.UserControl
             return;
         }
 
-        var duration = Player.NaturalDuration.HasTimeSpan ? Player.NaturalDuration.TimeSpan : _knownDuration ?? TimeSpan.Zero;
-        if (duration <= TimeSpan.Zero)
+        // Der Windows-Player hat den Clip zweimal geöffnet, während unten noch ffprobe läuft: einmal reicht.
+        if (_opened)
+        {
+            return;
+        }
+
+        _opened = true;
+        var ffmpeg = App.LocateFfmpeg();
+        await LoadInfoAsync(ffmpeg);
+
+        // Inzwischen schon beim nächsten Clip: hier nichts mehr starten (Timer, Ton, Plugins)
+        if (_closed || _copying)
+        {
+            return;
+        }
+
+        // Die Länge vom Windows-Player nur zur Not: er rundet auf ganze Sekunden ab, dann fehlte das Ende (siehe ClipLength).
+        if (ClipLength.Best(_info?.Duration, Player.NaturalDuration.HasTimeSpan ? Player.NaturalDuration.TimeSpan : null) is not { } duration)
         {
             ShowPlayerError(L.T("Die Länge des Clips konnte nicht ermittelt werden."));
             return;
         }
 
         _timeline = new EditTimeline(duration);
-        var ffmpeg = App.LocateFfmpeg();
-        if (_info == null && ffmpeg?.Ffprobe != null)
-        {
-            try
-            {
-                _info = await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffmpeg.Ffprobe, _clip.Path);
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Clip-Infos für \"{_clip.Path}\" konnten nicht gelesen werden", ex);
-            }
-
-            // Inzwischen schon beim nächsten Clip: hier nichts mehr starten (Timer, Ton, Plugins)
-            if (_closed)
-            {
-                return;
-            }
-
-            // Über die Pfeile oder das blaue Symbol geöffnet: Bildrate erst jetzt bekannt (Bildnummer, Einzelbild, GIF)
-            if (_info is { Fps: > 1 } loaded)
-            {
-                _fps = loaded.Fps;
-            }
-        }
-
         var trackCount = _info?.AudioTracks.Count ?? 0;
         _timeline.InitTracks(trackCount, App.Settings.EnabledTracksFor(_info?.AudioTracks ?? []));
         try
@@ -510,6 +657,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             Log.Error("Gleichzeitige Clips konnten nicht gesucht werden", ex);
         }
 
+        _ = LoadVideoEndAsync(ffmpeg?.Ffprobe);
         _ = LoadFilmstripAsync(duration);
         BuildTrackRows();
         _ = LoadTrackAudioThenStartAsync();
@@ -691,12 +839,40 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private void Player_MediaFailed(object? sender, ExceptionRoutedEventArgs e)
     {
         Log.Error($"Vorschau für \"{_clip.Path}\" kann nicht abgespielt werden", e.ErrorException);
-        ShowPlayerError(e.ErrorException?.Message ?? L.T("Unbekannter Fehler"));
+        var message = e.ErrorException?.Message ?? L.T("Unbekannter Fehler");
+        if (_timeline == null && !_copyTried && !_closed && !_clipReleased)
+        {
+            // Format unbekannt (z.B. AV1): mit einer Kopie versuchen, bevor eine Meldung kommt.
+            _opened = false;
+            Player.Close();
+            Player.Source = null;
+            _ = OpenCopyAsync(message);
+            return;
+        }
+
+        if (_timeline != null)
+        {
+            // Nicht mitten in der Meldung des Players schließen und neu öffnen. Manchmal meldet er denselben Ausfall zweimal.
+            if (!_recoveryQueued)
+            {
+                _recoveryQueued = true;
+                Dispatcher.BeginInvoke(() =>
+                {
+                    _recoveryQueued = false;
+                    RecoverPlayer(message);
+                });
+            }
+
+            return;
+        }
+
+        ShowPlayerError(message);
     }
 
     private async void ShowPlayerError(string message)
     {
         _playerFailed = true;
+        _reopening = false;
         LoadingText.Text = L.T("Vorschau nicht möglich");
         var open = await Dialogs.ConfirmAsync(
             L.T("Vorschau nicht möglich"),
@@ -708,7 +884,21 @@ public partial class EditorView : System.Windows.Controls.UserControl
         }
     }
 
-    private void Player_MediaEnded(object sender, RoutedEventArgs e) => StopAtEnd();
+    private void Player_MediaEnded(object sender, RoutedEventArgs e)
+    {
+        // Hier ist nur das Bild zu Ende. Geht der Ton länger, bleibt das letzte Bild stehen und der Ton läuft aus
+        // (angehalten wird dann im Timer). Früher war der Clip hier schon vorbei.
+        if (_playing && _audio != null)
+        {
+            _videoEnded = true;
+            return;
+        }
+
+        StopAtEnd();
+    }
+
+    /// <summary>Das Bild ist am Ende, der Ton läuft noch. Gilt bis zum nächsten Sprung oder Start.</summary>
+    private bool _videoEnded;
 
     private void Timer_Tick(object? sender, EventArgs e)
     {
@@ -721,7 +911,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         if (_pendingSeek is { } pending)
         {
             _pendingSeek = null;
-            Player.Position = pending;
+            SetPlayerPosition(pending);
         }
 
         if (_scrubbing)
@@ -763,7 +953,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             // Bild am Ton ausrichten, wenn sie auseinanderlaufen (der Ton wird nie zurückgesetzt).
             // Nach einem Sprung braucht der Windows-Player etwas, bis seine Position wieder stimmt.
-            if (_audio != null && DateTime.UtcNow - _lastAudioSync > TimeSpan.FromMilliseconds(400)
+            if (_audio != null && !_videoEnded && !_reopening && DateTime.UtcNow - _lastAudioSync > TimeSpan.FromMilliseconds(400)
                 && DateTime.UtcNow - _lastSeekAt > TimeSpan.FromMilliseconds(1500))
             {
                 SyncVideoToAudio(pos);
@@ -793,7 +983,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             if (now >= _nextHardSync)
             {
                 SetVideoSpeed(1);
-                Player.Position = pos;
+                SetPlayerPosition(pos);
                 _lastSeekAt = now;
                 _nextHardSync = now + _hardSyncBackoff;
                 _hardSyncBackoff = TimeSpan.FromTicks(Math.Min(_hardSyncBackoff.Ticks * 2, TimeSpan.FromSeconds(20).Ticks));
@@ -864,6 +1054,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         var resumeAt = _pausedAt;
         _playing = playing;
+        _videoEnded = false;
         if (playing)
         {
             // Beim Abspielen das Ergebnis zeigen, nicht den Rahmen zum Bearbeiten.
@@ -894,7 +1085,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             if (_audio != null)
             {
                 // Bild genau dort anhalten, wo der Ton aufgehört hat.
-                Player.Position = _pausedAt;
+                SetPlayerPosition(_pausedAt);
             }
 
             UpdatePositionText(_pausedAt);
@@ -912,6 +1103,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         // Selbst gestartet oder angehalten: nicht mehr von selbst starten, wenn der Ton fertig ist.
         _autoStartPending = false;
+        _reopenPlay = false;
 
         if (!_playing && PreviewCutsCheck.IsChecked == true)
         {
@@ -922,6 +1114,33 @@ public partial class EditorView : System.Windows.Controls.UserControl
         }
 
         SetPlaying(!_playing);
+    }
+
+    /// <summary>Springt mit dem Bild, aber nie hinter das letzte (siehe <see cref="ClipLength.PlayerPosition"/>).</summary>
+    private void SetPlayerPosition(TimeSpan t) => Player.Position = ClipLength.PlayerPosition(t, _videoEnd, _fps);
+
+    private TimeSpan? _videoEnd;
+
+    /// <summary>
+    /// Die Bibliothek merkt sich nicht, wo das Bild aufhört: hier nebenbei nachlesen, ohne das Öffnen aufzuhalten.
+    /// Es zählt die Datei, die der Player zeigt (bei WebM die Kopie, <see cref="PlayableCopies"/>).
+    /// </summary>
+    private async Task LoadVideoEndAsync(string? ffprobe)
+    {
+        _videoEnd = _playPath == _clip.Path ? _info?.VideoEnd : null;
+        if (_videoEnd != null || ffprobe == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _videoEnd = (await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffprobe, _playPath))?.VideoEnd;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Ende des Bildes für \"{_clip.Path}\" konnte nicht gelesen werden", ex);
+        }
     }
 
     private void Seek(TimeSpan t)
@@ -937,7 +1156,16 @@ public partial class EditorView : System.Windows.Controls.UserControl
         _hardSyncBackoff = HardSyncStart;
         _nextHardSync = DateTime.MinValue;
         SetVideoSpeed(1);
-        Player.Position = t;
+        SetPlayerPosition(t);
+        if (_videoEnded)
+        {
+            _videoEnded = false;
+            if (_playing)
+            {
+                Player.Play();
+            }
+        }
+
         TimelineView.Position = t;
         UpdatePositionText(t);
         UpdateOverlayVisibility(t);
@@ -1004,7 +1232,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
             if (_pendingSeek is { } pending)
             {
                 _pendingSeek = null;
-                Player.Position = pending;
+                SetPlayerPosition(pending);
             }
 
             if (_resumeAfterScrub)
@@ -1714,6 +1942,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         DisposeEffects();
         _closed = true;
         _clipReleased = true;
+        if (_copying)
+        {
+            _loadCts.Cancel();
+        }
+
         _zoomTrackCts?.Cancel();
         _stillTimer.Stop();
         _stillCts?.Cancel();

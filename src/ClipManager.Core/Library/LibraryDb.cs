@@ -250,7 +250,8 @@ public sealed class LibraryDb
         command.Parameters.AddWithValue("$size", clip.SizeBytes);
         command.Parameters.AddWithValue("$mtime", clip.ModifiedUtc.Ticks);
         using var reader = command.ExecuteReader();
-        if (!reader.Read())
+        // Länge 0: von einer älteren Version gelesen, die WebMs ohne Längenangabe nicht konnte. Neu lesen.
+        if (!reader.Read() || reader.GetInt64(0) <= 0)
         {
             return null;
         }

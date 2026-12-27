@@ -41,7 +41,7 @@ public sealed class TrackPlayer : IDisposable
             _readers.Add(reader);
             // Stumme/leisere Stellen → VST-Plugins der Spur → Lautstärke/An-Aus. Stellen vor den Plugins, damit z.B.
             // Hall nach dem Stummschalten ausklingt statt abzubrechen (Kev 13.12.2026).
-            var ranges = new TrackSampleProvider(reader.ToSampleProvider(), timeline, i, TrackStage.Ranges);
+            var ranges = new TrackSampleProvider(new EndlessSource(reader.ToSampleProvider()), timeline, i, TrackStage.Ranges);
             var effects = new Audio.TrackEffects(ranges, timeline);
             var level = new TrackSampleProvider(effects, timeline, i, TrackStage.Level);
             _tracks.Add(ranges);
@@ -264,6 +264,31 @@ public sealed class TrackPlayer : IDisposable
                 WrittenBytes += count * 4L;
                 return count;
             }
+        }
+    }
+
+    /// <summary>
+    /// Nach dem Ende der Datei kommt Stille statt "nichts mehr". Der Mixer wirft eine Spur sonst für immer raus, sobald sie
+    /// einmal am Ende war, und beim nächsten Abspielen ist sie stumm (27.12.2026).
+    /// </summary>
+    private sealed class EndlessSource : ISampleProvider
+    {
+        private readonly ISampleProvider _source;
+
+        public EndlessSource(ISampleProvider source) => _source = source;
+
+        public WaveFormat WaveFormat => _source.WaveFormat;
+
+        public int Read(Span<float> buffer)
+        {
+            var read = 0;
+            while (read < buffer.Length && _source.Read(buffer[read..]) is > 0 and var got)
+            {
+                read += got;
+            }
+
+            buffer[read..].Clear();
+            return buffer.Length;
         }
     }
 
