@@ -168,8 +168,11 @@ public static class ObsSetupPlan
         new ObsApp("Arc", "Arc.exe"),
     };
 
-    /// <summary>Browser, die nie mit aufgenommen werden (Kev: Edge ignorieren, ist eh auf jedem PC).</summary>
-    public static bool IsIgnoredBrowser(ObsApp app) => string.Equals(app.Exe, "msedge.exe", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Browser, die nie mit aufgenommen werden (Kev: Edge ignorieren, ist eh auf jedem PC). Den Internet Explorer meldet Windows oft noch,
+    /// obwohl er nicht mehr startet.
+    /// </summary>
+    public static bool IsIgnoredBrowser(ObsApp app) => app.Exe.ToLowerInvariant() is "msedge.exe" or "iexplore.exe";
 
     /// <summary>Browser zu einer exe (Pfad oder Name). Unbekannte heißen wie die exe.</summary>
     public static ObsApp BrowserFor(string exePathOrName)

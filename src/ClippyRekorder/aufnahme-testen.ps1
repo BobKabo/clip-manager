@@ -249,6 +249,14 @@ $spiel.Kill()
 Einstellungen 'monitor' 8 -6 30 480 -nurspiel $true
 [void] (Frage @{ cmd = 'reload' })
 Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 30) 'Auf Wunsch ruht auch der Bildschirm, solange kein Spiel läuft'
+$vorher = Get-Content "$daten/aufnahme.json" -Raw
+$pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut'); $pipe.Connect(5000)
+try {
+    $w = [IO.StreamWriter]::new($pipe); $w.AutoFlush = $true; $w.WriteLine('{"cmd":"test","on":true}')
+    Pruefe (Warte { (Stand 'recorder') -eq 'capturing' } 20) 'Für den Test-Clip nimmt sie kurz auch ohne Spiel auf'
+} finally { $pipe.Dispose() }
+Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 20) 'Geht Clippy dabei zu, ruht sie gleich wieder'
+Pruefe ((Get-Content "$daten/aufnahme.json" -Raw) -eq $vorher) 'Und in den Einstellungen steht davon nichts'
 Start-Sleep 5
 Notiz "       Stand in Ruhe: $((Frage @{ cmd = 'state' }).data | ConvertTo-Json -Compress)"
 

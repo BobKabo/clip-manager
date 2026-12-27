@@ -30,7 +30,7 @@ public partial class RecordingSetupWindow : FluentWindow
         public override string ToString() => Text;
     }
 
-    private readonly RecordingConfig? _before = OwnRecorder.Config?.Copy();
+    private RecordingConfig? _before = OwnRecorder.Config?.Copy();
     private readonly bool _stopObsAutostart;
     private readonly IReadOnlyList<MonitorChoice> _monitors = ObsInstall.Monitors();
     private readonly IReadOnlyList<ObsApp> _mediaApps = [ObsSetupPlan.Spotify, .. ObsInstall.InstalledBrowsers()];
@@ -42,6 +42,7 @@ public partial class RecordingSetupWindow : FluentWindow
     private string _folder;
     private string _clipSound;
     private int _step;
+    private bool _applying;
 
     // Mikro-Test
     private MicTest? _mic;
@@ -57,7 +58,7 @@ public partial class RecordingSetupWindow : FluentWindow
 
         // Größere Bilder als 1080p kosten viel Platz und bringen in Discord nichts, deshalb nur auf Wunsch
         var start = _before is null ? new RecordingSetup { OutputHeight = Monitor("").Height > 1080 ? 1080 : 0, Discord = ObsInstall.HasDiscord() }
-            : RecordingSetup.From(_before, Monitor(_before.Video.MonitorId).Height);
+            : RecordingSetup.From(_before, Monitor(_before.Video.MonitorId).Height, _mediaApps);
         (_picture, _quality) = (start.Picture, start.Quality);
 
         AddPictures();
@@ -84,7 +85,8 @@ public partial class RecordingSetupWindow : FluentWindow
         DiscordSwitch.IsChecked = start.Discord;
         DiscordText.Text = ObsInstall.HasDiscord() ? "Was die anderen sagen, auf einer eigenen Spur." : "Auf diesem PC nicht gefunden. Du kannst es trotzdem einschalten.";
         MediaSwitch.IsChecked = start.Media;
-        MediaText.Text = "Zusammen auf einer Spur: " + string.Join(", ", _mediaApps.Select(a => a.Name));
+        MediaText.Text = "Zusammen auf einer Spur: " + string.Join(", ", _before is not null && start.Media
+            ? RecordingSetup.MediaSources(_before, _mediaApps).Select(s => s.Name) : _mediaApps.Select(a => a.Name));
 
         HotkeyBox.Hotkey = start.Hotkey;
         Fill(LengthCombo, new[] { 15, 30, 60, 90, 120, 180, 300, start.Seconds }.Distinct().Order().Select(s => new Choice<int>(s, RecordingPage.Words(s))), start.Seconds);
@@ -180,10 +182,10 @@ public partial class RecordingSetupWindow : FluentWindow
         Hotkey = HotkeyBox.Hotkey,
     };
 
-    private RecordingConfig Build()
+    private RecordingConfig Build(Action<int, int>? trackRemoved = null)
     {
         var setup = Setup();
-        return setup.Apply(_before, Monitor(setup.MonitorId), _mediaApps);
+        return setup.Apply(_before, Monitor(setup.MonitorId), _mediaApps, trackRemoved);
     }
 
     private void Sound_Changed(object sender, RoutedEventArgs e) => ShowTracks();
@@ -423,16 +425,24 @@ public partial class RecordingSetupWindow : FluentWindow
     {
         NextButton.IsEnabled = BackButton.IsEnabled = CancelButton.IsEnabled = false;
         ErrorText.Visibility = Visibility.Collapsed;
+        _applying = true;
         try
         {
             Directory.CreateDirectory(_folder);
-            OwnRecorder.Use(Build());
+
+            // Fällt eine Spur weg, rutschen im Editor auch Farbe und an/aus mit auf. Bei einem zweiten Versuch ist das schon passiert
+            OwnRecorder.Use(Build(App.Settings.RemoveTrack));
+            _before = OwnRecorder.Config!.Copy();
             var toast = ToastSwitch.IsChecked == true;
-            var mini = ToastMini.Change(c => (c.Enabled, c.ClipSound) = (toast, _clipSound));
-            if (!OwnRecorder.IsOn)
+            if (OwnRecorder.IsOn)
             {
+                ToastMini.Change(c => (c.Enabled, c.ClipSound) = (toast, _clipSound));
+            }
+            else
+            {
+                // Einblendung und Aufnahme zusammen ändern: Ginge erst die Einblendung aus, würde sich das Mini-Programm beenden
                 Hint = await Task.Run(() => OwnRecorder.StopObsAutostart(_stopObsAutostart));
-                OwnRecorder.TurnOn(_clipSound, (int)mini.ClipSoundVolume);
+                OwnRecorder.TurnOn(_clipSound, null, toast);
             }
 
             Applied = true;
@@ -446,6 +456,7 @@ public partial class RecordingSetupWindow : FluentWindow
         }
         finally
         {
+            _applying = false;
             NextButton.IsEnabled = BackButton.IsEnabled = CancelButton.IsEnabled = true;
             ShowButtons();
         }
@@ -453,9 +464,14 @@ public partial class RecordingSetupWindow : FluentWindow
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // Läuft der Test-Clip noch, erst alles zurückstellen
-        if (_testing is not null)
+        if (_applying)
         {
+            // Mittendrin zumachen ginge schief: Die Aufnahme ginge trotzdem an, und die Seite dahinter wüsste nichts davon
+            e.Cancel = true;
+        }
+        else if (_testing is not null)
+        {
+            // Läuft der Test-Clip noch, erst alles zurückstellen
             e.Cancel = true;
             _closeAfterTest = true;
             _testing.Cancel();

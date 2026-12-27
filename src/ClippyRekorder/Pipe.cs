@@ -103,6 +103,11 @@ internal sealed partial class Pipe(Engine engine)
         engine.Post(() =>
         {
             SetLevels(client, false);
+            if (client.Testing)
+            {
+                engine.SetTest(false);
+            }
+
             if (client.HotkeysOff)
             {
                 engine.HotkeysOff = false;
@@ -132,6 +137,10 @@ internal sealed partial class Pipe(Engine engine)
                     break;
                 case "volume":
                     engine.SetVolume(Text(message, "key"), (float)Real(message, "volume"), Flag(message, "muted"));
+                    break;
+                case "test":
+                    client.Testing = Flag(message, "on") && !client.IsGone;
+                    engine.SetTest(client.Testing);
                     break;
                 case "levels":
                     SetLevels(client, Flag(message, "on") && !client.IsGone);
@@ -224,6 +233,9 @@ internal sealed partial class Pipe(Engine engine)
 
         public volatile bool Levels;
         public volatile bool HotkeysOff;
+
+        /// <summary>Macht gerade einen Test-Clip. Geht Clippy dabei zu, ist auch der Test vorbei.</summary>
+        public volatile bool Testing;
 
         public bool IsBusy => Volatile.Read(ref _waiting) > 1;
 

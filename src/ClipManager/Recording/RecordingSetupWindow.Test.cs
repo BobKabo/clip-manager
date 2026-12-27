@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Windows;
 using ClipManager.Core;
 using ClipManager.Core.Library;
@@ -60,24 +61,27 @@ public partial class RecordingSetupWindow
 
     private async void Test_Click(object sender, RoutedEventArgs e)
     {
-        if (_testing is not null || OwnRecorder.Config is not { } config)
+        if (_testing is not null)
         {
             return;
         }
 
         _testing = new CancellationTokenSource();
         var stop = _testing.Token;
-        var video = config.Video;
-        var (picture, onlyWithGame) = (video.Source, config.OnlyWithGame);
+        var clicked = DateTimeOffset.UtcNow;
+        var testing = false;
         ResultPanel.Visibility = Visibility.Collapsed;
         TestButton.IsEnabled = false;
         try
         {
             if (OwnRecorder.Status().State != "capturing")
             {
-                // Ohne Spiel gäbe es nichts aufzunehmen, deshalb nur für den Test den Desktop
-                (video.Source, config.OnlyWithGame) = (picture == RecordingPicture.Game ? RecordingPicture.GameOrMonitor : picture, false);
-                await SendConfigAsync();
+                // Ohne Spiel gäbe es nichts aufzunehmen, deshalb nur für den Test den Desktop. Geht Clippy dabei zu, hört das von selbst auf
+                testing = true;
+                if (OwnRecorder.Link is not { } recorder || await recorder.AskAsync("test", new JsonObject { ["on"] = true }) is null)
+                {
+                    throw new IOException("Die Aufnahme antwortet gerade nicht.");
+                }
             }
 
             await WaitAsync(60, status =>
@@ -88,7 +92,8 @@ public partial class RecordingSetupWindow
                     return false;
                 }
 
-                var left = TestSeconds - (int)(DateTimeOffset.UtcNow - since).TotalSeconds;
+                // Lief sie schon vorher, zählt erst die Zeit ab dem Klick
+                var left = TestSeconds - (int)(DateTimeOffset.UtcNow - (since > clicked ? since : clicked)).TotalSeconds;
                 TestText.Text = left > 0 ? $"Aufnahme läuft, sag mal was … {left}" : "Clip wird gespeichert …";
                 return left <= 0 && status.CanSave;
             }, stop);
@@ -119,10 +124,9 @@ public partial class RecordingSetupWindow
         }
         finally
         {
-            if ((video.Source, config.OnlyWithGame) != (picture, onlyWithGame))
+            if (testing && OwnRecorder.Link is { } recorder)
             {
-                (video.Source, config.OnlyWithGame) = (picture, onlyWithGame);
-                await SendConfigAsync();
+                await recorder.SendAsync("test", new JsonObject { ["on"] = false });
             }
 
             _testing.Dispose();
@@ -132,17 +136,6 @@ public partial class RecordingSetupWindow
             {
                 Close();
             }
-        }
-    }
-
-    /// <summary>Speichern und warten, bis der Bescheid an die Aufnahme wirklich raus ist: Danach kann das Fenster zugehen.</summary>
-    private static async Task SendConfigAsync()
-    {
-        OwnRecorder.Save();
-        OwnRecorder.Flush();
-        if (OwnRecorder.Link is { } link)
-        {
-            await link.SendAsync("state");
         }
     }
 

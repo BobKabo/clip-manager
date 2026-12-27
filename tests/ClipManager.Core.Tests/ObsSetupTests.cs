@@ -331,6 +331,7 @@ public class ObsSetupTests
     public void Edge_IsIgnored()
     {
         Assert.True(ObsSetupPlan.IsIgnoredBrowser(ObsSetupPlan.BrowserFor(@"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")));
+        Assert.True(ObsSetupPlan.IsIgnoredBrowser(ObsSetupPlan.BrowserFor(@"C:\Program Files\Internet Explorer\IEXPLORE.EXE")));
         Assert.False(ObsSetupPlan.IsIgnoredBrowser(ObsSetupPlan.BrowserFor("chrome.exe")));
     }
 

@@ -36,7 +36,8 @@ public sealed record RecordingSetup
     public RecordingHotkey? Hotkey { get; init; } = new() { Key = ObsHotkeys.Default.ObsName };
 
     /// <summary>Womit der Assistent anfängt, wenn schon etwas eingestellt ist.</summary>
-    public static RecordingSetup From(RecordingConfig config, int monitorHeight)
+    /// <param name="mediaApps">Wie bei <see cref="Apply"/>.</param>
+    public static RecordingSetup From(RecordingConfig config, int monitorHeight, IReadOnlyList<ObsApp> mediaApps)
     {
         var video = config.Video;
         var height = video.OutputHeight > 0 ? video.OutputHeight : video.BaseHeight;
@@ -49,7 +50,7 @@ public sealed record RecordingSetup
             Quality = RecordingPresets.QualityOf(config.Encoder),
             Microphone = config.Sources.FirstOrDefault(IsMicrophone) is { } mic ? ObsValue.Text(mic.Settings["device_id"]) ?? "default" : null,
             Discord = config.Sources.Any(IsDiscord),
-            Media = config.Sources.Any(IsMedia),
+            Media = MediaSources(config, mediaApps).Any(),
             Seconds = config.Clip.Seconds,
             Folder = config.Clip.Folder,
             Hotkey = config.Hotkeys.Clip,
@@ -59,10 +60,11 @@ public sealed record RecordingSetup
     /// <param name="before">Bisherige Einstellungen, null = noch nie eingerichtet.</param>
     /// <param name="monitor">Größe des gewählten Monitors, 0 = unbekannt.</param>
     /// <param name="mediaApps">Spotify und die Browser, die es auf dem PC gibt.</param>
-    public RecordingConfig Apply(RecordingConfig? before, (int Width, int Height) monitor, IReadOnlyList<ObsApp> mediaApps)
+    /// <param name="trackRemoved">Eine Spur fällt weg: ihre Nummer und wie viele es bis eben waren (<see cref="Settings.AppSettings.RemoveTrack"/>).</param>
+    public RecordingConfig Apply(RecordingConfig? before, (int Width, int Height) monitor, IReadOnlyList<ObsApp> mediaApps, Action<int, int>? trackRemoved = null)
     {
         var config = before?.Copy() ?? new RecordingConfig { Audio = { Tracks = [new RecordingTrack { Name = "Alles" }] } };
-        var old = before is null ? null : From(before, monitor.Height);
+        var old = before is null ? null : From(before, monitor.Height, mediaApps);
 
         var video = config.Video;
         if (old is null || old.MonitorId != MonitorId || old.OutputHeight != OutputHeight)
@@ -93,7 +95,7 @@ public sealed record RecordingSetup
         var mic = config.Sources.FirstOrDefault(IsMicrophone);
         if (Microphone is null)
         {
-            Remove(config, IsMicrophone);
+            Remove(config, IsMicrophone, trackRemoved);
         }
         else if (mic is null)
         {
@@ -106,7 +108,7 @@ public sealed record RecordingSetup
 
         if (!Discord)
         {
-            Remove(config, IsDiscord);
+            Remove(config, IsDiscord, trackRemoved);
         }
         else if (!config.Sources.Any(IsDiscord))
         {
@@ -115,9 +117,9 @@ public sealed record RecordingSetup
 
         if (!Media)
         {
-            Remove(config, IsMedia);
+            Remove(config, s => IsMedia(s, mediaApps), trackRemoved);
         }
-        else if (!config.Sources.Any(IsMedia) && mediaApps.Count > 0)
+        else if (!MediaSources(config, mediaApps).Any() && mediaApps.Count > 0)
         {
             Add(config, ObsSetupPlan.MediaTrackName(mediaApps), [.. mediaApps.Select(a => (a.Name, RecordingSourceKind.Program, RecordingPresets.Program(a)))]);
         }
@@ -130,8 +132,12 @@ public sealed record RecordingSetup
     /// <summary>Auch die Testversionen „DiscordPTB“ und „DiscordCanary“.</summary>
     private static bool IsDiscord(RecordingSource source) => source.Program.StartsWith("Discord", StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsMedia(RecordingSource source) => source.Program is { Length: > 0 } exe
-        && ObsSetupPlan.KnownBrowsers.Append(ObsSetupPlan.Spotify).Any(a => a.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Spotify und Browser, die schon aufgenommen werden.</summary>
+    public static IEnumerable<RecordingSource> MediaSources(RecordingConfig config, IReadOnlyList<ObsApp> mediaApps) => config.Sources.Where(s => IsMedia(s, mediaApps));
+
+    /// <summary>Auch Browser vom PC, die Clippy nicht mit Namen kennt.</summary>
+    private static bool IsMedia(RecordingSource source, IReadOnlyList<ObsApp> mediaApps) => source.Program is { Length: > 0 } exe
+        && ObsSetupPlan.KnownBrowsers.Append(ObsSetupPlan.Spotify).Concat(mediaApps).Any(a => a.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Quellen auf Spur 1 und eine neue eigene Spur. Sind schon alle Spuren voll, nur auf Spur 1.</summary>
     private static void Add(RecordingConfig config, string track, params (string Name, string ObsId, JsonObject Settings)[] sources)
@@ -150,7 +156,7 @@ public sealed record RecordingSetup
     }
 
     /// <summary>Quellen weg, und mit ihnen die Spuren, auf denen danach nichts mehr liegt. Spur 1 bleibt immer.</summary>
-    private static void Remove(RecordingConfig config, Predicate<RecordingSource> which)
+    private static void Remove(RecordingConfig config, Predicate<RecordingSource> which, Action<int, int>? trackRemoved)
     {
         var gone = config.Sources.Where(s => which(s)).ToList();
         config.Sources.RemoveAll(which);
@@ -160,6 +166,7 @@ public sealed record RecordingSetup
         {
             if (gone.Any(s => s.IsOn(track)) && !config.Sources.Any(s => s.IsOn(track)))
             {
+                trackRemoved?.Invoke(track, config.Audio.Tracks.Count);
                 config.RemoveTrack(track);
             }
         }

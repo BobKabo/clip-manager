@@ -57,7 +57,13 @@ internal sealed class Engine
     private sealed record SaveJob(string? Game, string? Title, long Started);
 
     /// <param name="paused">War vor einem Neustart pausiert, dann bleibt es dabei.</param>
-    public Engine(Settings settings, bool paused) => (_settings, _paused) = (settings, paused);
+    public Engine(Settings settings, bool paused) => (_settings, _saved, _paused) = (settings, settings, paused);
+
+    private const int TestMs = 120_000;
+
+    /// <summary>So steht es in der Datei. <see cref="_settings"/> weicht nur während eines Test-Clips davon ab.</summary>
+    private Settings _saved;
+    private long _testUntil;
 
     /// <summary>Clippy fragt gerade eine neue Taste ab: Beim Einstellen drückt man vielleicht die alte.</summary>
     public volatile bool HotkeysOff;
@@ -140,11 +146,27 @@ internal sealed class Engine
     /// <summary>Clippy hat die Einstellungen geändert.</summary>
     public void Reload()
     {
-        if (Settings.Load() is not { } settings)
+        if (Settings.Load() is { } settings)
+        {
+            _saved = settings;
+            Take(_testUntil > 0 ? settings.ForTest() : settings);
+        }
+    }
+
+    /// <summary>Test-Clip im Einrichtungs-Assistenten: kurz auch ohne Spiel aufnehmen. Hört spätestens nach zwei Minuten von selbst auf.</summary>
+    public void SetTest(bool on)
+    {
+        if (on == _testUntil > 0)
         {
             return;
         }
 
+        _testUntil = on ? Environment.TickCount64 + TestMs : 0;
+        Take(on ? _saved.ForTest() : _saved);
+    }
+
+    private void Take(Settings settings)
+    {
         var old = _settings;
         _settings = settings;
         if (settings.NeedsRestart(old))
@@ -427,6 +449,12 @@ internal sealed class Engine
                 GC.Collect();
                 Win32.TrimMemory();
             }
+        }
+
+        if (_testUntil > 0 && now > _testUntil)
+        {
+            Log.Write("Der Test-Clip dauert zu lange, wieder wie eingestellt");
+            SetTest(false);
         }
 
         if (asleep)

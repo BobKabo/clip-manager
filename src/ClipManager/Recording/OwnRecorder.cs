@@ -98,7 +98,9 @@ internal static class OwnRecorder
 
     /// <summary>Clippy nimmt ab jetzt auf.</summary>
     /// <param name="clipSound">Leer = kein Ton, null = wie zuletzt.</param>
-    public static void TurnOn(string? clipSound, int clipSoundVolume)
+    /// <param name="clipSoundVolume">Null = wie zuletzt.</param>
+    /// <param name="toast">Clip-Einblendung an oder aus, null = wie zuletzt.</param>
+    public static void TurnOn(string? clipSound, int? clipSoundVolume, bool? toast = null)
     {
         ToastMini.Change(c =>
         {
@@ -106,7 +108,8 @@ internal static class OwnRecorder
             c.Autostart = true;
             c.Paused = false;
             c.ClipSound = clipSound ?? c.ClipSound;
-            c.ClipSoundVolume = clipSound is null ? c.ClipSoundVolume : clipSoundVolume;
+            c.ClipSoundVolume = clipSound is null ? c.ClipSoundVolume : clipSoundVolume ?? c.ClipSoundVolume;
+            c.Enabled = toast ?? c.Enabled;
         });
         _isOn = true;
         Log.Info("Aufnahme: Clippy nimmt selbst auf");

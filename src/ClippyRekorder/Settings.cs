@@ -180,6 +180,27 @@ internal sealed class Settings
         }
     }
 
+    /// <summary>
+    /// Für den Test-Clip im Einrichtungs-Assistenten: ohne Spiel den Desktop. Gilt nur im Speicher und steht nie in der Datei, sonst bliebe
+    /// der Desktop nach einem Absturz für immer an.
+    /// </summary>
+    public Settings ForTest()
+    {
+        var root = (JsonObject)_root.DeepClone();
+        root["onlyWithGame"] = false;
+        if (Picture == Picture.Game)
+        {
+            if (root["video"] is not JsonObject)
+            {
+                root["video"] = new JsonObject();
+            }
+
+            root["video"]!["source"] = "gameOrMonitor";
+        }
+
+        return new Settings(root);
+    }
+
     public static Settings? Parse(string json) => JsonNode.Parse(json) is JsonObject root ? new Settings(root) : null;
 
     /// <summary>Ton-Grundwerte kann OBS nicht im Lauf wechseln, dafür startet das Programm neu.</summary>
