@@ -13,6 +13,8 @@ public sealed record MediaInfo(
     double Fps,
     IReadOnlyList<AudioTrackInfo> AudioTracks)
 {
+    private const double MaxPlausibleFps = 480;
+
     /// <summary>Wo das Bild aufhört (der Ton kann länger gehen). Null = unbekannt, z. B. aus der Datenbank der Bibliothek.</summary>
     public TimeSpan? VideoEnd { get; init; }
 
@@ -48,6 +50,12 @@ public sealed record MediaInfo(
                         if (fps <= 0)
                         {
                             fps = ParseRate(stream, "r_frame_rate");
+                        }
+
+                        // WebM aus dem Browser hat keine feste Bildrate, dann steht hier 1000 (= Zeiteinheit der Datei).
+                        if (fps > MaxPlausibleFps)
+                        {
+                            fps = 60;
                         }
 
                         videoEnd = ReadVideoEnd(stream, format);
@@ -171,6 +179,35 @@ public sealed class MediaInfoReader
             return null;
         }
 
-        return MediaInfo.ParseFfprobeJson(result.StdOut);
+        var info = MediaInfo.ParseFfprobeJson(result.StdOut);
+        return info is { Width: > 0 } && info.Duration <= TimeSpan.Zero
+            ? info with { Duration = await MeasureDurationAsync(ffprobePath, file, cancellationToken).ConfigureAwait(false) }
+            : info;
+    }
+
+    /// <summary>
+    /// Manche WebMs (Browser-Aufnahmen, Streams) verraten ihre Länge nicht. Dann einmal durchgehen und das Ende
+    /// des letzten Bildes oder Tons nehmen (ohne es zu entpacken, geht deshalb schnell).
+    /// </summary>
+    private async Task<TimeSpan> MeasureDurationAsync(string ffprobePath, string file, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _runner.RunAsync(
+                ffprobePath,
+                new[] { "-v", "error", "-show_entries", "packet=pts_time,duration_time", "-of", "csv=p=0", file },
+                TimeSpan.FromSeconds(60),
+                cancellationToken).ConfigureAwait(false);
+            var last = result.StdOut.Split('\n')
+                .Select(line => line.Trim().Split(',')
+                    .Sum(part => double.TryParse(part, NumberStyles.Float, CultureInfo.InvariantCulture, out var t) ? t : 0))
+                .DefaultIfEmpty(0)
+                .Max();
+            return TimeSpan.FromSeconds(Math.Max(0, last));
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return TimeSpan.Zero;
+        }
     }
 }

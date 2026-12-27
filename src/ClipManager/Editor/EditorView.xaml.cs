@@ -82,7 +82,6 @@ public partial class EditorView : System.Windows.Controls.UserControl
             Player.Effect = VideoLevelsEffect.TryCreate();
         }
 
-        Player.Source = new Uri(clip.Path);
         SetTracksCollapsed(App.Settings.TracksCollapsed, animate: false);
         Loaded += (_, _) =>
         {
@@ -94,9 +93,15 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
             // Erstes Bild anzeigen, ohne abzuspielen.
             _started = true;
-            Player.Play();
-            Player.Pause();
-            _ = OpenWatchdogAsync();
+            if (PlayableCopies.IsNeededFor(_clip.Path))
+            {
+                _ = OpenCopyAsync(null);
+            }
+            else
+            {
+                OpenPlayer(_clip.Path);
+                _ = OpenWatchdogAsync();
+            }
         };
     }
 
@@ -253,6 +258,105 @@ public partial class EditorView : System.Windows.Controls.UserControl
         _monitorTimer.Start();
     }
 
+    /// <summary>Datei, die der Player gerade zeigt: der Clip selbst oder seine Kopie (<see cref="PlayableCopies"/>).</summary>
+    private string _playPath = "";
+
+    private bool _copying;
+    private bool _copyTried;
+
+    /// <summary>Datei öffnen und das erste Bild anzeigen, ohne abzuspielen.</summary>
+    private void OpenPlayer(string path)
+    {
+        _playPath = path;
+        Player.Source = new Uri(path);
+        Player.Play();
+        Player.Pause();
+    }
+
+    /// <summary>
+    /// Der Windows-Player kann das Format nicht: Kopie als MP4 erstellen und die abspielen.
+    /// Geht das auch nicht, kommt die Meldung mit <paramref name="playerError"/>.
+    /// </summary>
+    private async Task OpenCopyAsync(string? playerError)
+    {
+        _copying = _copyTried = true;
+        LoadingText.Text = "Video wird vorbereitet …";
+        LoadingText.Visibility = Visibility.Visible;
+        try
+        {
+            string? copy = null;
+            if (App.LocateFfmpeg() is { } ffmpeg)
+            {
+                await LoadInfoAsync(ffmpeg);
+                var progress = new Progress<double>(f =>
+                {
+                    if (_copying)
+                    {
+                        LoadingText.Text = $"Video wird vorbereitet … {f * 100:0} %";
+                    }
+                });
+                copy = await App.PlayableCopies.GetOrCreateAsync(
+                    ffmpeg.Ffmpeg, _clip, _info, ((IProgress<double>)progress).Report, _loadCts.Token);
+            }
+
+            _copying = false;
+            if (_closed || _clipReleased)
+            {
+                return;
+            }
+
+            LoadingText.Text = "Lädt …";
+            if (copy == null)
+            {
+                ShowPlayerError(playerError ?? "Das Video konnte nicht umgewandelt werden.");
+                return;
+            }
+
+            OpenPlayer(copy);
+            _ = OpenWatchdogAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Editor zu oder Clip gelöscht
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Vorschau-Kopie für \"{_clip.Path}\" konnte nicht geöffnet werden", ex);
+            if (!_closed)
+            {
+                ShowPlayerError(playerError ?? ex.Message);
+            }
+        }
+        finally
+        {
+            _copying = false;
+        }
+    }
+
+    /// <summary>Clip-Infos lesen, falls sie beim Öffnen noch nicht bekannt waren (z.B. über die Pfeile geöffnet).</summary>
+    private async Task LoadInfoAsync(FfmpegPaths? ffmpeg)
+    {
+        if (_info?.Duration > TimeSpan.Zero || ffmpeg?.Ffprobe == null)
+        {
+            return;
+        }
+
+        try
+        {
+            _info = await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffmpeg.Ffprobe, _clip.Path) ?? _info;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Clip-Infos für \"{_clip.Path}\" konnten nicht gelesen werden", ex);
+        }
+
+        // Bildrate erst jetzt bekannt (Bildnummer, Einzelbild, GIF)
+        if (_info is { Fps: > 1 } loaded)
+        {
+            _fps = loaded.Fps;
+        }
+    }
+
     /// <summary>
     /// Der Windows-Player öffnet manche Clips beim ersten Mal nicht (kein Fehler, einfach nichts).
     /// Dann nach ein paar Sekunden einmal neu versuchen.
@@ -260,7 +364,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private async Task OpenWatchdogAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(6));
-        if (_closed || _opened || _openRetried || _playerFailed)
+        if (_closed || _clipReleased || _opened || _openRetried || _playerFailed || _copying)
         {
             return;
         }
@@ -269,9 +373,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         Log.Error($"Vorschau für \"{_clip.Path}\" ist nach 6 s nicht geöffnet, neuer Versuch");
         Player.Close();
         Player.Source = null;
-        Player.Source = new Uri(_clip.Path);
-        Player.Play();
-        Player.Pause();
+        OpenPlayer(_playPath);
     }
 
     private bool _openRetried;
@@ -296,9 +398,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         LoadingText.Visibility = Visibility.Visible;
         Player.Close();
         Player.Source = null;
-        Player.Source = new Uri(_clip.Path);
-        Player.Play();
-        Player.Pause();
+        OpenPlayer(_playPath);
     }
     private bool _closed;
 
@@ -432,28 +532,12 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         _opened = true;
         var ffmpeg = App.LocateFfmpeg();
-        if (!(_info?.Duration > TimeSpan.Zero) && ffmpeg?.Ffprobe != null)
+        await LoadInfoAsync(ffmpeg);
+
+        // Inzwischen schon beim nächsten Clip: hier nichts mehr starten (Timer, Ton, Plugins)
+        if (_closed || _copying)
         {
-            try
-            {
-                _info = await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffmpeg.Ffprobe, _clip.Path) ?? _info;
-            }
-            catch (Exception ex)
-            {
-                Log.Error($"Clip-Infos für \"{_clip.Path}\" konnten nicht gelesen werden", ex);
-            }
-
-            // Inzwischen schon beim nächsten Clip: hier nichts mehr starten (Timer, Ton, Plugins)
-            if (_closed)
-            {
-                return;
-            }
-
-            // Über die Pfeile oder das blaue Symbol geöffnet: Bildrate erst jetzt bekannt (Bildnummer, Einzelbild, GIF)
-            if (_info is { Fps: > 1 } loaded)
-            {
-                _fps = loaded.Fps;
-            }
+            return;
         }
 
         // Die Länge vom Windows-Player nur zur Not: er rundet auf ganze Sekunden ab, dann fehlte das Ende (siehe ClipLength).
@@ -698,7 +782,18 @@ public partial class EditorView : System.Windows.Controls.UserControl
     private void Player_MediaFailed(object? sender, ExceptionRoutedEventArgs e)
     {
         Log.Error($"Vorschau für \"{_clip.Path}\" kann nicht abgespielt werden", e.ErrorException);
-        ShowPlayerError(e.ErrorException?.Message ?? "Unbekannter Fehler");
+        var message = e.ErrorException?.Message ?? "Unbekannter Fehler";
+        if (_timeline == null && !_copyTried && !_closed && !_clipReleased)
+        {
+            // Format unbekannt (z.B. AV1): mit einer Kopie versuchen, bevor eine Meldung kommt.
+            _opened = false;
+            Player.Close();
+            Player.Source = null;
+            _ = OpenCopyAsync(message);
+            return;
+        }
+
+        ShowPlayerError(message);
     }
 
     private async void ShowPlayerError(string message)
@@ -951,10 +1046,13 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
     private TimeSpan? _videoEnd;
 
-    /// <summary>Die Bibliothek merkt sich nicht, wo das Bild aufhört: hier nebenbei nachlesen, ohne das Öffnen aufzuhalten.</summary>
+    /// <summary>
+    /// Die Bibliothek merkt sich nicht, wo das Bild aufhört: hier nebenbei nachlesen, ohne das Öffnen aufzuhalten.
+    /// Es zählt die Datei, die der Player zeigt (bei WebM die Kopie, <see cref="PlayableCopies"/>).
+    /// </summary>
     private async Task LoadVideoEndAsync(string? ffprobe)
     {
-        _videoEnd = _info?.VideoEnd;
+        _videoEnd = _playPath == _clip.Path ? _info?.VideoEnd : null;
         if (_videoEnd != null || ffprobe == null)
         {
             return;
@@ -962,7 +1060,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
 
         try
         {
-            _videoEnd = (await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffprobe, _clip.Path))?.VideoEnd;
+            _videoEnd = (await new MediaInfoReader(App.ProcessRunner).ReadAsync(ffprobe, _playPath))?.VideoEnd;
         }
         catch (Exception ex)
         {
@@ -1757,6 +1855,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
         DisposeEffects();
         _closed = true;
         _clipReleased = true;
+        if (_copying)
+        {
+            _loadCts.Cancel();
+        }
+
         _zoomTrackCts?.Cancel();
         _stillTimer.Stop();
         _stillCts?.Cancel();

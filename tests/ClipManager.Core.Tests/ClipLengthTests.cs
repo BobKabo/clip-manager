@@ -84,4 +84,38 @@ public class ClipLengthTests
         Assert.Equal(S(5.99), ClipLength.PlayerPosition(S(6.5), S(6), 50));
         Assert.Equal(S(6.5), ClipLength.PlayerPosition(S(6.5), null, 50));
     }
+
+    /// <summary>WebM ohne Längenangabe, Ton länger als das Bild: Länge und Bild-Ende stimmen auch mit der Kopie für den Player.</summary>
+    [Fact]
+    public async Task WebmCopy_KeepsRealEnd()
+    {
+        if (FfmpegLocator.Locate(null, Environment.GetEnvironmentVariable("CLIPMANAGER_FFMPEG_DIR") ?? "-", Environment.GetEnvironmentVariable("PATH"))
+            is not { Ffprobe: { } ffprobe } ffmpeg)
+        {
+            return;
+        }
+
+        using var dir = new TempDir();
+        var source = Path.Combine(dir.Path, "Clip.webm");
+        var made = await new ProcessRunner().RunAsync(
+            ffmpeg.Ffmpeg,
+            new[]
+            {
+                "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=2.5", "-f", "lavfi", "-i", "sine=d=3.5",
+                "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-c:a", "libopus", "-live", "1", "-f", "webm", source,
+            },
+            TimeSpan.FromSeconds(60));
+        Assert.True(made.ExitCode == 0, made.StdErr);
+
+        var reader = new MediaInfoReader(new ProcessRunner());
+        var info = await reader.ReadAsync(ffprobe, source);
+        Assert.InRange(info!.Duration.TotalSeconds, 3.45, 3.6);
+
+        var file = new FileInfo(source);
+        var copy = await new PlayableCopies(Path.Combine(dir.Path, "audio"))
+            .GetOrCreateAsync(ffmpeg.Ffmpeg, new ClipFile(file.FullName, dir.Path, file.Length, file.LastWriteTimeUtc), info);
+        var played = await reader.ReadAsync(ffprobe, copy!);
+        Assert.InRange(played!.Duration.TotalSeconds, 3.45, 3.6);
+        Assert.InRange(played.VideoEnd!.Value.TotalSeconds, 2.45, 2.6);
+    }
 }
