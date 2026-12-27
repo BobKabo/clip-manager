@@ -28,6 +28,9 @@ public static class Mini {
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, ref CopyData l, uint f, uint ms, out IntPtr r);
     public static bool Melden(string text) {
         var b = Encoding.UTF8.GetBytes(text);
@@ -107,7 +110,7 @@ $designs = 'neon', 'bild', 'lade', 'klappe', 'blende', 'blendeclippy', 'glitch',
 $mikros = 'mikro', 'mikrowolf', 'mikroklammer'
 $starts = 'recneon', 'recpille', 'reclasche', 'recwolf', 'recglitch', 'recmodul',
     'reclinie', 'recring', 'reckante', 'rectippen', 'recwechsel', 'reckontur', 'recstaub', 'reclicht', 'recsturm', 'recfinale'
-$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * ($designs.Count + 2 * $mikros.Count + $starts.Count))
+$bogen = New-Object System.Drawing.Bitmap ($w * 2), ($h * ($designs.Count + 2 * $mikros.Count + $starts.Count) + 460)
 $zeichnen = [System.Drawing.Graphics]::FromImage($bogen)
 $reihe = 0
 foreach ($design in $designs) {
@@ -198,7 +201,28 @@ Einstellen 'neon'
 Start-Sleep -Milliseconds 900
 Pruefe (-not (Anders (Foto 'start-aus' $w $h))) 'Ausgeschaltet kommt beim Spielstart nichts'
 
-# 5) Beenden wie vor einem Update
+# 5) Menü am Symbol neben der Uhr: geht auf, Schalter bleibt offen und speichert, Esc macht zu
+$rechts = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Right
+[void] [Mini]::SetCursorPos($rechts - 120, 420)
+[void] [Mini]::AllowSetForegroundWindow(-1)
+[void] [Mini]::PostMessageW([Mini]::FindWindowW('ClippyMini', $null), 0x8001, 1, 0x205)
+Start-Sleep -Milliseconds 900
+$menue = [Mini]::FindWindowW('ClippyMiniMenue', $null)
+Pruefe ($menue -ne [IntPtr]::Zero) 'Menü ist offen'
+$bild = Foto 'menue' $w 460
+$zeichnen.DrawImage($bild, 0, $reihe * $h)
+# Dreimal hoch, von unten aus: „Beenden“, „Mit Windows starten“, „Einblendungen zeigen“. Leertaste schaltet um
+foreach ($taste in 0x26, 0x26, 0x26, 0x20) { [void] [Mini]::PostMessageW($menue, 0x100, $taste, 0) }
+Start-Sleep -Milliseconds 500
+Pruefe ((Get-Content $datei) -contains 'pause=1') 'Schalter im Menü speichert'
+$bild = Foto 'menue-2' $w 460
+$zeichnen.DrawImage($bild, $w, $reihe * $h)
+Pruefe ([Mini]::FindWindowW('ClippyMiniMenue', $null) -eq $menue) 'Menü bleibt nach einem Schalter offen'
+[void] [Mini]::PostMessageW($menue, 0x100, 0x1B, 0)
+Start-Sleep -Milliseconds 500
+Pruefe ([Mini]::FindWindowW('ClippyMiniMenue', $null) -eq [IntPtr]::Zero) 'Esc macht das Menü zu'
+
+# 6) Beenden wie vor einem Update
 $ende = Start-Process $exe -ArgumentList '--beenden' -PassThru -Wait
 Pruefe ($ende.ExitCode -eq 0 -and $p.WaitForExit(3000)) '--beenden macht es zu'
 $protokoll = Join-Path $env:LOCALAPPDATA 'ClipManager\mini-log.txt'

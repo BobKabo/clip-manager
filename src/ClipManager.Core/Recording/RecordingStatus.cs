@@ -26,6 +26,8 @@ public sealed record RecordingStatus
     public string LastClip { get; init; } = "";
     public string LastClipError { get; init; } = "";
     public DateTimeOffset? LastClipAt { get; init; }
+    /// <summary>Läuft gerade mit Adminrechten.</summary>
+    public bool IsAdmin { get; init; }
     public GameAudioStatus Audio { get; init; } = GameAudioStatus.Unknown;
 
     public bool IsRunning => State != "closed";
@@ -35,14 +37,16 @@ public sealed record RecordingStatus
     /// <summary>So voll ist der Puffer, 0 bis 1.</summary>
     public double Fill(DateTimeOffset now) => Since is { } since && ClipSeconds > 0 ? Math.Clamp((now - since).TotalSeconds / ClipSeconds, 0, 1) : 0;
 
+    /// <summary>Was gerade im Bild ist: das Spiel oder der Desktop.</summary>
+    public string What => Game.Length > 0 ? Game : "Desktop";
+
     public string Headline => State switch
     {
         "starting" => "Aufnahme startet …",
         "idle" when NoPicture => $"Kein Bild von {Game}",
         "idle" when Game.Length > 0 => $"{Game} startet gerade …",
         "idle" => "Wartet auf ein Spiel",
-        "capturing" when Game.Length > 0 => $"Nimmt auf: {Game}",
-        "capturing" => "Nimmt auf: Desktop",
+        "capturing" => $"Nimmt auf: {What}",
         "ending" => "Spiel ist zu",
         "paused" => "Pausiert",
         "obs" => "Pausiert, OBS läuft",
@@ -68,6 +72,7 @@ public sealed record RecordingStatus
             State = Get("recorder"), Game = Get("game"), NoPicture = Get("picture") == "0", Error = Get("error"), Encoder = Get("encoder"),
             Since = Time("since"), ClipSeconds = (int)Number("length"), Saving = Get("saving") == "1",
             LastClip = Get("clip"), LastClipError = Get("cliperror"), LastClipAt = Time("cliptime"),
+            IsAdmin = Get("admin") == "1",
             Audio = GameAudioStatus.Parse(text, now),
         };
     }

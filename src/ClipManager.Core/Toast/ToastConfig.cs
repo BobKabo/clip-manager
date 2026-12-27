@@ -86,6 +86,9 @@ public sealed class ToastConfig
     /// <summary>Clippy nimmt selbst auf (ohne OBS). Das Mini-Programm startet die Aufnahme und passt auf sie auf.</summary>
     public bool Recording { get; set; }
 
+    /// <summary>Die Aufnahme mit Adminrechten starten, für Spiele, die selbst so laufen (<see cref="RecorderAdmin"/>).</summary>
+    public bool RecordingAdmin { get; set; }
+
     /// <summary>Ton nach jedem Clip der eigenen Aufnahme (WAV), leer = keiner. Bei OBS spielt ihn das Skript.</summary>
     public string ClipSound { get; set; } = "";
 
@@ -346,6 +349,7 @@ public sealed class ToastConfig
         Add("startschrift", StartTextColor);
         Flag("startpunkt", StartDot);
         Flag("aufnahme", Recording);
+        Flag("aufnahmeadmin", RecordingAdmin);
         Add("clipton", ClipSound);
         Num("cliptonlaut", ClipSoundVolume);
         return sb.ToString();
@@ -402,6 +406,7 @@ public sealed class ToastConfig
         c.StartDot = Flag("startpunkt", c.StartDot);
         c.KnowsRecording = values.ContainsKey("aufnahme");
         c.Recording = Flag("aufnahme", c.Recording);
+        c.RecordingAdmin = Flag("aufnahmeadmin", c.RecordingAdmin);
         c.ClipSound = Str("clipton", c.ClipSound);
         c.ClipSoundVolume = Num("cliptonlaut", c.ClipSoundVolume);
         var s = c.StartLook;

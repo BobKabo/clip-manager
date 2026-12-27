@@ -191,6 +191,7 @@ public partial class MainWindow : FluentWindow
         }
 
         _recording = null;
+        GameAudioWhat.Visibility = Visibility.Collapsed;
         var status = GameAudioStatus.Read(GameAudioFile, DateTimeOffset.UtcNow);
         if (status == _gameAudio)
         {
@@ -231,7 +232,12 @@ public partial class MainWindow : FluentWindow
         (_recording, _gameAudio) = (status, null);
         var problem = status.State == "failed" || status.NoPicture;
         GameAudioPanel.Visibility = Visibility.Visible;
-        GameAudioText.Text = status.Headline;
+        var capturing = status.State == "capturing";
+        GameAudioText.Text = capturing ? "Nimmt auf:" : status.Headline;
+        GameAudioWhat.Visibility = capturing ? Visibility.Visible : Visibility.Collapsed;
+        GameAudioName.Text = status.What;
+        GameAudioIcon.Content = status.Game.Length > 0 ? GameIcons.Get(status.Game) : null;
+        GameAudioDesktop.Visibility = status.Game.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
         GameAudioPanel.ToolTip = status.Error.Length > 0 ? status.Error : "Clippy nimmt selbst auf. Einstellen kannst du das unter Einstellungen → Aufnahme.";
         GameAudioDot.Fill = problem ? WarnBrush : status.State is "capturing" or "ending" ? RecordingOn : GameAudioOff;
         if (problem)

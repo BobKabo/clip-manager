@@ -293,6 +293,41 @@ Pruefe ((Get-Content $protokoll -Raw) -notmatch 'OBS ABSTURZ|Absturz:') 'Kein Ab
 $lecks = [regex]::Matches((Get-Content $protokoll -Raw), 'Number of memory leaks: (\d+)') | ForEach-Object { $_.Groups[1].Value }
 Notiz "       Speicherlecks laut OBS: $($lecks -join ', ')"
 
+# ---------- 9) Mit Adminrechten: Kopie unter „Programme“, gestartet über eine Windows-Aufgabe ----------
+if (Test-Path "$Programm/ClipManager.exe") {
+    $ich = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $kopie = "$env:ProgramFiles/Clippy Aufnahme"
+    $p = Start-Process "$Programm/ClipManager.exe" -ArgumentList "--aufnahme-admin an $ich" -PassThru -Wait
+    Pruefe ($p.ExitCode -eq 0 -and (Test-Path "$kopie/stand.txt")) "Adminrechte eingerichtet (Code $($p.ExitCode))"
+    Pruefe ((Get-Content "$kopie/stand.txt" -Raw) -eq (Get-Content "$Programm/rekorder/stand.txt" -Raw)) 'Kopie ist auf demselben Stand'
+    Pruefe (-not (Test-Path "$kopie/aufgabe.xml")) 'Beschreibung der Aufgabe ist wieder weg'
+    & schtasks /Query /TN "Clippy\Aufnahme $ich" | Out-Null
+    Pruefe ($LASTEXITCODE -eq 0) 'Aufgabe ist da'
+    Einstellungen 'monitor' 8 -6 30 480
+    Set-Content "$daten/einblendung.txt" "an=1`naufnahme=1`naufnahmeadmin=1" -Encoding utf8NoBOM
+    $mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+    Pruefe (Warte { (Stand 'recorder') -eq 'capturing' -and (Rekorder) } 30) 'Aufnahme läuft über die Aufgabe an'
+    Pruefe ((Rekorder).Path -like "$env:ProgramFiles\Clippy Aufnahme\*") "Es ist die geschützte Kopie: $((Rekorder).Path)"
+    Pruefe (Frage @{ cmd = 'state' }).data.recording 'Pipe antwortet auch hier'
+    $alt = (Rekorder).Id
+    Stop-Process -Id $alt -Force
+    Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'pid') -eq (Rekorder).Id } 40) 'Nach einem Absturz startet auch sie neu'
+    [void] (Start-Process "$Programm/ClippyMini.exe" -ArgumentList '--beenden' -PassThru -Wait)
+    Pruefe (Warte { -not (Rekorder) } 30) 'Und geht mit dem Tray-Programm zu'
+    # Alte Kopie (nach einem Update): Dann geht es ohne Adminrechte weiter
+    Set-Content "$kopie/stand.txt" 'alt'
+    $mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+    Pruefe (Warte { (Rekorder) -and (Stand 'pid') -eq (Rekorder).Id } 30) 'Mit einer alten Kopie startet die normale Aufnahme'
+    Pruefe ((Rekorder).Path -like "$($Programm.Replace('/', '\'))\*") "Und zwar die aus Clippys Ordner: $((Rekorder).Path)"
+    [void] (Start-Process "$Programm/ClippyMini.exe" -ArgumentList '--beenden' -PassThru -Wait)
+    [void] (Warte { -not (Rekorder) } 30)
+    $p = Start-Process "$Programm/ClipManager.exe" -ArgumentList '--aufnahme-admin aus' -PassThru -Wait
+    & schtasks /Query /TN "Clippy\Aufnahme $ich" 2>&1 | Out-Null
+    Pruefe ($p.ExitCode -eq 0 -and $LASTEXITCODE -ne 0 -and -not (Test-Path $kopie)) 'Beim Deinstallieren ist alles wieder weg'
+    foreach ($log in 'log.txt', 'mini-log.txt') { if (Test-Path "$env:LOCALAPPDATA/ClipManager/$log") { Notiz (Get-Content "$env:LOCALAPPDATA/ClipManager/$log" -Raw) } }
+    $global:LASTEXITCODE = 0
+}
+
 Copy-Item $protokoll, $stand, "$daten/aufnahme.json" $Out -ErrorAction SilentlyContinue
 Get-ChildItem "$env:LOCALAPPDATA/ClipManager" -Filter '*log*.txt' -ErrorAction SilentlyContinue | Copy-Item -Destination $Out
 Remove-Item "$Out/Steam", "$Out/browser" -Recurse -Force -ErrorAction SilentlyContinue

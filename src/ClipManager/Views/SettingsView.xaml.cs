@@ -23,16 +23,22 @@ public partial class SettingsView : UserControl
     // Zuletzt offener Bereich (bleibt beim Hin- und Herwechseln erhalten).
     private static int _lastSection;
 
+    /// <summary>Tonspuren für Clips aus OBS.</summary>
+    private readonly Recording.TrackList _obsTracks = new(own: false);
+
     /// <summary>„Alle als gelesen markieren“ geklickt (die Clips kennt die Bibliothek).</summary>
     public event EventHandler? MarkAllSeenRequested;
 
     public SettingsView()
     {
         InitializeComponent();
+        ObsTracks.Content = _obsTracks;
+        SectionScroller.SizeChanged += (_, _) => FitContent();
         SectionList.SelectedIndex = _lastSection;
         RecordingPage.ModeChanged += () =>
         {
             ShowObs();
+            FitContent();
             ToastSettings.Refresh();
         };
         SplashCard.OpenColorWheel = OpenColorWheel;
@@ -55,7 +61,7 @@ public partial class SettingsView : UserControl
         }
 
         _lastSection = SectionList.SelectedIndex;
-        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp, SecFeedback })
+        foreach (var section in new[] { SecGeneral, SecExport, SecDesign, SecObs, SecToast, SecApp, SecFeedback })
         {
             var show = section.Name == name;
             var wasVisible = section.Visibility == Visibility.Visible;
@@ -67,10 +73,19 @@ public partial class SettingsView : UserControl
             }
         }
 
+        FitContent();
         SectionScroller.ScrollToTop();
     }
 
-    /// <summary>Spurnamen und Einblendung lassen sich auch auf der Seite „Aufnahme“ ändern. Alte Werte hier würden sie beim Speichern zurückdrehen.</summary>
+    /// <summary>Texte und Schalter liest man schmal besser. Der Mixer dagegen nimmt sich allen Platz, den es gibt.</summary>
+    private void FitContent()
+    {
+        var wide = Recording.OwnRecorder.IsOn && SecObs.Visibility == Visibility.Visible && SectionScroller.ActualWidth > 0;
+        SectionContent.MaxWidth = wide ? 2300 : 760;
+        SectionContent.Width = wide ? Math.Min(2300, Math.Max(400, SectionScroller.ActualWidth - 32)) : double.NaN;
+    }
+
+    /// <summary>Die Einblendung lässt sich auch auf der Seite „Aufnahme“ ändern. Alte Werte hier würden sie beim Speichern zurückdrehen.</summary>
     private void RefreshShared(StackPanel section)
     {
         if (_loading || !IsLoaded)
@@ -82,17 +97,12 @@ public partial class SettingsView : UserControl
         {
             ToastSettings.Refresh();
         }
-        else if (section == SecTracks && _trackNames.Any(r => (App.Settings.TrackNames.TryGetValue(r.Index, out var name) ? name : "") != r.Name.Trim())
-            || section == SecTracks && App.Settings.TrackNames.Keys.Any(i => i >= _trackNames.Count))
-        {
-            FillTrackNames();
-        }
     }
 
     /// <summary>Überschrift und Karten des gewählten Bereichs erscheinen kurz nacheinander (beim Öffnen der Einstellungen).</summary>
     public void AnimateIn()
     {
-        foreach (var section in new[] { SecGeneral, SecExport, SecTracks, SecDesign, SecObs, SecToast, SecApp, SecFeedback })
+        foreach (var section in new[] { SecGeneral, SecExport, SecDesign, SecObs, SecToast, SecApp, SecFeedback })
         {
             if (section.Visibility == Visibility.Visible)
             {
@@ -152,7 +162,7 @@ public partial class SettingsView : UserControl
             FillTierCombo();
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
-            FillTrackNames();
+            _obsTracks.Refresh();
             RecordingPage.Refresh();
             ShowObs();
             ToastSettings.Refresh();
@@ -1085,138 +1095,6 @@ public partial class SettingsView : UserControl
 
     private sealed record TierItem(DiscordTier Tier, string Label);
 
-    // ---------- Tonspur-Namen ----------
-
-    private List<TrackNameRow> _trackNames = new();
-
-    private void FillTrackNames()
-    {
-        var names = App.Settings.TrackNames;
-        var colors = App.Settings.TrackColors;
-        var enabled = App.Settings.TrackEnabledByDefault;
-        var count = names.Keys.Concat(colors.Keys).Concat(enabled.Keys).DefaultIfEmpty(-1).Max() + 1;
-        count = Math.Max(count, 1);
-        var rule = Core.Export.ExportPlanner.DefaultAudioTracks(count);
-        _trackNames = Enumerable.Range(0, count)
-            .Select(i => new TrackNameRow(
-                i,
-                names.TryGetValue(i, out var n) ? n : string.Empty,
-                colors.TryGetValue(i, out var c) && AppSettings.IsHexColor(c) ? c : null)
-            {
-                Enabled = enabled.TryGetValue(i, out var on) ? on : rule.Contains(i),
-                EnabledChosen = enabled.ContainsKey(i),
-            })
-            .ToList();
-        ShowTrackNames();
-    }
-
-    private void ShowTrackNames()
-    {
-        for (var i = 0; i < _trackNames.Count; i++)
-        {
-            _trackNames[i].IsLast = i == _trackNames.Count - 1 && _trackNames.Count > 1;
-        }
-
-        TrackNameList.ItemsSource = null;
-        TrackNameList.ItemsSource = _trackNames;
-    }
-
-    private void SaveTrackNames()
-    {
-        App.Settings.TrackNames = _trackNames
-            .Where(r => !string.IsNullOrWhiteSpace(r.Name))
-            .ToDictionary(r => r.Index, r => r.Name.Trim());
-        App.Settings.TrackColors = _trackNames
-            .Where(r => r.Color != null)
-            .ToDictionary(r => r.Index, r => r.Color!);
-        // Nur merken, was wirklich umgestellt wurde. Sonst schaltete schon eine neue Farbe die Spur mit dem Mix
-        // für alle Clips ein, und der Ton war doppelt.
-        App.Settings.TrackEnabledByDefault = _trackNames.Where(r => r.EnabledChosen).ToDictionary(r => r.Index, r => r.Enabled);
-        App.SaveSettings();
-    }
-
-    private void AddTrackName_Click(object sender, RoutedEventArgs e)
-    {
-        _trackNames.Add(new TrackNameRow(_trackNames.Count, string.Empty, null) { Enabled = true, EnabledChosen = true });
-        // Mit mehreren Spuren ist die erste normalerweise der Mix und bleibt aus.
-        var rule = Core.Export.ExportPlanner.DefaultAudioTracks(_trackNames.Count);
-        foreach (var row in _trackNames.Where(r => !r.EnabledChosen))
-        {
-            row.Enabled = rule.Contains(row.Index);
-        }
-
-        ShowTrackNames();
-    }
-
-    private void RemoveTrackName_Click(object sender, RoutedEventArgs e)
-    {
-        if (_trackNames.Count > 1)
-        {
-            _trackNames.RemoveAt(_trackNames.Count - 1);
-            ShowTrackNames();
-            SaveTrackNames();
-        }
-    }
-
-    private void TrackName_LostFocus(object sender, RoutedEventArgs e) => SaveTrackNames();
-
-    private void TrackEnabled_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TrackNameRow row })
-        {
-            row.EnabledChosen = true;
-        }
-
-        SaveTrackNames();
-    }
-
-    /// <summary>Klick aufs Farbfeld: Menü mit Farben zur Auswahl.</summary>
-    private void TrackColor_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: TrackNameRow row } button)
-        {
-            return;
-        }
-
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var swatches = new WrapPanel { Width = 6 * 32 };
-        foreach (var hex in AppSettings.Palette)
-        {
-            var swatch = new Button
-            {
-                Width = 26,
-                Height = 26,
-                Margin = new Thickness(3),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = hex,
-                Template = SwatchTemplate(ToBrush(hex), hex == row.CurrentColor),
-            };
-            swatch.Click += (_, _) =>
-            {
-                row.Color = hex == AppSettings.DefaultTrackColor(row.Index) ? null : hex;
-                menu.IsOpen = false;
-                ShowTrackNames();
-                SaveTrackNames();
-            };
-            swatches.Children.Add(swatch);
-        }
-
-        menu.Items.Add(new MenuItem { Header = swatches, StaysOpenOnClick = true });
-        if (row.Color != null)
-        {
-            var reset = new MenuItem { Header = "Standardfarbe" };
-            reset.Click += (_, _) =>
-            {
-                row.Color = null;
-                ShowTrackNames();
-                SaveTrackNames();
-            };
-            menu.Items.Add(reset);
-        }
-
-        menu.IsOpen = true;
-    }
-
     // ---------- Design (Farbverlauf) ----------
 
     private System.Windows.Threading.DispatcherTimer? _themeSaveTimer;
@@ -1657,42 +1535,6 @@ public partial class SettingsView : UserControl
         var brush = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
         brush.Freeze();
         return brush;
-    }
-
-    /// <summary>Eine Zeile in der Liste der Spur-Namen.</summary>
-    public sealed class TrackNameRow
-    {
-        public TrackNameRow(int index, string name, string? color)
-        {
-            Index = index;
-            Name = name;
-            Color = color;
-        }
-
-        /// <summary>Spur ist beim Öffnen eines Clips an.</summary>
-        public bool Enabled { get; set; } = true;
-
-        /// <summary>An/aus wurde von Hand (oder vom OBS-Assistenten) festgelegt, sonst gilt die Regel „Mix aus, Rest an“.</summary>
-        public bool EnabledChosen { get; set; }
-
-        /// <summary>Eigene Farbe oder null (= Standardfarbe).</summary>
-        public string? Color { get; set; }
-
-        public string CurrentColor => Color ?? AppSettings.DefaultTrackColor(Index);
-
-        public System.Windows.Media.Brush ColorBrush => ToBrush(CurrentColor);
-
-        public int Index { get; }
-
-        public string Name { get; set; }
-
-        public bool IsLast { get; set; }
-
-        public string Label => $"Spur {Index + 1}";
-
-        public string Placeholder => Index == 0 ? "z.B. Alles" : $"Spur {Index + 1}";
-
-        public Visibility RemoveVisibility => IsLast ? Visibility.Visible : Visibility.Hidden;
     }
 
     // ---------- OBS ----------

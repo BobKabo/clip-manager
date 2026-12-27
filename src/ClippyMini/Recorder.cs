@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using ClipManager.Core.Toast;
 using static ClippyMini.Win32;
 
 namespace ClippyMini;
@@ -21,6 +22,12 @@ internal static unsafe class Recorder
     private static long _started;
     private static DateTime _alive;
 
+    // Mit Adminrechten startet eine Windows-Aufgabe die Aufnahme. Das Programm selbst dürfen wir dann nicht anfassen, nur nachsehen, ob es da ist
+    private static bool _viaTask, _seen, _taskFailed, _pauseAgain;
+
+    /// <summary>So lange darf die Aufgabe brauchen, bis die Aufnahme da ist.</summary>
+    private const int TaskStartMs = 15000;
+
     /// <summary>Dort schreibt die Aufnahme alle paar Sekunden, dass sie noch lebt.</summary>
     private static readonly string StatusFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", "aufnahme-stand.txt");
 
@@ -37,7 +44,7 @@ internal static unsafe class Recorder
     public static uint Start(IntPtr window, uint doneMessage)
     {
         (Wanted, _window, _doneMessage) = (true, window, doneMessage);
-        (_failures, _busy) = (0, 0);
+        (_failures, _busy, _taskFailed) = (0, 0, false);
         return Launch();
     }
 
@@ -67,7 +74,7 @@ internal static unsafe class Recorder
     /// </summary>
     public static void CheckAlive()
     {
-        if (_process == IntPtr.Zero)
+        if (_process == IntPtr.Zero && !(_viaTask && _seen))
         {
             return;
         }
@@ -79,14 +86,21 @@ internal static unsafe class Recorder
         {
             Log.Write("Die Aufnahme antwortet nicht mehr und wird neu gestartet");
             _silent = 0;
-            TerminateProcess(_process, 1);
+            if (_viaTask)
+            {
+                Schedule("/End");
+            }
+            else
+            {
+                TerminateProcess(_process, 1);
+            }
         }
     }
 
     /// <returns>0 = läuft, sonst in so vielen Millisekunden nochmal versuchen.</returns>
     public static uint Launch()
     {
-        if (!Wanted || _process != IntPtr.Zero)
+        if (!Wanted || _process != IntPtr.Zero || _viaTask)
         {
             return 0;
         }
@@ -95,6 +109,12 @@ internal static unsafe class Recorder
         {
             Log.Write("Aufnahme fehlt: " + Exe);
             State = ("failed", "", "Das Aufnahme-Programm fehlt. Installier Clippy bitte neu.");
+            return 0;
+        }
+
+        // Nach einem Update ist die Kopie mit Adminrechten vielleicht zu alt, dann geht es normal weiter, bis man in Clippy einmal bestätigt hat
+        if (!_taskFailed && ToastConfig.Load(ToastConfig.DefaultPath).RecordingAdmin && RecorderAdmin.IsReady(Path.GetDirectoryName(Exe)!) && LaunchTask())
+        {
             return 0;
         }
 
@@ -121,6 +141,114 @@ internal static unsafe class Recorder
         RegisterWaitForSingleObject(&wait, _process, &OnExit, IntPtr.Zero, 0xFFFFFFFF, 8);
         _wait = wait;
         return 0;
+    }
+
+    /// <summary>Läuft über die Aufgabe, <see cref="Watch"/> muss regelmäßig nachsehen.</summary>
+    public static bool ViaTask => _viaTask;
+
+    private static bool LaunchTask()
+    {
+        // Noch eine von vorher da? Dann einfach die weiter beobachten
+        if (!IsRunning() && !Schedule("/Run"))
+        {
+            _taskFailed = true;
+            return false;
+        }
+
+        (_viaTask, _seen, _silent, _started) = (true, false, 0, Environment.TickCount64);
+        _pauseAgain = State.Name == "paused";
+        return true;
+    }
+
+    /// <summary>Alle paar Sekunden, solange <see cref="ViaTask"/>: Ist die Aufnahme mit Adminrechten noch da?</summary>
+    /// <returns>Wie <see cref="Launch"/>.</returns>
+    public static uint Watch()
+    {
+        if (!_viaTask)
+        {
+            return 0;
+        }
+
+        if (IsRunning())
+        {
+            _seen = true;
+            return 0;
+        }
+
+        if (!_seen && Environment.TickCount64 - _started < TaskStartMs)
+        {
+            return 0;
+        }
+
+        _viaTask = false;
+        if (!_seen)
+        {
+            Log.Write("Die Aufnahme mit Adminrechten ist nicht gestartet, dann eben normal");
+            _taskFailed = true;
+            return Launch();
+        }
+
+        if (!Wanted)
+        {
+            return 0;
+        }
+
+        Log.Write("Aufnahme mit Adminrechten beendet");
+        return Retry();
+    }
+
+    /// <summary>Nach einem Neustart mit Adminrechten soll sie nicht von selbst loslegen, wenn man sie angehalten hatte.</summary>
+    public static void StateChanged()
+    {
+        if (_pauseAgain && State.Name != "paused")
+        {
+            Send("""{"cmd":"pause","on":true}""");
+        }
+
+        _pauseAgain = false;
+    }
+
+    private static bool IsRunning()
+    {
+        var mutex = OpenMutexW(0x100000, 0, "Local\\ClippyRekorder");
+        if (mutex == IntPtr.Zero)
+        {
+            return Marshal.GetLastPInvokeError() == 5; // gibt es, gehört aber einem Programm mit mehr Rechten
+        }
+
+        CloseHandle(mutex);
+        return true;
+    }
+
+    private static bool Schedule(string action)
+    {
+        var exe = Path.Combine(Environment.SystemDirectory, "schtasks.exe");
+        var info = new StartupInfo { Size = (uint)sizeof(StartupInfo) };
+        ProcessInfo process;
+        fixed (char* line = $"\"{exe}\" {action} /TN \"{RecorderAdmin.TaskName(User)}\"\0".ToCharArray())
+        {
+            if (CreateProcessW(exe, line, IntPtr.Zero, IntPtr.Zero, 0, 0x08000000, IntPtr.Zero, null, &info, &process) == 0)
+            {
+                Log.Write($"schtasks {action} startet nicht: {Marshal.GetLastPInvokeError()}");
+                return false;
+            }
+        }
+
+        // Dauert normalerweise unter einer Zehntelsekunde
+        uint code = 1;
+        if (WaitForSingleObject(process.Process, 5000) == 0)
+        {
+            GetExitCodeProcess(process.Process, &code);
+        }
+
+        CloseHandle(process.Thread);
+        CloseHandle(process.Process);
+        if (code != 0)
+        {
+            Log.Write($"schtasks {action}: Code {code}");
+        }
+
+        return code == 0;
     }
 
     [UnmanagedCallersOnly]
@@ -181,6 +309,7 @@ internal static unsafe class Recorder
 
     private static void Release()
     {
+        _viaTask = false;
         if (_process != IntPtr.Zero)
         {
             UnregisterWaitEx(_wait, IntPtr.Zero);
@@ -210,13 +339,22 @@ internal static unsafe class Recorder
         return written == bytes.Length;
     }
 
+    /// <summary>Kennung (SID) des angemeldeten Benutzers.</summary>
+    private static readonly string User = ReadUser();
+
     /// <summary>Die Pipe heißt für jeden Benutzer und jede Anmeldung anders.</summary>
     private static readonly string PipeName = ReadPipeName();
 
     private static string ReadPipeName()
     {
-        uint session = 0, needed;
+        uint session = 0;
         ProcessIdToSessionId(GetCurrentProcessId(), &session);
+        return $@"\\.\pipe\ClippyRekorder-{session}-{User}";
+    }
+
+    private static string ReadUser()
+    {
+        uint needed;
         var user = "";
         IntPtr token;
         if (OpenProcessToken(GetCurrentProcess(), 0x8, &token) != 0)
@@ -233,7 +371,7 @@ internal static unsafe class Recorder
             CloseHandle(token);
         }
 
-        return $@"\\.\pipe\ClippyRekorder-{session}-{user}";
+        return user;
     }
 
     /// <summary>So steht es im Menü und am Symbol neben der Uhr.</summary>

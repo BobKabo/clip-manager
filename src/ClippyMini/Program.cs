@@ -18,7 +18,7 @@ namespace ClippyMini;
 internal static unsafe class Program
 {
     private const uint MsgTray = WmApp + 1, MsgShow = WmApp + 2, MsgPicture = WmApp + 3, MsgRecorder = WmApp + 4;
-    private const nuint TimerTray = 1, TimerMenu = 2, TimerOnce = 3, TimerMic = 4, TimerRecorder = 5, TimerAlive = 6;
+    private const nuint TimerTray = 1, TimerOnce = 3, TimerMic = 4, TimerRecorder = 5, TimerAlive = 6, TimerWatch = 7;
     private const int CmdOpen = 1, CmdTest = 2, CmdShow = 3, CmdAutostart = 4, CmdQuit = 5, CmdClip = 6, CmdPause = 7;
 
     /// <summary>So lange wartet das Design „Vorschaubild“ höchstens auf sein Bild, bevor es losgeht.</summary>
@@ -121,6 +121,7 @@ internal static unsafe class Program
         SetProcessDpiAwarenessContext(-4);
         Register(ToastSignal.WindowClass, &WndProc);
         Register(Popup.ClassName, &PopupProc);
+        Register(TrayMenu.ClassName, &MenuProc);
 
         // Unsichtbares, aber normales Fenster: reine Nachrichten-Fenster findet FindWindow aus dem OBS-Skript nicht
         _window = CreateWindowExW(0x80, ToastSignal.WindowClass, "Clippy Einblendung", 0x80000000, 0, 0, 0, 0,
@@ -162,6 +163,7 @@ internal static unsafe class Program
             Recorder.Stop();
         }
 
+        TrayMenu.Current?.Dispose();
         Next.Clear();
         _nextStart = null;
         _micWarned = false;
@@ -189,7 +191,7 @@ internal static unsafe class Program
     {
         fixed (char* p = name)
         {
-            var wc = new WndClassEx { Size = (uint)sizeof(WndClassEx), WndProc = proc, Instance = GetModuleHandleW(null), ClassName = p };
+            var wc = new WndClassEx { Size = (uint)sizeof(WndClassEx), WndProc = proc, Instance = GetModuleHandleW(null), Cursor = LoadCursorW(IntPtr.Zero, 32512), ClassName = p };
             RegisterClassExW(&wc);
         }
     }
@@ -395,6 +397,7 @@ internal static unsafe class Program
         else
         {
             KillTimer(_window, TimerAlive);
+            KillTimer(_window, TimerWatch);
             Recorder.Stop();
             Tray(1);
         }
@@ -402,6 +405,11 @@ internal static unsafe class Program
 
     private static void RetryRecorder(uint wait)
     {
+        if (Recorder.ViaTask)
+        {
+            SetTimer(_window, TimerWatch, 4000, IntPtr.Zero);
+        }
+
         if (wait > 0)
         {
             SetTimer(_window, TimerRecorder, wait, IntPtr.Zero);
@@ -421,7 +429,9 @@ internal static unsafe class Program
         {
             case ToastSignal.State:
                 Recorder.State = (signal.Text, signal.Game, signal.Title);
+                Recorder.StateChanged();
                 Tray(1);
+                TrayMenu.Current?.Refresh();
                 break;
             case ToastSignal.Problem:
                 Balloon("Die Aufnahme läuft nicht", signal.Text);
@@ -759,36 +769,37 @@ internal static unsafe class Program
 
     private static void ShowMenu()
     {
+        var (accent, _) = ToastConfig.Load(ToastConfig.DefaultPath).Colors();
+        _ = new TrayMenu(accent, LoadWolf, MenuContent, RunCommand);
+    }
+
+    private static (IReadOnlyList<TrayItem> Items, string Status, uint Dot) MenuContent()
+    {
         var config = ToastConfig.Load(ToastConfig.DefaultPath);
-        var menu = CreatePopupMenu();
-        AppendMenuW(menu, 0, CmdOpen, "Clippy öffnen");
-        SetMenuDefaultItem(menu, CmdOpen, 0);
-        AppendMenuW(menu, 0x800, 0, null);
-        var paused = Recorder.State.Name == "paused";
+        var state = Recorder.State.Name;
+        var recording = state is "capturing" or "ending";
+        var items = new List<TrayItem>();
         if (Recorder.Wanted)
         {
-            AppendMenuW(menu, 1, 0, Recorder.Describe().Replace("&", "&&"));
-            AppendMenuW(menu, Recorder.State.Name is "capturing" or "ending" ? 0u : 1u, CmdClip, "Clip speichern");
-            AppendMenuW(menu, paused ? 8u : 0u, CmdPause, "Aufnahme pausieren");
-            AppendMenuW(menu, 0x800, 0, null);
+            items.Add(new TrayItem(CmdClip, TrayIconKind.Clip, "Clip speichern", Enabled: recording, Main: true));
+            items.Add(state == "paused"
+                ? new TrayItem(CmdPause, TrayIconKind.Resume, "Aufnahme fortsetzen")
+                : new TrayItem(CmdPause, TrayIconKind.Pause, "Aufnahme pausieren"));
         }
 
-        AppendMenuW(menu, 0, CmdTest, "Einblendung testen");
-        AppendMenuW(menu, config.Paused ? 0u : 8u, CmdShow, "Einblendung zeigen");
-        AppendMenuW(menu, config.Autostart ? 8u : 0u, CmdAutostart, "Mit Windows starten");
-        AppendMenuW(menu, 0x800, 0, null);
-        AppendMenuW(menu, 0, CmdQuit, Recorder.Wanted ? "Beenden (auch die Aufnahme)" : "Beenden");
+        items.Add(new TrayItem(CmdOpen, TrayIconKind.Open, "Clippy öffnen"));
+        items.Add(new TrayItem(0));
+        items.Add(new TrayItem(CmdTest, TrayIconKind.Test, "Einblendung testen"));
+        items.Add(new TrayItem(CmdShow, TrayIconKind.Toast, "Einblendungen zeigen", On: !config.Paused));
+        items.Add(new TrayItem(CmdAutostart, TrayIconKind.Power, "Mit Windows starten", On: config.Autostart));
+        items.Add(new TrayItem(0));
+        items.Add(new TrayItem(CmdQuit, TrayIconKind.Quit, Recorder.Wanted ? "Beenden (auch die Aufnahme)" : "Beenden"));
+        var dot = !Recorder.Wanted ? 0xFF4CC38Au : recording ? 0xFFFF4D52u : state is "paused" or "obs" or "failed" ? 0xFFF5B83Du : 0xFF8F8A96u;
+        return (items, Recorder.Wanted ? Recorder.Describe() : "Wartet auf Clips aus OBS", dot);
+    }
 
-        Point pt;
-        GetCursorPos(&pt);
-        // Ohne das bleibt das Menü stehen, wenn man woanders hinklickt
-        SetForegroundWindow(_window);
-        SetTimer(_window, TimerMenu, 15, IntPtr.Zero);
-        var command = TrackPopupMenuEx(menu, 0x100 | 0x2 | 0x20, pt.X, pt.Y, _window, IntPtr.Zero);
-        KillTimer(_window, TimerMenu);
-        PostMessageW(_window, 0, 0, 0);
-        DestroyMenu(menu);
-
+    private static void RunCommand(int command)
+    {
         switch (command)
         {
             case CmdOpen:
@@ -798,22 +809,24 @@ internal static unsafe class Program
                 Recorder.Send("""{"cmd":"clip"}""");
                 break;
             case CmdPause:
-                Recorder.Send(paused ? """{"cmd":"pause","on":false}""" : """{"cmd":"pause","on":true}""");
+                Recorder.Send(Recorder.State.Name == "paused" ? """{"cmd":"pause","on":false}""" : """{"cmd":"pause","on":true}""");
                 break;
             case CmdTest:
                 ShowToast(new ToastSignal(ToastSignal.Test));
                 break;
             case CmdShow:
-                if (Change(c => c.Paused = !config.Paused) && !config.Paused)
+                var paused = !ToastConfig.Load(ToastConfig.DefaultPath).Paused;
+                if (Change(c => c.Paused = paused) && paused)
                 {
                     MicOver(null);
                 }
 
                 break;
             case CmdAutostart:
-                if (Change(c => c.Autostart = !config.Autostart))
+                var autostart = !ToastConfig.Load(ToastConfig.DefaultPath).Autostart;
+                if (Change(c => c.Autostart = autostart))
                 {
-                    ToastAutostart.Set(!config.Autostart, Environment.ProcessPath!);
+                    ToastAutostart.Set(autostart, Environment.ProcessPath!);
                 }
 
                 break;
@@ -821,6 +834,32 @@ internal static unsafe class Program
                 DestroyWindow(_window);
                 break;
         }
+    }
+
+    [UnmanagedCallersOnly]
+    private static IntPtr MenuProc(IntPtr hwnd, uint msg, IntPtr w, IntPtr l)
+    {
+        try
+        {
+            var menu = TrayMenu.Current;
+            if (menu?.Handle(hwnd, msg, w, l) == true)
+            {
+                if (TrayMenu.Current is null && Popups.Count == 0)
+                {
+                    TrimMemory();
+                }
+
+                return 0;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Menü: " + ex);
+            TrayMenu.Current?.Dispose();
+            return 0;
+        }
+
+        return DefWindowProcW(hwnd, msg, w, l);
     }
 
     /// <summary>Nur diesen einen Wert ändern: Clippy kann die Datei geändert haben, während das Menü offen war.</summary>
@@ -908,6 +947,15 @@ internal static unsafe class Program
                 case WmTimer when (nuint)w == TimerAlive:
                     Recorder.CheckAlive();
                     return 0;
+                case WmTimer when (nuint)w == TimerWatch:
+                    var again = Recorder.Watch();
+                    if (!Recorder.ViaTask)
+                    {
+                        KillTimer(_window, TimerWatch);
+                        RetryRecorder(again);
+                    }
+
+                    return 0;
                 case MsgTray when (uint)l == WmRButtonUp:
                     ShowMenu();
                     return 0;
@@ -930,9 +978,6 @@ internal static unsafe class Program
                 case WmDisplayChange when Symbol.Count > 0:
                     // Andere Auflösung oder Monitor weg: Symbol neu hinsetzen
                     ShowSymbol();
-                    return 0;
-                case WmTimer when (nuint)w == TimerMenu:
-                    Tick();
                     return 0;
                 case WmDestroy:
                     PostQuitMessage(0);

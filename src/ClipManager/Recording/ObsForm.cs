@@ -39,6 +39,9 @@ internal sealed class ObsForm : StackPanel
     /// <summary>Namen, die hier nicht auftauchen sollen, weil Clippy sie selbst regelt.</summary>
     public HashSet<string> Hidden { get; } = [];
 
+    /// <summary>Steht hier etwas drin, tauchen nur diese Namen auf.</summary>
+    public HashSet<string> Only { get; } = [];
+
     /// <summary>Text, wenn es nichts zum Einstellen gibt.</summary>
     public string EmptyText { get; set; } = "Hier gibt es nichts zum Einstellen.";
 
@@ -92,7 +95,7 @@ internal sealed class ObsForm : StackPanel
             _show.Clear();
             Children.Clear();
             Build(this, properties);
-            if (Children.Count == 0)
+            if (Children.Count == 0 && EmptyText.Length > 0)
             {
                 Children.Add(Hint(EmptyText));
             }
@@ -130,7 +133,7 @@ internal sealed class ObsForm : StackPanel
         {
             var name = ObsValue.Text(property["name"]) ?? "";
             var label = Clean(ObsValue.Text(property["label"]) ?? name);
-            if (Hidden.Contains(name))
+            if (Hidden.Contains(name) || Only.Count > 0 && !Only.Contains(name))
             {
                 continue;
             }

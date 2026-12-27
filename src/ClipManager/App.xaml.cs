@@ -288,6 +288,13 @@ public partial class App : Application
         var localDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ClipManager");
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
+        // Nur kurz mit Adminrechten gestartet, um etwas einzurichten: kein Fenster, danach gleich wieder zu
+        if (Recording.AdminSetup.RunIfAsked(e.Args) is { } done)
+        {
+            Shutdown(done);
+            return;
+        }
+
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
         if (!SingleInstance.TryStart(() => SingleInstance.BringToFront(MainWindow is ClipManager.MainWindow { IsLoaded: true } main ? main : null)))
         {

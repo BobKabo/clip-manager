@@ -1,11 +1,11 @@
-# Eingebaute Aufnahme (src/ClippyRekorder) unter echtem Windows testen: nur Tray-Programm und Aufnahme, ohne Clippy selbst.
+# Eingebaute Aufnahme (src/ClippyRekorder) unter echtem Windows testen: Tray-Programm und Aufnahme. Clippy selbst nur zum Einrichten der Adminrechte.
 # Eigener Ablauf statt eines Jobs in build.yml: läuft nur, wenn sich daran etwas ändert, und hält die Beta nicht auf.
 name: Aufnahme-Test
 
 on:
   push:
     branches: ['claude/**']
-    paths: ['src/ClippyRekorder/**', 'src/ClippyMini/**', 'src/ClipManager.Core/Toast/**', '.github/workflows/aufnahme.yml']
+    paths: ['src/ClippyRekorder/**', 'src/ClippyMini/**', 'src/ClipManager.Core/Toast/**', 'src/ClipManager/Recording/AdminSetup.cs', '.github/workflows/aufnahme.yml']
   workflow_dispatch:
 
 permissions:
@@ -41,6 +41,8 @@ jobs:
             dotnet publish "src/$p/$p.csproj" -c Release -o ($p -eq 'ClippyMini' ? 'publish' : 'publish/rekorder')
             if ($LASTEXITCODE -ne 0) { throw "$p konnte nicht gebaut werden" }
           }
+          dotnet publish src/ClipManager/ClipManager.csproj -c Release -r win-x64 --self-contained true -o publish
+          if ($LASTEXITCODE -ne 0) { throw 'ClipManager konnte nicht gebaut werden' }
           if (Test-Path publish/rekorder/ClippyRekorder.dll) { throw 'ClippyRekorder wurde nicht als Native AOT gebaut' }
           ./src/ClippyRekorder/obs-kern-holen.ps1 -Ziel publish/rekorder
 

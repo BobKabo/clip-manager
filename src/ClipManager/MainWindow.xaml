@@ -146,6 +146,24 @@
                                         VerticalAlignment="Center"
                                         FontSize="12"
                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                    <!-- Nimmt Clippy selbst auf: Icon und Name vom Spiel, oder der Desktop -->
+                                    <StackPanel x:Name="GameAudioWhat" Margin="6,-3,0,-3" Orientation="Horizontal" Visibility="Collapsed">
+                                        <ContentControl
+                                            x:Name="GameAudioIcon"
+                                            VerticalAlignment="Center"
+                                            ContentTemplate="{StaticResource FoundIconTemplate}"
+                                            Focusable="False"
+                                            IsTabStop="False" />
+                                        <ui:SymbolIcon x:Name="GameAudioDesktop" Margin="0,0,6,0" VerticalAlignment="Center" FontSize="16" Symbol="Desktop24" />
+                                        <TextBlock
+                                            x:Name="GameAudioName"
+                                            MaxWidth="240"
+                                            VerticalAlignment="Center"
+                                            FontSize="12"
+                                            FontWeight="SemiBold"
+                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                             <!-- Freier Speicher auf den Laufwerken mit Clips (wird im Code gefüllt) -->

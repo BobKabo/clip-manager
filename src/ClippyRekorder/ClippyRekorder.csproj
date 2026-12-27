@@ -38,4 +38,20 @@
     <None Update="LIESMICH.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!--
+    stand.txt: Prüfsumme über alles, woraus die Aufnahme besteht (ohne Versionsnummer). Wer mit Adminrechten aufnimmt, muss eine neue Kopie
+    nur bestätigen, wenn sich hier wirklich etwas geändert hat.
+  -->
+  <Target Name="StandSchreiben" AfterTargets="Publish">
+    <ItemGroup>
+      <StandDatei Include="**\*.cs;app.manifest;obs-kern-holen.ps1;$(MSBuildProjectFile)" Exclude="obj\**;bin\**" />
+    </ItemGroup>
+    <GetFileHash Files="@(StandDatei)">
+      <Output TaskParameter="Items" ItemName="StandMitHash" />
+    </GetFileHash>
+    <Hash ItemsToHash="@(StandMitHash->'%(FileHash)')">
+      <Output TaskParameter="HashResult" PropertyName="Stand" />
+    </Hash>
+    <WriteLinesToFile File="$(PublishDir)stand.txt" Lines="$(Stand)" Overwrite="true" />
+  </Target>
 </Project>

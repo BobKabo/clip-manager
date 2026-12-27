@@ -29,6 +29,7 @@ public partial class RecordingPage : UserControl
     public RecordingPage()
     {
         InitializeComponent();
+        PrepareTracks();
         _timer.Tick += (_, _) => ShowStatus();
         IsVisibleChanged += (_, _) => SetActive(IsVisible && OwnRecorder.IsOn);
         PrepareForms();
@@ -158,6 +159,7 @@ public partial class RecordingPage : UserControl
         var seconds = Config.Clip.Seconds;
         var buffered = (int)Math.Round(status.Fill(now) * status.ClipSeconds);
         StatusTitle.Text = status.IsRunning ? status.Headline : "Aufnahme startet …";
+        StatusIcon.Content = status.Game.Length > 0 ? Views.GameIcons.Get(status.Game) : null;
         RingText.Text = Time(buffered);
         RingOf.Text = "von " + Time(seconds);
         Ring.Data = Arc(status.Fill(now));
@@ -190,6 +192,11 @@ public partial class RecordingPage : UserControl
 
             facts.Add(string.Create(German, $"Prozessor: {ObsValue.Number(state["cpu"]) ?? 0:0.0} %"));
             facts.Add($"Arbeitsspeicher: {(ObsValue.Number(state["memory"]) ?? 0) / 1048576:0} MB");
+            if (status.IsAdmin)
+            {
+                facts.Add("mit Adminrechten");
+            }
+
             facts.Add($"Verlorene Bilder: {(ObsValue.Number(state["lagged"]) ?? 0) + (ObsValue.Number(state["skipped"]) ?? 0):0}");
         }
 
@@ -234,7 +241,9 @@ public partial class RecordingPage : UserControl
         }
         else if (status.NoPicture)
         {
-            text = $"{status.Game} läuft, aber Clippy bekommt kein Bild davon. Das passiert, wenn das Spiel als Administrator läuft oder ein Anti-Cheat es verhindert. Unter „Spiele“ kannst du stattdessen den ganzen Desktop aufnehmen.";
+            text = $"{status.Game} läuft, aber Clippy bekommt kein Bild davon. "
+                + (status.IsAdmin ? "Wahrscheinlich verhindert es ein Anti-Cheat." : "Läuft das Spiel als Administrator? Dann schalt unter „Start und Leistung“ „Mit Adminrechten aufnehmen“ ein. Sonst verhindert es ein Anti-Cheat.")
+                + " Unter „Spiele“ kannst du stattdessen den ganzen Desktop aufnehmen.";
         }
         else if (status.LastClipError.Length > 0)
         {
@@ -357,6 +366,13 @@ public partial class RecordingPage : UserControl
             }
             else
             {
+                if (!await Dialogs.ConfirmAsync("Wirklich zu OBS wechseln?",
+                    "Clippy nimmt dann nicht mehr selbst auf. Clips gibt es erst wieder, wenn OBS läuft und sein Replaypuffer an ist.\n\nDeine Einstellungen hier bleiben gespeichert, du kannst jederzeit zurück.",
+                    "Zu OBS wechseln"))
+                {
+                    return;
+                }
+
                 IsEnabled = false;
                 OwnRecorder.TurnOff();
                 hint = await Task.Run(OwnRecorder.BringObsAutostartBack);
@@ -426,13 +442,13 @@ public partial class RecordingPage : UserControl
 
     private void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if (StartTab is null || sender is not RadioButton { Tag: string tab })
+        if (StartTab is null || sender is not RadioButton { Uid: { Length: > 0 } tab })
         {
             return; // noch beim Laden
         }
 
         _tab = tab;
-        foreach (var panel in new[] { SoundTab, PictureTab, ClipTab, GamesTab, StartTab })
+        foreach (var panel in new FrameworkElement[] { SoundTab, PictureTab, ClipTab, GamesTab, StartTab })
         {
             var show = panel.Name == tab;
             if (show && panel.Visibility != Visibility.Visible)
@@ -473,7 +489,7 @@ public partial class RecordingPage : UserControl
 
     private void PrepareForms()
     {
-        foreach (var form in new[] { FilterForm, SourceForm, EncoderForm, GameForm, MonitorForm })
+        foreach (var form in new[] { FilterForm, SourceForm, MoreForm, EncoderForm, GameForm, MonitorForm })
         {
             form.Changed += OwnRecorder.Save;
         }
@@ -483,6 +499,11 @@ public partial class RecordingPage : UserControl
         MonitorForm.Hidden.UnionWith(["monitor_id", "monitor", "capture_audio"]);
         FilterForm.EmptyText = "Dieser Filter hat nichts zum Einstellen.";
         SourceForm.EmptyText = "";
+        MoreForm.EmptyText = "";
+
+        // Braucht kaum jemand, steht deshalb unter „Mehr“
+        SourceForm.Hidden.UnionWith(["use_device_timing", "priority"]);
+        MoreForm.Only.UnionWith(SourceForm.Hidden);
     }
 
     private void Encoder_Expanded(object sender, RoutedEventArgs e) => _ = ShowFormsAsync();

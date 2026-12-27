@@ -692,6 +692,7 @@ internal sealed class Engine
             ("clipbytes", _clipBytes),
             ("cliperror", _clipError),
             ("pid", Environment.ProcessId),
+            ("admin", OperatingSystem.IsWindows() && Win32.HasExtraRights ? 1 : 0),
         ]);
     }
 

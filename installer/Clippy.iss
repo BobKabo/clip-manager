@@ -171,11 +171,21 @@ begin
   Result := '';
 end;
 
+// "Mit Adminrechten aufnehmen": Windows-Aufgabe und Kopie unter "Programme" räumt Clippy selbst weg (AdminSetup.cs), Windows fragt dafür einmal nach.
+procedure RemoveAdminCopy;
+var
+  Code: Integer;
+begin
+  if DirExists(ExpandConstant('{commonpf64}\Clippy Aufnahme')) and not UninstallSilent then
+    ShellExec('runas', ExpandConstant('{app}\{#AppExe}'), '--aufnahme-admin aus', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
     StopMini;
+    RemoveAdminCopy;
     // Autostart-Eintrag des Mini-Programms (ToastAutostart.cs)
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy Einblendung');
     DeleteUserData := (not UninstallSilent) and (MsgBox(

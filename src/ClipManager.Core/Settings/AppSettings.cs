@@ -80,6 +80,25 @@ public sealed class AppSettings
     public string TrackColor(int index) =>
         TrackColors.TryGetValue(index, out var own) && IsHexColor(own) ? own : DefaultTrackColor(index);
 
+    /// <summary>Spur weg: Name, Farbe und an/aus der Spuren dahinter rutschen mit auf.</summary>
+    /// <param name="count">So viele Spuren gab es bis eben.</param>
+    public void RemoveTrack(int index, int count)
+    {
+        TrackNames = Without(TrackNames);
+        TrackEnabledByDefault = Without(TrackEnabledByDefault);
+
+        // Die Standardfarbe hängt an der Nummer. Damit die Spuren ihre Farbe behalten, steht sie danach fest dabei
+        for (var i = index + 1; i < count; i++)
+        {
+            TrackColors[i] = TrackColor(i);
+        }
+
+        TrackColors = Without(TrackColors);
+
+        Dictionary<int, T> Without<T>(Dictionary<int, T> all) =>
+            all.Where(e => e.Key != index).ToDictionary(e => e.Key > index ? e.Key - 1 : e.Key, e => e.Value);
+    }
+
     /// <summary>Prüft auf "#RRGGBB".</summary>
     public static bool IsHexColor(string? value) =>
         value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);

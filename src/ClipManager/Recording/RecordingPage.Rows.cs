@@ -226,7 +226,8 @@ public partial class RecordingPage
         folderRow.Children.Add(pick);
         folderRow.Children.Add(folder);
         ClipRows.Children.Add(ObsForm.Row("Ordner", folderRow));
-        ClipRows.Children.Add(ObsForm.Row("Format", Combo([("MP4 (Standard)", "mp4"), ("MKV", "mkv"), ("MOV", "mov")], clip.Extension, v => clip.Extension = v)));
+        ClipRows.Children.Add(ObsForm.Row("Format", Combo([("MP4 (Standard, genau wie Clips aus OBS)", "mp4"), ("MKV", "mkv"), ("MOV", "mov")], clip.Extension, v => clip.Extension = v)));
+        ClipRows.Children.Add(Dim("„Hybrid MP4“ gibt es in OBS nur für lange Aufnahmen. Clips aus dem Replaypuffer waren auch dort schon immer normale MP4."));
         ShowSound();
 
         NameSwitch.IsChecked = clip.NameByGame;
@@ -324,13 +325,27 @@ public partial class RecordingPage
         {
             Config.Video.Source = source;
             OwnRecorder.Save();
+            ShowOnlyGame();
         });
         Add(RecordingPicture.Game, "Nur das Spiel", "Dein Desktop landet nie im Clip", "Empfohlen");
         Add(RecordingPicture.GameOrMonitor, "Spiel, sonst Desktop", "Ohne Spiel wird der Desktop aufgenommen", "");
-        Add(RecordingPicture.Monitor, "Ganzer Desktop", "Wenn ein Spiel sich nicht aufnehmen lässt", "");
+        Add(RecordingPicture.Monitor, "Ganzer Desktop", "Nimmt immer alles auf, was auf dem Monitor ist", "");
+        ShowOnlyGame();
         UnknownSwitch.IsChecked = Config.UnknownFullscreen;
         ShowPrograms(AlwaysPanel, Config.AlwaysGames, Config.NotGames);
         ShowPrograms(NeverPanel, Config.NotGames, Config.AlwaysGames);
+    }
+
+    private void ShowOnlyGame()
+    {
+        OnlyGamePanel.Visibility = Config.Video.Source == RecordingPicture.Game ? Visibility.Collapsed : Visibility.Visible;
+        OnlyGameSwitch.IsChecked = Config.OnlyWithGame;
+    }
+
+    private void OnlyGame_Click(object sender, RoutedEventArgs e)
+    {
+        Config.OnlyWithGame = OnlyGameSwitch.IsChecked == true;
+        OwnRecorder.Save();
     }
 
     private void Unknown_Click(object sender, RoutedEventArgs e)
@@ -398,6 +413,8 @@ public partial class RecordingPage
     {
         AutostartSwitch.IsChecked = ToastMini.Load().Autostart;
         ObsPauseSwitch.IsChecked = Config.PauseWhenObsRuns;
+        SaveGpuSwitch.IsChecked = Config.SaveGpu;
+        ShowAdmin();
         StartRows.Children.Clear();
         StartRows.Children.Add(ObsForm.Row("Speicher für den Puffer", Combo(
             new[] { 0, 512, 1024, 2048, 4096, 8192, 16384 }.Append(Config.Clip.MaxMegabytes).Distinct().Order().Select(m => (m == 0 ? "So viel wie nötig" : m >= 1024 ? $"höchstens {m / 1024.0:0.#} GB" : $"höchstens {m} MB", m)),
@@ -406,6 +423,12 @@ public partial class RecordingPage
     }
 
     private void Autostart_Click(object sender, RoutedEventArgs e) => ToastMini.Change(c => c.Autostart = AutostartSwitch.IsChecked == true);
+
+    private void SaveGpu_Click(object sender, RoutedEventArgs e)
+    {
+        Config.SaveGpu = SaveGpuSwitch.IsChecked == true;
+        OwnRecorder.Save();
+    }
 
     private void ObsPause_Click(object sender, RoutedEventArgs e)
     {

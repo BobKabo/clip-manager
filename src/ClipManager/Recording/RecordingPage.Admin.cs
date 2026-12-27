@@ -1,0 +1,55 @@
+using System.Windows;
+
+namespace ClipManager.Recording;
+
+/// <summary>„Mit Adminrechten aufnehmen“, für Spiele, die selbst als Administrator laufen.</summary>
+public partial class RecordingPage
+{
+    private bool _settingAdmin;
+
+    private void ShowAdmin()
+    {
+        var on = ToastMini.Load().RecordingAdmin;
+        AdminSwitch.IsChecked = on;
+        AdminSwitch.IsEnabled = !_settingAdmin && (AdminSetup.IsPossible || on);
+        AdminAgainButton.Visibility = on && !_settingAdmin && (!AdminSetup.IsReady || OwnRecorder.Status() is { IsRunning: true, IsAdmin: false }) ? Visibility.Visible : Visibility.Collapsed;
+        AdminHint.Text = _settingAdmin ? "Einen Moment …"
+            : !AdminSetup.IsPossible && !on ? "Geht auf diesem Windows-Konto nicht: Es hat keine Adminrechte, oder Programme haben sowieso schon alle Rechte."
+            : AdminAgainButton.Visibility == Visibility.Visible ? "Gerade nimmt Clippy ohne Adminrechte auf, meistens weil ein Update die Aufnahme erneuert hat. Bestätige es einmal, dann geht es wieder mit."
+            : "Nur nötig, wenn ein Spiel selbst als Administrator läuft, sonst bleibt sein Bild schwarz. Windows fragt beim Einschalten einmal nach. "
+                + "VST-Plugins im Mixer sind dann aus Sicherheitsgründen aus.";
+    }
+
+    private void Admin_Click(object sender, RoutedEventArgs e) => _ = SetAdminAsync(AdminSwitch.IsChecked == true, again: false);
+
+    private void AdminAgain_Click(object sender, RoutedEventArgs e) => _ = SetAdminAsync(true, again: true);
+
+    private async Task SetAdminAsync(bool on, bool again)
+    {
+        if (_settingAdmin)
+        {
+            return;
+        }
+
+        _settingAdmin = true;
+        ShowAdmin();
+        _pressed = DateTime.UtcNow;
+        string? problem;
+        try
+        {
+            OwnRecorder.Flush();
+            problem = await AdminSetup.SetAsync(on, again);
+        }
+        finally
+        {
+            _settingAdmin = false;
+        }
+
+        _pressed = DateTime.UtcNow;
+        ShowAdmin();
+        if (problem is not null)
+        {
+            await Dialogs.InfoAsync("Mit Adminrechten aufnehmen", problem);
+        }
+    }
+}
