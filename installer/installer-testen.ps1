@@ -171,6 +171,50 @@ Start-Sleep 2
 Pruefe (-not (Test-Path $desktop)) 'Gelöschtes Desktop-Symbol bleibt nach Update weg'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag bleibt nach Update'
 
+# 2b) Von Hand drüberinstallieren, während Clippy hängt und ein fremdes Programm (wie das Snipping Tool) eine DLL von OBS geladen hat
+Add-Type -Namespace Clippy -Name Prozess -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);'
+$hook = Join-Path $appDir 'rekorder\core\win-capture\data\graphics-hook64.dll'
+# 1 = nur laden, nichts daraus starten
+$fremdCode = "Add-Type -Namespace T -Name K -MemberDefinition '[DllImport(""kernel32.dll"", CharSet = CharSet.Unicode)] public static extern System.IntPtr LoadLibraryExW(string f, System.IntPtr z, uint a);'; " +
+    "if ([T.K]::LoadLibraryExW('$hook', [IntPtr]::Zero, 1) -eq [IntPtr]::Zero) { exit 1 }; Start-Sleep 300"
+$fremd = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($fremdCode))) -WindowStyle Hidden -PassThru
+$haengt = Start-Process $exe -PassThru
+Start-Sleep 12
+Pruefe (-not $fremd.HasExited) 'Fremdes Programm hat die DLL geladen'
+$gesperrt = $false
+try { [IO.File]::Open($hook, 'Open', 'ReadWrite', 'ReadWrite').Dispose() } catch { $gesperrt = $true }
+Pruefe $gesperrt 'DLL ist dadurch gesperrt'
+[void] [Clippy.Prozess]::NtSuspendProcess($haengt.Handle)
+$setupLog = Join-Path $Out 'setup-von-hand.txt'
+$hand = Start-Process $Setup -ArgumentList '/LANG=de', '/NORESTART', "/LOG=`"$setupLog`"" -PassThru
+Start-Sleep 6
+# Willkommen, Zielordner, Symbole, Bereit
+foreach ($seite in 1..4) { Taste 'Clippy-Setup*' '{ENTER}'; Start-Sleep 2 }
+Start-Sleep 14; Foto '9a-clippy-haengt'
+Taste 'Clippy-Setup*' '{ENTER}'  # Ja, beenden
+for ($i = 0; $i -lt 90 -and -not ((Test-Path $setupLog) -and (Get-Content $setupLog -Raw) -match 'Installation process succeeded'); $i++) { Start-Sleep 1 }
+Start-Sleep 5; Foto '9b-von-hand-fertig'
+Pruefe ((Get-Content $setupLog -Raw) -match 'Installation process succeeded') 'Drüberinstallieren klappt'
+Pruefe $haengt.HasExited 'Hängendes Clippy wurde beendet'
+Pruefe (-not $fremd.HasExited) 'Fremdes Programm läuft weiter'
+Pruefe ((Test-Path $hook) -and (Test-Path "$hook.clippy-alt1")) 'Gesperrte DLL ist umbenannt, die neue liegt da'
+$fremd | Stop-Process -Force
+Taste 'Clippy-Setup*' ' '        # Haken "Clippy jetzt starten" raus
+Start-Sleep 1
+Taste 'Clippy-Setup*' '{ENTER}'
+for ($i = 0; $i -lt 3 -and -not $hand.WaitForExit(10000); $i++) { Taste 'Clippy-Setup*' '{ENTER}' }
+Pruefe $hand.HasExited 'Setup danach zu'
+
+# 2c) Update, während Clippy noch offen ist: Es wird normal geschlossen, alte Reste verschwinden
+$offen = Start-Process $exe -PassThru
+Start-Sleep 12
+$upd = Start-Process $Setup -ArgumentList '/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /UPDATE' -PassThru
+$upd.WaitForExit(180000) | Out-Null
+Start-Sleep 8
+Pruefe ($upd.ExitCode -eq 0 -and $offen.HasExited) 'Update schließt ein offenes Clippy selbst'
+Pruefe ($null -ne (Get-Process ClipManager -ErrorAction SilentlyContinue)) 'Clippy läuft danach wieder'
+Pruefe ($null -eq (Get-ChildItem $appDir -Recurse -Filter '*.clippy-alt*')) 'Umbenannte Datei vom letzten Mal ist weg'
+
 # 3) Deinstallieren: Nachfrage, dann Frage nach den eigenen Daten (Standard: behalten)
 $dataDir = Join-Path $env:APPDATA 'Clippy-eyt'
 New-Item -ItemType Directory -Force $dataDir | Out-Null

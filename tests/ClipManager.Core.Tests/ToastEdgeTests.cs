@@ -310,7 +310,6 @@ public partial class ToastEdgeTests
     {
         var iss = File.ReadAllText(RepoFile("installer", "Clippy.iss"));
         Assert.Contains($"#define DataFolder \"{AppIdentity.DataFolder}\"", iss);
-        Assert.Contains($"AppMutex={AppIdentity.InstanceMutex.Replace(@"Local\", "")}", iss);
         Assert.Contains($"'{AppIdentity.MiniAutostart}'", iss);
         Assert.DoesNotContain(@"appdata}\ClipManager", iss);
         Assert.DoesNotContain("7CFDA170", iss);
