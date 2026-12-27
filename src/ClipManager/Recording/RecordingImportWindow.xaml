@@ -9,7 +9,7 @@
     Width="800"
     MaxHeight="760"
     ExtendsContentIntoTitleBar="True"
-    Icon="pack://application:,,,/Assets/eyt.ico"
+    Icon="{DynamicResource SiteWindowIcon}"
     ResizeMode="NoResize"
     ShowInTaskbar="False"
     SizeToContent="Height"

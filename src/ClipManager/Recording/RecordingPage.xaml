@@ -62,7 +62,7 @@
                 Background="{DynamicResource SiteDangerFaceBrush}"
                 BorderBrush="{DynamicResource SiteDangerSideBrush}"
                 BorderThickness="1"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource SiteCorner8}"
                 Visibility="Collapsed">
                 <DockPanel>
                     <ui:Button
@@ -155,7 +155,7 @@
                             </StackPanel>
                         </DockPanel>
 
-                        <Border x:Name="FilterFrame" Padding="12,10,12,12" Background="{DynamicResource SiteWellBrush}" BorderBrush="{DynamicResource SiteSideBrush}" BorderThickness="1" CornerRadius="8">
+                        <Border x:Name="FilterFrame" Padding="12,10,12,12" Background="{DynamicResource SiteWellBrush}" BorderBrush="{DynamicResource SiteSideBrush}" BorderThickness="1" CornerRadius="{DynamicResource SiteCorner8}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,6">
                                     <ui:Button x:Name="AddFilterButton" Padding="10,5" Click="AddFilter_Click" Content="{l:T 'Dazunehmen'}" DockPanel.Dock="Right" Icon="{ui:SymbolIcon Add24}" />

@@ -122,7 +122,7 @@
                         x:Name="Arrow"
                         Margin="-4,0,2,0"
                         Background="Transparent"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource SiteCorner6}"
                         Tag="Arrow"
                         Visibility="{Binding CanExpand, Converter={StaticResource BoolToVis}}">
                         <ui:SymbolIcon
@@ -264,7 +264,7 @@
                             Background="{DynamicResource SiteInkBrush}"
                             BorderBrush="{DynamicResource SiteBoneBrush}"
                             BorderThickness="2"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource SiteCorner6}"
                             IsHitTestVisible="False"
                             Visibility="{Binding ShowSelectCircle, Converter={StaticResource BoolToVis}}" />
                         <Border
@@ -274,7 +274,7 @@
                             HorizontalAlignment="Right"
                             VerticalAlignment="Top"
                             Background="{DynamicResource SiteSignalBrush}"
-                            CornerRadius="6"
+                            CornerRadius="{DynamicResource SiteCorner6}"
                             IsHitTestVisible="False"
                             Visibility="{Binding IsSelected, Converter={StaticResource BoolToVis}}">
                             <ui:SymbolIcon
@@ -350,7 +350,7 @@
                                 Filled="{Binding IsFavorite}"
                                 Symbol="Star24">
                                 <ui:SymbolIcon.Style>
-                                    <Style TargetType="ui:SymbolIcon">
+                                    <Style BasedOn="{StaticResource {x:Type ui:SymbolIcon}}" TargetType="ui:SymbolIcon">
                                         <Setter Property="Foreground" Value="{DynamicResource SiteMutedBrush}" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsFavorite}" Value="True">
@@ -523,7 +523,7 @@
                             Background="{DynamicResource SiteInkBrush}"
                             BorderBrush="{DynamicResource SiteSideBrush}"
                             BorderThickness="1"
-                            CornerRadius="8">
+                            CornerRadius="{DynamicResource SiteCorner8}">
                             <DockPanel>
                                 <ui:TextBox
                                     x:Name="GameSearch"
@@ -566,7 +566,7 @@
                                                 <Setter.Value>
                                                     <ControlTemplate TargetType="ListBoxItem">
                                                         <Grid>
-                                                            <Border x:Name="Bg" Background="Transparent" CornerRadius="5" />
+                                                            <Border x:Name="Bg" Background="Transparent" CornerRadius="{DynamicResource SiteCorner5}" />
                                                             <ContentPresenter Margin="{TemplateBinding Padding}" />
                                                         </Grid>
                                                         <ControlTemplate.Triggers>
@@ -880,7 +880,7 @@
                 Background="{DynamicResource SiteInkBrush}"
                 BorderBrush="{DynamicResource SiteSideBrush}"
                 BorderThickness="1,1,1,5"
-                CornerRadius="10">
+                CornerRadius="{DynamicResource SiteCorner10}">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="SecretShift" />
                 </Border.RenderTransform>
@@ -889,7 +889,7 @@
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Border CornerRadius="12" ClipToBounds="True">
+                    <Border CornerRadius="{DynamicResource SiteCorner12}" ClipToBounds="True">
                         <Image
                             RenderOptions.BitmapScalingMode="HighQuality"
                             Source="pack://application:,,,/Assets/soggy.jpg"
