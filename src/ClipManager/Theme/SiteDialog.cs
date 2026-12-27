@@ -114,7 +114,7 @@ internal sealed class SiteDialog : Window
 
     private static Border Card()
     {
-        var card = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8) };
+        var card = new Border { BorderThickness = new Thickness(1), CornerRadius = Theme.SiteTheme.Corner(8) };
         card.SetResourceReference(Border.BackgroundProperty, "SiteInkBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "SiteSideBrush");
         return card;

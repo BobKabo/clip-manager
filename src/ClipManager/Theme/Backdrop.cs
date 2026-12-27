@@ -37,6 +37,7 @@ public sealed class Backdrop : FrameworkElement
     private SiteColors _colors = SiteColors.From(null);
     private bool _moving = true;
     private bool _glow = true;
+    private bool _grid = true;
 
     public Backdrop()
     {
@@ -85,6 +86,17 @@ public sealed class Backdrop : FrameworkElement
         set
         {
             _glow = value;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Raster aus Zeichen zeigen.</summary>
+    public bool Grid
+    {
+        get => _grid;
+        set
+        {
+            _grid = value;
             InvalidateVisual();
         }
     }
@@ -247,7 +259,7 @@ public sealed class Backdrop : FrameworkElement
         {
             var (path, line) = GlyphField.Glyphs[i];
             var strength = Math.Min(1, (double)i / GlyphField.Levels);
-            var brush = SiteTheme.Brush(SiteColors.Mix(SiteColors.Ink, _colors.Signal, 0.3 + (0.36 * strength)));
+            var brush = SiteTheme.Brush(SiteColors.Mix(_colors.Ink, _colors.Signal, 0.3 + (0.36 * strength)));
             var visual = new DrawingVisual();
             using (var dc = visual.RenderOpen())
             {
@@ -278,7 +290,7 @@ public sealed class Backdrop : FrameworkElement
             dc.DrawEllipse(light, null, new Point(w - (0.25 * max), h - (0.05 * max)), 0.65 * max, 0.55 * max);
         }
 
-        if (_image != null)
+        if (_grid && _image != null)
         {
             dc.DrawImage(_image, new Rect(0, 0, _image.Width, _image.Height));
         }

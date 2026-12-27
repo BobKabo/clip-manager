@@ -102,7 +102,7 @@ public partial class SplashSettingsCard : UserControl
     private static ControlTemplate TileTemplate()
     {
         var border = new FrameworkElementFactory(typeof(Border), "Frame");
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(6));
+        border.SetResourceReference(Border.CornerRadiusProperty, "SiteCorner6");
         border.SetValue(Border.BorderThicknessProperty, new Thickness(2));
         border.SetValue(Border.PaddingProperty, new Thickness(7, 6, 7, 8));
         border.SetResourceReference(Border.BackgroundProperty, "SiteWellBrush");
