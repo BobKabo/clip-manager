@@ -29,13 +29,15 @@ internal sealed class MeterFader : FrameworkElement
     private readonly double[] _shown = [-100, -100];
     private double _peak = -100, _value;
     private DateTime _peakAt, _last = DateTime.UtcNow;
-    private bool _muted;
+    private bool _muted, _moving;
+
+    /// <summary>Wo man den Knopf angefasst hat (Maus und Regler), damit er beim Ziehen nicht zur Maus springt.</summary>
+    private double _grabbedAt, _grabbedKnob;
 
     public MeterFader()
     {
         Height = 190;
         Focusable = true;
-        Cursor = Cursors.SizeNS;
         FocusVisualStyle = null;
         SetResourceReference(AccentProperty, "AccentFillColorDefaultBrush");
         GotKeyboardFocus += (_, _) => InvalidateVisual();
@@ -129,14 +131,26 @@ internal sealed class MeterFader : FrameworkElement
             d.DrawText(text, new Point(x + 2 * BarWidth + 10, Y(db) - text.Height / 2));
         }
 
-        var rail = Math.Max(12, x - 28);
+        var rail = RailX;
         d.DrawRectangle(Rail, null, new Rect(rail - 1.5, EdgeSpace, 3, Math.Max(0, ActualHeight - 2 * EdgeSpace)));
         d.DrawRectangle(Accent, null, new Rect(rail - 1.5, Y(_value), 3, Math.Max(0, ActualHeight - EdgeSpace - Y(_value))));
         d.DrawRoundedRectangle(Brushes.White, IsKeyboardFocused ? new Pen(FocusRing, 4) : null, new Rect(rail - 7, Y(_value) - 10, 14, 20), 5, 5);
     }
 
+    /// <summary>Mitte der Schiene, auf der der Knopf sitzt.</summary>
+    private double RailX => Math.Max(12, ActualWidth / 2 - 34);
+
+    /// <summary>Nur der weiße Knopf lässt sich anfassen (mit etwas Rand), sonst verstellt man beim Klicken daneben die Lautstärke.</summary>
+    private bool IsOnKnob(Point mouse) => Math.Abs(mouse.X - RailX) <= 11 && Math.Abs(mouse.Y - Y(_value)) <= 13;
+
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
+        var mouse = e.GetPosition(this);
+        if (!IsOnKnob(mouse))
+        {
+            return;
+        }
+
         Focus();
         if (e.ClickCount == 2)
         {
@@ -144,7 +158,7 @@ internal sealed class MeterFader : FrameworkElement
         }
         else if (CaptureMouse())
         {
-            Move(FromY(e.GetPosition(this).Y));
+            (_grabbedAt, _grabbedKnob, _moving) = (mouse.Y, Y(_value), false);
         }
 
         e.Handled = true;
@@ -152,9 +166,18 @@ internal sealed class MeterFader : FrameworkElement
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (IsMouseCaptured)
+        var mouse = e.GetPosition(this);
+        if (!IsMouseCaptured)
         {
-            Move(FromY(e.GetPosition(this).Y));
+            Cursor = IsOnKnob(mouse) ? Cursors.SizeNS : null;
+            return;
+        }
+
+        // Nur anklicken ändert noch nichts
+        _moving |= Math.Abs(mouse.Y - _grabbedAt) >= 2;
+        if (_moving)
+        {
+            Move(FromY(_grabbedKnob + mouse.Y - _grabbedAt));
         }
     }
 
