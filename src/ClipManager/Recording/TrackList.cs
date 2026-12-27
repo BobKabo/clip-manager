@@ -109,7 +109,7 @@ internal sealed class TrackList : StackPanel
             Put(remove, 4);
         }
 
-        var frame = new Border { Child = row, Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(10, 7, 6, 7), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
+        var frame = new Border { Child = row, Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(10, 7, 6, 7), CornerRadius = Theme.SiteTheme.Corner(6), BorderThickness = new Thickness(1) };
         frame.SetResourceReference(Border.BackgroundProperty, "SiteWellBrush");
         frame.SetResourceReference(Border.BorderBrushProperty, "SiteSideBrush");
         return frame;
@@ -178,7 +178,7 @@ internal sealed class TrackList : StackPanel
     {
         var color = (Color)ColorConverter.ConvertFromString(hex);
         var frame = new FrameworkElementFactory(typeof(Border));
-        frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
+        frame.SetValue(Border.CornerRadiusProperty, Theme.SiteTheme.Corner(radius));
         frame.SetValue(Border.BackgroundProperty, new SolidColorBrush(color));
         frame.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)));
         frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));

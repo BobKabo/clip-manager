@@ -21,7 +21,7 @@ internal sealed class MeterFader : FrameworkElement
     private static readonly Brush MutedOff = Frozen(0x4C, 0x45, 0x50), MutedOn = Frozen(0x8C, 0x86, 0x91), Rail = Frozen(0xFF, 0xFF, 0xFF, 0x33),
         Scale = Frozen(0xD9, 0xCD, 0xD6), FocusRing = Frozen(0xFF, 0xFF, 0xFF, 0x80);
 
-    private static readonly Typeface Font = new(Theme.SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static Typeface Font => new(Theme.SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(nameof(Accent), typeof(Brush), typeof(MeterFader),
         new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
