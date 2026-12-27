@@ -3,6 +3,7 @@ using System.Text;
 
 namespace ClippyRekorder;
 
+/// <summary>Prüft fertige Clips und schreibt die Namen der Tonspuren hinein.</summary>
 internal static class Mp4File
 {
     /// <summary>
@@ -16,7 +17,12 @@ internal static class Mp4File
             return false;
         }
 
-        using var file = File.OpenRead(path);
+        using var file = Open(path, FileAccess.Read);
+        if (file is null)
+        {
+            return true; // Lässt sich gerade nicht prüfen, das heißt nicht, dass er kaputt ist
+        }
+
         Span<byte> head = stackalloc byte[16];
         while (file.Position + 8 <= file.Length)
         {
@@ -51,7 +57,13 @@ internal static class Mp4File
     /// </summary>
     public static void NameTracks(string path, IReadOnlyList<string> names)
     {
-        using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite);
+        using var file = Open(path, FileAccess.ReadWrite);
+        if (file is null)
+        {
+            Log.Write("Spurnamen nicht eingetragen, die Datei ist gesperrt");
+            return;
+        }
+
         var track = 0;
         foreach (var moov in Children(file, 0, file.Length, "moov"))
         foreach (var trak in Children(file, moov.Start, moov.End, "trak"))
@@ -72,7 +84,12 @@ internal static class Mp4File
             }
 
             var bytes = new byte[room + 1];
-            Encoding.UTF8.GetBytes(name.Length <= room ? name : name[..room]).AsSpan().CopyTo(bytes);
+            while (Encoding.UTF8.GetByteCount(name) > room)
+            {
+                name = name[..^1]; // Ein Umlaut braucht zwei Byte
+            }
+
+            Encoding.UTF8.GetBytes(name).CopyTo(bytes, 0);
             file.Position = hdlr.Start + nameStart;
             file.Write(bytes);
         }
@@ -110,5 +127,23 @@ internal static class Mp4File
         }
 
         return found;
+    }
+
+    /// <summary>Virenscanner schauen sich neue Dateien gern sofort an und sperren sie kurz.</summary>
+    private static FileStream? Open(string path, FileAccess access)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.Open, access, FileShare.ReadWrite | FileShare.Delete);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100);
+            }
+        }
+
+        return null;
     }
 }

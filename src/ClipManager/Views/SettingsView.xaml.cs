@@ -37,6 +37,7 @@ public partial class SettingsView : UserControl
         SectionList.SelectedIndex = _lastSection;
         SplashCard.OpenColorWheel = OpenColorWheel;
         ToastSettings.OpenColorWheel = (anchor, start, changed, closed) => OpenColorWheel(anchor, start, changed, closed);
+        RecordingPage.ModeChanged += () => ToastSettings.Refresh();
         AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
     }
 
@@ -49,7 +50,7 @@ public partial class SettingsView : UserControl
         }
 
         _lastSection = SectionList.SelectedIndex;
-        foreach (var section in new Panel[] { SecGeneral, SecExport, SecTracks, SecDesign, SecRecord, SecToast, SecApp })
+        foreach (var section in new Panel[] { SecGeneral, SecExport, SecDesign, SecRecord, SecToast, SecApp })
         {
             var show = section.Name == name;
             var wasVisible = section.Visibility == Visibility.Visible;
@@ -74,6 +75,9 @@ public partial class SettingsView : UserControl
         SectionScroller.ScrollToTop();
     }
 
+    /// <summary>Aufnahme einschalten (aus der leeren Bibliothek).</summary>
+    public void StartRecording() => RecordingPage.Start();
+
     private void Library_Click(object sender, RoutedEventArgs e) => LibraryRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Passt Überschrift und Leiste unten an die Breite an (wie in der Bibliothek).</summary>
@@ -87,7 +91,7 @@ public partial class SettingsView : UserControl
             PageTitle.LineHeight = PageTitle.FontSize * 1.05;
             Prompt.Visibility = width < 1100 ? Visibility.Collapsed : Visibility.Visible;
 
-            // Leiste unten: in schmalen Fenstern kleinere Knöpfe, damit alle sieben Bereiche hineinpassen
+            // Leiste unten: in schmalen Fenstern kleinere Knöpfe, damit alle Bereiche hineinpassen
             var narrow = width < 940;
             var tight = width < 780;
             foreach (var item in SectionList.Items.OfType<ListBoxItem>().Cast<Control>().Append(LibraryButton))
@@ -102,7 +106,7 @@ public partial class SettingsView : UserControl
     /// <summary>Überschrift und Karten des gewählten Bereichs erscheinen kurz nacheinander (beim Öffnen der Einstellungen).</summary>
     public void AnimateIn()
     {
-        foreach (var section in new Panel[] { SecGeneral, SecExport, SecTracks, SecDesign, SecRecord, SecToast, SecApp })
+        foreach (var section in new Panel[] { SecGeneral, SecExport, SecDesign, SecRecord, SecToast, SecApp })
         {
             if (section.Visibility == Visibility.Visible)
             {
@@ -163,9 +167,7 @@ public partial class SettingsView : UserControl
             FillTierCombo();
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
-            FillTrackNames();
-            RecorderSettings.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-            RecorderSettings.Refresh();
+            RecordingPage.Refresh();
             ToastSettings.Refresh();
 
             ExportFolderText.Text = App.ExportFolder;
@@ -1141,138 +1143,6 @@ public partial class SettingsView : UserControl
 
     private sealed record TierItem(DiscordTier Tier, string Label);
 
-    // ---------- Tonspur-Namen ----------
-
-    private List<TrackNameRow> _trackNames = new();
-
-    private void FillTrackNames()
-    {
-        var names = App.Settings.TrackNames;
-        var colors = App.Settings.TrackColors;
-        var enabled = App.Settings.TrackEnabledByDefault;
-        var count = names.Keys.Concat(colors.Keys).Concat(enabled.Keys).DefaultIfEmpty(-1).Max() + 1;
-        count = Math.Max(count, 1);
-        var rule = Core.Export.ExportPlanner.DefaultAudioTracks(count);
-        _trackNames = Enumerable.Range(0, count)
-            .Select(i => new TrackNameRow(
-                i,
-                names.TryGetValue(i, out var n) ? n : string.Empty,
-                colors.TryGetValue(i, out var c) && AppSettings.IsHexColor(c) ? c : null)
-            {
-                Enabled = enabled.TryGetValue(i, out var on) ? on : rule.Contains(i),
-                EnabledChosen = enabled.ContainsKey(i),
-            })
-            .ToList();
-        ShowTrackNames();
-    }
-
-    private void ShowTrackNames()
-    {
-        for (var i = 0; i < _trackNames.Count; i++)
-        {
-            _trackNames[i].IsLast = i == _trackNames.Count - 1 && _trackNames.Count > 1;
-        }
-
-        TrackNameList.ItemsSource = null;
-        TrackNameList.ItemsSource = _trackNames;
-    }
-
-    private void SaveTrackNames()
-    {
-        App.Settings.TrackNames = _trackNames
-            .Where(r => !string.IsNullOrWhiteSpace(r.Name))
-            .ToDictionary(r => r.Index, r => r.Name.Trim());
-        App.Settings.TrackColors = _trackNames
-            .Where(r => r.Color != null)
-            .ToDictionary(r => r.Index, r => r.Color!);
-        // Nur merken, was wirklich umgestellt wurde. Sonst schaltete schon eine neue Farbe die Spur mit dem Mix
-        // für alle Clips ein, und der Ton war doppelt.
-        App.Settings.TrackEnabledByDefault = _trackNames.Where(r => r.EnabledChosen).ToDictionary(r => r.Index, r => r.Enabled);
-        App.SaveSettings();
-    }
-
-    private void AddTrackName_Click(object sender, RoutedEventArgs e)
-    {
-        _trackNames.Add(new TrackNameRow(_trackNames.Count, string.Empty, null) { Enabled = true, EnabledChosen = true });
-        // Mit mehreren Spuren ist die erste normalerweise der Mix und bleibt aus.
-        var rule = Core.Export.ExportPlanner.DefaultAudioTracks(_trackNames.Count);
-        foreach (var row in _trackNames.Where(r => !r.EnabledChosen))
-        {
-            row.Enabled = rule.Contains(row.Index);
-        }
-
-        ShowTrackNames();
-    }
-
-    private void RemoveTrackName_Click(object sender, RoutedEventArgs e)
-    {
-        if (_trackNames.Count > 1)
-        {
-            _trackNames.RemoveAt(_trackNames.Count - 1);
-            ShowTrackNames();
-            SaveTrackNames();
-        }
-    }
-
-    private void TrackName_LostFocus(object sender, RoutedEventArgs e) => SaveTrackNames();
-
-    private void TrackEnabled_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TrackNameRow row })
-        {
-            row.EnabledChosen = true;
-        }
-
-        SaveTrackNames();
-    }
-
-    /// <summary>Klick aufs Farbfeld: Menü mit Farben zur Auswahl.</summary>
-    private void TrackColor_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: TrackNameRow row } button)
-        {
-            return;
-        }
-
-        var menu = new ContextMenu { PlacementTarget = button, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        var swatches = new WrapPanel { Width = 6 * 42 };
-        foreach (var hex in AppSettings.Palette)
-        {
-            var swatch = new Button
-            {
-                Width = 28,
-                Height = 28,
-                Margin = new Thickness(7),
-                Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = hex,
-                Template = Swatches.Template(ToBrush(hex), hex == row.CurrentColor),
-            };
-            swatch.Click += (_, _) =>
-            {
-                row.Color = hex == AppSettings.DefaultTrackColor(row.Index) ? null : hex;
-                menu.IsOpen = false;
-                ShowTrackNames();
-                SaveTrackNames();
-            };
-            swatches.Children.Add(swatch);
-        }
-
-        menu.Items.Add(new MenuItem { Header = swatches, StaysOpenOnClick = true });
-        if (row.Color != null)
-        {
-            var reset = new MenuItem { Header = L.T("Standardfarbe") };
-            reset.Click += (_, _) =>
-            {
-                row.Color = null;
-                ShowTrackNames();
-                SaveTrackNames();
-            };
-            menu.Items.Add(reset);
-        }
-
-        menu.IsOpen = true;
-    }
-
     // ---------- Design (Farbverlauf) ----------
 
     private System.Windows.Threading.DispatcherTimer? _themeSaveTimer;
@@ -1662,41 +1532,5 @@ public partial class SettingsView : UserControl
         var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
         brush.Freeze();
         return brush;
-    }
-
-    /// <summary>Eine Zeile in der Liste der Spur-Namen.</summary>
-    public sealed class TrackNameRow
-    {
-        public TrackNameRow(int index, string name, string? color)
-        {
-            Index = index;
-            Name = name;
-            Color = color;
-        }
-
-        /// <summary>Spur ist beim Öffnen eines Clips an.</summary>
-        public bool Enabled { get; set; } = true;
-
-        /// <summary>An/aus wurde von Hand (oder vom OBS-Assistenten) festgelegt, sonst gilt die Regel „Mix aus, Rest an“.</summary>
-        public bool EnabledChosen { get; set; }
-
-        /// <summary>Eigene Farbe oder null (= Standardfarbe).</summary>
-        public string? Color { get; set; }
-
-        public string CurrentColor => Color ?? AppSettings.DefaultTrackColor(Index);
-
-        public Brush ColorBrush => ToBrush(CurrentColor);
-
-        public int Index { get; }
-
-        public string Name { get; set; }
-
-        public bool IsLast { get; set; }
-
-        public string Label => L.F($"Spur {Index + 1}");
-
-        public string Placeholder => Index == 0 ? L.T("z.B. Alles") : L.F($"Spur {Index + 1}");
-
-        public Visibility RemoveVisibility => IsLast ? Visibility.Visible : Visibility.Hidden;
     }
 }

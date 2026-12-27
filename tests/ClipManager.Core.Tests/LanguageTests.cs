@@ -75,6 +75,18 @@ public sealed class LanguageTests : IDisposable
         Assert.Equal("Track 3", settings.TrackName(2, null, 3));
     }
 
+    /// <summary>In der Datei ist nur Platz für wenige Zeichen. Passt der eigene Name dazu, gilt der ganze.</summary>
+    [Theory]
+    [InlineData("Musik und Browser", "Musik und Br", "Musik und Browser")]
+    [InlineData("Gespräche laut", "Gespräche l", "Gespräche laut")]
+    [InlineData("Spielton", "Spiel", "Spiel")]
+    [InlineData("Discord", "Musik und Br", "Musik und Br")]
+    public void RecorderTracks_CutNames_AreCompletedFromOwnNames(string own, string inFile, string shown)
+    {
+        var settings = new AppSettings { TrackNames = { [1] = own } };
+        Assert.Equal(shown, settings.TrackNameOf(1, new ClipManager.Core.Media.AudioTrackInfo(1, inFile, 2, FromRecorder: true), 3));
+    }
+
     [Fact]
     public void Parse_ReadsEscapes()
     {

@@ -31,6 +31,15 @@ def tile(size, edge=0):
     return img.resize((size, size), Image.BOX if size <= 16 * k else Image.NEAREST)
 
 
+def dotted(size, color):
+    """Kachel mit Punkt unten rechts, dort wo im Logo der Punkt der „8.“ sitzt."""
+    img, k = tile(size * 8), size * 8 / 16
+    d = ImageDraw.Draw(img)
+    d.ellipse((9 * k, 9 * k, 16 * k - 1, 16 * k - 1), fill=INK + (255,))
+    d.ellipse((9.8 * k, 9.8 * k, 15.6 * k, 15.6 * k), fill=color + (255,))
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def digit(d, left, top, k):
     for x, y, w, h in PIXELS:
         d.rectangle((left + x * k, top + y * k, left + (x + w) * k - 1, top + (y + h) * k - 1), fill=SIGNAL)
@@ -65,6 +74,11 @@ icons[-1].save(assets / "eyt.ico", sizes=[(s, s) for s in sizes], append_images=
 tile(256).save(assets / "eyt.png", optimize=True)
 tile(512).save(repo / "docs/logo.png", optimize=True)
 tile(416, edge=0.5).save(repo / "src/ClippyMini/logo.png", optimize=True)
+
+# Symbol neben der Uhr, solange die eingebaute Aufnahme läuft (roter Punkt) oder ruht (gelber Punkt)
+for name, color in (("aufnahme", (255, 77, 82)), ("pause", (245, 184, 61))):
+    for size in (16, 20, 24, 32, 40, 48):
+        dotted(size, color).save(repo / f"src/ClippyMini/symbole/{name}-{size}.png", optimize=True)
 
 # Inno Setup wählt die passende Größe selbst (100 %, 150 %, 200 %)
 for scale in (100, 150, 200):

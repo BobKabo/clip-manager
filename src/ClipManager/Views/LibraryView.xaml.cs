@@ -8,6 +8,7 @@ using ClipManager.Core;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
+using ClipManager.Recording;
 
 namespace ClipManager.Views;
 
@@ -439,7 +440,7 @@ public partial class LibraryView : UserControl
     {
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
-        EmptyRecorderButton.Visibility = RecorderApp.IsAvailable && !App.Settings.RecorderEnabled && App.Settings.ClipFolders.Count == 0
+        EmptyRecorderButton.Visibility = OwnRecorder.IsAvailable && !OwnRecorder.IsOn && App.Settings.ClipFolders.Count == 0
             ? Visibility.Visible : Visibility.Collapsed;
         TileList.ItemsSource = null;
         _shownPaths.Clear();
@@ -452,11 +453,9 @@ public partial class LibraryView : UserControl
         }
     }
 
-    /// <summary>Neuer Nutzer ohne Clip-Ordner: eingebaute Aufnahme starten. Ihr Ordner kommt gleich danach von selbst dazu.</summary>
+    /// <summary>Neuer Nutzer ohne Clip-Ordner: eingebaute Aufnahme einrichten. Ihr Ordner kommt dabei von selbst dazu.</summary>
     private void EmptyRecorder_Click(object sender, RoutedEventArgs e)
     {
-        RecorderApp.SetEnabled(true);
-        EmptyRecorderButton.Visibility = Visibility.Collapsed;
         RecorderRequested?.Invoke(this, EventArgs.Empty);
     }
 

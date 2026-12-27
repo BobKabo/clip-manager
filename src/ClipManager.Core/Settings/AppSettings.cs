@@ -44,10 +44,15 @@ public sealed class AppSettings
 
     /// <summary>
     /// Wie oben. Bei Clips der eingebauten Aufnahme gilt immer der Name aus der Datei: Dort hängt es von den Einstellungen ab,
-    /// was auf welcher Spur ist, die eigenen Namen gelten aber für alle Clips. In der Datei stehen sie immer auf Deutsch.
+    /// was auf welcher Spur ist, die eigenen Namen gelten aber für alle Clips.
     /// </summary>
     public string TrackNameOf(int index, Media.AudioTrackInfo? track, int trackCount) =>
-        track is { FromRecorder: true, Title: { } title } ? L.T(title) : TrackName(index, track?.Title, trackCount);
+        track is not { FromRecorder: true, Title: { } title } ? TrackName(index, track?.Title, trackCount)
+            : System.Text.Encoding.UTF8.GetByteCount(title) >= CutTrackName && TrackNames.TryGetValue(index, out var full) && full.StartsWith(title, StringComparison.Ordinal) ? full
+            : L.T(title);
+
+    /// <summary>Mehr Platz hat ein Spurname in der Datei nicht, längere sind dort abgeschnitten (in Byte, Mp4File in src/ClippyRekorder).</summary>
+    private const int CutTrackName = 11;
 
     /// <summary>Auch Unterordner der Clip-Ordner nach Clips durchsuchen.</summary>
     public bool ScanSubfolders { get; set; } = true;
@@ -96,6 +101,25 @@ public sealed class AppSettings
     /// <summary>Farbe einer Spur: eigene Farbe, sonst Standardfarbe.</summary>
     public string TrackColor(int index) =>
         TrackColors.TryGetValue(index, out var own) && IsHexColor(own) ? own : DefaultTrackColor(index);
+
+    /// <summary>Spur weg: Name, Farbe und an/aus der Spuren dahinter rutschen mit auf.</summary>
+    /// <param name="count">So viele Spuren gab es bis eben.</param>
+    public void RemoveTrack(int index, int count)
+    {
+        TrackNames = Without(TrackNames);
+        TrackEnabledByDefault = Without(TrackEnabledByDefault);
+
+        // Die Standardfarbe hängt an der Nummer. Damit die Spuren ihre Farbe behalten, steht sie danach fest dabei
+        for (var i = index + 1; i < count; i++)
+        {
+            TrackColors[i] = TrackColor(i);
+        }
+
+        TrackColors = Without(TrackColors);
+
+        Dictionary<int, T> Without<T>(Dictionary<int, T> all) =>
+            all.Where(e => e.Key != index).ToDictionary(e => e.Key > index ? e.Key - 1 : e.Key, e => e.Value);
+    }
 
     /// <summary>Prüft auf "#RRGGBB".</summary>
     public static bool IsHexColor(string? value) =>
@@ -290,14 +314,17 @@ public sealed class AppSettings
     /// <summary>Fenstergröße und -lage vom letzten Mal (null = Standard).</summary>
     public WindowBounds? Window { get; set; }
 
-    /// <summary>Eingebaute Aufnahme benutzen: startet mit Clippy und läuft danach neben der Uhr weiter.</summary>
+    /// <summary>Erste eingebaute Aufnahme (bis v0.29) war an. Nur noch zum Übernehmen, siehe <see cref="Recording.RecordingMigration"/>.</summary>
     public bool RecorderEnabled { get; set; }
 
-    /// <summary>Eingebaute Aufnahme schon mit Windows starten.</summary>
+    /// <summary>Wie <see cref="RecorderEnabled"/>: Sie startete schon mit Windows.</summary>
     public bool RecorderAutostart { get; set; }
 
-    /// <summary>Clip-Ordner der eingebauten Aufnahme, der schon in die Bibliothek übernommen wurde.</summary>
-    public string? RecorderFolder { get; set; }
+    /// <summary>
+    /// Kopie dessen, was in der Datei des Mini-Programms zur Aufnahme steht. War zwischendurch eine ältere Clippy-Version da, ist es dort weg,
+    /// und ohne diese Kopie würde nach dem Update einfach nicht mehr aufgenommen. null = nie eingeschaltet.
+    /// </summary>
+    public OwnRecordingMemory? OwnRecording { get; set; }
 
     public static Dictionary<DiscordTier, int> DefaultLimits() => new()
     {
@@ -336,3 +363,6 @@ public sealed class AppSettings
     public static bool PathsEqual(string a, string b) =>
         string.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>Siehe <see cref="AppSettings.OwnRecording"/>.</summary>
+public sealed record OwnRecordingMemory(bool On, string ClipSound, double ClipSoundVolume);

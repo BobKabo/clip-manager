@@ -3,36 +3,60 @@ namespace ClippyRekorder;
 /// <summary>Protokoll des letzten Starts, damit man bei Problemen etwas zum Weiterschicken hat.</summary>
 internal static class Log
 {
+    /// <summary>Mehr schreibt ein Lauf nicht. Ein Gerät mit Wackelkontakt könnte sonst über Tage die Platte füllen.</summary>
+    private const long MaxBytes = 4 * 1024 * 1024;
+
     private static readonly Lock Gate = new();
     private static readonly string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    private static StreamWriter? _file;
+    private static long _written;
 
-    public static string FilePath { get; } = Path.Combine(RecorderSettings.DataFolder, "protokoll.txt");
+    public static string FilePath { get; } = Path.Combine(Files.LogFolder, "protokoll.txt");
 
     public static void Start()
     {
-        Directory.CreateDirectory(RecorderSettings.DataFolder);
-
-        // Nach einem Absturz startet man neu: Das Protokoll davon soll dann noch da sein
-        if (File.Exists(FilePath))
+        try
         {
-            File.Move(FilePath, Path.Combine(RecorderSettings.DataFolder, "protokoll-davor.txt"), overwrite: true);
-        }
+            Directory.CreateDirectory(Files.LogFolder);
 
-        File.WriteAllText(FilePath, "");
+            // Nach einem Absturz startet die Aufnahme neu: Das Protokoll davon soll dann noch da sein
+            if (File.Exists(FilePath))
+            {
+                File.Move(FilePath, Path.Combine(Files.LogFolder, "protokoll-davor.txt"), overwrite: true);
+            }
+
+            _file = new StreamWriter(new FileStream(FilePath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) { AutoFlush = true };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Dann eben ohne Protokoll
+        }
     }
 
     /// <summary>Wird auch von OBS-Threads gerufen, darf also nie eine Ausnahme werfen.</summary>
     public static void Write(string text)
     {
         // Das Protokoll schickt man weiter: Der Windows-Name muss nicht drinstehen. OBS schreibt Pfade mit „/“
-        text = text.Replace(Home, "%UserProfile%").Replace(Home.Replace('\\', '/'), "%UserProfile%");
+        if (Home.Length > 3)
+        {
+            text = text.Replace(Home, "%UserProfile%", StringComparison.OrdinalIgnoreCase)
+                .Replace(Home.Replace('\\', '/'), "%UserProfile%", StringComparison.OrdinalIgnoreCase);
+        }
+
         lock (Gate)
         {
+            if (_file is null || _written > MaxBytes)
+            {
+                return;
+            }
+
             try
             {
-                File.AppendAllText(FilePath, $"{DateTime.Now:HH:mm:ss.fff} {text.TrimEnd()}{Environment.NewLine}");
+                var line = $"{DateTime.Now:HH:mm:ss.fff} {text.TrimEnd()}";
+                _written += line.Length;
+                _file.WriteLine(_written > MaxBytes ? "Protokoll ist voll, ab hier fehlt der Rest." : line);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
             {
                 // Ohne Protokoll weiter
             }

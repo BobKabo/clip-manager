@@ -141,7 +141,7 @@ Name: "desktopicon"; Description: "{cm:DesktopIcon}"
 Name: "startmenuicon"; Description: "{cm:StartMenuIcon}"
 
 [InstallDelete]
-; Bis 0.6 lagen hier die Skripte für ein extra installiertes OBS
+; Wird neu gefüllt (Clip-Töne). Bis 0.6 lagen hier auch Skripte für ein extra installiertes OBS
 Type: filesandordirs; Name: "{app}\obs"
 
 [Files]
@@ -172,37 +172,44 @@ begin
   Result := Pos('/UPDATE', UpperCase(GetCmdTail)) > 0;
 end;
 
-procedure StopProgram(Name: String);
+// Das Mini-Programm läuft meist im Tray und würde seine exe sperren, genauso die eingebaute Aufnahme.
+// Erst das Mini-Programm, denn es startet eine beendete Aufnahme sonst wieder. Clippy startet beide nach dem Update selbst.
+procedure StopMini;
 var
   Code: Integer;
-  Path: String;
+  Mini, Recorder: String;
 begin
-  Path := ExpandConstant('{app}\') + Name;
-  if FileExists(Path) then
-    Exec(Path, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
-end;
-
-// Das Mini-Programm für die Clip-Einblendung und die Aufnahme laufen meist im Tray und würden ihre Dateien sperren.
-// Clippy startet sie nach dem Update selbst wieder, wenn sie an sind.
-procedure StopTrayPrograms;
-begin
-  StopProgram('{#MiniExe}');
-  StopProgram('{#RecorderExe}');
+  Mini := ExpandConstant('{app}\{#MiniExe}');
+  if FileExists(Mini) then
+    Exec(Mini, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Recorder := ExpandConstant('{app}\{#RecorderExe}');
+  if FileExists(Recorder) then
+    Exec(Recorder, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 // Kommt vor der Prüfung, ob Dateien gerade benutzt werden (sonst fragt Setup, ob es das Mini-Programm schließen soll)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopTrayPrograms;
+  StopMini;
   Result := '';
+end;
+
+// "Mit Adminrechten aufnehmen": Windows-Aufgabe und Kopie unter "Programme" räumt Clippy selbst weg (AdminSetup.cs), Windows fragt dafür einmal nach.
+procedure RemoveAdminCopy;
+var
+  Code: Integer;
+begin
+  if DirExists(ExpandConstant('{commonpf64}\Clippy eyt Aufnahme')) and not UninstallSilent then
+    ShellExec('runas', ExpandConstant('{app}\{#AppExe}'), '--aufnahme-admin aus', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
-    StopTrayPrograms;
-    // Autostart-Einträge des Mini-Programms und der Aufnahme (ToastAutostart.cs)
+    StopMini;
+    RemoveAdminCopy;
+    // Autostart-Einträge des Mini-Programms (ToastAutostart.cs) und der früheren Aufnahme
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Einblendung');
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Aufnahme');
     DeleteUserData := (not UninstallSilent) and (MsgBox(

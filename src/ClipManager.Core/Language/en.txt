@@ -3380,149 +3380,20 @@ Neu starten
 = Restart
 
 # Aufnahme (Einstellungen)
-{0} geht auch im Spiel
-= {0} also works in-game
-
-Noch kein Clip
-= No clip yet
-
-Clip nicht gespeichert
-= Clip not saved
-
-Dein letzter Clip erscheint hier.
-= Your latest clip shows up here.
-
-Die Datei liegt nicht mehr im Clip-Ordner.
-= The file is no longer in the clip folder.
-
-{0} MB · {1} Tonspuren · Klick zeigt die Datei
-= {0} MB · {1} audio tracks · click shows the file
-
-Der alte Testrekorder läuft auch noch. Mach ihn zu, sonst speichern beide denselben Clip.
-= The old test recorder is still running too. Close it, otherwise both save the same clip.
-
-OBS läuft auch gerade. Mach es zu, sonst bekommt Clippy vielleicht kein Spielbild.
-= OBS is running too. Close it, otherwise Clippy might not get a picture of the game.
-
-Die Aufnahme läuft nicht mehr. Clippy startet sie neu.
-= The recording isn't running anymore. Clippy is restarting it.
-
-Die Aufnahme läuft als Administrator, Clippy nicht. Beende sie über ihr Symbol neben der Uhr und starte sie hier neu.
-= The recording runs as administrator, Clippy doesn't. Quit it with its icon next to the clock and start it again here.
-
-Die Einstellung ließ sich nicht speichern: {0}
-= The setting could not be saved: {0}
-
-Ein voller Clip hat ungefähr {0} MB. So viel Arbeitsspeicher braucht die Aufnahme auch.
-= A full clip is about {0} MB. The recording needs that much memory too.
-
-Zählt nicht als Spiel: {0}
-= Doesn't count as a game: {0}
-
-Programm für {0}
-= Program for {0}
-
-Aus
-= Off
-
-Anderes Programm …
-= Other program …
-
-Programme|*.exe
-= Programs|*.exe
-
-Standard von Windows
-= Windows default
-
-Nicht angeschlossen
-= Not connected
-
-Kein Mikro da. Steck es an oder wähle ein anderes.
-= No mic found. Plug it in or choose another one.
-
-Windows lässt Clippy nicht an das Mikro. Erlaube es in den Windows-Einstellungen unter Datenschutz, Mikrofon.
-= Windows doesn't let Clippy use the mic. Allow it in the Windows settings under Privacy, Microphone.
-
-Das Mikro lässt sich gerade nicht anhören. Vielleicht benutzt es ein anderes Programm allein.
-= Can't listen to the mic right now. Another program may have it all to itself.
-
-Von diesem Mikro kommt gar nichts. Ist es stumm geschaltet?
-= Nothing at all is coming from this mic. Is it muted?
-
-Zu laut, das klingt im Clip verzerrt. Zieh den Regler nach links.
-= Too loud, this will sound distorted in the clip. Move the slider to the left.
-
-Rede wie im Spiel. Gut ist es, wenn der Balken etwa drei Viertel voll wird und nie rot.
-= Talk like you do in-game. It's good when the bar gets about three quarters full and never turns red.
-
-Die Taste geht nicht. Nimm eine F-Taste, einen Buchstaben, eine Ziffer oder Maus 4/5.
-= This key doesn't work. Use an F key, a letter, a digit or mouse 4/5.
-
-Drück eine Taste …
-= Press a key …
-
-{0} · Ändern
-= {0} · Change
-
-Auch Maus 4 und 5 (Daumentasten), dafür die Maus über Clippy lassen. Esc bricht ab.
-= Mouse 4 and 5 (thumb buttons) work too, keep the mouse over Clippy for that. Esc cancels.
-
-Achtung: Diese Taste speichert auch beim Schreiben jedes Mal einen Clip.
-= Careful: this key also saves a clip every time you type it.
-
 Wohin sollen die Clips?
 = Where should the clips go?
-
-Das lässt sich gerade nicht öffnen.
-= This can't be opened right now.
 
 Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek.
 = Keeps running next to the clock, even when Clippy is closed. Detects games by itself, new clips go straight to the library.
 
-Das ist kein Spiel
-= This isn't a game
-
 Clip speichern
 = Save clip
-
-Letzten Clip zeigen
-= Show latest clip
-
-Kein Spiel erfasst, das Bild ist vermutlich schwarz.
-= No game captured, the picture is probably black.
-
-Tonspuren im Clip
-= Audio tracks in the clip
-
-Clip-Ordner öffnen
-= Open clip folder
-
-Clip-Ordner ändern
-= Change clip folder
 
 Ändern …
 = Change …
 
-Protokoll öffnen
-= Open log
-
-Hilft beim Suchen, wenn etwas nicht klappt
-= Helps find out what went wrong
-
-BILD UND TASTE
-= PICTURE AND KEY
-
-Gilt sofort. Bei jeder Änderung fängt der Puffer von vorne an.
-= Applies right away. Every change starts the buffer over.
-
 Clip-Taste
 = Clip key
-
-Clip-Taste ändern
-= Change clip key
-
-Aus Liste
-= From list
 
 Clip-Länge
 = Clip length
@@ -3530,101 +3401,11 @@ Clip-Länge
 Qualität
 = Quality
 
-MIKRO
-= MIC
-
-Kommt auf eine eigene Tonspur. Gerät und Lautstärke kannst du auch mitten im Spiel ändern, der Puffer läuft weiter.
-= Goes on its own audio track. You can change device and volume even mid-game, the buffer keeps running.
-
-Mikro mit aufnehmen
-= Record the mic too
-
-Gerät
-= Device
-
-Mikro auswählen
-= Choose mic
-
-So laut bist du im Clip
-= How loud you are in the clip
-
-Lauter oder leiser
-= Louder or quieter
-
-Mikro-Lautstärke
-= Mic volume
-
-Doppelklick: zurück auf 0 dB
-= Double-click: back to 0 dB
-
-EIGENE TONSPUREN
-= OWN AUDIO TRACKS
-
-Diese Programme kannst du später einzeln lauter, leiser oder stumm schalten. Mikro und Spiel haben schon eine eigene Spur, das Spiel nur nicht beim ganzen Bildschirm.
-= You can later make each of these programs louder, quieter or silent. Mic and game already have their own track, except the game when recording the whole screen.
-
-Liste leeren
-= Clear list
-
-Aufnahme läuft nicht
-= Recording isn't running
-
-Nimmt nicht auf
-= Not recording
-
-Nimmt auf:
-= Recording:
-
-Nimmt auf
-= Recording
-
-Erkannt:
-= Detected:
-
-Ohne sie wird kein Clip gespeichert.
-= Without it no clip gets saved.
-
-Genaueres steht im Protokoll.
-= Details are in the log.
-
-Gleich geht es los.
-= Just a moment.
-
-Alles auf dem Hauptmonitor landet im Clip.
-= Everything on your main monitor ends up in the clip.
-
-Vom Spiel kommt kein Bild. Stell „Bild“ auf „Ganzer Bildschirm“. Läuft es als Administrator, starte auch Clippy so.
-= No picture from the game. Set “Image” to “Whole screen”. If the game runs as administrator, start Clippy that way too.
-
-Das Bild kommt gleich.
-= The picture is on its way.
-
-Bereit. Starte dein Spiel, der Rest geht von selbst.
-= Ready. Start your game, the rest happens by itself.
-
-Aufnahme startet
-= Recording is starting
-
-Speichert …
-= Saving …
-
-Gespeichert
-= Saved
-
 Nochmal versuchen
 = Try again
 
-Aufnahme starten
-= Start recording
-
-Aufnahme neu starten
-= Restart recording
-
 Nur das Spiel
 = Only the game
-
-Ganzer Bildschirm
-= Whole screen
 
 Spart Platz
 = Saves space
@@ -3634,9 +3415,6 @@ Mittel
 
 Hoch
 = High
-
-{0} von {1} s bereit
-= {0} of {1} s ready
 
 Video: {0}
 = Video: {0}
@@ -3665,12 +3443,6 @@ Bild ab
 Rollen
 = Scroll lock
 
-Maus 4
-= Mouse 4
-
-Maus 5
-= Mouse 5
-
 Spiel oder Ordner suchen …
 = Search game or folder …
 
@@ -3685,3 +3457,1140 @@ Das Video konnte nicht umgewandelt werden.
 
 Der Clip ließ sich nicht wieder öffnen.
 = The clip couldn't be reopened.
+
+Läuft für die Aufnahme. Einblendungen sind alle aus.
+= Runs for the recording. All overlays are off.
+
+Die Aufnahme läuft gerade nicht. Schau unter „Aufnahme“ nach, was los ist.
+= The recording isn't running right now. Check “Recording” to see what's wrong.
+
+Sobald ein Spiel läuft, siehst du hier, ob dein Mikro ankommt.
+= As soon as a game is running, you'll see here whether your mic comes through.
+
+Eigene:\s
+= Custom:\s
+
+Eigene Datei wählen …
+= Choose your own file …
+
+\s(Hauptmonitor)
+= \s(main monitor)
+
+Kein Mikrofon
+= No microphone
+
+Windows-Standard-Mikrofon
+= Windows default microphone
+
+Hier gibt es nichts zum Einstellen.
+= Nothing to adjust here.
+
+Das gibt es auf diesem PC nicht.
+= Not available on this PC.
+
+Das lässt sich einstellen, sobald die Aufnahme läuft.
+= You can adjust this as soon as the recording is running.
+
+{0} ({1}), gerade zu
+= {0} ({1}), closed right now
+
+{0} (gerade nicht da)
+= {0} (not there right now)
+
+Auswählen …
+= Choose …
+
+nichts gewählt
+= nothing chosen
+
+Im Editor an
+= On in the editor
+
+Ist diese Spur schon an, wenn du einen Clip öffnest? Umschalten geht dort jederzeit.
+= Is this track already on when you open a clip? You can switch it there at any time.
+
+Spur entfernen
+= Remove track
+
+Spur {0} entfernen
+= Remove track {0}
+
+Spur entfernen?
+= Remove track?
+
+{0} gibt es in neuen Clips dann nicht mehr. Die Quellen darauf bleiben im Mixer.
+= New clips won't have {0} any more. The sources on it stay in the mixer.
+
+„{0}“ (Spur {1})
+= “{0}” (track {1})
+
+Farbe im Editor ändern
+= Change color in the editor
+
+Farbe von Spur {0}
+= Color of track {0}
+
+z. B. Alles
+= e.g. Everything
+
+So heißt die Spur im Editor
+= This is the track's name in the editor
+
+Name von Spur {0}
+= Name of track {0}
+
+„{0}“ ist auf dieser Spur. Klick = runternehmen
+= “{0}” is on this track. Click = take it off
+
+„{0}“ ist nicht auf dieser Spur. Klick = draufnehmen
+= “{0}” is not on this track. Click = put it on
+
+Clippy nimmt jetzt auf
+= Clippy is recording now
+
+Drück im Spiel {0}, dann hast du einen Clip.\s
+= Press {0} in the game and you have a clip.\s
+
+Dieses Fenster und Clippy selbst brauchst du dafür nicht offen zu lassen.
+= You don't need to keep this window or Clippy itself open for that.
+
+Dauert ein paar Sekunden und nimmt dabei kurz deinen Desktop auf. Red währenddessen, dann siehst du gleich, ob dein Mikro drauf ist.
+= Takes a few seconds and briefly records your desktop. Talk while it does, then you'll see right away whether your mic is in it.
+
+Bereit. Sobald du ein Spiel startest, geht es von selbst los.
+= Ready. It starts by itself as soon as you start a game.
+
+OBS läuft gerade. Solange überlässt Clippy ihm das Spiel. Mach OBS zu, dann geht es hier los.
+= OBS is running. Clippy leaves the game to it for now. Close OBS and it starts here.
+
+Pausiert. Weiter geht es mit einem Rechtsklick auf das Symbol neben der Uhr.
+= Paused. Right-click the icon next to the clock to continue.
+
+Die Aufnahme geht gerade nicht. Clippy versucht es gleich nochmal.
+= The recording isn't working right now. Clippy will try again in a moment.
+
+Die Aufnahme startet nicht. Vielleicht hat ein Virenscanner sie gestoppt. Mehr dazu steht unter Einstellungen → Aufnahme.
+= The recording doesn't start. A virus scanner may have stopped it. More about it under Settings → Recording.
+
+Aufnahme startet …
+= Recording is starting …
+
+Die Aufnahme antwortet gerade nicht.
+= The recording isn't responding right now.
+
+Gleich geht es los …
+= Here we go …
+
+Aufnahme läuft, sag mal was … {0}
+= Recording, say something … {0}
+
+Clip wird gespeichert …
+= Saving clip …
+
+Die Verbindung zur Aufnahme ist weg.
+= The connection to the recording is lost.
+
+Clip wird geprüft …
+= Checking clip …
+
+Der Test-Clip hat nicht geklappt:\s
+= The test clip didn't work:\s
+
+Die Aufnahme geht gerade nicht.
+= The recording isn't working right now.
+
+Die Aufnahme hat nicht rechtzeitig geantwortet.
+= The recording didn't respond in time.
+
+Klappt, der Clip ist da ({0} MB).
+= It works, the clip is there ({0} MB).
+
+✓ Ton da
+= ✓ Has sound
+
+still
+= silent
+
+\sAuf deinem Mikro war aber nichts zu hören. Hast du geredet? Sonst schau unter Einstellungen → Aufnahme nach.
+= \sNothing could be heard on your mic though. Did you talk? If so, check Settings → Recording.
+
+\s„Still“ heißt nur, dass dort gerade nichts lief.
+= \s“Silent” only means that nothing was playing there.
+
+Der Test-Clip liegt im Papierkorb.
+= The test clip is in the recycle bin.
+
+Der Test-Clip ließ sich nicht löschen:\s
+= The test clip couldn't be deleted:\s
+
+Wie in OBS
+= As in OBS
+
+Genau deine Werte aus „{0}“
+= Exactly your values from “{0}”
+
+Genau deine Werte
+= Exactly your values
+
+Reicht für die meisten Clips
+= Enough for most clips
+
+Empfohlen, gute Qualität
+= Recommended, good quality
+
+Für 1440p und schnelle Spiele
+= For 1440p and fast games
+
+, etwa {0:0} MB pro Minute
+= , about {0:0} MB per minute
+
+{0} (geht auf diesem PC nicht)
+= {0} (doesn't work on this PC)
+
+Kodierer
+= Encoder
+
+Ton-Kodierer
+= Audio encoder
+
+AAC (Standard, geht überall)
+= AAC (default, works everywhere)
+
+Abtastrate
+= Sample rate
+
+44,1 kHz
+= 44.1 kHz
+
+Kanäle
+= Channels
+
+Immer der Hauptmonitor
+= Always the main monitor
+
+Monitor von OBS (gerade nicht angeschlossen)
+= Monitor from OBS (not connected right now)
+
+Monitor
+= Monitor
+
+Leinwand
+= Canvas
+
+Wie der Monitor ({0}×{1})
+= Same as the monitor ({0}×{1})
+
+Aufnahme-Auflösung
+= Recording resolution
+
+Wie die Leinwand ({0}×{1})
+= Same as the canvas ({0}×{1})
+
+Bilder pro Sekunde
+= Frames per second
+
+Skalierung
+= Scaling
+
+Bilinear (schnell, etwas unscharf)
+= Bilinear (fast, slightly blurry)
+
+Fläche
+= Area
+
+Bikubisch (Standard)
+= Bicubic (default)
+
+Lanczos (am schärfsten)
+= Lanczos (sharpest)
+
+Farbformat
+= Color format
+
+NV12 (8 Bit, Standard)
+= NV12 (8-bit, default)
+
+I444 (8 Bit, volle Farbe)
+= I444 (8-bit, full color)
+
+P010 (10 Bit, für HDR)
+= P010 (10-bit, for HDR)
+
+Farbraum
+= Color space
+
+Rec. 709 (Standard)
+= Rec. 709 (default)
+
+Rec. 2100 (PQ, für HDR)
+= Rec. 2100 (PQ, for HDR)
+
+Farbbereich
+= Color range
+
+Begrenzt (Standard)
+= Limited (default)
+
+Voll
+= Full
+
+Eigene Länge in Sekunden
+= Custom length in seconds
+
+Länge
+= Length
+
+Taste für Pause
+= Pause key
+
+noch keiner
+= none yet
+
+Ordner
+= Folder
+
+Format
+= Format
+
+MP4 (Standard, genau wie Clips aus OBS)
+= MP4 (default, just like clips from OBS)
+
+„Hybrid MP4“ gibt es in OBS nur für lange Aufnahmen. Clips aus dem Replaypuffer waren auch dort schon immer normale MP4.
+= OBS only offers “Hybrid MP4” for long recordings. Clips from the replay buffer have always been normal MP4 there too.
+
+Anklicken und Taste drücken, auch mit Strg, Shift, Alt oder einer Maustaste. Esc = abbrechen, Entf = keine Taste.
+= Click and press a key, also with Ctrl, Shift, Alt or a mouse button. Esc = cancel, Del = no key.
+
+Kein Ton
+= No sound
+
+Lautstärke vom Clip-Ton
+= Volume of the clip sound
+
+Clip-Ton auswählen
+= Choose clip sound
+
+WAV-Dateien (*.wav)|*.wav
+= WAV files (*.wav)|*.wav
+
+Clip-Ton
+= Clip sound
+
+Dein Desktop landet nie im Clip
+= Your desktop never ends up in the clip
+
+Empfohlen
+= Recommended
+
+Spiel, sonst Desktop
+= Game, otherwise desktop
+
+Ohne Spiel wird der Desktop aufgenommen
+= Without a game, the desktop is recorded
+
+Ganzer Desktop
+= Whole desktop
+
+Nimmt immer alles auf, was auf dem Monitor ist
+= Always records everything on the monitor
+
+{0} entfernen
+= Remove {0}
+
++ Programm
+= + Program
+
+Datei auswählen …
+= Choose file …
+
+Programm auswählen
+= Choose program
+
+Programme (*.exe)|*.exe
+= Programs (*.exe)|*.exe
+
+Speicher für den Puffer
+= Memory for the buffer
+
+So viel wie nötig
+= As much as needed
+
+höchstens {0:0.#} GB
+= at most {0:0.#} GB
+
+höchstens {0} MB
+= at most {0} MB
+
+Die letzten Minuten liegen im Arbeitsspeicher, nicht auf der Festplatte. Reicht die Grenze nicht, werden die Clips kürzer.
+= The last minutes are kept in memory, not on the disk. If the limit isn't enough, the clips get shorter.
+
+Drück jetzt deine Taste …
+= Press your key now …
+
+Keine Taste
+= No key
+
+Die Taste geht nicht, nimm eine andere
+= That key doesn't work, pick another one
+
+Aus OBS übernehmen
+= Import from OBS
+
+Clippy liest nur. Dein Profil und deine Szenen in OBS bleiben genau so, wie sie sind.
+= Clippy only reads. Your profile and your scenes in OBS stay exactly as they are.
+
+Profil
+= Profile
+
+Szenensammlung
+= Scene collection
+
+Das kommt mit
+= This comes along
+
+Das ist hier anders
+= This is different here
+
+Das Aufnahme-Programm fehlt in dieser Version. Installier Clippy bitte neu.
+= The recording program is missing in this version. Please reinstall Clippy.
+
+So heißen die Spuren im Editor, in dieser Farbe siehst du ihre Wellenform. Ohne Namen heißen sie „Spur 1“, „Spur 2“ und so weiter.
+= These are the names of the tracks in the editor, and the colors of their waveforms. Without a name they are called “Track 1”, “Track 2” and so on.
+
+Pause
+= Pause
+
+Einrichten …
+= Set up …
+
+Bild, Ton, Spuren und Clip-Taste nochmal Schritt für Schritt durchgehen
+= Go through picture, sound, tracks and clip key again step by step
+
+Bild und Qualität
+= Picture and quality
+
+Clip
+= Clip
+
+Spiele
+= Games
+
+Start und Leistung
+= Start and performance
+
+Aus OBS übernehmen …
+= Import from OBS …
+
+MIXER
+= MIXER
+
+Wenn du redest, muss sich das Mikro bewegen. Regler ziehen = Lautstärke, Zahlen = auf welche Spuren es kommt.
+= When you talk, the mic has to move. Drag the fader = volume, numbers = which tracks it goes to.
+
+Quelle entfernen
+= Remove source
+
+Dazunehmen
+= Add
+
+Filter
+= Filters
+
+Alles, was du in OBS an diesem Plugin eingestellt hast, gilt auch hier. Sein eigenes Fenster lässt sich nur in OBS öffnen: dort umstellen und dann „Aus OBS übernehmen“.
+= Everything you set in OBS for this plugin applies here too. Its own window can only be opened in OBS: change it there, then “Import from OBS”.
+
+Mehr (Verzögerung, Balance …)
+= More (delay, balance …)
+
+Jede Spur ist im Clip eine eigene Tonaufnahme. Im Editor kannst du sie einzeln leiser machen oder stummschalten. Klick an, was auf welche Spur soll: Leuchtet es, ist es drauf.
+= Each track is a separate sound recording in the clip. In the editor you can turn each one down or mute it. Click what should go on which track: if it's lit, it's on it.
+
+QUALITÄT
+= QUALITY
+
+Fertige Stufen. Wer mehr will, klappt unten alles auf.
+= Ready-made levels. If you want more, open everything below.
+
+Alles einstellen wie in OBS
+= Adjust everything as in OBS
+
+BILD
+= PICTURE
+
+CLIP
+= CLIP
+
+Clips nach dem Spiel benennen
+= Name clips after the game
+
+„Valorant 2026-12-27 20-15-03“ statt „Replay 2026-12-27 20-15-03“.
+= “Valorant 2026-12-27 20-15-03” instead of “Replay 2026-12-27 20-15-03”.
+
+Einblendung zeigen, wenn ein Clip gespeichert ist
+= Show an overlay when a clip is saved
+
+Kommt vom selben kleinen Programm neben der Uhr. Aussehen und die anderen Einblendungen findest du unter „Einblendung“.
+= Comes from the same small program next to the clock. You'll find its look and the other overlays under “Overlay”.
+
+WAS SOLL AUFS BILD?
+= WHAT SHOULD BE IN THE PICTURE?
+
+Nur aufnehmen, solange ein Spiel läuft
+= Only record while a game is running
+
+Aus = der Desktop wird immer aufgenommen, auch wenn du gar nicht spielst. Im Task-Manager stehen dann ohne Spiel oft hohe Prozente: Die Grafikkarte taktet herunter und ist dadurch schneller „voll“, wirklich mehr Arbeit ist es nicht.
+= Off = the desktop is always recorded, even when you aren't playing. Task Manager then often shows high percentages without a game: the graphics card clocks down and is “full” sooner, it isn't really more work.
+
+SPIELE ERKENNEN
+= DETECT GAMES
+
+Clippy schaut, welches Fenster vorne ist: Alles aus Steam, Epic, GOG, Riot und Xbox zählt sofort als Spiel. Browser, Discord und Videoplayer zählen nie.
+= Clippy looks at which window is in front: everything from Steam, Epic, GOG, Riot and Xbox counts as a game right away. Browsers, Discord and video players never do.
+
+Unbekannte Programme im Vollbild auch nehmen
+= Also take unknown fullscreen programs
+
+Für Spiele, die in keinem Launcher stecken.
+= For games that aren't in any launcher.
+
+Das ist immer ein Spiel
+= This is always a game
+
+Das ist nie ein Spiel
+= This is never a game
+
+Feineinstellungen wie in OBS
+= Fine-tuning as in OBS
+
+Spielaufnahme
+= Game capture
+
+Desktop-Aufnahme
+= Desktop capture
+
+START UND LEISTUNG
+= START AND PERFORMANCE
+
+Nur das kleine Symbol neben der Uhr. Clippy selbst bleibt zu.
+= Only the small icon next to the clock. Clippy itself stays closed.
+
+Pause machen, solange OBS läuft
+= Pause while OBS is running
+
+Sonst wollen beide gleichzeitig ans Spiel, und einer von beiden bekommt kein Bild.
+= Otherwise both want the game at the same time, and one of them gets no picture.
+
+Grafikkarte schonen
+= Go easy on the graphics card
+
+Lässt beim Aufnehmen die teuren Extras weg (Vorausschau, zweiter Durchgang). Den Unterschied sieht man im Clip kaum. Aus = genau wie in „Bild und Qualität“ eingestellt.
+= Leaves out the expensive extras while recording (look-ahead, second pass). You can hardly see the difference in the clip. Off = exactly as set under “Picture and quality”.
+
+Mit Adminrechten aufnehmen
+= Record with admin rights
+
+Einmal bestätigen
+= Confirm once
+
+GUT ZU WISSEN
+= GOOD TO KNOW
+
+Nimmst du nur Spiele auf, ruht die Aufnahme ohne Spiel fast ganz. Es geht nichts ins Internet.
+= If you only record games, the recording is almost completely idle without one. Nothing goes to the internet.
+
+Das Aufnahme-Programm benutzt den Kern von OBS Studio und steht deshalb unter der freien Lizenz GPL 2.\s
+= The recording program uses the core of OBS Studio and is therefore under the free license GPL 2.\s
+
+Lizenz und Quellcode
+= License and source code
+
+Einen Moment …
+= One moment …
+
+Geht auf diesem Windows-Konto nicht: Es hat keine Adminrechte, oder Programme haben sowieso schon alle Rechte.
+= Doesn't work on this Windows account: it has no admin rights, or programs already have all rights anyway.
+
+Gerade nimmt Clippy ohne Adminrechte auf, meistens weil ein Update die Aufnahme erneuert hat. Bestätige es einmal, dann geht es wieder mit.
+= Clippy is recording without admin rights right now, mostly because an update renewed the recording. Confirm it once and it works with them again.
+
+Nur nötig, wenn ein Spiel selbst als Administrator läuft, sonst bleibt sein Bild schwarz. Windows fragt beim Einschalten einmal nach.\s
+= Only needed if a game itself runs as administrator, otherwise its picture stays black. Windows asks once when you turn it on.\s
+
+Solange das an ist, lässt die Aufnahme VST-Plugins an deinen Quellen (z.B. am Mikro) weg, sonst hätten die auch Adminrechte. Limiter und Co. gehen weiter.
+= While this is on, the recording leaves out VST plugins on your sources (e.g. on the mic), otherwise they would have admin rights too. Limiter and the like keep working.
+
+Das Profil ließ sich nicht lesen. Starte OBS einmal und mach es wieder zu, dann nochmal versuchen.
+= The profile couldn't be read. Start OBS once and close it again, then try again.
+
+OBS läuft gerade. Clippy nimmt erst auf, wenn du OBS zumachst.
+= OBS is running. Clippy only records once you close OBS.
+
+Lautstärke\s
+= Volume\s
+
+Ist stumm. Klick = wieder einschalten
+= Is muted. Click = turn back on
+
+Stumm schalten
+= Mute
+
+wieder einschalten
+= turn back on
+
+stumm schalten
+= mute
+
+Filter {0}
+= Filters {0}
+
+Filter dazunehmen, zum Beispiel gegen Rauschen oder als Limiter
+= Add filters, for example against noise or as a limiter
+
+Spur {0}{1}: {2}
+= Track {0}{1}: {2}
+
+ist drauf
+= is on it
+
+ist nicht drauf
+= is not on it
+
+Mikro, PC-Ton oder ein Programm dazunehmen
+= Add a mic, PC audio or a program
+
++\nTonquelle
+= +\nAudio source
+
+Der Ton von dem Spiel, das gerade aufgenommen wird
+= The sound of the game that is being recorded
+
+Der Ton von {0}
+= The sound of {0}
+
+Alles, was aus diesen Boxen oder Kopfhörern kommt
+= Everything that comes out of these speakers or headphones
+
+Der Ton von dem Spiel, das gerade läuft. Welches das ist, findet Clippy selbst heraus.
+= The sound of the game that is running. Clippy finds out which one it is.
+
+Mikro oder Eingang
+= Mic or input
+
+Alles, was aus den Boxen oder Kopfhörern kommt
+= Everything that comes out of the speakers or headphones
+
+Filter an oder aus
+= Filter on or off
+
+Filter entfernen
+= Remove filter
+
+Weiter nach oben
+= Move up
+
+Noch keiner. Filter machen den Ton besser, zum Beispiel Rauschen weg oder nie zu laut (Limiter).
+= None yet. Filters make the sound better, for example no noise or never too loud (limiter).
+
+Name
+= Name
+
+Verzögerung
+= Delay
+
+Links und rechts, Doppelklick = Mitte
+= Left and right, double-click = center
+
+Balance
+= Balance
+
+Auf Mono mischen
+= Mix to mono
+
+Das Spiel
+= The game
+
+PC-Ton (Boxen oder Kopfhörer)
+= PC audio (speakers or headphones)
+
+Ein Programm, das gerade läuft:
+= A program that is running:
+
+Programme erscheinen hier, sobald die Aufnahme läuft
+= Programs show up here as soon as the recording is running
+
+Quelle entfernen?
+= Remove source?
+
+„{0}“ ist dann in neuen Clips nicht mehr zu hören. Auch ihre Filter sind weg.
+= “{0}” will no longer be heard in new clips. Its filters are gone too.
+
+\s(Standard, reicht fast immer)
+= \s(default, almost always enough)
+
+Je Spur anders, wie in OBS
+= Different per track, as in OBS
+
+Tonqualität
+= Audio quality
+
+„Clip speichern“ sichert die letzten {0}.
+= “Save clip” keeps the last {0}.
+
+Drück {0}, dann sind die letzten {1} ein Clip.
+= Press {0} and the last {1} become a clip.
+
+Sobald du ein Spiel startest, geht es von selbst los.
+= It starts by itself as soon as you start a game.
+
+Gerade wird nichts aufgenommen.
+= Nothing is being recorded right now.
+
+Solange OBS läuft, überlässt Clippy ihm das Spiel. Mach OBS zu, dann geht es hier weiter.
+= While OBS is running, Clippy leaves the game to it. Close OBS and it continues here.
+
+Clippy versucht es gleich von selbst nochmal.
+= Clippy will try again by itself in a moment.
+
+Kodierer: {0}
+= Encoder: {0}
+
+Bild: {0} × {1}, {2} FPS
+= Picture: {0} × {1}, {2} FPS
+
+Prozessor: {0:0.0} %
+= Processor: {0:0.0} %
+
+Arbeitsspeicher: {0:0} MB
+= Memory: {0:0} MB
+
+mit Adminrechten
+= with admin rights
+
+Verlorene Bilder: {0:0}
+= Lost frames: {0:0}
+
+Fortsetzen
+= Resume
+
+Weiter
+= Next
+
+Das Aufnahme-Programm fehlt. Vielleicht hat ein Virenscanner es gelöscht. Installier Clippy bitte neu.
+= The recording program is missing. A virus scanner may have deleted it. Please reinstall Clippy.
+
+Die Aufnahme antwortet nicht. Clippys Symbol neben der Uhr startet sie gleich nochmal.
+= The recording isn't responding. Clippy's icon next to the clock will restart it in a moment.
+
+Die Aufnahme läuft gerade nicht.
+= The recording isn't running right now.
+
+{0} läuft, aber Clippy bekommt kein Bild davon.\s
+= {0} is running, but Clippy gets no picture from it.\s
+
+Wahrscheinlich verhindert es ein Anti-Cheat.
+= An anti-cheat is probably preventing it.
+
+Läuft das Spiel als Administrator? Dann schalt unter „Start und Leistung“ „Mit Adminrechten aufnehmen“ ein. Sonst verhindert es ein Anti-Cheat.
+= Is the game running as administrator? Then turn on “Record with admin rights” under “Start and performance”. Otherwise an anti-cheat is preventing it.
+
+\sUnter „Spiele“ kannst du stattdessen den ganzen Desktop aufnehmen.
+= \sUnder “Games” you can record the whole desktop instead.
+
+Der letzte Clip wurde nicht gespeichert:\s
+= The last clip wasn't saved:\s
+
+60 Sekunden
+= 60 seconds
+
+{0} Minuten
+= {0} minutes
+
+{0} Sekunden
+= {0} seconds
+
+Aufnahme ausschalten?
+= Turn off recording?
+
+Dann gibt es keine neuen Clips mehr, auch nicht mit der Clip-Taste. Deine Einstellungen bleiben gespeichert.
+= Then there are no new clips, not even with the clip key. Your settings are kept.
+
+Ausschalten
+= Turn off
+
+Umschalten hat nicht geklappt:\s
+= Switching didn't work:\s
+
+Dieser Filter hat nichts zum Einstellen.
+= This filter has nothing to adjust.
+
+Windows verrät gerade nicht, wer angemeldet ist.
+= Windows can't tell who is signed in right now.
+
+Das Einrichten hat nicht geklappt. Mehr dazu steht im Fehler-Log.
+= The setup didn't work. There's more about it in the error log.
+
+Ohne dein „Ja“ bei der Windows-Nachfrage geht es nicht. Es bleibt alles, wie es war.
+= It doesn't work without your “Yes” to the Windows prompt. Everything stays as it was.
+
+Windows hat zu lange gebraucht. Probier es bitte nochmal.
+= Windows took too long. Please try again.
+
+Bisheriger (gerade nicht angeschlossen)
+= Previous one (not connected right now)
+
+Bisheriges (gerade nicht angeschlossen)
+= Previous one (not connected right now)
+
+Was die anderen sagen, auf einer eigenen Spur.
+= What the others say, on its own track.
+
+Auf diesem PC nicht gefunden. Du kannst es trotzdem einschalten.
+= Not found on this PC. You can still turn it on.
+
+Zusammen auf einer Spur:\s
+= Together on one track:\s
+
+Wie bisher
+= As before
+
+Deine eigenen Werte bleiben
+= Your own values stay
+
+etwa {0} MB pro Minute
+= about {0} MB per minute
+
+So viel vor dem Drücken landet im Clip.
+= This much before the key press ends up in the clip.
+
+\sEin Clip hat dann etwa {0} MB.
+= \sA clip is then about {0} MB.
+
+Windows lässt Clippy nicht ans Mikro. Erlaub es in den Windows-Einstellungen unter Datenschutz und Sicherheit → Mikrofon → Desktop-Apps.
+= Windows doesn't let Clippy use the mic. Allow it in the Windows settings under Privacy & security → Microphone → Desktop apps.
+
+Dieses Mikro antwortet gerade nicht. Ist es angeschlossen? Sonst nimm ein anderes.
+= This mic isn't responding right now. Is it connected? Otherwise pick another one.
+
+Passt, Clippy hört dich.
+= Good, Clippy can hear you.
+
+Sag mal was, dann muss sich der Balken bewegen.
+= Say something, the bar has to move.
+
+Hier kommt gar nichts an. Ist das Mikro stumm geschaltet oder das falsche ausgewählt?
+= Nothing comes through here. Is the mic muted or the wrong one selected?
+
+Noch sehr leise. Red mal normal, sonst nimm oben ein anderes Mikro.
+= Still very quiet. Talk normally, otherwise pick another mic above.
+
+Aufnahme einschalten
+= Turn on recording
+
+Alles richtig so?
+= Everything right?
+
+Filter und Lautstärken aus dem Mixer bleiben, wie sie sind.
+= Filters and volumes from the mixer stay as they are.
+
+Danach nimmt Clippy im Hintergrund auf und startet auch mit Windows. Du erkennst es am kleinen Symbol neben der Uhr. Es geht nichts ins Internet.
+= After that, Clippy records in the background and also starts with Windows. You can tell by the small icon next to the clock. Nothing goes to the internet.
+
+Aufnahme
+= Recording
+
+nur das Spiel
+= only the game
+
+der ganze Desktop
+= the whole desktop
+
+das Spiel, sonst der Desktop
+= the game, otherwise the desktop
+
+{0}×{1}, {2} Bilder pro Sekunde
+= {0}×{1}, {2} frames per second
+
+wie bisher
+= as before
+
+Tonspuren
+= Audio tracks
+
+{0}, speichert die letzten {1}
+= {0}, saves the last {1}
+
+keine, Clips gehen nur über das Symbol neben der Uhr
+= none, clips only work through the icon next to the clock
+
+Clip-Ordner
+= Clip folder
+
+Das hat nicht geklappt:\s
+= That didn't work:\s
+
+Aufnahme einrichten
+= Set up recording
+
+1. Bild
+= 1. Picture
+
+2. Ton und Spuren
+= 2. Sound and tracks
+
+3. Clip
+= 3. Clip
+
+4. Fertig
+= 4. Done
+
+Was soll aufgenommen werden?
+= What should be recorded?
+
+Du kannst später alles unter Einstellungen → Aufnahme ändern.
+= You can change everything later under Settings → Recording.
+
+Auflösung der Clips
+= Resolution of the clips
+
+1080p reicht für Discord völlig.
+= 1080p is plenty for Discord.
+
+Was soll man hören?
+= What should be heard?
+
+Alles bekommt eine eigene Tonspur. So kannst du beim Schneiden zum Beispiel nur Discord leiser machen oder deine Musik weglassen. Spur 1 ist immer alles zusammen.
+= Everything gets its own audio track. When cutting you can, for example, turn down only Discord or leave out your music. Track 1 is always everything together.
+
+Immer dabei. Clippy nimmt von selbst den Ton von dem Spiel, das gerade läuft.
+= Always included. Clippy takes the sound of the running game by itself.
+
+Dein Mikro
+= Your mic
+
+Discord aufnehmen
+= Record Discord
+
+Discord
+= Discord
+
+Musik und Browser aufnehmen
+= Record music and browser
+
+Musik und Browser
+= Music and browser
+
+Deine Tonspuren
+= Your audio tracks
+
+Clippen
+= Clipping
+
+Clippy merkt sich immer die letzten Sekunden. Passiert etwas Gutes, drückst du die Taste, und genau das ist dein Clip.
+= Clippy always remembers the last seconds. When something good happens, press the key, and exactly that is your clip.
+
+Feld anklicken und Taste drücken. Strg, Shift, Alt und Maustasten gehen auch.
+= Click the field and press a key. Ctrl, Shift, Alt and mouse buttons work too.
+
+Kommt, sobald ein Clip gespeichert ist.
+= Plays as soon as a clip is saved.
+
+Kurze Einblendung im Bild
+= Short overlay on the screen
+
+Zeigt über dem Spiel, dass der Clip gespeichert ist. Aussehen unter Einstellungen → Einblendung.
+= Shows over the game that the clip was saved. Look under Settings → Overlay.
+
+Test-Clip machen
+= Make test clip
+
+Kurz ausprobieren
+= Try it out
+
+Ansehen
+= Watch
+
+Test-Clip löschen
+= Delete test clip
+
+Die Aufnahme läuft nicht
+= The recording isn't running
+
+Kein Clip
+= No clip
+
+Kein Clip gespeichert
+= No clip saved
+
+Aufnahme fortsetzen
+= Resume recording
+
+Aufnahme pausieren
+= Pause recording
+
+Einblendungen zeigen
+= Show overlays
+
+Beenden (auch die Aufnahme)
+= Quit (including the recording)
+
+Aufnahme ist aus
+= Recording is off
+
+Das Aufnahme-Programm fehlt. Installier Clippy bitte neu.
+= The recording program is missing. Please reinstall Clippy.
+
+Das Aufnahme-Programm lässt sich nicht starten. Blockiert es vielleicht der Virenschutz?
+= The recording program can't be started. Is your antivirus blocking it?
+
+Die Aufnahme hat sich beendet und startet gleich neu.
+= The recording stopped and will restart in a moment.
+
+Nimmt {0} auf
+= Recording {0}
+
+Nimmt den Desktop auf
+= Recording the desktop
+
+Spiel ist zu, letzter Clip geht noch
+= Game closed, one last clip is still possible
+
+Wartet auf ein Spiel
+= Waiting for a game
+
+Aufnahme pausiert
+= Recording paused
+
+Pausiert, solange OBS läuft
+= Paused while OBS is running
+
+Aufnahme geht gerade nicht
+= Recording isn't working right now
+
+Leertaste
+= Space
+
+Pfeil hoch
+= Up arrow
+
+Pfeil runter
+= Down arrow
+
+Pfeil links
+= Left arrow
+
+Pfeil rechts
+= Right arrow
+
+Rück
+= Backspace
+
+Druck
+= Print Screen
+
+Feststell
+= Caps Lock
+
+Mittlere Maustaste
+= Middle mouse button
+
+Maustaste 4 (zurück)
+= Mouse button 4 (back)
+
+Maustaste 5 (vor)
+= Mouse button 5 (forward)
+
+Strg
+= Ctrl
+
+In OBS ist kein Ordner für die Clips eingestellt. Such dir unter „Clip“ einen aus.
+= No clip folder is set in OBS. Choose one under “Clip”.
+
+In OBS nimmst du über „Benutzerdefinierte Ausgabe (FFmpeg)“ auf. Das gibt es hier nicht, Clippy nimmt dafür deine Encoder-Einstellungen aus dem Bereich Streaming.
+= In OBS you record with “Custom Output (FFmpeg)”. That doesn't exist here, Clippy uses your encoder settings from the streaming section instead.
+
+Unkomprimierter Ton (PCM) geht in MP4-Clips nicht überall, Clippy nimmt dafür AAC.
+= Uncompressed audio (PCM) doesn't work everywhere in MP4 clips, Clippy uses AAC instead.
+
+Die Szenensammlung ließ sich nicht lesen, deshalb fehlen Tonquellen und Filter.
+= The scene collection couldn't be read, so audio sources and filters are missing.
+
+„{0}“: Clippy nimmt immer genau ein Spiel auf, eine zweite Spielaufnahme braucht es nicht.
+= “{0}”: Clippy always records exactly one game, a second game capture isn't needed.
+
+„{0}“ (Fensteraufnahme) kommt nicht mit. Den Ton eines Programms kannst du als eigene Tonquelle hinzufügen.
+= “{0}” (window capture) doesn't come along. You can add the sound of a program as its own audio source.
+
+„{0}“ kommt nicht mit: Medien, Browser und Kameras gehören in eine Szene, die gibt es hier nicht.
+= “{0}” doesn't come along: media, browsers and cameras belong in a scene, which doesn't exist here.
+
+In OBS ausgeblendet und deshalb nicht dabei: {0}.
+= Hidden in OBS and therefore not included: {0}.
+
+In OBS wird der Ton des Spiels nicht aufgenommen, das bleibt so. Du kannst ihn unter „Tonquelle hinzufügen“ dazunehmen.
+= In OBS the sound of the game isn't recorded, and that stays so. You can add it under “Add audio source”.
+
+In deiner Szene ist weder eine Spiel- noch eine Bildschirmaufnahme, Clippy nimmt das Spiel auf.
+= Your scene has neither a game capture nor a display capture, Clippy records the game.
+
+Bilder und Texte über dem Spiel kommen nicht mit: {0}. Die gehen später im Editor.
+= Images and texts over the game don't come along: {0}. You can add them later in the editor.
+
+„{0}“ steht in OBS auf „Nur Monitoring“ und kommt dort nicht in den Clip. Hier ist die Quelle deshalb stumm.
+= “{0}” is set to “Monitor Only” in OBS and doesn't end up in the clip there. That's why the source is muted here.
+
+„{0}“: Die Sprechtaste aus OBS gibt es hier nicht, die Quelle nimmt immer auf.
+= “{0}”: push-to-talk from OBS doesn't exist here, the source always records.
+
+Filter „{0}“ auf „{1}“ kommt aus einem OBS-Zusatz und geht hier nicht.
+= Filter “{0}” on “{1}” comes from an OBS add-on and doesn't work here.
+
+Kein Bild von {0}
+= No picture from {0}
+
+{0} startet gerade …
+= {0} is starting …
+
+Spiel ist zu
+= Game closed
+
+Pausiert
+= Paused
+
+Pausiert, OBS läuft
+= Paused, OBS is running
+
+ganzer Desktop
+= whole desktop
+
+Spiel, sonst der Desktop
+= Game, otherwise the desktop
+
+keiner eingestellt
+= none set
+
+keine eingestellt
+= none set
+
+Spuren
+= Tracks
+
+stumm
+= muted
+
+auf keiner Spur
+= on no track
+
+Spuren {0}
+= Tracks {0}
+
+{0} ms verzögert
+= {0} ms delayed
+
+keiner
+= none
+
+x264 (Prozessor)
+= x264 (processor)
+
+der beste für diesen PC
+= the best one for this PC
