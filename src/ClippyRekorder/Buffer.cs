@@ -219,7 +219,8 @@ internal static class EncoderChoice
         var there = Obs.EncoderTypes().ToHashSet();
         if (there.Contains(settings.Encoder))
         {
-            yield return (settings.Encoder, WithKeyframes(settings.EncoderSettings));
+            var options = WithKeyframes(settings.EncoderSettings);
+            yield return (settings.Encoder, settings.SaveGpu ? Lighter(settings.Encoder, options) : options);
         }
         else if (settings.Encoder.Length > 0)
         {
@@ -232,6 +233,42 @@ internal static class EncoderChoice
         {
             yield return (id, new JsonObject { ["rate_control"] = "VBR", ["bitrate"] = bitrate, ["max_bitrate"] = bitrate * 5 / 4, ["keyint_sec"] = 1 });
         }
+    }
+
+    /// <summary>
+    /// Dasselbe mit weniger Arbeit für die Grafikkarte: ohne Vorausschau und zweiten Durchgang (die rechnen beide neben dem eigentlichen
+    /// Video-Chip) und mit einer schnelleren Stufe. Bitrate und Qualitätsstufe bleiben, wie sie eingestellt sind.
+    /// </summary>
+    public static JsonObject Lighter(string encoder, JsonObject options)
+    {
+        var copy = (JsonObject)options.DeepClone();
+        string Value(string name) => copy[name] is JsonValue v && v.TryGetValue(out string? s) ? s : "";
+        if (encoder.Contains("nvenc", StringComparison.OrdinalIgnoreCase))
+        {
+            (copy["lookahead"], copy["multipass"]) = (false, "disabled");
+            foreach (var name in new[] { "preset", "preset2" })
+            {
+                // p1 = schnell bis p7 = gründlich. Ohne Angabe nimmt OBS p5
+                if (Value(name) is not ("p1" or "p2") && (name == "preset" || copy.ContainsKey(name)))
+                {
+                    copy[name] = "p3";
+                }
+            }
+        }
+        else if (encoder.Contains("amf", StringComparison.OrdinalIgnoreCase))
+        {
+            copy["pre_analysis"] = false;
+            if (Value("preset") is "" or "quality" or "highQuality")
+            {
+                copy["preset"] = "balanced";
+            }
+        }
+        else if (encoder.Contains("qsv", StringComparison.OrdinalIgnoreCase) && Value("target_usage") is ("" or "TU1" or "TU2" or "TU3" or "TU4"))
+        {
+            copy["target_usage"] = "TU5";
+        }
+
+        return copy;
     }
 
     /// <summary>

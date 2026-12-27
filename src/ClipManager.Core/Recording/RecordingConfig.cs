@@ -42,6 +42,12 @@ public sealed class RecordingConfig
     /// <summary>Läuft OBS, ruht die eigene Aufnahme: Pro Spiel kommt nur eins von beiden an das Bild.</summary>
     public bool PauseWhenObsRuns { get; set; } = true;
 
+    /// <summary>Auch wenn der Desktop aufgenommen wird: ohne Spiel ruht die Aufnahme.</summary>
+    public bool OnlyWithGame { get; set; }
+
+    /// <summary>Beim Kodieren teure Extras weglassen (Vorausschau, zweiter Durchgang), das entlastet die Grafikkarte.</summary>
+    public bool SaveGpu { get; set; } = true;
+
     /// <summary>Womit in OBS aufgenommen wurde, für die Kachel „Wie in OBS“. null = nie aus OBS übernommen.</summary>
     public RecordingFromObs? FromObs { get; set; }
 
@@ -124,6 +130,7 @@ public sealed class RecordingConfig
         {
             (NotGames, AlwaysGames) = (before.NotGames, before.AlwaysGames);
             (UnknownFullscreen, PauseWhenObsRuns, Clip.NameByGame) = (before.UnknownFullscreen, before.PauseWhenObsRuns, before.Clip.NameByGame);
+            (OnlyWithGame, SaveGpu) = (before.OnlyWithGame, before.SaveGpu);
             Hotkeys.Pause = before.Hotkeys.Pause;
         }
 

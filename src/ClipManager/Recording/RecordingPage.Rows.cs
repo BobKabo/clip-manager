@@ -326,8 +326,8 @@ public partial class RecordingPage
             OwnRecorder.Save();
         });
         Add(RecordingPicture.Game, "Nur das Spiel", "Dein Desktop landet nie im Clip", "Empfohlen");
-        Add(RecordingPicture.GameOrMonitor, "Spiel, sonst Bildschirm", "Ohne Spiel wird der Bildschirm aufgenommen", "");
-        Add(RecordingPicture.Monitor, "Ganzer Bildschirm", "Wenn ein Spiel sich nicht aufnehmen lässt", "");
+        Add(RecordingPicture.GameOrMonitor, "Spiel, sonst Desktop", "Ohne Spiel wird der Desktop aufgenommen", "");
+        Add(RecordingPicture.Monitor, "Ganzer Desktop", "Wenn ein Spiel sich nicht aufnehmen lässt", "");
         UnknownSwitch.IsChecked = Config.UnknownFullscreen;
         ShowPrograms(AlwaysPanel, Config.AlwaysGames, Config.NotGames);
         ShowPrograms(NeverPanel, Config.NotGames, Config.AlwaysGames);

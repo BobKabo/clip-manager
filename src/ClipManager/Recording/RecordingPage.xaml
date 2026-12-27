@@ -352,7 +352,7 @@
                         <StackPanel Margin="4,6,4,2">
                             <TextBlock x:Name="GameFormTitle" Margin="0,0,0,4" FontWeight="SemiBold" Text="Spielaufnahme" />
                             <recording:ObsForm x:Name="GameForm" />
-                            <TextBlock x:Name="MonitorFormTitle" Margin="0,14,0,4" FontWeight="SemiBold" Text="Bildschirmaufnahme" />
+                            <TextBlock x:Name="MonitorFormTitle" Margin="0,14,0,4" FontWeight="SemiBold" Text="Desktop-Aufnahme" />
                             <recording:ObsForm x:Name="MonitorForm" />
                         </StackPanel>
                     </Expander>

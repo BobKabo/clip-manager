@@ -234,7 +234,7 @@ public partial class RecordingPage : UserControl
         }
         else if (status.NoPicture)
         {
-            text = $"{status.Game} läuft, aber Clippy bekommt kein Bild davon. Das passiert, wenn das Spiel als Administrator läuft oder ein Anti-Cheat es verhindert. Unter „Spiele“ kannst du stattdessen den Bildschirm aufnehmen.";
+            text = $"{status.Game} läuft, aber Clippy bekommt kein Bild davon. Das passiert, wenn das Spiel als Administrator läuft oder ein Anti-Cheat es verhindert. Unter „Spiele“ kannst du stattdessen den ganzen Desktop aufnehmen.";
         }
         else if (status.LastClipError.Length > 0)
         {

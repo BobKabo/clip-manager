@@ -766,7 +766,7 @@ public class RecordingEdgeTests
     [InlineData("idle", "", "1", "Wartet auf ein Spiel", false)]
     [InlineData("idle", "Jörgs Spiel", "1", "Jörgs Spiel startet gerade …", false)]
     [InlineData("idle", "Valorant", "0", "Kein Bild von Valorant", false)]
-    [InlineData("capturing", "", "1", "Nimmt auf: Bildschirm", true)]
+    [InlineData("capturing", "", "1", "Nimmt auf: Desktop", true)]
     [InlineData("ending", "X", "1", "Spiel ist zu", true)]
     [InlineData("paused", "", "1", "Pausiert", false)]
     [InlineData("obs", "", "1", "Pausiert, OBS läuft", false)]

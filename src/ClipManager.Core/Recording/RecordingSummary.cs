@@ -17,8 +17,8 @@ public static class RecordingSummary
             ("Bild", $"{video.OutputWidth}×{video.OutputHeight}, {video.Fps.ToString("0.##", German)} FPS, " + video.Source switch
             {
                 RecordingPicture.Game => "nur das Spiel",
-                RecordingPicture.Monitor => "ganzer Bildschirm",
-                _ => "Spiel, sonst der Bildschirm",
+                RecordingPicture.Monitor => "ganzer Desktop",
+                _ => "Spiel, sonst der Desktop",
             }),
         };
         if (video.Source != RecordingPicture.Game && monitors.FirstOrDefault(m => m.Id == video.MonitorId).Name is { } monitor)

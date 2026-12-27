@@ -42,7 +42,7 @@ public sealed record RecordingStatus
         "idle" when Game.Length > 0 => $"{Game} startet gerade …",
         "idle" => "Wartet auf ein Spiel",
         "capturing" when Game.Length > 0 => $"Nimmt auf: {Game}",
-        "capturing" => "Nimmt auf: Bildschirm",
+        "capturing" => "Nimmt auf: Desktop",
         "ending" => "Spiel ist zu",
         "paused" => "Pausiert",
         "obs" => "Pausiert, OBS läuft",

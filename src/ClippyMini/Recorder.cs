@@ -240,7 +240,7 @@ internal static unsafe class Recorder
     public static string Describe() => State.Name switch
     {
         "capturing" when State.Game.Length > 0 => $"Nimmt {State.Game} auf",
-        "capturing" => "Nimmt den Bildschirm auf",
+        "capturing" => "Nimmt den Desktop auf",
         "ending" => "Spiel ist zu, letzter Clip geht noch",
         "idle" => "Wartet auf ein Spiel",
         "paused" => "Aufnahme pausiert",

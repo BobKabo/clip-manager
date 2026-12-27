@@ -133,6 +133,35 @@ internal static unsafe partial class Win32
         return ok && type == 2;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryCounters
+    {
+        public int Size, PageFaults;
+        public nuint PeakWorkingSet, WorkingSet, QuotaPeakPaged, QuotaPaged, QuotaPeakNonPaged, QuotaNonPaged, Pagefile, PeakPagefile, Private;
+
+        /// <summary>Genau die Zahl aus dem Taskmanager, gibt es erst seit Windows 10 22H2.</summary>
+        public nuint PrivateWorkingSet;
+        public ulong SharedCommit;
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "K32GetProcessMemoryInfo")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetProcessMemoryInfo(nint process, MemoryCounters* counters, int size);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetProcessWorkingSetSize(nint process, nint min, nint max);
+
+    /// <summary>Speicher wie im Taskmanager, null = dieses Windows verrät ihn nicht.</summary>
+    public static long? PrivateMemory()
+    {
+        var counters = new MemoryCounters { Size = sizeof(MemoryCounters) };
+        return GetProcessMemoryInfo(GetCurrentProcess(), &counters, counters.Size) && counters.PrivateWorkingSet > 0 ? (long)counters.PrivateWorkingSet : null;
+    }
+
+    /// <summary>Gibt zurück, was gerade nicht gebraucht wird.</summary>
+    public static void TrimMemory() => SetProcessWorkingSetSize(GetCurrentProcess(), -1, -1);
+
     [LibraryImport("rtworkq.dll")]
     private static partial int RtwqStartup();
 

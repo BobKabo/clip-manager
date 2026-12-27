@@ -103,6 +103,8 @@ internal sealed class Settings
         AlwaysGames = Texts(root, "alwaysGames");
         PauseWhenObsRuns = Flag(root, "pauseWhenObsRuns", true);
         UnknownFullscreen = Flag(root, "unknownFullscreen", true);
+        OnlyWithGame = Flag(root, "onlyWithGame", false);
+        SaveGpu = Flag(root, "saveGpu", true);
     }
 
     public Picture Picture { get; }
@@ -158,6 +160,12 @@ internal sealed class Settings
     /// <summary>Auch Programme als Spiel nehmen, die nur dadurch auffallen, dass sie den ganzen Bildschirm füllen.</summary>
     public bool UnknownFullscreen { get; }
 
+    /// <summary>Auch wenn der Desktop aufgenommen wird: ohne Spiel ruhen, das spart fast alles.</summary>
+    public bool OnlyWithGame { get; }
+
+    /// <summary>Beim Kodieren die teuren Extras weglassen, siehe <see cref="EncoderChoice"/>.</summary>
+    public bool SaveGpu { get; }
+
     /// <summary>null = Datei fehlt oder ist gerade nicht lesbar.</summary>
     public static Settings? Load()
     {
@@ -183,7 +191,8 @@ internal sealed class Settings
     /// </summary>
     public bool NeedsNewBuffer(Settings old) => !Same(old, "video") || !Same(old, "encoder")
         || AudioEncoder != old.AudioEncoder || !Tracks.Select(t => t.Bitrate).SequenceEqual(old.Tracks.Select(t => t.Bitrate))
-        || ClipSeconds != old.ClipSeconds || MaxMegabytes != old.MaxMegabytes || Extension != old.Extension;
+        || ClipSeconds != old.ClipSeconds || MaxMegabytes != old.MaxMegabytes || Extension != old.Extension
+        || SaveGpu != old.SaveGpu;
 
     private bool Same(Settings old, string part) => JsonNode.DeepEquals(_root[part], old._root[part]);
 

@@ -70,7 +70,7 @@ function Frage([hashtable] $befehl) {
     } finally { $pipe.Dispose() }
 }
 
-function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0, [bool] $spielton = $true) {
+function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0, [bool] $spielton = $true, [bool] $nurspiel = $false) {
     New-Item -ItemType Directory -Force $daten, $clips | Out-Null
     $e = @{
         video = @{ source = $quelle; fpsNum = $bps; outputHeight = $hoehe }
@@ -85,6 +85,7 @@ function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter
             @{ key = 'discord'; name = 'Discord'; obsId = 'wasapi_process_output_capture'; settings = @{ window = 'Discord:Chrome_WidgetWin_1:Discord.exe'; priority = 2 }; mixers = 9 })
         clip = @{ seconds = $sekunden; folder = $clips; nameByGame = $true }
         hotkeys = @{ clip = @{ key = 'OBS_KEY_F9' } }
+        onlyWithGame = $nurspiel
     }
     if (-not $spielton) { $e.sources = @($e.sources | Where-Object { $_.key -ne 'spiel' }) }
     $e | ConvertTo-Json -Depth 9 | Set-Content "$daten/aufnahme.json" -Encoding utf8NoBOM
@@ -236,7 +237,18 @@ Start-Sleep 2; NachVorne $spiel
 Pruefe (Warte { (Stand 'game') -ne '' } 25) "Auch dabei wird das Spiel erkannt: $(Stand 'game')"
 Pruefe (Warte { (Get-Content $protokoll -Raw) -match "(?s)Spiel \(Ton\).{0,200}spiel\.exe" } 5) 'Und sein Ton eigens aufgenommen'
 Pruefe ((Get-Content $protokoll -Raw) -notmatch 'title: [^…]') 'Im Protokoll stehen keine Fenstertitel'
+Start-Sleep 11
+[void] (Frage @{ cmd = 'clip' })
+Pruefe (Warte { @(Get-ChildItem $clips -Filter 'Mein Testspiel*.mp4').Count -eq 3 } 15) 'Clip vom Bildschirm mit Spiel gespeichert'
+Start-Sleep 1
+$datei = Get-ChildItem $clips -Filter 'Mein Testspiel*.mp4' | Sort-Object LastWriteTime | Select-Object -Last 1
+if ($datei) { PruefeClip $datei 'Bildschirm mit Spiel' 8 }
 $spiel.Kill()
+Einstellungen 'monitor' 8 -6 30 480 -nurspiel $true
+[void] (Frage @{ cmd = 'reload' })
+Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 30) 'Auf Wunsch ruht auch der Bildschirm, solange kein Spiel läuft'
+Start-Sleep 5
+Notiz "       Stand in Ruhe: $((Frage @{ cmd = 'state' }).data | ConvertTo-Json -Compress)"
 
 # ---------- 7) Neben dem normalen OBS messen ----------
 if ($Obs) {

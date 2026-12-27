@@ -17,7 +17,7 @@ internal sealed class Engine
     private const int TickMs = 1000;
 
     /// <summary>So viele Bilder pro Sekunde, solange kein Spiel da ist. Reicht, damit OBS neue Spiele findet, und kostet fast nichts.</summary>
-    private const int IdleFps = 10;
+    private const int IdleFps = 5;
 
     private const int ClipHotkey = 1, PauseHotkey = 2;
     private static readonly int[] RetrySeconds = [2, 5, 10, 30, 60];
@@ -203,6 +203,7 @@ internal sealed class Engine
     }
 
     private bool _rebuild;
+    private long _trimAt;
 
     private void ApplySound(Scene scene)
     {
@@ -224,9 +225,11 @@ internal sealed class Engine
 
     // ---------- Puffer ----------
 
-    /// <summary>Soll gerade aufgenommen werden? Nur bei „nur Spiel“ ruht die Aufnahme, solange keins da ist.</summary>
+    /// <summary>Soll gerade aufgenommen werden? Bei „nur Spiel“ oder wenn es so eingestellt ist, ruht die Aufnahme, solange keins da ist.</summary>
     private bool IsWanted => !_paused && !_obsRuns && !_quit && _scene is not null
-        && (!_scene.GameOnly || _games.IsHooked || _games.InBuffer(_settings.ClipSeconds) && _buffer is not null);
+        && (!NeedsGame || _games.IsHooked || _games.InBuffer(_settings.ClipSeconds) && _buffer is not null);
+
+    private bool NeedsGame => _settings.OnlyWithGame || _scene is not { GameOnly: false };
 
     private void Update()
     {
@@ -245,6 +248,7 @@ internal sealed class Engine
         {
             Log.Write("Nichts aufzunehmen, die Aufnahme ruht");
             StopBuffer();
+            _trimAt = Environment.TickCount64 + 3000;
         }
 
         WriteStatus();
@@ -409,6 +413,17 @@ internal sealed class Engine
         _ticks++;
         VstGuard.Settle();
 
+        if (_trimAt > 0 && now > _trimAt)
+        {
+            // Bis zum nächsten Spiel kann es Stunden dauern, solange braucht der Speicher vom Puffer niemand
+            _trimAt = 0;
+            if (_buffer is null && OperatingSystem.IsWindows())
+            {
+                GC.Collect();
+                Win32.TrimMemory();
+            }
+        }
+
         if (asleep)
         {
             // Der PC hat geschlafen. Grafikkarte und Tongeräte fehlen direkt danach oft noch
@@ -474,7 +489,7 @@ internal sealed class Engine
         if (_scene is not null && !_paused && !_obsRuns)
         {
             _games.Look(_settings, _scene);
-            _scene.ShowMonitor(!_games.IsHooked);
+            _scene.ShowMonitor(!(_games.IsHooked && _scene.Game != 0) && (_buffer is not null || !NeedsGame || _games.IsHooked));
         }
 
         Update();
@@ -647,7 +662,7 @@ internal sealed class Engine
         var target = _games.Target;
         var error = _buffer is null ? _error : "";
         var state = starting ? "starting" : _paused ? "paused" : _obsRuns ? "obs" : error.Length > 0 ? "failed"
-            : _buffer is not null ? hooked || _settings.Picture != Picture.Game ? "capturing" : "ending" : "idle";
+            : _buffer is not null ? hooked || !NeedsGame ? "capturing" : "ending" : "idle";
         var told = (TrayLink.Window, state, hooked ? target?.Name : null, error);
         if (told != _told)
         {
@@ -703,7 +718,10 @@ internal sealed class Engine
     }
 }
 
-/// <summary>Prozessor und Speicher des Aufnahme-Programms, wie im Taskmanager.</summary>
+/// <summary>
+/// Prozessor und Speicher des Aufnahme-Programms, wie im Taskmanager: nur der eigene Teil, der wirklich im Arbeitsspeicher liegt.
+/// „Privater Speicher“ in .NET zählt auch alles, was der Grafiktreiber nur vorgemerkt hat, das ist etwa doppelt so viel.
+/// </summary>
 internal sealed class Usage
 {
     private TimeSpan _cpu;
@@ -716,6 +734,6 @@ internal sealed class Usage
         var elapsed = _at == 0 ? 0 : Stopwatch.GetElapsedTime(_at, now).TotalMilliseconds;
         var percent = elapsed <= 0 ? 0 : (cpu - _cpu).TotalMilliseconds / elapsed / Environment.ProcessorCount * 100;
         (_cpu, _at) = (cpu, now);
-        return (percent, process.PrivateMemorySize64);
+        return (percent, OperatingSystem.IsWindows() ? Win32.PrivateMemory() ?? process.WorkingSet64 : process.WorkingSet64);
     }
 }
