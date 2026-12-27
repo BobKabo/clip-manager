@@ -145,6 +145,7 @@ $vorher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $vorher) 'Mini-Programm läuft'
 # Bis v0.29 startete die Aufnahme selbst mit Windows, nach dem Update macht das nur noch das Mini-Programm
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
 Set-ItemProperty $run 'Clippy eyt Aufnahme' "`"$rekorder`" --tray"
 Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\settings.json') '{ "RecorderEnabled": true, "RecorderAutostart": true, "LastRunVersion": "999.0.0" }' -Encoding utf8NoBOM
 
