@@ -36,6 +36,9 @@ public sealed class RecordingConfig
     /// <summary>exe-Namen, die immer als Spiel gelten, auch im normalen Fenster.</summary>
     public List<string> AlwaysGames { get; set; } = [];
 
+    /// <summary>Programme im Vollbild auch dann als Spiel nehmen, wenn Clippy sie nicht kennt.</summary>
+    public bool UnknownFullscreen { get; set; } = true;
+
     /// <summary>Läuft OBS, ruht die eigene Aufnahme: Pro Spiel kommt nur eins von beiden an das Bild.</summary>
     public bool PauseWhenObsRuns { get; set; } = true;
 

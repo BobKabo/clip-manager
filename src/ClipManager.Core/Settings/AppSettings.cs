@@ -276,6 +276,9 @@ public sealed class AppSettings
     /// <summary>Was zuletzt im OBS-Assistenten eingestellt wurde (Anzeige in den Einstellungen, Vorbelegung beim Ändern). Null = noch nie eingerichtet.</summary>
     public Obs.ObsSetupOptions? ObsSetup { get; set; }
 
+    /// <summary>Clippy hat den Autostart von OBS ausgeschaltet, weil es selbst aufnimmt. Beim Zurückschalten kommt er wieder.</summary>
+    public bool ObsAutostartOff { get; set; }
+
     public static Dictionary<DiscordTier, int> DefaultLimits() => new()
     {
         [DiscordTier.Free] = 20,

@@ -126,7 +126,15 @@ public static class ToastMini
 
         if (config.Active)
         {
-            Start();
+            if (IsRunning)
+            {
+                // Die Aufnahme ein- oder ausschalten macht das Mini-Programm selbst, sobald es die neue Datei gelesen hat
+                Send(new ToastSignal(ToastSignal.Config));
+            }
+            else
+            {
+                Start();
+            }
         }
         else
         {
@@ -179,6 +187,16 @@ public static class ToastMini
         }
 
         return Send(signal);
+    }
+
+    /// <summary>
+    /// Einzelne Werte ändern, ohne den Rest anzufassen (Einblendung und Aufnahme teilen sich die Datei), und gleich anwenden.
+    /// </summary>
+    public static ToastConfig Change(Action<ToastConfig> change)
+    {
+        var config = ToastConfig.Update(ToastConfig.DefaultPath, change);
+        Apply(config);
+        return config;
     }
 
     private static bool Send(ToastSignal signal)

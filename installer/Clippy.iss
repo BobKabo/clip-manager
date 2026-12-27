@@ -21,6 +21,7 @@
 #define AppName "Clippy"
 #define AppExe "ClipManager.exe"
 #define MiniExe "ClippyMini.exe"
+#define RecorderExe "rekorder\ClippyRekorder.exe"
 #define RepoUrl "https://github.com/KevOnFire/clip-manager"
 
 [Setup]
@@ -91,7 +92,7 @@ SetupAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klic
 UninstallAppRunningError=Clippy läuft gerade noch.%n%nMach Clippy bitte zu und klick dann auf "OK" (oder auf "Abbrechen", um aufzuhören).
 ExitSetupMessage=Clippy ist noch nicht fertig installiert.%n%nDu kannst das Setup später einfach nochmal starten.%n%nSetup jetzt beenden?
 WelcomeLabel1=Willkommen beim Clippy-Setup
-WelcomeLabel2=Der Assistent installiert [name/ver] auf deinem PC.%n%nClippy zeigt deine OBS-Clips, du kannst sie schneiden und passend fürs Discord-Limit exportieren.
+WelcomeLabel2=Der Assistent installiert [name/ver] auf deinem PC.%n%nClippy nimmt deine Clips auf, mit OBS oder ganz ohne. Du kannst sie schneiden und passend fürs Discord-Limit exportieren.
 ClickNext=Klick auf "Weiter", um loszulegen.
 WizardSelectDir=Zielordner wählen
 SelectDirDesc=Wohin soll Clippy installiert werden?
@@ -148,16 +149,19 @@ begin
   Result := Pos('/UPDATE', UpperCase(GetCmdTail)) > 0;
 end;
 
-// Das Mini-Programm für die Clip-Einblendung läuft meist im Tray und würde seine exe sperren.
-// Clippy startet es nach dem Update selbst wieder, wenn die Einblendung an ist.
+// Das Mini-Programm läuft meist im Tray und würde seine exe sperren, genauso die eingebaute Aufnahme.
+// Erst das Mini-Programm, denn es startet eine beendete Aufnahme sonst wieder. Clippy startet beide nach dem Update selbst.
 procedure StopMini;
 var
   Code: Integer;
-  Mini: String;
+  Mini, Recorder: String;
 begin
   Mini := ExpandConstant('{app}\{#MiniExe}');
   if FileExists(Mini) then
     Exec(Mini, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Recorder := ExpandConstant('{app}\{#RecorderExe}');
+  if FileExists(Recorder) then
+    Exec(Recorder, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
 // Kommt vor der Prüfung, ob Dateien gerade benutzt werden (sonst fragt Setup, ob es das Mini-Programm schließen soll)

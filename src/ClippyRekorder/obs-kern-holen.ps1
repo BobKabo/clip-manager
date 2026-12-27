@@ -50,6 +50,6 @@ foreach ($dll in Get-ChildItem "$Ziel/core/win-capture/data" -Filter 'graphics-h
 }
 
 $liesmich = "$Ziel/LIESMICH.txt"
-(Get-Content $liesmich -Raw -Encoding utf8).Replace('@OBS@', $version).Replace('@COMMIT@', "$($env:GITHUB_SHA ?? 'main')") | Set-Content $liesmich -Encoding utf8BOM -NoNewline
+(Get-Content $liesmich -Raw -Encoding utf8).Replace('@OBS@', $version).Replace('@COMMIT@', "$($env:QUELL_COMMIT ?? $env:GITHUB_SHA ?? 'main')") | Set-Content $liesmich -Encoding utf8BOM -NoNewline
 $groesse = (Get-ChildItem $Ziel -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
 Write-Host ("Aufnahme-Kern liegt bereit: {0:N0} MB" -f $groesse)

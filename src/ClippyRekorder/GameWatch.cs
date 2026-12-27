@@ -40,6 +40,11 @@ internal sealed class GameWatch
 
         // Erst beim zweiten Mal zählt es, sonst reicht schon ein kurz aufblitzendes Fenster
         var found = GameFinder.InForeground([.. settings.NotGames, .. SoundPrograms(settings)], settings.AlwaysGames);
+        if (found is { Certain: false } && !settings.UnknownFullscreen)
+        {
+            found = null;
+        }
+
         var settled = found is not null && found.Path == _candidate;
         _candidate = found?.Path;
 

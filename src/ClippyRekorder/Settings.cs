@@ -100,6 +100,7 @@ internal sealed class Settings
         NotGames = Texts(root, "notGames");
         AlwaysGames = Texts(root, "alwaysGames");
         PauseWhenObsRuns = Flag(root, "pauseWhenObsRuns", true);
+        UnknownFullscreen = Flag(root, "unknownFullscreen", true);
     }
 
     public Picture Picture { get; }
@@ -147,6 +148,9 @@ internal sealed class Settings
 
     /// <summary>Zwei Aufnahmen gleichzeitig vertragen sich nicht, pro Spiel kommt nur eine an das Bild.</summary>
     public bool PauseWhenObsRuns { get; }
+
+    /// <summary>Auch Programme als Spiel nehmen, die nur dadurch auffallen, dass sie den ganzen Bildschirm füllen.</summary>
+    public bool UnknownFullscreen { get; }
 
     /// <summary>null = Datei fehlt oder ist gerade nicht lesbar.</summary>
     public static Settings? Load()

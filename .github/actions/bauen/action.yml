@@ -60,6 +60,27 @@ runs:
         if (Test-Path mini-out/ClippyMini.dll) { throw "ClippyMini wurde nicht als Native AOT gebaut" }
         Get-Item publish/ClippyMini.exe | Select-Object Name, Length
 
+    - uses: actions/cache@v4
+      with:
+        path: obs-zip
+        key: obs-${{ hashFiles('src/ClippyRekorder/obs-kern-holen.ps1') }}
+
+    # Aufnahme ohne OBS: eigenes Programm unter der GPL, dazu der unveränderte Aufnahme-Kern von OBS (feste Version mit Prüfsumme)
+    - name: Aufnahme-Programm bauen
+      shell: pwsh
+      env:
+        OBS_ZIP_ORDNER: ${{ github.workspace }}/obs-zip
+        # Stand für den Quelltext-Link in LIESMICH.txt (bei PRs nicht der Merge-Stand, den gibt es später nicht mehr)
+        QUELL_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        dotnet publish src/ClippyRekorder/ClippyRekorder.csproj -c Release -o publish/rekorder `
+          "-p:Version=$env:APP_VERSION" "-p:InformationalVersion=$env:INFO_VERSION" `
+          -p:IncludeSourceRevisionInInformationalVersion=false
+        if ($LASTEXITCODE -ne 0) { throw "Aufnahme-Programm konnte nicht gebaut werden" }
+        if (Test-Path publish/rekorder/ClippyRekorder.dll) { throw "ClippyRekorder wurde nicht als Native AOT gebaut" }
+        ./src/ClippyRekorder/obs-kern-holen.ps1 -Ziel publish/rekorder
+        Get-Item publish/rekorder/ClippyRekorder.exe | Select-Object Name, Length
+
     - name: FFmpeg dazulegen
       shell: pwsh
       run: |

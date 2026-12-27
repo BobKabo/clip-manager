@@ -239,6 +239,30 @@ public class RecordingImportTests
     }
 
     [Fact]
+    public void Summary_SaysWhatComesAlong()
+    {
+        var import = Kev();
+        var lines = RecordingSummary.Of(import, []).ToDictionary(l => l.Label, l => l.Value);
+
+        Assert.Equal("NVIDIA NVENC H.264, CQP 20", lines["Kodierer"]);
+        Assert.Equal("1920×1080, 60 FPS, nur das Spiel", lines["Bild"]);
+        Assert.Equal("90 Sekunden", lines["Clip-Länge"]);
+        Assert.Equal("1 Alles, 2 Spiel, 3 Mikro, 4 Discord, 5 Spotify", lines["Spuren"]);
+        Assert.Equal("3,0 dB, Spuren 1, 3, 150 ms verzögert, Rauschen (aus), Limiter", lines["Mikrofon"]);
+        Assert.Equal("−6,0 dB, Spuren 1, 2", lines["Spiel"]);
+        Assert.StartsWith("stumm, ", lines["Spotify"]);
+        Assert.DoesNotContain("Monitor", lines.Keys);
+
+        import.Config.Video.Source = RecordingPicture.GameOrMonitor;
+        import.Config.Video.MonitorId = "m1";
+        import.Config.Sources[1].Mixers = 0;
+        import.Config.Sources[1].Volume = 0;
+        lines = RecordingSummary.Of(import, [("m1", "Links")]).ToDictionary(l => l.Label, l => l.Value);
+        Assert.Equal("Links", lines["Monitor"]);
+        Assert.Equal("−∞ dB, auf keiner Spur", lines["Spiel"]);
+    }
+
+    [Fact]
     public void ReadsFiles_AndLeavesObsAlone()
     {
         using var dir = new TempDir();

@@ -77,7 +77,7 @@ function Taste([string] $muster, [string] $taste) {
 # Räumt am Ende alles weg, was der Test gestartet hat (sonst hält es den Schritt offen)
 function Aufraeumen {
     Get-Process | Where-Object { $_.ProcessName -like 'Clippy-Setup*' -or $_.ProcessName -like '_unins*' -or
-        $_.ProcessName -in 'ClipManager', 'ClippyMini' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+        $_.ProcessName -in 'ClipManager', 'ClippyMini', 'ClippyRekorder' -or $_.ProcessName -like 'unins0*' } | Stop-Process -Force -ErrorAction SilentlyContinue
 }
 
 $appDir = Join-Path $env:LOCALAPPDATA 'Programs\Clippy'
@@ -113,6 +113,8 @@ Pruefe (Test-Path $exe) "ClipManager.exe in $appDir"
 Pruefe (Test-Path (Join-Path $appDir 'ffmpeg\ffmpeg.exe')) 'ffmpeg mitinstalliert'
 $mini = Join-Path $appDir 'ClippyMini.exe'
 Pruefe (Test-Path $mini) 'Mini-Programm für die Einblendung mitinstalliert'
+$rekorder = Join-Path $appDir 'rekorder\ClippyRekorder.exe'
+Pruefe (Test-Path $rekorder) 'Eingebaute Aufnahme mitinstalliert'
 Pruefe (Test-Path (Join-Path $appDir 'unins000.exe')) 'Deinstaller vorhanden (daran erkennt Clippy die Installation)'
 Pruefe (Test-Path $desktop) 'Desktop-Symbol'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag'
@@ -121,11 +123,23 @@ $uninstallKey = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\U
 Pruefe ($null -ne $uninstallKey) 'Eintrag unter "Apps & Features"'
 if ($uninstallKey) { Notiz ("       Version dort: " + (Get-ItemProperty $uninstallKey.PSPath).DisplayVersion) }
 
-# Einblendung einschalten: Das Mini-Programm läuft dann beim Update und beim Deinstallieren im Hintergrund
+# Einblendung und eingebaute Aufnahme einschalten: Beide Programme laufen dann beim Update und beim Deinstallieren im Hintergrund
 New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'ClipManager') | Out-Null
-Set-Content (Join-Path $env:APPDATA 'ClipManager\einblendung.txt') "an=1`nautostart=1" -Encoding utf8NoBOM
+Set-Content (Join-Path $env:APPDATA 'ClipManager\einblendung.txt') "an=1`nautostart=1`naufnahme=1" -Encoding utf8NoBOM
+@{ video = @{ source = 'monitor'; fpsNum = 30; outputHeight = 480 }; encoder = @{ id = 'obs_x264'; settings = @{ rate_control = 'CBR'; bitrate = 1500; preset = 'veryfast' } }
+   audio = @{ tracks = @(@{ name = 'Alles'; bitrate = 128 }) }; sources = @(); clip = @{ seconds = 10; folder = (Join-Path $env:TEMP 'test-clips') } } |
+    ConvertTo-Json -Depth 9 | Set-Content (Join-Path $env:APPDATA 'ClipManager\aufnahme.json') -Encoding utf8NoBOM
+$stand = Join-Path $env:APPDATA 'ClipManager\aufnahme-stand.txt'
+function NimmtAuf([int] $sekunden) {
+    for ($i = 0; $i -lt $sekunden; $i++) {
+        $p = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
+        if ($p -and (Test-Path $stand) -and (Get-Content $stand -Raw) -match "recorder=capturing[\s\S]*pid=$($p.Id)\b") { return $p }
+        Start-Sleep 1
+    }
+}
 Start-Process $mini
-Start-Sleep 2
+$rekVorher = NimmtAuf 40
+Pruefe ($null -ne $rekVorher) 'Eingebaute Aufnahme läuft'
 $vorher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $vorher) 'Mini-Programm läuft'
 
@@ -142,6 +156,8 @@ Pruefe ($null -ne $laeuft) 'Clippy startet nach dem Update von selbst'
 Foto '9-clippy-nach-update'
 $nachher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $nachher -and $nachher.Id -ne $vorher.Id) 'Mini-Programm wurde fürs Update beendet und läuft wieder'
+$rekNachher = NimmtAuf 40
+Pruefe ($null -ne $rekNachher -and $rekNachher.Id -ne $rekVorher.Id) 'Aufnahme wurde fürs Update beendet und nimmt wieder auf'
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 Pruefe ((Get-ItemProperty $run).'Clippy Einblendung' -like '*ClippyMini.exe*') 'Mini-Programm startet mit Windows'
 $laeuft | Stop-Process -Force -ErrorAction SilentlyContinue
@@ -164,6 +180,8 @@ Taste '' '{ENTER}'
 Start-Sleep 3
 Pruefe (-not (Test-Path $exe)) 'Programm entfernt'
 Pruefe (-not (Test-Path $mini)) 'Mini-Programm entfernt'
+Pruefe (-not (Test-Path (Split-Path $rekorder))) 'Eingebaute Aufnahme entfernt'
+Pruefe ($null -eq (Get-Process ClippyRekorder -ErrorAction SilentlyContinue)) 'Aufnahme läuft nicht mehr'
 Pruefe ($null -eq (Get-ItemProperty $run).'Clippy Einblendung') 'Autostart-Eintrag entfernt'
 Pruefe (-not (Test-Path $startmenu)) 'Startmenü-Eintrag entfernt'
 Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" behalten'

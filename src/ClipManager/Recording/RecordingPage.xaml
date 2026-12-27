@@ -1,0 +1,386 @@
+<UserControl
+    x:Class="ClipManager.Recording.RecordingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:recording="clr-namespace:ClipManager.Recording"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    FocusVisualStyle="{x:Null}">
+    <UserControl.Resources>
+        <Style x:Key="Card" BasedOn="{StaticResource GlassCard}" TargetType="Border">
+            <Setter Property="Background">
+                <Setter.Value>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Offset="0" Color="#17FFFFFF" />
+                        <GradientStop Offset="0.5" Color="#0BFFFFFF" />
+                        <GradientStop Offset="1" Color="#08FFFFFF" />
+                    </LinearGradientBrush>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,4,0,12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="SwitchHint" BasedOn="{StaticResource Hint}" TargetType="TextBlock">
+            <Setter Property="Margin" Value="52,0,0,14" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <!-- Große Kachel zum Auswählen: gewählt = Rand und Ton in der Akzentfarbe -->
+        <Style x:Key="ChoiceTile" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="Padding" Value="16,13" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border
+                            x:Name="Frame"
+                            Padding="{TemplateBinding Padding}"
+                            Background="#57000000"
+                            BorderBrush="{StaticResource GlassEdgeBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="14">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="#38000000" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#B0FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Frame" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TileTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="TileHint" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <!-- Reiter: RadioButton, der wie die Reiter der Bibliothek aussieht -->
+        <Style x:Key="PageTab" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="GroupName" Value="Reiter" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border
+                            x:Name="Frame"
+                            Height="38"
+                            Padding="15,0"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="1"
+                            CornerRadius="9">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{StaticResource GlassHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFrameBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Frame" Property="BorderBrush" Value="#B0FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <!-- Wer nimmt auf? -->
+        <UniformGrid Margin="0,0,-10,2" Columns="2">
+            <RadioButton
+                x:Name="OwnTile"
+                AutomationProperties.Name="Clippy selbst"
+                GroupName="Wer"
+                PreviewMouseLeftButtonDown="OwnTile_Pressed"
+                PreviewKeyDown="Mode_KeyDown"
+                Style="{StaticResource ChoiceTile}">
+                <DockPanel>
+                    <ui:SymbolIcon Margin="0,2,14,0" VerticalAlignment="Top" FontSize="26" Symbol="VideoClip24" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TileTitle}" Text="Clippy selbst" />
+                        <TextBlock x:Name="OwnTileHint" Style="{StaticResource TileHint}" Text="OBS muss nicht laufen. Kleines Symbol neben der Uhr, sonst nichts." />
+                    </StackPanel>
+                </DockPanel>
+            </RadioButton>
+            <RadioButton
+                x:Name="ObsTile"
+                AutomationProperties.Name="Mit OBS"
+                GroupName="Wer"
+                PreviewMouseLeftButtonDown="ObsTile_Pressed"
+                PreviewKeyDown="Mode_KeyDown"
+                Style="{StaticResource ChoiceTile}">
+                <DockPanel>
+                    <ui:SymbolIcon Margin="0,2,14,0" VerticalAlignment="Top" FontSize="26" Symbol="Record24" />
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource TileTitle}" Text="Mit OBS" />
+                        <TextBlock Style="{StaticResource TileHint}" Text="OBS läuft im Hintergrund, so wie bisher." />
+                    </StackPanel>
+                </DockPanel>
+            </RadioButton>
+        </UniformGrid>
+        <TextBlock x:Name="SwitchHint" Margin="0,0,0,12" Foreground="#FFFFB454" TextWrapping="Wrap" Visibility="Collapsed" />
+
+        <StackPanel x:Name="OwnPage" Visibility="Collapsed">
+            <!-- Etwas klappt nicht -->
+            <Border
+                x:Name="ProblemBox"
+                Margin="0,0,0,12"
+                Padding="14,10"
+                Background="#33FFB454"
+                BorderBrush="#66FFB454"
+                BorderThickness="1"
+                CornerRadius="8"
+                Visibility="Collapsed">
+                <DockPanel>
+                    <ui:Button
+                        x:Name="RetryButton"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        Click="Retry_Click"
+                        Content="Nochmal versuchen"
+                        DockPanel.Dock="Right" />
+                    <TextBlock x:Name="ProblemText" VerticalAlignment="Center" Foreground="#FFFFD9A0" TextWrapping="Wrap" />
+                </DockPanel>
+            </Border>
+
+            <!-- Stand -->
+            <Border Style="{StaticResource Card}">
+                <DockPanel>
+                    <Grid Width="86" Height="86" Margin="0,0,18,0" DockPanel.Dock="Left">
+                        <Ellipse Stroke="#24FFFFFF" StrokeThickness="6" />
+                        <Path
+                            x:Name="Ring"
+                            Stroke="{DynamicResource AccentFillColorDefaultBrush}"
+                            StrokeEndLineCap="Round"
+                            StrokeStartLineCap="Round"
+                            StrokeThickness="6" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="RingText" HorizontalAlignment="Center" FontSize="20" FontWeight="SemiBold" />
+                            <TextBlock x:Name="RingOf" HorizontalAlignment="Center" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
+                        <ui:Button x:Name="ClipButton" Margin="14,0,8,0" Appearance="Primary" Click="Clip_Click" Content="Clip speichern" />
+                        <ui:Button x:Name="PauseButton" MinWidth="84" Click="Pause_Click" Content="Pause" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="StatusTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="StatusSub" Margin="0,2,0,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="StatusFacts" Margin="0,8,0,0" FontSize="13" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <WrapPanel x:Name="Tabs" Margin="0,4,0,8">
+                <RadioButton Content="Ton" IsChecked="True" Style="{StaticResource PageTab}" Tag="SoundTab" Checked="Tab_Checked" />
+                <RadioButton Content="Bild und Qualität" Style="{StaticResource PageTab}" Tag="PictureTab" Checked="Tab_Checked" />
+                <RadioButton Content="Clip" Style="{StaticResource PageTab}" Tag="ClipTab" Checked="Tab_Checked" />
+                <RadioButton Content="Spiele" Style="{StaticResource PageTab}" Tag="GamesTab" Checked="Tab_Checked" />
+                <RadioButton Content="Start und Leistung" Style="{StaticResource PageTab}" Tag="StartTab" Checked="Tab_Checked" />
+            </WrapPanel>
+
+            <!-- Ton -->
+            <StackPanel x:Name="SoundTab">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <DockPanel>
+                            <ui:Button
+                                x:Name="ImportButton"
+                                Margin="14,0,0,0"
+                                VerticalAlignment="Top"
+                                Click="Import_Click"
+                                Content="Aus OBS übernehmen …"
+                                DockPanel.Dock="Right"
+                                Icon="{ui:SymbolIcon ArrowDownload24}" />
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource CardTitle}" Text="Mixer" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Wenn du redest, muss sich das Mikro bewegen. Regler ziehen = Lautstärke, Zahlen = auf welche Spuren es kommt." />
+                            </StackPanel>
+                        </DockPanel>
+                        <ScrollViewer x:Name="MixerScroller" HorizontalScrollBarVisibility="Auto" PreviewMouseWheel="Mixer_MouseWheel" SizeChanged="Mixer_SizeChanged" VerticalScrollBarVisibility="Disabled">
+                            <StackPanel x:Name="MixerPanel" Margin="0,0,0,8" Orientation="Horizontal" />
+                        </ScrollViewer>
+                        <Grid x:Name="SourceDetail" Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" MaxWidth="320" />
+                                <ColumnDefinition Width="3*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,20,0">
+                                <TextBlock x:Name="FilterTitle" Style="{StaticResource CardTitle}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource Hint}" FontSize="13" Text="Laufen von oben nach unten, wie in OBS." />
+                                <StackPanel x:Name="FilterPanel" />
+                                <ui:Button x:Name="AddFilterButton" Margin="0,8,0,0" Click="AddFilter_Click" Content="+ Filter" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <StackPanel x:Name="FilterDetail" Margin="0,0,0,18">
+                                    <TextBlock x:Name="FilterName" Margin="0,0,0,6" Style="{StaticResource CardTitle}" FontSize="15" />
+                                    <recording:ObsForm x:Name="FilterForm" />
+                                    <TextBlock
+                                        x:Name="VstHint"
+                                        Style="{StaticResource Hint}"
+                                        Text="Alles, was du in OBS an diesem Plugin eingestellt hast, gilt auch hier. Sein eigenes Fenster lässt sich nur in OBS öffnen: dort umstellen und dann oben „Aus OBS übernehmen“."
+                                        Visibility="Collapsed" />
+                                </StackPanel>
+                                <TextBlock Margin="0,0,0,6" Style="{StaticResource CardTitle}" FontSize="15" Text="Quelle" />
+                                <StackPanel x:Name="SourceRows" />
+                                <recording:ObsForm x:Name="SourceForm" />
+                                <ui:Button x:Name="RemoveSourceButton" Margin="0,10,0,0" Click="RemoveSource_Click" Content="Quelle entfernen" Icon="{ui:SymbolIcon Delete24}" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Spuren im Clip" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Bis zu sechs. Die Namen stehen auch im Editor." />
+                        <WrapPanel x:Name="TrackPanel" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Bild und Qualität -->
+            <StackPanel x:Name="PictureTab" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Qualität" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Fertige Stufen. Wer mehr will, klappt unten alles auf." />
+                        <UniformGrid x:Name="QualityTiles" Margin="0,0,-10,0" Rows="1" />
+                        <Expander x:Name="EncoderExpander" Margin="0,8,0,0" Expanded="Encoder_Expanded" Header="Alles einstellen wie in OBS">
+                            <StackPanel Margin="4,6,4,2">
+                                <StackPanel x:Name="EncoderRows" />
+                                <recording:ObsForm x:Name="EncoderForm" />
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,8" Style="{StaticResource CardTitle}" Text="Bild" />
+                        <StackPanel x:Name="PictureRows" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Clip -->
+            <StackPanel x:Name="ClipTab" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,8" Style="{StaticResource CardTitle}" Text="Clip" />
+                        <StackPanel x:Name="ClipRows" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <ui:ToggleSwitch x:Name="NameSwitch" Click="Name_Click" Content="Clips nach dem Spiel benennen" />
+                        <TextBlock Style="{StaticResource SwitchHint}" Text="„Valorant 2026-12-27 20-15-03“ statt „Replay 2026-12-27 20-15-03“." />
+                        <ui:ToggleSwitch x:Name="ToastSwitch" Click="Toast_Click" Content="Einblendung zeigen, wenn ein Clip gespeichert ist" />
+                        <TextBlock Margin="52,0,0,0" Style="{StaticResource SwitchHint}" Text="Kommt vom selben kleinen Programm neben der Uhr. Aussehen und die anderen Einblendungen findest du unter „Einblendung“." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Spiele -->
+            <StackPanel x:Name="GamesTab" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="Was soll aufs Bild?" />
+                        <UniformGrid x:Name="PictureTiles" Margin="0,0,-10,0" Rows="1" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Spiele erkennen" />
+                        <TextBlock Style="{StaticResource Hint}" Text="Clippy schaut, welches Fenster vorne ist: Alles aus Steam, Epic, GOG, Riot und Xbox zählt sofort als Spiel. Browser, Discord und Videoplayer zählen nie." />
+                        <ui:ToggleSwitch x:Name="UnknownSwitch" Click="Unknown_Click" Content="Unbekannte Programme im Vollbild auch nehmen" />
+                        <TextBlock Style="{StaticResource SwitchHint}" Text="Für Spiele, die in keinem Launcher stecken." />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="20" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Das ist immer ein Spiel" FontWeight="SemiBold" />
+                                <StackPanel x:Name="AlwaysPanel" Margin="0,8,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Das ist nie ein Spiel" FontWeight="SemiBold" />
+                                <StackPanel x:Name="NeverPanel" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <Expander x:Name="GameExpander" Expanded="Game_Expanded" Header="Feineinstellungen wie in OBS">
+                        <StackPanel Margin="4,6,4,2">
+                            <TextBlock x:Name="GameFormTitle" Margin="0,0,0,4" FontWeight="SemiBold" Text="Spielaufnahme" />
+                            <recording:ObsForm x:Name="GameForm" />
+                            <TextBlock x:Name="MonitorFormTitle" Margin="0,14,0,4" FontWeight="SemiBold" Text="Bildschirmaufnahme" />
+                            <recording:ObsForm x:Name="MonitorForm" />
+                        </StackPanel>
+                    </Expander>
+                </Border>
+            </StackPanel>
+
+            <!-- Start und Leistung -->
+            <StackPanel x:Name="StartTab" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,10" Style="{StaticResource CardTitle}" Text="Start und Leistung" />
+                        <ui:ToggleSwitch x:Name="AutostartSwitch" Click="Autostart_Click" Content="Mit Windows starten" />
+                        <TextBlock Style="{StaticResource SwitchHint}" Text="Nur das kleine Symbol neben der Uhr. Clippy selbst bleibt zu." />
+                        <ui:ToggleSwitch x:Name="ObsPauseSwitch" Click="ObsPause_Click" Content="Pause machen, solange OBS läuft" />
+                        <TextBlock Style="{StaticResource SwitchHint}" Text="Sonst wollen beide gleichzeitig ans Spiel, und einer von beiden bekommt kein Bild." />
+                        <StackPanel x:Name="StartRows" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Gut zu wissen" />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Hint}" Text="Ohne Spiel ruht die Aufnahme fast ganz, erst im Spiel arbeitet sie richtig. Es geht nichts ins Internet. Läuft ein Spiel selbst als Administrator, kommt Clippy noch nicht an sein Bild, dafür bleibt „Mit OBS“ der richtige Weg." />
+                        <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}">
+                            <Run Text="Das Aufnahme-Programm benutzt den Kern von OBS Studio und steht deshalb unter der freien Lizenz GPL 2. " /><Hyperlink Click="License_Click"><Run Text="Lizenz und Quellcode" /></Hyperlink>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

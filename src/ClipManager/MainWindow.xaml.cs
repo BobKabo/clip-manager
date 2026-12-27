@@ -31,6 +31,11 @@ public partial class MainWindow : FluentWindow
             _settings.SelectFeedback();
             ShowSettings();
         };
+        _library.RecordingRequested += (_, _) =>
+        {
+            _settings.SelectRecording();
+            ShowSettings();
+        };
         _settings.MarkAllSeenRequested += (_, _) => _library.MarkAllSeen();
         FirstLoad = ShowLibrary();
         ApplySavedBounds();
@@ -171,12 +176,21 @@ public partial class MainWindow : FluentWindow
     private static readonly string GameAudioFile = System.IO.Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName);
     private static readonly Brush GameAudioOn = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
+    private static readonly Brush RecordingOn = new SolidColorBrush(Color.FromRgb(0xFF, 0x4D, 0x4D));
     private static readonly Brush GameAudioOff = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
     private GameAudioStatus? _gameAudio;
+    private Core.Recording.RecordingStatus? _recording;
 
     /// <summary>Kleine Anzeige oben: grüner Punkt + Programm, grau = nimmt nichts auf. Ohne OBS-Skript unsichtbar.</summary>
     private void RefreshGameAudio()
     {
+        if (Recording.OwnRecorder.IsOn)
+        {
+            ShowRecording(Recording.OwnRecorder.Status());
+            return;
+        }
+
+        _recording = null;
         var status = GameAudioStatus.Read(GameAudioFile, DateTimeOffset.UtcNow);
         if (status == _gameAudio)
         {
@@ -197,6 +211,30 @@ public partial class MainWindow : FluentWindow
             : status.State == GameAudioState.Capturing ? GameAudioOn
             : GameAudioOff;
         if (status.IsClippy)
+        {
+            GameAudioText.Foreground = WarnBrush;
+        }
+        else
+        {
+            GameAudioText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+        }
+    }
+
+    /// <summary>Nimmt Clippy selbst auf: roter Punkt = läuft, grau = wartet, orange = etwas stimmt nicht.</summary>
+    private void ShowRecording(Core.Recording.RecordingStatus status)
+    {
+        if (status == _recording)
+        {
+            return;
+        }
+
+        (_recording, _gameAudio) = (status, null);
+        var problem = status.State == "failed" || status.NoPicture;
+        GameAudioPanel.Visibility = Visibility.Visible;
+        GameAudioText.Text = status.Headline;
+        GameAudioPanel.ToolTip = status.Error.Length > 0 ? status.Error : "Clippy nimmt selbst auf. Einstellen kannst du das unter Einstellungen → Aufnahme.";
+        GameAudioDot.Fill = problem ? WarnBrush : status.State is "capturing" or "ending" ? RecordingOn : GameAudioOff;
+        if (problem)
         {
             GameAudioText.Foreground = WarnBrush;
         }

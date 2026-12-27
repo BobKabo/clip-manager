@@ -117,7 +117,7 @@ public class RecordingTests
     {
         var status = RecordingStatus.Parse("state=capturing\nexe=valorant.exe\nrecorder=capturing\ngame=Valorant\nencoder=NVIDIA NVENC\nsince=1799999970\nlength=60\ntime=1799999999", Now);
 
-        Assert.Equal("Nimmt Valorant auf", status.Headline);
+        Assert.Equal("Nimmt auf: Valorant", status.Headline);
         Assert.Equal(0.5, status.Fill(Now));
         Assert.True(status.CanSave);
         Assert.Equal("NVIDIA NVENC", status.Encoder);

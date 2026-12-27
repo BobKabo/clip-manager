@@ -156,7 +156,7 @@
         <Border x:Name="ClipCard" Style="{StaticResource Card}">
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="Beim Clippen kurz einblenden" />
-                <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis OBS sich meldet. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
+                <TextBlock Style="{StaticResource Hint}" Text="Das macht ein winziges eigenes Programm unten rechts im Tray, Clippy selbst muss nicht laufen. Es schläft, bis ein Clip gespeichert ist. Rechtsklick auf das Symbol: Clippy öffnen, testen oder beenden." />
                 <ui:ToggleSwitch
                     x:Name="EnabledSwitch"
                     Checked="Enabled_Changed"

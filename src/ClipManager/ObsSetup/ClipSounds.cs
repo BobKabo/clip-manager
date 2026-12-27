@@ -51,7 +51,7 @@ internal static class ClipSounds
         && string.Equals(a.Replace('/', '\\'), b.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Ton einmal abspielen (ein laufender wird gestoppt).</summary>
-    public static void Play(string? path)
+    public static void Play(string? path, double volume = 1)
     {
         Stop();
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
@@ -61,7 +61,7 @@ internal static class ClipSounds
 
         try
         {
-            _reader = new AudioFileReader(path);
+            _reader = new AudioFileReader(path) { Volume = (float)volume };
             _output = new WaveOut();
             _output.Init(_reader);
             _output.Play();

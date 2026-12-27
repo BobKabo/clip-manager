@@ -30,6 +30,11 @@ public partial class SettingsView : UserControl
     {
         InitializeComponent();
         SectionList.SelectedIndex = _lastSection;
+        RecordingPage.ModeChanged += () =>
+        {
+            ShowObs();
+            ToastSettings.Refresh();
+        };
         SplashCard.OpenColorWheel = OpenColorWheel;
         ToastSettings.OpenColorWheel = (anchor, start, changed, closed) => OpenColorWheel(anchor, start, changed, closed);
         AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
@@ -37,6 +42,9 @@ public partial class SettingsView : UserControl
 
     /// <summary>Bereich „Feedback“ auswählen (Sprechblase in der Bibliothek).</summary>
     public void SelectFeedback() => SectionList.SelectedItem = FeedbackNavItem;
+
+    /// <summary>Bereich „Aufnahme“ auswählen (Knopf in der leeren Bibliothek).</summary>
+    public void SelectRecording() => SectionList.SelectedItem = SectionList.Items.OfType<ListBoxItem>().First(i => (string)i.Tag == nameof(SecObs));
 
     /// <summary>Links einen Bereich gewählt: nur diesen rechts anzeigen.</summary>
     private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -125,6 +133,7 @@ public partial class SettingsView : UserControl
             DiscordNameBox.Text = s.DiscordName ?? string.Empty;
             FillDiscordChannels();
             FillTrackNames();
+            RecordingPage.Refresh();
             ShowObs();
             ToastSettings.Refresh();
 
@@ -1676,6 +1685,14 @@ public partial class SettingsView : UserControl
     /// <summary>Stand von OBS anzeigen: gefunden? eingerichtet? Was wurde gewählt? Start-Optionen, Clip-Ton.</summary>
     private void ShowObs()
     {
+        var own = Recording.OwnRecorder.IsOn;
+        ObsPage.Visibility = own ? Visibility.Collapsed : Visibility.Visible;
+        if (own)
+        {
+            _obsTimer?.Stop();
+            return;
+        }
+
         var obs = ObsInstall.Find();
         var root = ObsConfigWriter.DefaultConfigRoot;
         var saved = App.Settings.ObsSetup;

@@ -149,7 +149,12 @@ internal sealed class ObsInstall
         var root = ObsConfigWriter.DefaultConfigRoot;
         ObsConfigWriter.SetTray(root, MajorVersion, options.StartInTray);
         ObsConfigWriter.SetScriptSetting(root, "clip-ton.lua", "auto_replay", options.StartReplayBuffer, options.SceneCollectionFile, ObsScripts.DefaultTarget);
+        return ApplyAutostart(options);
+    }
 
+    /// <summary>Nur Autostart und Admin-Rechte, ohne die Dateien von OBS anzufassen. Geht deshalb auch, während OBS läuft.</summary>
+    public string? ApplyAutostart(ObsSetupOptions options)
+    {
         var args = ObsSetupPlan.StartArguments(options.StartReplayBuffer, options.StartInTray);
         if (options.RunAsAdmin)
         {
