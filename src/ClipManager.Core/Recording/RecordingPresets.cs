@@ -3,7 +3,7 @@ using ClipManager.Core.Obs;
 
 namespace ClipManager.Core.Recording;
 
-/// <summary>Fertige Einstellungen: Qualitätsstufen und der Anfang für Leute, die noch nie OBS hatten.</summary>
+/// <summary>Fertige Einstellungen: Qualitätsstufen und Tonquellen.</summary>
 public static class RecordingPresets
 {
     /// <summary>Werte einer Stufe für diesen Encoder. Bei NVIDIA genau Kevs Einstellung.</summary>
@@ -67,39 +67,6 @@ public static class RecordingPresets
     }
 
     private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
-
-    /// <summary>
-    /// Ohne OBS von vorne: Spiel, Mikro, Discord und Spotify/Browser je auf einer eigenen Spur, Spur 1 mit allem, wie beim OBS-Assistenten.
-    /// </summary>
-    public static RecordingConfig Fresh(string encoderId, string clipFolder, IReadOnlyList<ObsApp> mediaApps)
-    {
-        var config = new RecordingConfig
-        {
-            Encoder = Encoder(ObsQuality.Medium, encoderId),
-            Clip = { Folder = clipFolder },
-            Hotkeys = { Clip = new RecordingHotkey { Key = ObsHotkeys.Default.ObsName } },
-        };
-        void Add(string track, params (string Name, string ObsId, JsonObject Settings)[] sources)
-        {
-            var number = config.Audio.Tracks.Count;
-            config.Audio.Tracks.Add(new RecordingTrack { Name = track });
-            foreach (var (name, id, settings) in sources)
-            {
-                config.Sources.Add(new RecordingSource { Key = config.NewKey(), Name = name, ObsId = id, Settings = settings, Mixers = 1 | 1 << number });
-            }
-        }
-
-        Add("Alles");
-        Add("Spiel", ("Spiel", RecordingSourceKind.Game, []));
-        Add("Mikro", ("Mikro", RecordingSourceKind.Microphone, new JsonObject { ["device_id"] = "default" }));
-        Add("Discord", ("Discord", RecordingSourceKind.Program, Program(new ObsApp("Discord", "Discord.exe"))));
-        if (mediaApps.Count > 0)
-        {
-            Add(ObsSetupPlan.MediaTrackName(mediaApps), [.. mediaApps.Select(a => (a.Name, RecordingSourceKind.Program, Program(a)))]);
-        }
-
-        return config;
-    }
 
     /// <summary>Ton eines Programms, gefunden über die exe: Titel und Fenster dürfen sich ändern.</summary>
     public static JsonObject Program(ObsApp app) => new()

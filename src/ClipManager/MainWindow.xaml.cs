@@ -30,6 +30,7 @@ public partial class MainWindow : FluentWindow
         {
             _settings.SelectRecording();
             ShowSettings();
+            Dispatcher.BeginInvoke(_settings.StartRecording, System.Windows.Threading.DispatcherPriority.Background);
         };
         _settings.MarkAllSeenRequested += (_, _) => _library.MarkAllSeen();
         FirstLoad = ShowLibrary();

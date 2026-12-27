@@ -730,17 +730,6 @@ public class RecordingEdgeTests
     }
 
     [Fact]
-    public void Fresh_WithoutMediaApps_HasFourTracks()
-    {
-        var config = RecordingPresets.Fresh("", "", []);
-        Assert.Equal(["Alles", "Spiel", "Mikro", "Discord"], config.Audio.Tracks.Select(t => t.Name));
-        Assert.Equal([0b11, 0b101, 0b1001], config.Sources.Select(s => s.Mixers));
-        Assert.Equal("Discord.exe", config.Sources[2].Program);
-        Assert.Equal("", config.Sources[1].Program);
-        Assert.All(config.Audio.Tracks.Select((_, i) => i), i => Assert.Contains(config.Sources, s => s.IsOn(i))); // keine Spur ohne Quelle
-    }
-
-    [Fact]
     public void Summary_OddValues()
     {
         var import = Import("[Video]\nOutputCX=1920\nOutputCY=1080\nFPSCommon=59.94", """

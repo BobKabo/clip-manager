@@ -121,7 +121,7 @@ public partial class RecordingPage : UserControl
         if (Config.Encoder.Id.Length == 0 && BestEncoder() is { } best)
         {
             // Neu ohne OBS eingerichtet: Erst jetzt steht fest, was die Grafikkarte kann
-            Config.Encoder = RecordingPresets.Encoder(ObsQuality.Medium, best);
+            Config.Encoder = RecordingPresets.Encoder(RecordingPresets.QualityOf(Config.Encoder) ?? ObsQuality.Medium, best);
             OwnRecorder.Save();
         }
 
@@ -353,8 +353,15 @@ public partial class RecordingPage : UserControl
             string? hint;
             if (own)
             {
-                if (!OwnRecorder.IsAvailable || await ChooseAsync() is not { } choice)
+                if (!OwnRecorder.IsAvailable || Choose() is not { } choice)
                 {
+                    return;
+                }
+
+                if (choice.Config is null)
+                {
+                    // Noch nie eingerichtet: Der Assistent schaltet am Ende selbst ein
+                    RunSetup(choice.StopObsAutostart);
                     return;
                 }
 
@@ -395,16 +402,40 @@ public partial class RecordingPage : UserControl
         }
     }
 
-    private sealed record StartChoice(RecordingConfig Config, bool StopObsAutostart, string? ClipSound, int ClipSoundVolume);
+    /// <summary>Wunsch „Clippy selbst“ aus der leeren Bibliothek: gleich loslegen.</summary>
+    public void Start() => SwitchTo(true);
+
+    private void Setup_Click(object sender, RoutedEventArgs e) => RunSetup(false);
+
+    private void RunSetup(bool stopObsAutostart)
+    {
+        OwnRecorder.Flush();
+        var window = new RecordingSetupWindow(stopObsAutostart) { Owner = Window.GetWindow(this) };
+        window.ShowDialog();
+        if (!window.Applied)
+        {
+            return;
+        }
+
+        SwitchHint.Text = window.Hint ?? "";
+        SwitchHint.Visibility = window.Hint is null ? Visibility.Collapsed : Visibility.Visible;
+        (_source, _filter) = (null, null);
+        _pressed = DateTime.UtcNow;
+        Refresh();
+        _ = ShowFormsAsync();
+        ModeChanged?.Invoke();
+    }
+
+    /// <param name="Config">null = noch nichts da, erst einrichten.</param>
+    private sealed record StartChoice(RecordingConfig? Config, bool StopObsAutostart, string? ClipSound, int ClipSoundVolume);
 
     /// <summary>Woher kommen die Einstellungen? null = abgebrochen.</summary>
-    private async Task<StartChoice?> ChooseAsync()
+    private StartChoice? Choose()
     {
         var root = ObsConfigWriter.DefaultConfigRoot;
         if (ObsConfigReader.ListProfiles(root).Count == 0 || ObsConfigReader.ListSceneCollections(root).Count == 0)
         {
-            await Task.CompletedTask;
-            return new StartChoice(OwnRecorder.Config ?? OwnRecorder.Fresh(), false, null, 100);
+            return new StartChoice(OwnRecorder.Config, false, null, 100);
         }
 
         var window = new RecordingImportWindow(switching: true) { Owner = Window.GetWindow(this) };
@@ -415,7 +446,7 @@ public partial class RecordingPage : UserControl
 
         return window.Import is { } import
             ? new StartChoice(import.Config.KeepFrom(OwnRecorder.Config), window.StopObsAutostart, Sound(import), import.ClipSoundVolume)
-            : new StartChoice(OwnRecorder.Config ?? OwnRecorder.Fresh(), window.StopObsAutostart, null, 100);
+            : new StartChoice(OwnRecorder.Config, window.StopObsAutostart, null, 100);
     }
 
     /// <summary>Clip-Ton wie in OBS: Gab es dort keinen, gibt es hier auch keinen. Fehlt nur die Datei, kommt Clippys Ton.</summary>

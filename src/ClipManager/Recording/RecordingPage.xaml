@@ -6,128 +6,84 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
-        <Style x:Key="Card" BasedOn="{StaticResource GlassCard}" TargetType="Border">
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                        <GradientStop Offset="0" Color="#17FFFFFF" />
-                        <GradientStop Offset="0.5" Color="#0BFFFFFF" />
-                        <GradientStop Offset="1" Color="#08FFFFFF" />
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="CardTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        </Style>
-        <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,4,0,12" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
-        <Style x:Key="SwitchHint" BasedOn="{StaticResource Hint}" TargetType="TextBlock">
-            <Setter Property="Margin" Value="52,0,0,14" />
-            <Setter Property="FontSize" Value="13" />
-        </Style>
-        <!-- Große Kachel zum Auswählen: gewählt = Rand und Ton in der Akzentfarbe -->
-        <Style x:Key="ChoiceTile" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,0,10,10" />
-            <Setter Property="Padding" Value="16,13" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border
-                            x:Name="Frame"
-                            Padding="{TemplateBinding Padding}"
-                            Background="#57000000"
-                            BorderBrush="{StaticResource GlassEdgeBrush}"
-                            BorderThickness="1.5"
-                            CornerRadius="14">
-                            <ContentPresenter />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="#38000000" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
-                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="#B0FFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Frame" Property="Opacity" Value="0.5" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-        <Style x:Key="TileTitle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style x:Key="TileHint" TargetType="TextBlock">
-            <Setter Property="Margin" Value="0,2,0,0" />
-            <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
-        </Style>
-        <!-- Reiter: dunkle Knöpfe mit Symbol. Das Symbol steht im Tag des Knopfs, der Name des Reiters in Uid -->
-        <Style x:Key="PageTab" TargetType="RadioButton">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="0,0,8,8" />
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="GroupName" Value="Reiter" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border
-                            x:Name="Frame"
-                            Height="42"
-                            Padding="16,0,18,0"
-                            Background="#8C120C16"
-                            BorderBrush="#33FFFFFF"
-                            BorderThickness="1.5"
-                            CornerRadius="10">
-                            <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                                <ui:SymbolIcon
-                                    x:Name="Icon"
-                                    Margin="0,0,9,0"
-                                    FontSize="18"
-                                    Symbol="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
-                                <ContentPresenter VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="#66120C16" />
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="#66FFFFFF" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentButtonBackground}" />
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}" />
-                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
-                                <Setter Property="FontWeight" Value="SemiBold" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Frame" Property="BorderBrush" Value="#B0FFFFFF" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/ClipManager;component/Recording/ChoiceTile.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="Card" BasedOn="{StaticResource GlassCard}" TargetType="Border">
+                <Setter Property="Background">
+                    <Setter.Value>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Offset="0" Color="#17FFFFFF" />
+                            <GradientStop Offset="0.5" Color="#0BFFFFFF" />
+                            <GradientStop Offset="1" Color="#08FFFFFF" />
+                        </LinearGradientBrush>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="CardTitle" TargetType="TextBlock">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Style>
+            <Style x:Key="Hint" TargetType="TextBlock">
+                <Setter Property="Margin" Value="0,4,0,12" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            </Style>
+            <Style x:Key="SwitchHint" BasedOn="{StaticResource Hint}" TargetType="TextBlock">
+                <Setter Property="Margin" Value="52,0,0,14" />
+                <Setter Property="FontSize" Value="13" />
+            </Style>
+            <!-- Reiter: dunkle Knöpfe mit Symbol. Das Symbol steht im Tag des Knopfs, der Name des Reiters in Uid -->
+            <Style x:Key="PageTab" TargetType="RadioButton">
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Margin" Value="0,0,8,8" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="GroupName" Value="Reiter" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border
+                                x:Name="Frame"
+                                Height="42"
+                                Padding="16,0,18,0"
+                                Background="#8C120C16"
+                                BorderBrush="#33FFFFFF"
+                                BorderThickness="1.5"
+                                CornerRadius="10">
+                                <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                                    <ui:SymbolIcon
+                                        x:Name="Icon"
+                                        Margin="0,0,9,0"
+                                        FontSize="18"
+                                        Symbol="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="#66120C16" />
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="#66FFFFFF" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Frame" Property="Background" Value="{DynamicResource AccentButtonBackground}" />
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentButtonBackground}" />
+                                    <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentButtonForeground}" />
+                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Frame" Property="BorderBrush" Value="#B0FFFFFF" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <StackPanel>
@@ -208,6 +164,12 @@
                     <StackPanel VerticalAlignment="Center" DockPanel.Dock="Right" Orientation="Horizontal">
                         <ui:Button x:Name="ClipButton" Margin="14,0,8,0" Appearance="Primary" Click="Clip_Click" Content="Clip speichern" />
                         <ui:Button x:Name="PauseButton" MinWidth="84" Click="Pause_Click" Content="Pause" />
+                        <ui:Button
+                            Margin="8,0,0,0"
+                            Click="Setup_Click"
+                            Content="Einrichten …"
+                            Icon="{ui:SymbolIcon Wand24}"
+                            ToolTip="Bild, Ton, Spuren und Clip-Taste nochmal Schritt für Schritt durchgehen" />
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
                         <DockPanel>

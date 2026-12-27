@@ -32,7 +32,7 @@ public partial class RecordingImportWindow : FluentWindow
         ProfileCombo.SelectedItem = Find(profiles, profile);
         ScenesCombo.SelectedItem = Find(scenes, collection);
 
-        KeepButton.Content = OwnRecorder.Config is null ? "Ohne OBS-Werte weiter" : "Meine Werte von vorher behalten";
+        KeepButton.Content = OwnRecorder.Config is null ? "Lieber neu einrichten" : "Meine Werte von vorher behalten";
         KeepButton.Visibility = switching ? Visibility.Visible : Visibility.Collapsed;
         TakeButton.Content = switching ? "Übernehmen und umschalten" : "Übernehmen";
         AutostartPanel.Visibility = switching && OwnRecorder.ObsStartsWithWindows ? Visibility.Visible : Visibility.Collapsed;

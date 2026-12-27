@@ -19,7 +19,6 @@ internal static class OwnRecorder
     private static readonly DispatcherTimer SaveTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private static RecordingConfig? _config;
     private static bool? _isOn;
-    private static bool _firstTime;
 
     static OwnRecorder() => SaveTimer.Tick += (_, _) => Flush();
 
@@ -77,7 +76,6 @@ internal static class OwnRecorder
     public static void Use(RecordingConfig config)
     {
         SaveTimer.Stop();
-        _firstTime = Config is null;
         _config = config;
         Write();
 
@@ -99,7 +97,7 @@ internal static class OwnRecorder
     }
 
     /// <summary>Clippy nimmt ab jetzt auf.</summary>
-    /// <param name="clipSound">Leer = kein Ton, null = wie zuletzt, beim ersten Mal Clippys Ton.</param>
+    /// <param name="clipSound">Leer = kein Ton, null = wie zuletzt.</param>
     public static void TurnOn(string? clipSound, int clipSoundVolume)
     {
         ToastMini.Change(c =>
@@ -107,7 +105,7 @@ internal static class OwnRecorder
             c.Recording = true;
             c.Autostart = true;
             c.Paused = false;
-            c.ClipSound = clipSound ?? (_firstTime ? ObsScripts.ClipSound(ObsScripts.DefaultTarget) : c.ClipSound);
+            c.ClipSound = clipSound ?? c.ClipSound;
             c.ClipSoundVolume = clipSound is null ? c.ClipSoundVolume : clipSoundVolume;
         });
         _isOn = true;
@@ -164,22 +162,5 @@ internal static class OwnRecorder
             Log.Error("OBS-Autostart ändern", ex);
             return "Der Autostart von OBS ließ sich nicht ändern: " + ex.Message;
         }
-    }
-
-    /// <summary>Einstellungen für jemanden, der noch nie OBS hatte.</summary>
-    public static RecordingConfig Fresh()
-    {
-        var folder = App.Settings.ClipFolders.FirstOrDefault(Directory.Exists)
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Clips");
-
-        // Leerer Encoder = die Aufnahme nimmt von selbst den besten, den dieser PC kann
-        var config = RecordingPresets.Fresh("", folder, [ObsSetupPlan.Spotify, .. ObsInstall.InstalledBrowsers()]);
-        var monitor = ObsInstall.Monitors().FirstOrDefault(m => m.Primary);
-        if (monitor is not null && monitor.Height > 1080)
-        {
-            (config.Video.OutputWidth, config.Video.OutputHeight) = ((int)Math.Round(monitor.Width * 1080.0 / monitor.Height / 2) * 2, 1080);
-        }
-
-        return config;
     }
 }

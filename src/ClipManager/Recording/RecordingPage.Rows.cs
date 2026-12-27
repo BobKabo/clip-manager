@@ -32,7 +32,7 @@ public partial class RecordingPage
         if (own is not null)
         {
             var name = Config.FromObs!.Profile;
-            Tile(QualityTiles, "Quali", "Wie in OBS", name.Length > 0 ? $"Genau deine Werte aus „{name}“" : "Genau deine Werte", RecordingPresets.Describe(own) + Size(own), asObs, () =>
+            ChoiceTile.Add(QualityTiles, "Quali", "Wie in OBS", name.Length > 0 ? $"Genau deine Werte aus „{name}“" : "Genau deine Werte", RecordingPresets.Describe(own) + Size(own), asObs, () =>
             {
                 Config.Encoder = new RecordingEncoder { Id = own.Id, Settings = (System.Text.Json.Nodes.JsonObject)own.Settings.DeepClone() };
                 EncoderChanged();
@@ -50,7 +50,7 @@ public partial class RecordingPage
         {
             var encoder = RecordingPresets.Encoder(preset.Quality, Config.Encoder.Id.Length > 0 ? Config.Encoder.Id : BestEncoder() ?? "obs_x264");
             var (name, hint) = hints[preset.Quality];
-            Tile(QualityTiles, "Quali", name, hint, $"{preset.Bitrate / 1000} Mbit/s{Size(encoder)}", quality == preset.Quality, () =>
+            ChoiceTile.Add(QualityTiles, "Quali", name, hint, $"{preset.Bitrate / 1000} Mbit/s{Size(encoder)}", quality == preset.Quality, () =>
             {
                 Config.Encoder = encoder;
                 EncoderChanged();
@@ -321,7 +321,7 @@ public partial class RecordingPage
     private void ShowGames()
     {
         PictureTiles.Children.Clear();
-        void Add(string source, string name, string hint, string extra) => Tile(PictureTiles, "Quelle", name, hint, extra, Config.Video.Source == source, () =>
+        void Add(string source, string name, string hint, string extra) => ChoiceTile.Add(PictureTiles, "Quelle", name, hint, extra, Config.Video.Source == source, () =>
         {
             Config.Video.Source = source;
             OwnRecorder.Save();
@@ -434,25 +434,5 @@ public partial class RecordingPage
     {
         Config.PauseWhenObsRuns = ObsPauseSwitch.IsChecked == true;
         OwnRecorder.Save();
-    }
-
-    // ---------- Bausteine ----------
-
-    private void Tile(System.Windows.Controls.Primitives.UniformGrid grid, string group, string title, string hint, string extra, bool selected, Action chosen)
-    {
-        var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = title, Style = (Style)Resources["TileTitle"] });
-        panel.Children.Add(new TextBlock { Text = hint, Style = (Style)Resources["TileHint"] });
-        if (extra.Length > 0)
-        {
-            var line = new TextBlock { Text = extra, Style = (Style)Resources["TileHint"], Margin = new Thickness(0, 6, 0, 0) };
-            line.SetResourceReference(ForegroundProperty, "AccentFillColorDefaultBrush");
-            panel.Children.Add(line);
-        }
-
-        var tile = new RadioButton { Style = (Style)Resources["ChoiceTile"], GroupName = group, Content = panel, IsChecked = selected };
-        System.Windows.Automation.AutomationProperties.SetName(tile, title);
-        tile.Click += (_, _) => chosen();
-        grid.Children.Add(tile);
     }
 }

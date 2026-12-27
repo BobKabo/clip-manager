@@ -49,6 +49,9 @@ public partial class SettingsView : UserControl
     /// <summary>Bereich „Aufnahme“ auswählen (Knopf in der leeren Bibliothek).</summary>
     public void SelectRecording() => SectionList.SelectedItem = SectionList.Items.OfType<ListBoxItem>().First(i => (string)i.Tag == nameof(SecObs));
 
+    /// <summary>Aufnahme ohne OBS einschalten, beim ersten Mal mit dem Assistenten.</summary>
+    public void StartRecording() => RecordingPage.Start();
+
     /// <summary>Links einen Bereich gewählt: nur diesen rechts anzeigen.</summary>
     private void SectionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
