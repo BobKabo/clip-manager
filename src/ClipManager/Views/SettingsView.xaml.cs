@@ -159,8 +159,10 @@ public partial class SettingsView : UserControl
             FolderList.ItemsSource = null;
             FolderList.ItemsSource = s.ClipFolders.ToList();
             SubfoldersSwitch.IsChecked = s.ScanSubfolders;
+            GameIconsSwitch.IsChecked = s.GameIcons;
             MarkAllSeenStatus.Visibility = Visibility.Collapsed;
             BetaSwitch.IsChecked = s.BetaUpdates;
+            ShowStartMenu();
             VideoColorsSwitch.IsChecked = s.CorrectVideoColors;
             VstSwitch.IsChecked = s.VstPlugins;
             Sam2Switch.IsChecked = s.Sam2Tracking && Sam2Models.IsInstalled(App.Sam2Folder);
@@ -353,6 +355,17 @@ public partial class SettingsView : UserControl
         }
 
         App.Settings.ScanSubfolders = SubfoldersSwitch.IsChecked == true;
+        App.SaveSettings();
+    }
+
+    private void GameIconsSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        App.Settings.GameIcons = GameIconsSwitch.IsChecked == true;
         App.SaveSettings();
     }
 
@@ -764,6 +777,49 @@ public partial class SettingsView : UserControl
         CheckUpdate_Click(sender, e);
     }
 
+    // ---------- Startmenü ----------
+
+    private void ShowStartMenu()
+    {
+        var enabled = StartMenu.IsEnabled;
+        var forAll = StartMenu.IsForAllUsers;
+        StartMenuSwitch.IsChecked = enabled;
+        StartMenuSwitch.IsEnabled = !forAll && (enabled || !App.RunsFromTempFolder);
+        StartMenuHint.Text = enabled
+            ? "Zum Anheften: Windows-Taste drücken, „Clippy“ tippen, Rechtsklick auf Clippy, dann „An Start anheften“."
+                + (forAll ? " Der Eintrag gilt für alle Benutzer und kommt vom Installer." : string.Empty)
+            : App.RunsFromTempFolder
+                ? "Geht erst, wenn du die ZIP-Datei entpackt hast und Clippy von dort startest."
+                : "Einschalten, dann findet die Windows-Suche Clippy als Programm und du kannst es an Start anheften.";
+    }
+
+    private async void StartMenuSwitch_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+        {
+            return;
+        }
+
+        string? error = null;
+        try
+        {
+            StartMenu.Set(StartMenuSwitch.IsChecked == true);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Startmenü-Eintrag ändern", ex);
+            error = ex.Message;
+        }
+
+        _loading = true;
+        ShowStartMenu();
+        _loading = false;
+        if (error != null)
+        {
+            await Dialogs.ErrorAsync("Der Startmenü-Eintrag konnte nicht geändert werden: " + error);
+        }
+    }
+
     // ---------- Betas per Häkchen ----------
 
     /// <summary>Eine offene Beta (PR) in der Liste.</summary>
@@ -1090,6 +1146,7 @@ public partial class SettingsView : UserControl
                 colors.TryGetValue(i, out var c) && AppSettings.IsHexColor(c) ? c : null)
             {
                 Enabled = enabled.TryGetValue(i, out var on) ? on : rule.Contains(i),
+                EnabledChosen = enabled.ContainsKey(i),
             })
             .ToList();
         ShowTrackNames();
@@ -1114,13 +1171,22 @@ public partial class SettingsView : UserControl
         App.Settings.TrackColors = _trackNames
             .Where(r => r.Color != null)
             .ToDictionary(r => r.Index, r => r.Color!);
-        App.Settings.TrackEnabledByDefault = _trackNames.ToDictionary(r => r.Index, r => r.Enabled);
+        // Nur merken, was wirklich umgestellt wurde. Sonst schaltete schon eine neue Farbe die Spur mit dem Mix
+        // für alle Clips ein, und der Ton war doppelt.
+        App.Settings.TrackEnabledByDefault = _trackNames.Where(r => r.EnabledChosen).ToDictionary(r => r.Index, r => r.Enabled);
         App.SaveSettings();
     }
 
     private void AddTrackName_Click(object sender, RoutedEventArgs e)
     {
-        _trackNames.Add(new TrackNameRow(_trackNames.Count, string.Empty, null) { Enabled = true });
+        _trackNames.Add(new TrackNameRow(_trackNames.Count, string.Empty, null) { Enabled = true, EnabledChosen = true });
+        // Mit mehreren Spuren ist die erste normalerweise der Mix und bleibt aus.
+        var rule = Core.Export.ExportPlanner.DefaultAudioTracks(_trackNames.Count);
+        foreach (var row in _trackNames.Where(r => !r.EnabledChosen))
+        {
+            row.Enabled = rule.Contains(row.Index);
+        }
+
         ShowTrackNames();
     }
 
@@ -1136,7 +1202,15 @@ public partial class SettingsView : UserControl
 
     private void TrackName_LostFocus(object sender, RoutedEventArgs e) => SaveTrackNames();
 
-    private void TrackEnabled_Click(object sender, RoutedEventArgs e) => SaveTrackNames();
+    private void TrackEnabled_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrackNameRow row })
+        {
+            row.EnabledChosen = true;
+        }
+
+        SaveTrackNames();
+    }
 
     /// <summary>Klick aufs Farbfeld: Menü mit Farben zur Auswahl.</summary>
     private void TrackColor_Click(object sender, RoutedEventArgs e)
@@ -1588,6 +1662,9 @@ public partial class SettingsView : UserControl
 
         /// <summary>Spur ist beim Öffnen eines Clips an.</summary>
         public bool Enabled { get; set; } = true;
+
+        /// <summary>An/aus wurde von Hand (oder vom OBS-Assistenten) festgelegt, sonst gilt die Regel „Mix aus, Rest an“.</summary>
+        public bool EnabledChosen { get; set; }
 
         /// <summary>Eigene Farbe oder null (= Standardfarbe).</summary>
         public string? Color { get; set; }

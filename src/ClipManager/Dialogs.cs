@@ -17,6 +17,15 @@ internal static class Dialogs
         return Task.CompletedTask;
     }
 
+    /// <summary>Zwei Antworten zur Wahl: true = erste, false = zweite, null = abgebrochen.</summary>
+    public static Task<bool?> AskAsync(string title, string text, string first, string second) =>
+        Task.FromResult<bool?>(new SiteDialog(title, Message(text), first, "Abbrechen", second).Ask() switch
+        {
+            DialogAnswer.Primary => true,
+            DialogAnswer.Secondary => false,
+            _ => null,
+        });
+
     public static Task ErrorAsync(string text) => InfoAsync("Das hat nicht geklappt", text);
 
     private static TextBlock Message(string text) =>
