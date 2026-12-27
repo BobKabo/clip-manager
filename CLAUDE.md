@@ -125,6 +125,8 @@ src/ClipManager/          WPF-Oberfläche (net10.0-windows)
   Editor/TimelineControl  Selbst gezeichnete Zeitleiste (Filmstreifen, Griffe, Schnitte, Abspielkopf, Spur-Zeilen).
                           Zwei Ebenen: alles außer Abspielkopf als zwischengespeichertes Bild (`BitmapCache`), Abspielkopf extra –
                           Position ändern zeichnet nur den Abspielkopf (sonst ruckelte das Video bei Ultrawide/maximiert)
+                          Das Bild ist auf die Größe der Zeitleiste beschnitten (`PushClip` in `OnRender`): sonst wird es reingezoomt so breit wie der ganze
+                          Clip und Windows macht es unscharf (27.12.2026)
                           Bedienung: in Spur ziehen = Auswahl → Menü (stumm / Lautstärke ändern / rausschneiden), Ränder von stummen und
                           rausgeschnittenen Stellen ziehbar, Klick auf so eine Stelle = Menü (wieder laut / reinnehmen)
                           Zoom: Strg + Mausrad zoomt an der Mausstelle (`Core/Editing/TimelineZoom`, max. 0,5 s sichtbar), reingezoomt
