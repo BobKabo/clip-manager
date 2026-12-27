@@ -293,6 +293,235 @@ public sealed class LookTests : IDisposable
         return stream;
     }
 
+    // ---- Alte und kaputte Einstellungen, Sicherungen ----
+
+    private SettingsStore Store(string json)
+    {
+        Directory.CreateDirectory(_folder);
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        File.WriteAllText(store.FilePath, json);
+        return store;
+    }
+
+    [Theory]
+    [InlineData("""{ "Version": 3, "AccentColor": "#3DA5FF", "ClipFolders": ["C:\\Clips"] }""")] // Vor dem Update gespeichert
+    [InlineData("""{ "Version": 3, "AccentColor": "#3DA5FF", "ClipFolders": ["C:\\Clips"], "Look": null }""")]
+    [InlineData("""{ "Version": 3, "AccentColor": "#3DA5FF", "ClipFolders": ["C:\\Clips"], "Look": {} }""")]
+    public void Settings_WithoutLook_LookAsBefore(string json)
+    {
+        var store = Store(json);
+        var settings = store.Load();
+        for (var i = 0; i < 2; i++)
+        {
+            Assert.Equal(new LookSettings().Signature, settings.Look.Signature);
+            Assert.Equal(SiteColors.From("#3DA5FF"), SiteColors.From(settings.AccentColor, settings.Look.Background, settings.Look.Text));
+            Assert.Equal("#3DA5FF", settings.AccentColor);
+            Assert.Equal(new[] { "C:\\Clips" }, settings.ClipFolders);
+            Assert.False(store.HasBackup); // Also nicht als kaputt behandelt
+            store.Save(settings); // Auch nach dem ersten Speichern noch gleich
+            settings = store.Load();
+        }
+    }
+
+    [Fact]
+    public void HasBackup_AlsoBeforeAVersionChange_UntilLookIsBack()
+    {
+        var image = Images().Add(Png)!;
+        var store = Store("{}");
+        store.Save(new AppSettings { Look = new() { Logo = image, Icons = { ["Delete"] = image } } });
+        Assert.False(store.HasBackup);
+        store.BackupForVersionChange();
+        Assert.True(store.HasBackup);
+
+        // Die ältere Version kennt "Look" nicht und lässt es beim Speichern weg
+        File.WriteAllText(store.FilePath, """{ "Version": 3 }""");
+        Assert.True(store.HasBackup);
+        Assert.Equal(new[] { image }, store.Load().Look.Images());
+        Assert.False(store.HasBackup); // Alles wieder da, ab jetzt darf aufgeräumt werden
+        Assert.Equal(new[] { image }, store.Load().Look.Images());
+    }
+
+    [Fact]
+    public void HasBackup_StaysWhileTheBackupKnowsMore()
+    {
+        var store = Store("""{ "Version": 3, "GibtEsErstSpaeter": 1 }""");
+        store.BackupForVersionChange();
+        File.WriteAllText(store.FilePath, """{ "Version": 3 }""");
+        store.Load();
+        Assert.True(store.HasBackup);
+    }
+
+    [Fact]
+    public void Preset_IsOwn_NotForIconsAndLogo_BecauseTheySurvive()
+    {
+        // IsOwn fragt „geht beim Wechsel auf ein fertiges Design etwas verloren?“. Icons und Logo bleiben dabei,
+        // also keine Nachfrage; beim Laden einer Datei prüft die Oberfläche beides extra.
+        var image = Images().Add(Png)!;
+        foreach (var from in DesignPreset.All)
+        {
+            var settings = new AppSettings { Look = new() { Logo = image, Icons = { ["Play"] = image, ["Delete"] = "Bin" } } };
+            from.ApplyTo(settings);
+            Assert.False(DesignPreset.IsOwn(settings));
+            foreach (var to in DesignPreset.All)
+            {
+                to.ApplyTo(settings);
+                Assert.Equal(image, settings.Look.ValidLogo());
+                Assert.Equal(new Dictionary<string, string> { ["Play"] = image, ["Delete"] = "Bin" }, settings.Look.ValidIcons());
+            }
+
+            settings.Look.Corners = 1.23;
+            Assert.True(DesignPreset.IsOwn(settings));
+        }
+    }
+
+    // ---- Design-Datei: Grenzen und bösartige Dateien ----
+
+    [Theory]
+    [InlineData(80_000_000, 80_000_000, "Delete,Play")] // Genau die Grenze
+    [InlineData(80_000_000, 80_000_001, "Delete")]
+    [InlineData(160_000_000, 1, "Delete")]
+    [InlineData(160_000_001, 160_000_000, "Play")] // Ein abgelehntes Bild verbraucht nichts
+    public void File_PixelBudget_IsExact(long first, long second, string kept)
+    {
+        var (a, b) = (Png, Png.Append((byte)9).ToArray());
+        var (nameA, nameB) = (Images("von").Add(a)!, Images("von").Add(b)!);
+        var json = $$"""{ "Look": { "Icons": { "Delete": "{{nameA}}", "Play": "{{nameB}}" } } }""";
+        var read = DesignFile.Read(
+            ZipOf(("design.json", Encoding.UTF8.GetBytes(json)), ("bilder/" + nameA, a), ("bilder/" + nameB, b)),
+            Images("nach"), content => content.Length == a.Length ? first : second, _ => true);
+        Assert.Equal(kept.Split(','), read.Look.Icons.Keys.Order());
+    }
+
+    [Fact]
+    public void File_ImageBytes_AreLimitedOneByOneAndTogether()
+    {
+        byte[] Image(int size, byte mark)
+        {
+            var content = new byte[size];
+            Png.CopyTo(content, 0);
+            content[^1] = mark;
+            return content;
+        }
+
+        string NameOf(byte[] content) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content))[..32].ToLowerInvariant() + ".png";
+
+        Design Read(List<byte[]> contents)
+        {
+            var icons = string.Join(",", contents.Select((c, i) => $"\"Icon{(char)('A' + i)}\": \"{NameOf(c)}\""));
+            var entries = contents.Select(c => ("bilder/" + NameOf(c), c))
+                .Prepend(("design.json", Encoding.UTF8.GetBytes($$"""{ "Look": { "Icons": { {{icons}} } } }""")));
+            return DesignFile.Read(ZipOf(entries.ToArray()), Images("nach"));
+        }
+
+        Assert.Single(Read([Image(DesignImages.MaxBytes, 1)]).Look.Icons);
+        Assert.Empty(Read([Image(DesignImages.MaxBytes + 1, 1)]).Look.Icons);
+        // 13 × 5 MB: zusammen passen nur 60 MB, das 13. fällt weg
+        var many = Read(Enumerable.Range(1, 13).Select(i => Image(DesignImages.MaxBytes, (byte)i)).ToList());
+        Assert.Equal(12, many.Look.Icons.Count);
+        Assert.DoesNotContain("IconM", many.Look.Icons.Keys);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void File_DoubleEntries_NeverSmuggleAWrongImage(bool realFirst)
+    {
+        var image = Images("von").Add(Png)!;
+        var fake = Png.Append((byte)9).ToArray();
+        var json = Encoding.UTF8.GetBytes($$"""{ "Look": { "Logo": "{{image}}", "Icons": { "Delete": "Bin", "Delete": "Star" } } }""");
+        var to = Images("nach");
+        var read = DesignFile.Read(
+            ZipOf(("design.json", json), ("design.json", "{kaputt"u8.ToArray()),
+                ("bilder/" + image, realFirst ? Png : fake), ("bilder/" + image, realFirst ? fake : Png)), to);
+        Assert.Equal("Star", Assert.Single(read.Look.Icons).Value);
+        Assert.Equal(realFirst ? image : null, read.Look.Logo);
+        if (realFirst)
+        {
+            Assert.Equal(Png, File.ReadAllBytes(to.Find(image)!));
+        }
+        else
+        {
+            Assert.False(Directory.Exists(to.Folder));
+        }
+    }
+
+    [Theory]
+    [InlineData("../boese.png")]
+    [InlineData("..\\boese.png")]
+    [InlineData("/tmp/boese.png")]
+    [InlineData("C:\\Windows\\boese.png")]
+    [InlineData("\\\\server\\share\\boese.png")]
+    [InlineData("../{0}")]
+    [InlineData("x/{0}")]
+    [InlineData("{0}/../boese.png")]
+    [InlineData("{0}\n")]
+    [InlineData("{0}\0.png")]
+    public void File_PathsInNames_WriteNothing(string pattern)
+    {
+        var name = pattern.Replace("{0}", Images("von").Add(Png)!);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+            new { Look = new { Logo = name, Icons = new Dictionary<string, string> { ["Delete"] = name, ["../Play"] = "Star", ["Play"] = "Star" } } });
+        var before = Directory.GetFiles(_folder, "*", SearchOption.AllDirectories);
+        var to = Images("Töne & Größen");
+        var read = DesignFile.Read(ZipOf(("design.json", json), ("bilder/" + name, Png), (name, Png)), to);
+        Assert.Null(read.Look.Logo);
+        Assert.Equal(new[] { "Play" }, read.Look.Icons.Keys);
+        Assert.Null(to.Find(name));
+        Assert.Equal(before.Order(), Directory.GetFiles(_folder, "*", SearchOption.AllDirectories).Order());
+    }
+
+    [Fact]
+    public void File_VeryManyIcons_AreCapped()
+    {
+        var image = Images("von").Add(Png)!;
+        var icons = string.Join(",", Enumerable.Range(0, 20_000).Select(i => $"\"I{i}\":\"{(i % 2 == 0 ? "Bin" : image)}\""));
+        var measured = 0;
+        var read = DesignFile.Read(
+            ZipOf(("design.json", Encoding.UTF8.GetBytes($$"""{ "Look": { "Icons": { {{icons}} } } }""")), ("bilder/" + image, Png)),
+            Images("nach"), _ => ++measured, _ => true);
+        Assert.Equal(LookSettings.MaxIcons, read.Look.Icons.Count);
+        Assert.Equal(1, measured); // Dasselbe Bild nur einmal entpacken
+    }
+
+    /// <summary>Die Oberfläche fängt nur <see cref="InvalidDataException"/> (und Lesefehler) ab, alles andere wäre eine rohe Fehlermeldung.</summary>
+    [Theory]
+    [InlineData("""{ "Accent": "\ud800" }""")] // Halbes Zeichen
+    [InlineData("""{ "Look": { "Icons": { "\ud800": "Bin" } } }""")]
+    [InlineData("""{ "Look": { "Grid": 99999999999 } }""")]
+    [InlineData("""{ "Look": { "Grid": "Quatsch" } }""")]
+    [InlineData("""{ "Look": [] }""")]
+    [InlineData("[]")]
+    [InlineData("")]
+    public void File_StrangeJson_ThrowsOnlyInvalidData(string json) =>
+        Assert.Throws<InvalidDataException>(() => DesignFile.Read(Zip(json, null, null), Images()));
+
+    [Fact]
+    public void File_CutOff_ThrowsOnlyInvalidData()
+    {
+        var whole = Zip("""{ "Look": { "Icons": { "Delete": "Bin" } } }""", null, null).ToArray();
+        for (var length = 0; length < whole.Length; length++)
+        {
+            Assert.Throws<InvalidDataException>(() => DesignFile.Read(new MemoryStream(whole[..length]), Images()));
+        }
+    }
+
+    /// <summary>Wie <see cref="Zip"/>, aber mit beliebigen Einträgen, auch doppelten.</summary>
+    private static MemoryStream ZipOf(params (string Name, byte[] Content)[] entries)
+    {
+        var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (name, content) in entries)
+            {
+                using var entry = zip.CreateEntry(name).Open();
+                entry.Write(content);
+            }
+        }
+
+        stream.Position = 0;
+        return stream;
+    }
+
     [Fact]
     public void IsOneColor_NeedsOneColorOnClearGround()
     {
