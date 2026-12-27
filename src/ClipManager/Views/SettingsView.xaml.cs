@@ -46,9 +46,6 @@ public partial class SettingsView : UserControl
         AppUpdater.BetaStatusChanged += (_, _) => Dispatcher.BeginInvoke(new Action(ShowBetaState));
     }
 
-    /// <summary>Bereich „Feedback“ auswählen (Sprechblase in der Bibliothek).</summary>
-    public void SelectFeedback() => SectionList.SelectedItem = FeedbackNavItem;
-
     /// <summary>Bereich „Aufnahme“ auswählen (Knopf in der leeren Bibliothek).</summary>
     public void SelectRecording() => SectionList.SelectedItem = SectionList.Items.OfType<ListBoxItem>().First(i => (string)i.Tag == nameof(SecObs));
 

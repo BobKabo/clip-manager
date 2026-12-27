@@ -26,11 +26,6 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         VersionText.Text = $"Version {AppUpdater.CurrentVersionText}";
         _library.SettingsRequested += (_, _) => ShowSettings();
-        _library.FeedbackRequested += (_, _) =>
-        {
-            _settings.SelectFeedback();
-            ShowSettings();
-        };
         _library.RecordingRequested += (_, _) =>
         {
             _settings.SelectRecording();

@@ -85,15 +85,10 @@ public partial class LibraryView : UserControl
 
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Feedback-Seite öffnen (Sprechblase oben rechts in der Glas-Leiste).</summary>
-    public event EventHandler? FeedbackRequested;
-
     /// <summary>Neuer Nutzer will, dass Clippy selbst aufnimmt: Einstellungen → Aufnahme öffnen.</summary>
     public event EventHandler? RecordingRequested;
 
     private void EmptyRecord_Click(object sender, RoutedEventArgs e) => RecordingRequested?.Invoke(this, EventArgs.Empty);
-
-    private void Feedback_Click(object sender, RoutedEventArgs e) => FeedbackRequested?.Invoke(this, EventArgs.Empty);
 
     private void SelectMode_Click(object sender, RoutedEventArgs e)
     {

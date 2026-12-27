@@ -128,7 +128,7 @@
                         <TextBlock VerticalAlignment="Center" FontSize="14" Text="Programm" />
                     </StackPanel>
                 </ListBoxItem>
-                <ListBoxItem x:Name="FeedbackNavItem" Tag="SecFeedback">
+                <ListBoxItem Tag="SecFeedback">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="Chat24" />
                         <TextBlock VerticalAlignment="Center" FontSize="14" Text="Feedback" />
