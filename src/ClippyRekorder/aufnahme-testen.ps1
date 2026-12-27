@@ -157,6 +157,9 @@ Pruefe ((Stand 'mic') -eq 'silent') "Mikro ohne Ton wird bemerkt (Stand: $(Stand
 $z = (Frage @{ cmd = 'state' }).data
 Notiz "       Stand: $($z | ConvertTo-Json -Compress)"
 Pruefe ($z.recording -and $z.encoder) 'Pipe antwortet'
+$pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut'); $pipe.Connect(5000)
+$besitzer = [IO.Pipes.PipesAclExtensions]::GetAccessControl($pipe).GetOwner([Security.Principal.SecurityIdentifier]).Value; $pipe.Dispose()
+Pruefe ($besitzer -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) 'Pipe gehört dem Benutzer selbst'
 $k = (Frage @{ cmd = 'catalog' }).data
 Notiz "       Filter: $($k.filters.name -join ', ')"
 Notiz "       Encoder: $($k.encoders.name -join ', ')"

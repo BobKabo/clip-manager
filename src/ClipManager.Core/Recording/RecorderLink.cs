@@ -111,7 +111,14 @@ public sealed class RecorderLink : IAsyncDisposable
     private static bool IsOurs(NamedPipeClientStream pipe)
     {
         using var identity = WindowsIdentity.GetCurrent();
-        return pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && owner == identity.User;
+        try
+        {
+            return pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && owner == identity.User;
+        }
+        catch (Exception ex) when (ex is not IOException)
+        {
+            return false; // Lässt sich nicht nachsehen, dann lieber nicht reden
+        }
     }
 
     private void Receive(string line)

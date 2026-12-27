@@ -1,6 +1,8 @@
 using System.IO.Pipes;
-using System.Text;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text.Json.Nodes;
+using System.Text;
 using ClipManager.Core.Obs;
 using ClipManager.Core.Recording;
 
@@ -184,5 +186,37 @@ public class RecordingTests
         Assert.False(link.IsConnected);
     }
 
-    private static NamedPipeServerStream NewServer(string name) => new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+    [Fact]
+    public async Task Link_IgnoresPipeOfSomeoneElse()
+    {
+        if (!OperatingSystem.IsWindows() || !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+        {
+            return; // Eine Pipe mit fremdem Besitzer darf nur ein Administrator anlegen
+        }
+
+        var name = "clippy-test-" + Guid.NewGuid().ToString("N");
+        await using var server = NewServer(name, new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
+        await using var link = new RecorderLink(name);
+        var connected = false;
+        link.Connected += on => connected |= on;
+        link.Start();
+        await server.WaitForConnectionAsync(new CancellationTokenSource(5000).Token);
+        await Task.Delay(500);
+        Assert.False(connected || link.IsConnected);
+    }
+
+    /// <summary>Wie die Aufnahme: gehört dem Benutzer selbst. Als Administrator gehörte sie sonst der ganzen Gruppe.</summary>
+    internal static NamedPipeServerStream NewServer(string name, IdentityReference? owner = null)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return new(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        }
+
+        using var identity = WindowsIdentity.GetCurrent();
+        var rights = new PipeSecurity();
+        rights.SetOwner(owner ?? identity.User!);
+        rights.AddAccessRule(new PipeAccessRule(identity.User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return NamedPipeServerStreamAcl.Create(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, rights);
+    }
 }

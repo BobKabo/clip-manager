@@ -822,7 +822,7 @@ public class RecordingEdgeTests
     public async Task Link_SurvivesNonsense(string line)
     {
         var name = "clippy-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var server = RecordingTests.NewServer(name);
         var link = new RecorderLink(name);
         link.Levels += _ => { }; // ohne Zuhörer rechnet die Leitung die Pegel gar nicht erst aus
         link.Start();
@@ -848,7 +848,7 @@ public class RecordingEdgeTests
     public async Task Link_AnswersInOtherOrder_AndRefusedCommand()
     {
         var name = "clippy-test-" + Guid.NewGuid().ToString("N");
-        using var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        using var server = RecordingTests.NewServer(name);
         await using var link = new RecorderLink(name);
         var connected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         link.Connected += on => { if (on) connected.TrySetResult(); };
