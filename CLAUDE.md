@@ -46,6 +46,8 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   `src/ClippyRekorder/Clippy.cs` und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
   wird als „Clippy eyt“ mit eigener `AppId`.
   Geteilt bleibt der Export-Ordner in „Videos“.
+- **Commits:** Jeder Commit nennt eyt als Mit-Autor (eyt 27.12.2026, sonst fehlt eyt bei GitHub unter „Contributors“). Letzte Zeilen der Nachricht:
+  `Co-Authored-By: eyt <68346699+BobKabo@users.noreply.github.com>`, nie die echte E-Mail. Alte Commits nicht umschreiben.
 - **Neues vom Original holen** (zuletzt 27.12.2026, Stand `e749421`): `git merge` mit `KevOnFire/clip-manager` main, nie Dateien kopieren, sonst fehlt Git
   beim nächsten Mal der gemeinsame Stand. Bewusst draußen: Feedback-Seite samt `feedback-worker/` (landet in Kevs Discord), Startbildschirm „Aufgewacht“
   (lebt vom Auge des Wolfs), alles zu extra installiertem OBS. Danach auf `"ClipManager"` als Datenordner und auf Meldungen ohne `SiteDialog` prüfen.
