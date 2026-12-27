@@ -519,7 +519,7 @@ public partial class LibraryView : UserControl
 
     /// <summary>
     /// Baut die Einträge der Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, Nicht erkannt, dann alle erkannten
-    /// Spiele (meiste Clips zuerst) und bei mehreren Clip-Ordnern die Ordner. Gezählt werden die nicht versteckten Clips.
+    /// Spiele (meiste Clips zuerst) und die Clip-Ordner mit Unterordnern (ein einzelner ohne Unterordner wäre dasselbe wie „Alle Spiele“). Gezählt werden die nicht versteckten Clips.
     /// Die bisherige Auswahl bleibt, solange es sie noch gibt.
     /// </summary>
     private void UpdateGameChoices()
@@ -534,13 +534,17 @@ public partial class LibraryView : UserControl
         };
         items.AddRange(games.Select(g => new GameChoice(g.Name, Game: g.Key, Count: g.Count)));
 
-        var folders = App.Settings.ClipFolders;
+        var folders = ClipFolders.Tree(visible, App.Settings.ClipFolders);
         if (folders.Count > 1)
         {
-            items.AddRange(folders.Select(f => new GameChoice(
-                Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : f,
-                Folder: f,
-                Count: visible.Count(c => AppSettingsPathEquals(f, c.RootFolder)))));
+            var arrows = folders.Any(f => f.HasChildren);
+            items.AddRange(folders.Select(f => new GameChoice(f.Name, Folder: f.Path, Count: f.Count)
+            {
+                ParentFolder = f.Parent,
+                Depth = f.Depth,
+                CanExpand = f.HasChildren,
+                HasArrowSpace = arrows,
+            }));
         }
 
         _gameChoices = items;
@@ -575,8 +579,15 @@ public partial class LibraryView : UserControl
             .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
         var games = _gameChoices.Where(c => c.Game is { } g && g != ClipGames.UnknownKey)
             .Where(c => ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+
+        // Ordner: normal zum Aufklappen, bei der Suche alle Treffer flach mit dem Ordner darüber dahinter.
         var folders = _gameChoices.Where(c => c.Folder != null)
-            .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+            .Where(c => searching ? ClipGames.Matches(c.Label, search) : IsShownInTree(c))
+            .Select(Mark)
+            .Select(c => searching
+                ? c with { Depth = 0, CanExpand = false, HasArrowSpace = false, Hint = FolderChoice(c.ParentFolder) is { } p ? $"  in {p.Label}" : string.Empty }
+                : c with { IsExpanded = c.CanExpand && _openFolders.Contains(c.Folder!) })
+            .ToList();
 
         var list = new List<GameChoice>(top);
         if (games.Count > 0)
@@ -605,6 +616,7 @@ public partial class LibraryView : UserControl
             return;
         }
 
+        OpenFoldersToSelection();
         GameSearch.Text = string.Empty;
         FillGameList();
         GamePopup.IsOpen = true;
@@ -682,7 +694,15 @@ public partial class LibraryView : UserControl
     {
         if (sender is ListBoxItem { DataContext: GameChoice { IsHeader: false } choice })
         {
-            PickGame(choice);
+            if (choice.CanExpand && IsOnArrow(e.OriginalSource as DependencyObject))
+            {
+                ToggleFolder(choice);
+            }
+            else
+            {
+                PickGame(choice);
+            }
+
             e.Handled = true;
         }
     }
@@ -694,9 +714,6 @@ public partial class LibraryView : UserControl
         ShowGameChoice();
         ApplyFilter(resetPage: true);
     }
-
-    private static bool AppSettingsPathEquals(string a, string? b) =>
-        b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // ---------- Vorschaubilder und Infos ----------
 
