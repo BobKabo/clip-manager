@@ -21,6 +21,9 @@ public partial class App : Application
 
     public static AudioTrackCache AudioTracks { get; private set; } = null!;
 
+    /// <summary>Kopien fürs Abspielen, wenn der Windows-Player das Format nicht kann (WebM).</summary>
+    public static PlayableCopies PlayableCopies { get; private set; } = null!;
+
     /// <summary>Hier landen Exporte, bis man sie speichert (Reinziehen/Kopieren braucht keine zweite Datei).</summary>
     public static string ExportTempFolder => Path.Combine(Path.GetTempPath(), "ClipManager", "Export");
 
@@ -57,6 +60,7 @@ public partial class App : Application
         {
             MaxBytes = Settings.AudioCacheMaxBytes(),
         };
+        PlayableCopies = new PlayableCopies(AudioTracks.Directory);
     }
 
     /// <summary>
