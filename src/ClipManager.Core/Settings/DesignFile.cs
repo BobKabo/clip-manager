@@ -61,6 +61,9 @@ public sealed record DesignPreset(string Name, string Accent, LookSettings Look)
         new(L.T("Hell"), "#1D5FD1", new() { Background = "#FFFFFF", Text = "#15181E", Font = "Segoe UI", Grid = GridMode.Off, Lights = false }),
     };
 
+    /// <summary>Eigenes Aussehen, das kein fertiges Design ist: vor dem Ersetzen nachfragen, sonst ist es weg.</summary>
+    public static bool IsOwn(AppSettings settings) => !All.Any(p => p.IsActive(settings));
+
     /// <summary>Setzt das Design. Eigenes Logo und einzeln getauschte Icons bleiben, ein Farbverlauf geht aus.</summary>
     public void ApplyTo(AppSettings settings)
     {
@@ -97,6 +100,9 @@ public static class DesignFile
     /// <summary>Alle Bilder zusammen, entpackt.</summary>
     private const long MaxImageBytes = 60L * 1024 * 1024;
 
+    /// <summary>Alle Bilder zusammen in Pixeln: ein paar KB können entpackt mehrere GB groß sein.</summary>
+    private const long MaxPixels = 160_000_000;
+
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static void Write(Stream target, Design design, DesignImages images)
@@ -121,8 +127,9 @@ public static class DesignFile
     /// Design lesen und seine Bilder in <paramref name="images"/> ablegen.
     /// Wirft <see cref="InvalidDataException"/>, wenn es keine Design-Datei ist.
     /// </summary>
+    /// <param name="measure">Anzahl der Pixel aus dem Kopf des Bilds, ohne es zu entpacken; null = nicht lesbar oder zu groß.</param>
     /// <param name="isReadable">Prüft, ob sich ein Bild wirklich öffnen lässt.</param>
-    public static Design Read(Stream source, DesignImages images, Func<byte[], bool>? isReadable = null)
+    public static Design Read(Stream source, DesignImages images, Func<byte[], long?>? measure = null, Func<byte[], bool>? isReadable = null)
     {
         using var zip = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
         var json = ReadEntry(zip.GetEntry(JsonName), MaxJsonBytes) ?? throw new InvalidDataException("design.json fehlt oder ist zu groß");
@@ -137,13 +144,25 @@ public static class DesignFile
         }
 
         var left = MaxImageBytes;
+        var pixelsLeft = MaxPixels;
         var found = new HashSet<string>();
         foreach (var name in design.Look.Images())
         {
             var content = ReadEntry(zip.GetEntry(ImageFolder + name), (int)Math.Min(DesignImages.MaxBytes, left));
             // Der Name muss zum Inhalt passen, sonst zeigt das Design später ein anderes Bild als gedacht
-            if (content != null && DesignImages.ExtensionOf(content) is { } extension && DesignImages.NameOf(content, extension) == name
-                && isReadable?.Invoke(content) != false && images.Add(content) == name)
+            if (content == null || DesignImages.ExtensionOf(content) is not { } extension || DesignImages.NameOf(content, extension) != name)
+            {
+                continue;
+            }
+
+            var pixels = measure == null ? 0 : measure(content);
+            if (pixels is not { } count || count > pixelsLeft)
+            {
+                continue;
+            }
+
+            pixelsLeft -= count;
+            if (isReadable?.Invoke(content) != false && images.Add(content) == name)
             {
                 left -= content.Length;
                 found.Add(name);

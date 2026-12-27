@@ -27,6 +27,15 @@ public sealed class SettingsStore
     public string VersionChangeBackupPath =>
         Path.Combine(Path.GetDirectoryName(FilePath) ?? string.Empty, "settings.vor-versionswechsel.json");
 
+    /// <summary>
+    /// Liegt eine Sicherung älterer Einstellungen da? Dann dürfen Dateien, die nur noch sie nennt (z.B. eigene Design-Bilder),
+    /// nicht aufgeräumt werden.
+    /// </summary>
+    public bool HasBackup => File.Exists(BrokenBackupPath) || File.Exists(VersionChangeBackupPath);
+
+    /// <summary>Kopie einer kaputten Einstellungsdatei, bevor mit Standardwerten weitergemacht wird.</summary>
+    private string BrokenBackupPath => FilePath + ".bak";
+
     /// <summary>Vor dem Installieren einer älteren Version aufrufen (siehe <see cref="VersionChangeBackupPath"/>).</summary>
     public void BackupForVersionChange()
     {
@@ -206,7 +215,7 @@ public sealed class SettingsStore
         }
         catch (JsonException)
         {
-            File.Copy(FilePath, FilePath + ".bak", overwrite: true);
+            File.Copy(FilePath, BrokenBackupPath, overwrite: true);
             return new AppSettings();
         }
     }

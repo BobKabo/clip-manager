@@ -204,8 +204,58 @@ public sealed class LookTests : IDisposable
             Assert.Equal(new[] { "Play" }, read.Look.Icons.Keys);
         }
 
-        Assert.Null(DesignFile.Read(Zip(json, "bilder/" + image, Png), to, _ => false).Look.Logo);
+        Assert.Null(DesignFile.Read(Zip(json, "bilder/" + image, Png), to, isReadable: _ => false).Look.Logo);
         Assert.False(Directory.Exists(to.Folder));
+    }
+
+    [Fact]
+    public void File_TooManyPixels_AreLeftOut()
+    {
+        var from = Images("von");
+        var (first, second) = (from.Add(Png)!, from.Add(Png.Append((byte)9).ToArray())!);
+        var design = new Design { Look = new() { Icons = { ["Delete"] = first, ["Play"] = second } } };
+        using var stream = new MemoryStream();
+        DesignFile.Write(stream, design, from);
+
+        Design Read(Func<byte[], long?> measure)
+        {
+            stream.Position = 0;
+            return DesignFile.Read(stream, Images("nach"), measure, _ => true);
+        }
+
+        Assert.Equal(2, Read(_ => 1_000_000).Look.Icons.Count);
+        Assert.Single(Read(_ => 100_000_000).Look.Icons); // Zusammen zu viel, das erste passt noch
+        Assert.Empty(Read(_ => null).Look.Icons);
+    }
+
+    [Fact]
+    public void Settings_Broken_KeepsABackup()
+    {
+        Directory.CreateDirectory(_folder);
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        store.Save(new AppSettings());
+        store.Load();
+        Assert.False(store.HasBackup);
+        File.WriteAllText(store.FilePath, "{kaputt");
+        store.Load();
+        Assert.True(store.HasBackup);
+        store.Save(new AppSettings()); // Auch beim nächsten Start noch: erst dann würden die Bilder aufgeräumt
+        store.Load();
+        Assert.True(store.HasBackup);
+    }
+
+    [Fact]
+    public void Preset_IsOwn_OnlyForChangedDesigns()
+    {
+        var settings = new AppSettings();
+        Assert.False(DesignPreset.IsOwn(settings));
+        DesignPreset.All[2].ApplyTo(settings);
+        Assert.False(DesignPreset.IsOwn(settings));
+        settings.AccentColor = "#123456";
+        Assert.True(DesignPreset.IsOwn(settings));
+        settings = new AppSettings();
+        settings.Theme.Enabled = true;
+        Assert.True(DesignPreset.IsOwn(settings));
     }
 
     [Fact]

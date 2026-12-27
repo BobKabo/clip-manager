@@ -41,7 +41,7 @@ internal sealed class IconSet
             {
                 _symbols[name] = value;
             }
-            else if (images.Find(value) is { } path && LoadImage(path) is { } image)
+            else if (images.Find(value) is { } path && LoadOwn(path) is { } image)
             {
                 _images[name] = image;
             }
@@ -100,8 +100,7 @@ internal sealed class IconSet
     {
         try
         {
-            using var stream = new MemoryStream(content);
-            return BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).PixelWidth > 0;
+            return PixelsOf(content) != null && Load(content, 192).PixelWidth > 0;
         }
         catch (Exception ex)
         {
@@ -110,19 +109,63 @@ internal sealed class IconSet
         }
     }
 
-    /// <summary>Bild laden, null wenn Windows es nicht lesen kann. Verkleinert, damit ein riesiges Foto keinen Speicher frisst.</summary>
+    /// <summary>Pixel eines Bilds, nur aus seinem Kopf gelesen. Null = nicht lesbar oder mehr als <see cref="DesignImages.MaxPixels"/>.</summary>
+    public static long? PixelsOf(byte[] content)
+    {
+        try
+        {
+            using var stream = new MemoryStream(content);
+            var frames = BitmapDecoder.Create(stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames;
+            var pixels = frames.Sum(f => (long)f.PixelWidth * f.PixelHeight);
+            return pixels is > 0 and <= DesignImages.MaxPixels ? pixels : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Größe eines Design-Bilds ist nicht lesbar", ex);
+            return null;
+        }
+    }
+
+    private static BitmapImage Load(byte[] content, int width)
+    {
+        using var stream = new MemoryStream(content);
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.DecodePixelWidth = width;
+        bitmap.StreamSource = stream;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
+    // Die Dateien in unserem Ordner heißen nach ihrem Inhalt, ändern sich also nie. Ohne Merken würden sie beim Ziehen im
+    // Farbkreis alle 150 ms neu entpackt.
+    private static readonly Dictionary<(string Path, int Width), IconImage> Loaded = new();
+
+    /// <summary>Bild aus dem Ordner von Clippy, nur beim ersten Mal wirklich geladen.</summary>
+    public static IconImage? LoadOwn(string path, int width = 192)
+    {
+        if (!Loaded.TryGetValue((path, width), out var image) && LoadImage(path, width) is { } fresh)
+        {
+            Loaded[(path, width)] = image = fresh;
+        }
+
+        return image;
+    }
+
+    /// <summary>Bild laden, null wenn Windows es nicht lesen kann oder es zu viele Pixel hat. Verkleinert, damit ein großes Foto keinen Speicher frisst.</summary>
     public static IconImage? LoadImage(string path, int width = 192)
     {
         try
         {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-            bitmap.DecodePixelWidth = width;
-            bitmap.UriSource = new Uri(path);
-            bitmap.EndInit();
-            bitmap.Freeze();
+            var content = File.ReadAllBytes(path);
+            if (PixelsOf(content) == null)
+            {
+                return null;
+            }
+
+            var bitmap = Load(content, width);
             var pixels = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
             var bytes = new byte[pixels.PixelWidth * pixels.PixelHeight * 4];
             pixels.CopyPixels(bytes, pixels.PixelWidth * 4, 0);

@@ -427,7 +427,11 @@ public partial class App : Application
             await Step(L.T("Clips einlesen …"), 75);
             // Farben vor dem ersten Fenster setzen: im Code gebaute Symbole übernehmen später geänderte Farben nicht
             ApplyAccent();
-            await Task.Run(() => DesignImages.RemoveUnused(Settings.Look.Images()));
+            if (!SettingsStore.HasBackup)
+            {
+                await Task.Run(() => DesignImages.RemoveUnused(Settings.Look.Images()));
+            }
+
             var window = new MainWindow();
             await Task.WhenAny(window.FirstLoad, Task.Delay(5000));
 

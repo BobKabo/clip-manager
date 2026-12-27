@@ -18,6 +18,9 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   Lichter, Icons, Logo. Gespeichert in `AppSettings.Look` (`Core/Settings/LookSettings`), fertige Designs und die Datei `.clippydesign` (ZIP mit `design.json` + Bildern)
   in `Core/Settings/DesignFile.cs`, eigene Bilder in `%AppData%\Clippy-eyt\Design-Bilder` (`DesignImages`). Spec: `docs/superpowers/specs/2026-12-27-design-anpassen-design.md`.
   - Farben können auch **hell** sein: kein festes Schwarz oder Weiß in Oberflächen, Schrift auf der Signalfarbe und Schrift/Grau aus `App.Colors`. Ecken über `SiteCorner…`.
+  - Fremde Dateien: Bilder zählen nach Pixeln (`DesignImages.MaxPixels`, zusammen `DesignFile.MaxPixels`), sonst friert ein winziges PNG Clippy ein.
+    Unbenutzte Bilder räumt der Start auf, aber nie, solange eine Sicherung der Einstellungen daliegt (`SettingsStore.HasBackup`).
+    Wer ein eigenes Design hat (`DesignPreset.IsOwn`), wird vor dem Ersetzen gefragt.
   - Icons tauscht `Theme/Icons.cs` über einen Stil an jedem `SymbolIcon`. Ein neues Icon im Programm gehört mit Namen in `Core/Settings/DesignIcons.cs`, `LookTests` prüft das.
   - Fallen: Der Startbildschirm läuft in einem eigenen Thread und fasst `SiteTheme` zuerst an, dort also nichts Thread-Gebundenes in statische Felder.
     Die Symbolschrift braucht Basis-Uri plus `./#FluentSystemIcons-…`, sonst sind alle Icons leere Kästchen. Schwarze Icons: siehe Kommentar in `Icons.OnChanged`.

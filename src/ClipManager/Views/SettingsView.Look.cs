@@ -81,14 +81,20 @@ public partial class SettingsView
                 Template = Swatches.Tile(preset.IsActive(App.Settings)),
             };
             System.Windows.Automation.AutomationProperties.SetName(button, preset.Name);
-            button.Click += (_, _) =>
+            button.Click += async (_, _) =>
             {
-                preset.ApplyTo(App.Settings);
-                LookLoaded();
+                if (!DesignPreset.IsOwn(App.Settings) || await ConfirmReplaceAsync(L.T(
+                        "Farben, Schrift, Ecken und Hintergrund werden ersetzt. Eigene Icons und dein Logo bleiben. Mit „Als Datei speichern …“ kannst du dein Design vorher sichern.")))
+                {
+                    preset.ApplyTo(App.Settings);
+                    LookLoaded();
+                }
             };
             DesignPresetList.Children.Add(new StackPanel { Margin = new Thickness(0, 0, 16, 14), Children = { button, name } });
         }
     }
+
+    private static Task<bool> ConfirmReplaceAsync(string text) => Dialogs.ConfirmAsync(L.T("Dein eigenes Design ersetzen?"), text, L.T("Ersetzen"));
 
     /// <summary>Kleines Bild eines Designs: Grund, Schriftprobe, Linie und ein Knopf in seinen Farben und Ecken.</summary>
     private static UIElement PresetPicture(DesignPreset preset)
@@ -504,7 +510,7 @@ public partial class SettingsView
                 return name;
             }
 
-            _ = Dialogs.ErrorAsync(L.T("Dieses Bild kann Clippy nicht lesen. PNG, JPG, BMP und ICO gehen."));
+            _ = Dialogs.ErrorAsync(L.T("Dieses Bild kann Clippy nicht lesen. PNG, JPG, BMP und ICO gehen, bis 40 Megapixel."));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -626,7 +632,7 @@ public partial class SettingsView
         }
     }
 
-    private void LoadDesign_Click(object sender, RoutedEventArgs e)
+    private async void LoadDesign_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
@@ -640,9 +646,20 @@ public partial class SettingsView
 
         try
         {
-            using var file = File.OpenRead(dialog.FileName);
-            DesignFile.Read(file, App.DesignImages, IconSet.CanRead).ApplyTo(App.Settings);
-            LookLoaded();
+            Design design;
+            using (var file = File.OpenRead(dialog.FileName))
+            {
+                design = DesignFile.Read(file, App.DesignImages, IconSet.PixelsOf, IconSet.CanRead);
+            }
+
+            // Anders als ein fertiges Design ersetzt eine Datei auch Icons und Logo
+            var hasOwn = DesignPreset.IsOwn(App.Settings) || Look.ValidLogo() != null || Look.ValidIcons().Count > 0;
+            if (!hasOwn || await ConfirmReplaceAsync(L.T(
+                    "Farben, Schrift, Ecken, Hintergrund, Icons und Logo werden ersetzt. Mit „Als Datei speichern …“ kannst du dein Design vorher sichern.")))
+            {
+                design.ApplyTo(App.Settings);
+                LookLoaded();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {

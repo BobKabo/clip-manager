@@ -90,7 +90,7 @@ internal static class SiteTheme
         result["FluentSystemIcons"] = IconSet.FontOf(look.FilledIcons ? "Filled" : "Regular");
 
         // Logo: das eigene Bild oder das von eyt in der Signalfarbe
-        var logo = images.Find(look.ValidLogo()) is { } path ? IconSet.LoadImage(path, 512)?.Source : null;
+        var logo = images.Find(look.ValidLogo()) is { } path ? IconSet.LoadOwn(path, 512)?.Source : null;
         result["SiteLogoImage"] = logo;
         result["SiteLogoFill"] = logo == null ? Brush(c.Signal) : Brushes.Transparent;
         result["SiteWindowIcon"] = logo ?? DefaultWindowIcon;

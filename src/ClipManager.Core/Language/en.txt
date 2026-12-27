@@ -4646,8 +4646,8 @@ Bild für „{0}“
 Das Bild ist zu groß, höchstens {0} MB.
 = The image is too big, {0} MB at most.
 
-Dieses Bild kann Clippy nicht lesen. PNG, JPG, BMP und ICO gehen.
-= Clippy can't read this image. PNG, JPG, BMP and ICO work.
+Dieses Bild kann Clippy nicht lesen. PNG, JPG, BMP und ICO gehen, bis 40 Megapixel.
+= Clippy can't read this image. PNG, JPG, BMP and ICO work, up to 40 megapixels.
 
 Eigenes Logo
 = Your own logo
@@ -4927,3 +4927,12 @@ Alle auswählen
 
 Auswahl aufheben
 = Clear selection
+
+Dein eigenes Design ersetzen?
+= Replace your own design?
+
+Farben, Schrift, Ecken und Hintergrund werden ersetzt. Eigene Icons und dein Logo bleiben. Mit „Als Datei speichern …“ kannst du dein Design vorher sichern.
+= Colours, font, corners and background will be replaced. Your own icons and logo stay. Use “Save as file …” to keep a copy of your design first.
+
+Farben, Schrift, Ecken, Hintergrund, Icons und Logo werden ersetzt. Mit „Als Datei speichern …“ kannst du dein Design vorher sichern.
+= Colours, font, corners, background, icons and logo will be replaced. Use “Save as file …” to keep a copy of your design first.

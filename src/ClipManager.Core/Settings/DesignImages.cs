@@ -11,6 +11,9 @@ public sealed class DesignImages(string folder)
     /// <summary>Größer braucht kein Icon; hält auch fremde Design-Dateien klein.</summary>
     public const int MaxBytes = 5 * 1024 * 1024;
 
+    /// <summary>So viele Pixel darf ein Bild höchstens haben, sonst friert Clippy beim Entpacken ein.</summary>
+    public const long MaxPixels = 40_000_000;
+
     private const int HashLength = 32;
 
     public static readonly IReadOnlyList<string> Extensions = new[] { ".png", ".jpg", ".jpeg", ".bmp", ".ico" };
