@@ -268,6 +268,20 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Ab hier ist das Fenster zu und alles gespeichert. Hängt danach noch etwas (z.B. ein Ton-Treiber), liefe Clippy unsichtbar weiter:
+    /// Ein neuer Start ginge nicht, und das Update käme nicht an die Dateien.
+    /// </summary>
+    public static void EndForSure()
+    {
+        new Thread(() =>
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(15));
+            Log.Info("Clippy hängt beim Beenden und wird hart beendet");
+            Process.GetCurrentProcess().Kill();
+        }) { IsBackground = true, Name = "Clippy-Ende" }.Start();
+    }
+
     private const string RestartArgument = "--neustart";
 
     /// <summary>Clippy neu starten, samt Aufnahme und Mini-Programm (die startet das neue Clippy wieder).</summary>

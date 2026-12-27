@@ -59,10 +59,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 
-; Läuft Clippy noch, fragt der Installer, ob er es schließen soll (Mutex aus SingleInstance.cs).
-AppMutex=Clippy.Eyt.SingleInstance
-CloseApplications=yes
-RestartApplications=no
+; Clippy, Mini-Programm und Aufnahme schließt der Installer selbst (StopAll unten). Die Automatik von Windows bleibt aus: Sie nennt alle
+; Programme, in denen die Spielaufnahme von OBS steckt (Spiele, Snipping Tool), und will auch die beenden.
+CloseApplications=no
 
 WizardStyle=modern dark
 WizardImageFile=seite-100.png,seite-150.png,seite-200.png
@@ -116,11 +115,13 @@ de.InstallingLabel=Einen Moment, Clippy wird installiert.
 de.FinishedHeadingLabel=Clippy ist installiert
 de.FinishedLabelNoIcons=Clippy ist fertig installiert.
 de.FinishedLabel=Clippy ist fertig installiert und lässt sich über die angelegten Symbole starten.
+de.FinishedRestartLabel=Clippy ist installiert, aber das alte Clippy ließ sich nicht beenden.%n%nStarte den PC einmal neu, danach läuft die neue Version. Jetzt neu starten?
 de.ClickFinish=Klick auf "Fertigstellen", um das Setup zu schließen.
 de.ConfirmUninstall=Willst du %1 wirklich entfernen?
 de.UninstallStatusLabel=Einen Moment, %1 wird entfernt.
 de.UninstalledAll=%1 wurde entfernt.
 
+en.FinishedRestartLabel=Clippy is installed, but the old Clippy could not be closed.%n%nRestart your PC once, then the new version will run. Restart now?
 en.WelcomeLabel1=Welcome to the Clippy setup
 en.WelcomeLabel2=This will install [name/ver] on your PC.%n%nClippy records your clips and shows them to you. You can cut them and export them so they fit the Discord limit.
 en.SelectDirBrowseLabel=Click "Browse" to change it. Your clips, settings and cuts are stored somewhere else and stay, no matter which folder you pick.
@@ -133,6 +134,12 @@ de.StartMenuIcon=Eintrag im &Startmenü (auch über die Windows-Suche zu finden)
 en.StartMenuIcon=Entry in the &Start menu (Windows search finds it too)
 de.StartNow=Clippy jetzt starten
 en.StartNow=Start Clippy now
+de.ForceClose=Clippy läuft noch und reagiert nicht.%n%nSoll das Setup es beenden? Ein Export, der gerade läuft, geht dabei verloren.
+en.ForceClose=Clippy is still running and does not respond.%n%nShould Setup end it? An export that is still running will be lost.
+de.StillRunning=Clippy läuft noch. Mach es zu und klick dann auf "Zurück" und nochmal auf "Installieren".
+en.StillRunning=Clippy is still running. Close it, then click "Back" and "Install" again.
+de.RestartPc=Clippy ist aktualisiert, aber das alte Clippy ließ sich nicht beenden.%n%nStarte den PC bitte einmal neu, danach läuft die neue Version.
+en.RestartPc=Clippy is updated, but the old Clippy could not be closed.%n%nPlease restart your PC once, then the new version will run.
 de.DeleteData=Sollen auch deine Einstellungen, Favoriten, Schnitte und der Zwischenspeicher gelöscht werden?%n%nDeine Clips bleiben auf jeden Fall liegen. Nimm "Nein", wenn du Clippy später wieder installieren willst.
 en.DeleteData=Do you also want to delete your settings, favorites, cuts and the cache?%n%nYour clips stay in any case. Choose "No" if you want to install Clippy again later.
 
@@ -160,11 +167,16 @@ Type: files; Name: "{autoprograms}\{#AppName}.lnk"
 ; Normale Installation: Haken "Clippy jetzt starten" auf der letzten Seite.
 Filename: "{app}\{#AppExe}"; Description: "{cm:StartNow}"; Flags: nowait postinstall skipifsilent
 ; Update aus dem Programm (/SILENT /UPDATE): Clippy danach wieder starten, als normaler Benutzer.
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: CanRestart
 
 [Code]
+const
+  // Endung für Dateien, die noch jemand benutzt (siehe MoveLockedFiles)
+  OldFileExt = '.clippy-alt';
+
 var
-  DeleteUserData: Boolean;
+  DeleteUserData, OldClippyRuns, Installed: Boolean;
+  MovedFrom, MovedTo: TStringList;
 
 // True, wenn der Update-Knopf im Programm den Installer gestartet hat.
 function IsUpdate: Boolean;
@@ -187,11 +199,167 @@ begin
     Exec(Recorder, '--beenden', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
-// Kommt vor der Prüfung, ob Dateien gerade benutzt werden (sonst fragt Setup, ob es das Mini-Programm schließen soll)
+// Prozess-Nummern von Clippy aus genau diesem Ordner. Das Original von KevOnFire heißt genauso und bleibt in Ruhe.
+function ClippyProcesses: TArrayOfString;
+var
+  Locator, Service, List, Process: Variant;
+  I: Integer;
+begin
+  SetArrayLength(Result, 0);
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\cimv2');
+    List := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name = "{#AppExe}"');
+    for I := 0 to List.Count - 1 do
+    begin
+      Process := List.ItemIndex(I);
+      // Leer, wenn Clippy als Administrator läuft und Setup nicht
+      if not VarIsNull(Process.ExecutablePath) then
+        if CompareText(Process.ExecutablePath, ExpandConstant('{app}\{#AppExe}')) = 0 then
+        begin
+          SetArrayLength(Result, GetArrayLength(Result) + 1);
+          Result[GetArrayLength(Result) - 1] := IntToStr(Process.ProcessId);
+        end;
+    end;
+  except
+    Log('Laufendes Clippy suchen: ' + GetExceptionMessage);
+  end;
+end;
+
+// Ohne Force wie ein Klick auf das X, Clippy speichert dabei alles.
+function CloseClippy(Force: Boolean; Seconds: Integer): Boolean;
+var
+  Running: TArrayOfString;
+  Options: String;
+  I, Code: Integer;
+begin
+  Running := ClippyProcesses;
+  if Force then
+    Options := '/F ';
+  for I := 0 to GetArrayLength(Running) - 1 do
+    Exec(ExpandConstant('{sys}\taskkill.exe'), Options + '/PID ' + Running[I], '', SW_HIDE, ewWaitUntilTerminated, Code);
+  for I := 1 to Seconds * 2 do
+  begin
+    if GetArrayLength(Running) = 0 then
+      Break;
+    Sleep(500);
+    Running := ClippyProcesses;
+  end;
+  Result := GetArrayLength(Running) = 0;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopMini;
   Result := '';
+  if not CloseClippy(False, 10) then
+  begin
+    if not WizardSilent then
+      if MsgBox(CustomMessage('ForceClose'), mbConfirmation, MB_YESNO) <> IDYES then
+      begin
+        Result := CustomMessage('StillRunning');
+        Exit;
+      end;
+    // Klappt auch das nicht, geht es trotzdem weiter, siehe MoveLockedFiles
+    CloseClippy(True, 5);
+  end;
+  // Nach Clippy, denn das startet das Mini-Programm
+  StopMini;
+end;
+
+function IsLocked(FileName: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := False;
+  try
+    Stream := TFileStream.Create(FileName, fmOpenReadWrite or fmShareDenyNone);
+    Stream.Free;
+  except
+    Result := True;
+  end;
+end;
+
+// Nach einem Update startet Clippy von selbst, außer das alte hängt noch.
+function CanRestart: Boolean;
+begin
+  Result := IsUpdate and not OldClippyRuns;
+end;
+
+// Räumt Dateien vom letzten Mal weg, soweit sie niemand mehr benutzt. Mit Move macht es zusätzlich Platz für die neuen: Eine laufende exe
+// oder geladene DLL lässt sich nicht überschreiben, aber umbenennen. Das andere Programm (ein Spiel, das Snipping Tool, ein hängendes Clippy) merkt nichts.
+procedure MoveLockedFiles(Folder: String; Move: Boolean);
+var
+  Find: TFindRec;
+  Path, Target: String;
+  I: Integer;
+begin
+  if not FindFirst(Folder + '\*', Find) then
+    Exit;
+  try
+    repeat
+      Path := Folder + '\' + Find.Name;
+      if Find.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
+      begin
+        if (Find.Name <> '.') and (Find.Name <> '..') then
+          MoveLockedFiles(Path, Move);
+      end
+      else if Pos(OldFileExt, Find.Name) > 0 then
+        DeleteFile(Path)
+      else if Move and IsLocked(Path) then
+      begin
+        I := 1;
+        while FileExists(Path + OldFileExt + IntToStr(I)) do
+          I := I + 1;
+        Target := Path + OldFileExt + IntToStr(I);
+        if RenameFile(Path, Target) then
+        begin
+          Log('Noch in Benutzung, umbenannt: ' + Path);
+          MovedFrom.Add(Path);
+          MovedTo.Add(Target);
+          if CompareText(Find.Name, '{#AppExe}') = 0 then
+            OldClippyRuns := True;
+        end;
+      end;
+    until not FindNext(Find);
+  finally
+    FindClose(Find);
+  end;
+end;
+
+function InitializeSetup: Boolean;
+begin
+  MovedFrom := TStringList.Create;
+  MovedTo := TStringList.Create;
+  Result := True;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+    MoveLockedFiles(ExpandConstant('{app}'), True);
+  if CurStep = ssPostInstall then
+    Installed := True;
+  // Beim Update gibt es keine letzte Seite, auf der es stehen könnte
+  if (CurStep = ssDone) and OldClippyRuns and IsUpdate then
+    MsgBox(CustomMessage('RestartPc'), mbInformation, MB_OK);
+end;
+
+// Das alte Clippy hängt noch, ein neues käme daran nicht vorbei (SingleInstance.cs)
+function NeedRestart: Boolean;
+begin
+  Result := OldClippyRuns;
+end;
+
+// Abgebrochen: Umbenannte Dateien zurück, sonst fehlen sie der alten Version
+procedure DeinitializeSetup;
+var
+  I: Integer;
+begin
+  if (MovedTo = nil) or Installed then
+    Exit;
+  for I := 0 to MovedFrom.Count - 1 do
+    if not FileExists(MovedFrom[I]) then
+      RenameFile(MovedTo[I], MovedFrom[I]);
 end;
 
 // "Mit Adminrechten aufnehmen": Windows-Aufgabe und Kopie unter "Programme" räumt Clippy selbst weg (AdminSetup.cs), Windows fragt dafür einmal nach.
@@ -207,7 +375,10 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
   begin
+    if not CloseClippy(False, 10) then
+      CloseClippy(True, 5);
     StopMini;
+    MoveLockedFiles(ExpandConstant('{app}'), False);
     RemoveAdminCopy;
     // Autostart-Einträge des Mini-Programms (ToastAutostart.cs) und der früheren Aufnahme
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Einblendung');

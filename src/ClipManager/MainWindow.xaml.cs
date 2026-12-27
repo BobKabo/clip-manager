@@ -863,6 +863,7 @@ public partial class MainWindow : FluentWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        App.EndForSure();
         CloseFullscreenWindow();
         CloseEditor();
         base.OnClosed(e);

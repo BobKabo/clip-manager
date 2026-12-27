@@ -60,6 +60,10 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   `src/ClippyRekorder` (`Files.cs`, `Pipe.cs`, `Program.cs`, `TrayLink.cs`) und den Test-Skripten. Datenordner heißen `Clippy-eyt` statt `ClipManager` (AppData, LocalAppData, Temp), installiert
   wird als „Clippy eyt“ mit eigener `AppId`.
   Geteilt bleibt der Export-Ordner in „Videos“.
+- **Installer schließt Clippy selbst** (eyt 27.12.2026): erst wie ein Klick aufs X, nach 10 s hart (im Assistenten mit Nachfrage), dann Mini-Programm und Aufnahme.
+  `AppMutex` und `CloseApplications` sind bewusst aus: Der Mutex zählt nur beim Start des Setups, und Windows wollte auch fremde Programme beenden. Kann OBS
+  `C:\ProgramData\obs-studio-hook` nicht aktualisieren, lädt es `graphics-hook64.dll` aus unserem Ordner in Spiele (und ins Snipping Tool), dort bleibt sie bis zu deren Ende.
+  Was dann noch gesperrt ist, wird in `*.clippy-alt<N>` umbenannt und beim nächsten Setup gelöscht. War `ClipManager.exe` dabei, bittet das Setup um einen Neustart.
 - **Sprachen** (eyt 27.12.2026): ein Programm, Deutsch und Englisch, Einstellungen → Programm → Sprache (`AppSettings.Language`: „de“, „en“, null = wie Windows).
   Wer Clippy schon vorher hatte, bleibt auf Deutsch (`SettingsStore.Migrate`). Der deutsche Text im Code ist der Schlüssel: **jeder sichtbare Text** kommt in
   `L.T("…")`, mit Werten in `L.F($"…")`, im XAML in `{l:T '…'}`, und bekommt einen Eintrag in `Core/Language/en.txt` (Test `AllTexts_HaveEnglish` meldet
