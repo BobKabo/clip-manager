@@ -402,15 +402,18 @@ public partial class RecordingPage
         menu.IsOpen = true;
     }
 
+    private RecordingSource? _rowsOf;
+
     private void ShowSourceRows()
     {
-        if (SourceRows.IsKeyboardFocusWithin)
+        var source = _source!;
+        if (SourceRows.IsKeyboardFocusWithin && _rowsOf == source)
         {
             return; // Gerade hier getippt, die Felder stimmen schon
         }
 
+        _rowsOf = source;
         SourceRows.Children.Clear();
-        var source = _source!;
         var name = new Wpf.Ui.Controls.TextBox { Text = source.Name, MaxLength = 40, ClearButtonEnabled = false };
         name.LostKeyboardFocus += (_, _) => Rename(source, name);
         name.KeyDown += (_, e) =>

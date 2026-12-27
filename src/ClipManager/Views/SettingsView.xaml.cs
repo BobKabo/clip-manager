@@ -62,11 +62,31 @@ public partial class SettingsView : UserControl
             section.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             if (show && !wasVisible)
             {
+                RefreshShared(section);
                 AnimateSection(section);
             }
         }
 
         SectionScroller.ScrollToTop();
+    }
+
+    /// <summary>Spurnamen und Einblendung lassen sich auch auf der Seite „Aufnahme“ ändern. Alte Werte hier würden sie beim Speichern zurückdrehen.</summary>
+    private void RefreshShared(StackPanel section)
+    {
+        if (_loading || !IsLoaded)
+        {
+            return;
+        }
+
+        if (section == SecToast)
+        {
+            ToastSettings.Refresh();
+        }
+        else if (section == SecTracks && _trackNames.Any(r => (App.Settings.TrackNames.TryGetValue(r.Index, out var name) ? name : "") != r.Name.Trim())
+            || section == SecTracks && App.Settings.TrackNames.Keys.Any(i => i >= _trackNames.Count))
+        {
+            FillTrackNames();
+        }
     }
 
     /// <summary>Überschrift und Karten des gewählten Bereichs erscheinen kurz nacheinander (beim Öffnen der Einstellungen).</summary>

@@ -17,7 +17,12 @@ internal static class Mp4File
             return false;
         }
 
-        using var file = File.OpenRead(path);
+        using var file = Open(path);
+        if (file is null)
+        {
+            return true; // Lässt sich gerade nicht prüfen, das heißt nicht, dass er kaputt ist
+        }
+
         Span<byte> head = stackalloc byte[16];
         while (file.Position + 8 <= file.Length)
         {
@@ -43,5 +48,23 @@ internal static class Mp4File
         }
 
         return false;
+    }
+
+    /// <summary>Virenscanner schauen sich neue Dateien gern sofort an und sperren sie kurz.</summary>
+    private static FileStream? Open(string path)
+    {
+        for (var i = 0; i < 10; i++)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Thread.Sleep(100);
+            }
+        }
+
+        return null;
     }
 }

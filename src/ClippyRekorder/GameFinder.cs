@@ -96,7 +96,7 @@ internal static partial class GameFinder
     ];
 
     private static readonly string[] HelperWords =
-        ["launcher", "crash", "setup", "install", "anticheat", "anti-cheat", "start_protected_game", "redist", "updater"];
+        ["launcher", "crashhandler", "crashreport", "crashpad", "crashsender", "installer", "uninstall", "anticheat", "anti-cheat", "start_protected_game", "redist", "updater"];
 
     /// <summary>In diesen Ordnern liegt pro Spiel ein Unterordner mit seinem Namen.</summary>
     private static readonly string[] GameFolders =
@@ -225,6 +225,7 @@ internal static partial class GameFinder
             || InstalledBrowsers.Value.Contains(exe, StringComparer.OrdinalIgnoreCase)
             || NoGames.Contains(name)
             || HelperWords.Any(word => name.Contains(word, StringComparison.OrdinalIgnoreCase))
+            || name.StartsWith("setup", StringComparison.OrdinalIgnoreCase) || name.EndsWith("setup", StringComparison.OrdinalIgnoreCase)
             || path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows) + '\\', StringComparison.OrdinalIgnoreCase);
     }
 

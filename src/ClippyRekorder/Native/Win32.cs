@@ -106,6 +106,33 @@ internal static unsafe partial class Win32
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetProcessInformation(nint process, int kind, uint* data, int size);
 
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenProcessToken(nint process, uint access, out nint token);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetTokenInformation(nint token, int kind, int* value, int size, out int needed);
+
+    /// <summary>
+    /// Läuft als Administrator, während andere Programme desselben Benutzers weniger dürfen. Ist die Benutzerkontensteuerung ganz aus,
+    /// gibt es diesen Unterschied nicht.
+    /// </summary>
+    public static bool HasExtraRights { get; } = ReadExtraRights();
+
+    private static bool ReadExtraRights()
+    {
+        if (!OpenProcessToken(GetCurrentProcess(), 0x8, out var token))
+        {
+            return false;
+        }
+
+        var type = 0;
+        var ok = GetTokenInformation(token, 18, &type, sizeof(int), out _); // TokenElevationType, 2 = volle Rechte
+        CloseHandle(token);
+        return ok && type == 2;
+    }
+
     [LibraryImport("rtworkq.dll")]
     private static partial int RtwqStartup();
 

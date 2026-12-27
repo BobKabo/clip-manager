@@ -59,7 +59,6 @@ internal static class Describe
     /// </summary>
     public static JsonObject? Page(string kind, string id, JsonObject settings)
     {
-        ObsCore.LoadFor(id);
         nint properties, source = 0, values;
         if (kind == "encoder")
         {
@@ -76,7 +75,7 @@ internal static class Describe
         {
             // Manche Filter (z. B. der Expander) verraten ihre Seite nur, wenn es sie wirklich gibt
             var data = ObsCore.Data(settings);
-            source = Obs.obs_source_create_private(id, "Vorschau", data);
+            source = ObsCore.CanUse(id, settings) ? Obs.obs_source_create_private(id, "Vorschau", data) : 0;
             Obs.obs_data_release(data);
             if (source == 0)
             {

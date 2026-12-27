@@ -40,6 +40,7 @@ Add-Type -Namespace Test -Name Fenster -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
 [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);
 '@
 function Taste([byte] $taste) {
     [Test.Fenster]::keybd_event($taste, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 200
@@ -56,8 +57,9 @@ function NachVorne($p) {
 }
 
 # Befehl über die Pipe, wie Clippy es macht. Ergebnis ist die Antwort.
+$leitung = "ClippyRekorder-$((Get-Process -Id $PID).SessionId)-$([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)"
 function Frage([hashtable] $befehl) {
-    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', 'ClippyRekorder', 'InOut')
+    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut')
     try {
         $pipe.Connect(5000)
         $w = [IO.StreamWriter]::new($pipe); $w.AutoFlush = $true
@@ -68,7 +70,7 @@ function Frage([hashtable] $befehl) {
     } finally { $pipe.Dispose() }
 }
 
-function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0) {
+function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0, [bool] $spielton = $true) {
     New-Item -ItemType Directory -Force $daten, $clips | Out-Null
     $e = @{
         video = @{ source = $quelle; fpsNum = $bps; outputHeight = $hoehe }
@@ -84,6 +86,7 @@ function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter
         clip = @{ seconds = $sekunden; folder = $clips; nameByGame = $true }
         hotkeys = @{ clip = @{ key = 'OBS_KEY_F9' } }
     }
+    if (-not $spielton) { $e.sources = @($e.sources | Where-Object { $_.key -ne 'spiel' }) }
     $e | ConvertTo-Json -Depth 9 | Set-Content "$daten/aufnahme.json" -Encoding utf8NoBOM
 }
 
@@ -172,6 +175,22 @@ Einstellungen 'game' 10 -20
 Pruefe (Frage @{ cmd = 'reload' }).ok 'Neue Einstellungen angekommen'
 Start-Sleep 2
 Pruefe ([regex]::Matches((Get-Content $protokoll -Raw), 'Puffer läuft').Count -eq $starts) 'Filter ändern unterbricht den Puffer nicht'
+function Pegel {
+    $pipe = [IO.Pipes.NamedPipeClientStream]::new('.', $leitung, 'InOut'); $pipe.Connect(5000)
+    try {
+        $w = [IO.StreamWriter]::new($pipe); $w.AutoFlush = $true; $w.WriteLine('{"cmd":"levels","on":true}')
+        $r = [IO.StreamReader]::new($pipe)
+        1..5 | ForEach-Object { $z = $r.ReadLine() }
+        return @(($z | ConvertFrom-Json).levels.PSObject.Properties.Name)
+    } finally { $pipe.Dispose() }
+}
+Pruefe ((Pegel) -contains 'spiel') "Pegel vom Spiel: $((Pegel) -join ', ')"
+Einstellungen 'game' 10 -20 -spielton $false
+[void] (Frage @{ cmd = 'reload' }); Start-Sleep 1
+Pruefe ((Pegel) -notcontains 'spiel') 'Ohne den Ton vom Spiel im Mixer ist er auch nicht dabei'
+Einstellungen 'game' 10 -20
+[void] (Frage @{ cmd = 'reload' }); Start-Sleep 1
+Pruefe ((Pegel) -contains 'spiel') 'Und lässt sich im Lauf wieder dazunehmen'
 
 # ---------- 3) Kein Internet ----------
 $p = Rekorder
@@ -191,6 +210,13 @@ Pruefe (Warte { (Stand 'recorder') -eq 'idle' } 25) 'Danach ruht die Aufnahme wi
 $alt = (Rekorder).Id
 Stop-Process -Id $alt -Force
 Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'recorder') -eq 'idle' -and (Stand 'pid') -eq (Rekorder).Id } 40) 'Nach einem Absturz startet die Aufnahme von selbst neu'
+[void] (Frage @{ cmd = 'pause'; on = $true }); Start-Sleep 1
+$alt = (Rekorder).Id
+[void] [Test.Fenster]::NtSuspendProcess((Rekorder).Handle)
+$haengt = [Diagnostics.Stopwatch]::StartNew()
+Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'pid') -eq (Rekorder).Id } 170) "Hängt die Aufnahme, startet sie neu (nach $([int]$haengt.Elapsed.TotalSeconds) s)"
+Pruefe (Warte { (Stand 'recorder') -eq 'paused' } 15) 'Und die Pause bleibt dabei'
+[void] (Frage @{ cmd = 'pause'; on = $false })
 
 # ---------- 6) Ganzer Bildschirm, kleineres Bild ----------
 Einstellungen 'monitor' 8 -6 30 480
@@ -202,6 +228,12 @@ Pruefe (Warte { @(Get-ChildItem $clips -Filter 'Replay*.mp4').Count -eq 1 } 15) 
 Start-Sleep 1
 $datei = @(Get-ChildItem $clips -Filter 'Replay*.mp4')
 if ($datei) { PruefeClip $datei[0] 'Bildschirm' 8 }
+$spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -ArgumentList "-x 640 -y 360 $testbild"
+Start-Sleep 2; NachVorne $spiel
+Pruefe (Warte { (Stand 'game') -ne '' } 25) "Auch dabei wird das Spiel erkannt: $(Stand 'game')"
+Pruefe (Warte { (Get-Content $protokoll -Raw) -match "(?s)Spiel \(Ton\).{0,200}spiel\.exe" } 5) 'Und sein Ton eigens aufgenommen'
+Pruefe ((Get-Content $protokoll -Raw) -notmatch 'title: [^…]') 'Im Protokoll stehen keine Fenstertitel'
+$spiel.Kill()
 
 # ---------- 7) Neben dem normalen OBS messen ----------
 if ($Obs) {

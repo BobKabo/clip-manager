@@ -3,14 +3,20 @@ using ClippyRekorder.Native;
 
 namespace ClippyRekorder;
 
-/// <summary>Das Bild: die Spielaufnahme, darunter auf Wunsch der Bildschirm. Zu sehen ist immer nur eins davon.</summary>
+/// <summary>
+/// Das Bild: die Spielaufnahme, darunter auf Wunsch der Bildschirm. Zu sehen ist immer nur eins davon. Dazu der Ton des Spiels, aber nur,
+/// wenn er im Mixer steht: Wer ihn in OBS nicht aufnimmt, soll ihn auch hier nicht plötzlich im Clip haben.
+/// </summary>
 internal sealed class Scene : IDisposable
 {
     private const int ScaleInner = 2;
 
+    /// <summary>Ganz hinten, damit er den Quellen aus dem Mixer nicht in die Quere kommt.</summary>
+    private const uint SoundChannel = 63;
+
     private readonly nint _scene;
-    private nint _monitor, _monitorItem, _gameItem;
-    private bool _monitorShown;
+    private nint _monitor, _monitorItem, _gameItem, _sound;
+    private bool _monitorShown, _wantsSound;
     private string _window = "";
 
     public Scene(Settings settings, VideoSize size)
@@ -27,16 +33,23 @@ internal sealed class Scene : IDisposable
 
         if (settings.Picture != Picture.Monitor)
         {
-            Game = Create(Platform.GameCapture, "Spiel", GameOptions(settings, ""));
+            Game = Create(Platform.GameCapture, "Spiel", GameOptions(settings));
+
+            // Neue Quellen liegen in OBS auf allen Spuren. Welche es sein sollen, sagt der Mixer
+            Obs.obs_source_set_audio_mixers(Game, 0);
             _gameItem = Add(Game, size);
         }
 
+        SetSound(settings);
         GameOnly = settings.Picture == Picture.Game;
         Obs.obs_set_output_source(0, Obs.obs_scene_get_source(_scene));
     }
 
-    /// <summary>Quelle der Spielaufnahme (Bild und Ton), 0 = nur der Bildschirm.</summary>
+    /// <summary>Die Spielaufnahme, 0 = nur der Bildschirm.</summary>
     public nint Game { get; private set; }
+
+    /// <summary>Von hier kommt der Ton des Spiels, 0 = wird nicht aufgenommen.</summary>
+    public nint GameSound => !_wantsSound ? 0 : Game != 0 ? Game : _sound;
 
     /// <summary>Ohne Spiel gibt es gar kein Bild.</summary>
     public bool GameOnly { get; }
@@ -45,28 +58,88 @@ internal sealed class Scene : IDisposable
     /// Bewusst nicht „jede Vollbildanwendung“: Damit nimmt OBS auch Browser, Videoplayer und Clippy selbst auf.
     /// Das Fenster sucht <see cref="GameFinder"/> aus.
     /// </summary>
-    private static JsonObject GameOptions(Settings settings, string window)
+    private JsonObject GameOptions(Settings settings)
     {
         var options = (JsonObject)settings.GameSettings.DeepClone();
         options["capture_mode"] = "window";
-        options["window"] = window;
+        options["window"] = _window;
         options["priority"] = 2; // Findet das Fenster über die exe, der Titel darf sich ändern
-        options["capture_audio"] = true;
+        options["capture_audio"] = _wantsSound;
         return options;
+    }
+
+    /// <summary>
+    /// Steht der Ton des Spiels im Mixer? Die Spielaufnahme bringt ihn selbst mit. Beim ganzen Bildschirm gibt es keine, dort kommt er wie
+    /// der von Discord direkt vom Programm.
+    /// </summary>
+    public void SetSound(Settings settings)
+    {
+        var wanted = settings.Sources.Any(s => s.IsGame);
+        if (wanted == _wantsSound)
+        {
+            return;
+        }
+
+        _wantsSound = wanted;
+        if (Game != 0)
+        {
+            Update(Game, GameOptions(settings));
+        }
+        else if (wanted)
+        {
+            var data = ObsCore.Data(SoundOptions());
+            _sound = Obs.obs_source_create(Platform.ProgramSound, "Spiel (Ton)", data, 0);
+            Obs.obs_data_release(data);
+            if (_sound == 0)
+            {
+                // Erst ab Windows 10 2004
+                Log.Write("Den Ton einzelner Programme kann dieses Windows nicht aufnehmen");
+                return;
+            }
+
+            Obs.obs_source_set_audio_mixers(_sound, 0);
+            Obs.obs_set_output_source(SoundChannel, _sound);
+        }
+    }
+
+    private JsonObject SoundOptions() => new() { ["window"] = _window, ["priority"] = 2 };
+
+    /// <summary>Der Mixer hat die Quelle losgelassen und braucht sie nicht mehr.</summary>
+    public void DropUnusedSound()
+    {
+        if (!_wantsSound && _sound != 0)
+        {
+            Obs.obs_set_output_source(SoundChannel, 0);
+            Obs.obs_source_release(_sound);
+            _sound = 0;
+        }
+    }
+
+    private static void Update(nint source, JsonObject options)
+    {
+        var data = ObsCore.Data(options);
+        Obs.obs_source_update(source, data);
+        Obs.obs_data_release(data);
     }
 
     public void SetWindow(Settings settings, Game? game)
     {
         var window = game is null ? "" : $"{Encode(game.Title)}:{Encode(game.WindowClass)}:{Encode(game.Exe)}";
-        if (Game == 0 || window == _window)
+        if (window == _window)
         {
             return;
         }
 
         _window = window;
-        var data = ObsCore.Data(GameOptions(settings, window));
-        Obs.obs_source_update(Game, data);
-        Obs.obs_data_release(data);
+        if (Game != 0)
+        {
+            Update(Game, GameOptions(settings));
+        }
+
+        if (_sound != 0)
+        {
+            Update(_sound, SoundOptions());
+        }
     }
 
     /// <summary>So schreibt OBS Fenster auf („Titel:Klasse:exe“).</summary>
@@ -125,6 +198,8 @@ internal sealed class Scene : IDisposable
             }
         }
 
+        _wantsSound = false;
+        DropUnusedSound();
         Obs.obs_scene_release(_scene);
         foreach (var source in new[] { Game, _monitor })
         {
@@ -148,4 +223,6 @@ internal static class Platform
 
     /// <summary>Unter Linux gibt es keine Spielaufnahme, dort steht ein Fensterfoto dafür.</summary>
     public static string GameCapture => OperatingSystem.IsWindows() ? "game_capture" : "xcomposite_input";
+
+    public static string ProgramSound => OperatingSystem.IsWindows() ? "wasapi_process_output_capture" : "pulse_output_capture";
 }

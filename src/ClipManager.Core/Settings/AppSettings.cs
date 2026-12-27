@@ -279,6 +279,12 @@ public sealed class AppSettings
     /// <summary>Clippy hat den Autostart von OBS ausgeschaltet, weil es selbst aufnimmt. Beim Zurückschalten kommt er wieder.</summary>
     public bool ObsAutostartOff { get; set; }
 
+    /// <summary>
+    /// Kopie dessen, was in der Datei des Mini-Programms zur Aufnahme steht. War zwischendurch eine ältere Clippy-Version da, ist es dort weg,
+    /// und ohne diese Kopie würde nach dem Update einfach nicht mehr aufgenommen. null = nie eingeschaltet.
+    /// </summary>
+    public OwnRecordingMemory? OwnRecording { get; set; }
+
     public static Dictionary<DiscordTier, int> DefaultLimits() => new()
     {
         [DiscordTier.Free] = 20,
@@ -316,3 +322,6 @@ public sealed class AppSettings
     public static bool PathsEqual(string a, string b) =>
         string.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>Siehe <see cref="AppSettings.OwnRecording"/>.</summary>
+public sealed record OwnRecordingMemory(bool On, string ClipSound, double ClipSoundVolume);

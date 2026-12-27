@@ -38,6 +38,12 @@ public static class ToastMini
         {
             FillFromClippy(config);
             config.Save(ToastConfig.DefaultPath);
+            var recording = new OwnRecordingMemory(config.Recording, config.ClipSound, config.ClipSoundVolume);
+            if (App.Settings.OwnRecording != recording && (config.Recording || App.Settings.OwnRecording is not null))
+            {
+                App.Settings.OwnRecording = recording;
+                App.SaveSettings();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -95,6 +101,12 @@ public static class ToastMini
         try
         {
             var config = Load();
+            if (!config.KnowsRecording && App.Settings.OwnRecording is { On: true } before)
+            {
+                Log.Info("Aufnahme: nach einer älteren Version wieder eingeschaltet");
+                (config.Recording, config.Autostart, config.ClipSound, config.ClipSoundVolume) = (true, true, before.ClipSound, before.ClipSoundVolume);
+            }
+
             if (!config.Active || !IsAvailable)
             {
                 return;

@@ -92,6 +92,11 @@ public sealed class ToastConfig
     /// <summary>0 bis 100.</summary>
     public double ClipSoundVolume { get; set; } = 100;
 
+    /// <summary>
+    /// Steht die Aufnahme überhaupt in der Datei? Eine ältere Clippy-Version kennt sie nicht und lässt sie beim Speichern weg.
+    /// </summary>
+    public bool KnowsRecording { get; private set; }
+
     /// <summary>Das Mini-Programm hat etwas zu tun.</summary>
     public bool Active => Enabled || MicEnabled || StartEnabled || Recording;
 
@@ -395,6 +400,7 @@ public sealed class ToastConfig
         c.StartBoxOpacity = Num("startkastendeckkraft", c.StartBoxOpacity);
         c.StartTextColor = Str("startschrift", c.StartTextColor);
         c.StartDot = Flag("startpunkt", c.StartDot);
+        c.KnowsRecording = values.ContainsKey("aufnahme");
         c.Recording = Flag("aufnahme", c.Recording);
         c.ClipSound = Str("clipton", c.ClipSound);
         c.ClipSoundVolume = Num("cliptonlaut", c.ClipSoundVolume);

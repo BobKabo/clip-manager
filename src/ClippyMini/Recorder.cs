@@ -17,8 +17,12 @@ internal static unsafe class Recorder
 
     private static IntPtr _process, _wait, _window;
     private static uint _doneMessage;
-    private static int _failures;
+    private static int _failures, _busy, _silent;
     private static long _started;
+    private static DateTime _alive;
+
+    /// <summary>Dort schreibt die Aufnahme alle paar Sekunden, dass sie noch lebt.</summary>
+    private static readonly string StatusFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", "aufnahme-stand.txt");
 
     private static string Exe => Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory, "rekorder", "ClippyRekorder.exe");
 
@@ -33,7 +37,7 @@ internal static unsafe class Recorder
     public static uint Start(IntPtr window, uint doneMessage)
     {
         (Wanted, _window, _doneMessage) = (true, window, doneMessage);
-        _failures = 0;
+        (_failures, _busy) = (0, 0);
         return Launch();
     }
 
@@ -42,8 +46,41 @@ internal static unsafe class Recorder
     {
         Wanted = false;
         State = ("", "", "");
-        Send("""{"cmd":"quit"}""");
+        var quit = OpenEventW(0x2, 0, "Local\\ClippyRekorderBeenden");
+        if (quit != IntPtr.Zero)
+        {
+            SetEvent(quit);
+            CloseHandle(quit);
+        }
+        else
+        {
+            // Läuft vielleicht als Administrator
+            Send("""{"cmd":"quit"}""");
+        }
+
         Release();
+    }
+
+    /// <summary>
+    /// Alle 30 Sekunden: Lebt sie noch? Hängt sie im Grafiktreiber fest, merkt das sonst niemand, bis der wichtige Clip fehlt. Verglichen wird nur,
+    /// ob sich die Datei seit dem letzten Mal geändert hat, so stört es nicht, wenn der PC geschlafen hat.
+    /// </summary>
+    public static void CheckAlive()
+    {
+        if (_process == IntPtr.Zero)
+        {
+            return;
+        }
+
+        var written = File.GetLastWriteTimeUtc(StatusFile);
+        _silent = written == _alive ? _silent + 1 : 0;
+        _alive = written;
+        if (_silent >= 3)
+        {
+            Log.Write("Die Aufnahme antwortet nicht mehr und wird neu gestartet");
+            _silent = 0;
+            TerminateProcess(_process, 1);
+        }
     }
 
     /// <returns>0 = läuft, sonst in so vielen Millisekunden nochmal versuchen.</returns>
@@ -63,7 +100,9 @@ internal static unsafe class Recorder
 
         var info = new StartupInfo { Size = (uint)sizeof(StartupInfo) };
         ProcessInfo process;
-        var line = $"\"{Exe}\"\0".ToCharArray();
+
+        // Nach einem Neustart soll sie nicht von selbst wieder loslegen, wenn man sie angehalten hatte
+        var line = $"\"{Exe}\"{(State.Name == "paused" ? " --pausiert" : "")}\0".ToCharArray();
         fixed (char* p = line)
         {
             // 0x08000000 = ohne Konsole, 0x20 = normale Priorität
@@ -77,7 +116,7 @@ internal static unsafe class Recorder
 
         CloseHandle(process.Thread);
         _process = process.Process;
-        _started = Environment.TickCount64;
+        (_started, _silent) = (Environment.TickCount64, 0);
         IntPtr wait;
         RegisterWaitForSingleObject(&wait, _process, &OnExit, IntPtr.Zero, 0xFFFFFFFF, 8);
         _wait = wait;
@@ -110,11 +149,19 @@ internal static unsafe class Recorder
 
         if (code == ExitRunning)
         {
-            // Übrig von einem früheren Mini-Programm. Sobald sie weg ist, übernimmt wieder unsere
-            return 20000;
+            // Übrig von einem früheren Mini-Programm, oder gerade aus- und wieder eingeschaltet und die alte schreibt noch ihren Clip fertig.
+            // Sobald sie weg ist, übernimmt unsere
+            return _busy++ < 5 ? 2000u : 20000u;
         }
 
+        _busy = 0;
+
         Log.Write($"Aufnahme beendet, Code 0x{code:X}");
+        if (State.Name == "paused")
+        {
+            return Retry();
+        }
+
         State = ("failed", "", State.Error.Length > 0 ? State.Error : "Die Aufnahme hat sich beendet und startet gleich neu.");
         return Retry();
     }
@@ -145,7 +192,8 @@ internal static unsafe class Recorder
     /// <summary>Befehl an die Aufnahme (JSON-Zeile). Eine Antwort braucht hier niemand.</summary>
     public static bool Send(string line)
     {
-        var pipe = CreateFileW(@"\\.\pipe\ClippyRekorder", 0x40000000 | 0x80000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        // 0x110000: Die andere Seite darf sehen, wer wir sind, aber nichts in unserem Namen tun
+        var pipe = CreateFileW(PipeName, 0x40000000 | 0x80000000, 0, IntPtr.Zero, 3, 0x110000, IntPtr.Zero);
         if (pipe == new IntPtr(-1))
         {
             return false;
@@ -160,6 +208,32 @@ internal static unsafe class Recorder
 
         CloseHandle(pipe);
         return written == bytes.Length;
+    }
+
+    /// <summary>Die Pipe heißt für jeden Benutzer und jede Anmeldung anders.</summary>
+    private static readonly string PipeName = ReadPipeName();
+
+    private static string ReadPipeName()
+    {
+        uint session = 0, needed;
+        ProcessIdToSessionId(GetCurrentProcessId(), &session);
+        var user = "";
+        IntPtr token;
+        if (OpenProcessToken(GetCurrentProcess(), 0x8, &token) != 0)
+        {
+            // TokenUser: ein Zeiger auf die Kennung, dahinter liegt sie selbst
+            var data = stackalloc byte[256];
+            char* text;
+            if (GetTokenInformation(token, 1, data, 256, &needed) != 0 && ConvertSidToStringSidW(*(IntPtr*)data, &text) != 0)
+            {
+                user = new string(text);
+                LocalFree((IntPtr)text);
+            }
+
+            CloseHandle(token);
+        }
+
+        return $@"\\.\pipe\ClippyRekorder-{session}-{user}";
     }
 
     /// <summary>So steht es im Menü und am Symbol neben der Uhr.</summary>

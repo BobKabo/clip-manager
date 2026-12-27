@@ -128,6 +128,15 @@ internal static unsafe class Win32
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern int CreateProcessW(string? app, char* line, IntPtr processAttributes,
         IntPtr threadAttributes, int inherit, uint flags, IntPtr environment, string? folder, StartupInfo* startup, ProcessInfo* process);
+    [DllImport("kernel32.dll")] public static extern int TerminateProcess(IntPtr process, uint code);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr OpenEventW(uint access, int inherit, string name);
+    [DllImport("kernel32.dll")] public static extern int SetEvent(IntPtr handle);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
+    [DllImport("kernel32.dll")] public static extern int ProcessIdToSessionId(uint pid, uint* session);
+    [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr memory);
+    [DllImport("advapi32.dll")] public static extern int OpenProcessToken(IntPtr process, uint access, IntPtr* token);
+    [DllImport("advapi32.dll")] public static extern int GetTokenInformation(IntPtr token, int kind, void* data, uint size, uint* needed);
+    [DllImport("advapi32.dll")] public static extern int ConvertSidToStringSidW(IntPtr sid, char** text);
     [DllImport("kernel32.dll")] public static extern int GetExitCodeProcess(IntPtr process, uint* code);
     [DllImport("kernel32.dll")] public static extern int RegisterWaitForSingleObject(IntPtr* wait, IntPtr handle, delegate* unmanaged<IntPtr, byte, void> callback,
         IntPtr context, uint ms, uint flags);

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ClipManager.Core;
+using ClipManager.Core.Media;
 using ClipManager.Core.Obs;
 using ClipManager.Core.Recording;
 using ClipManager.ObsSetup;
@@ -38,6 +39,27 @@ public partial class RecordingImportWindow : FluentWindow
         AutostartHint.Text = "Sonst wollen beide gleichzeitig ans Spiel. Beim Zurückschalten geht es wieder an."
             + (App.Settings.ObsSetup?.RunAsAdmin == true ? " Windows fragt dabei einmal nach, weil OBS bei dir als Admin startet." : "");
         Show(scenes.Count > 0);
+        Loaded += async (_, _) => await FindNvidiaAsync();
+    }
+
+    private bool _nvidia;
+
+    /// <summary>Den Kodierer schreibt OBS im einfachen Modus nur auf, wenn man ihn umgestellt hat. Sonst hängt er von der Grafikkarte ab.</summary>
+    private async Task FindNvidiaAsync()
+    {
+        try
+        {
+            _nvidia = (await App.GetFfmpegStatusAsync()).Nvidia == GpuEncoderState.Available;
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Grafikkarte erkennen", ex);
+        }
+
+        if (_nvidia && IsVisible)
+        {
+            Show(ScenesCombo.Items.Count > 0);
+        }
     }
 
     /// <summary>Das Übernommene, null = nichts aus OBS nehmen.</summary>
@@ -60,7 +82,7 @@ public partial class RecordingImportWindow : FluentWindow
 
         try
         {
-            _read = ObsImport.Read(_root, profile.Id, scenes.Id);
+            _read = ObsImport.Read(_root, profile.Id, scenes.Id, _nvidia);
         }
         catch (Exception ex)
         {
@@ -80,7 +102,7 @@ public partial class RecordingImportWindow : FluentWindow
             return;
         }
 
-        FillNames(_read.Config, profile.Id);
+        FillNames(_read);
         foreach (var (label, value) in RecordingSummary.Of(_read, ObsInstall.Monitors().Select(m => (m.Id, m.Name)).ToList()))
         {
             var row = TakenGrid.RowDefinitions.Count;
@@ -112,14 +134,13 @@ public partial class RecordingImportWindow : FluentWindow
     }
 
     /// <summary>Hat eine Spur in OBS keinen Namen, aber in Clippy, gilt der aus Clippy.</summary>
-    private static void FillNames(RecordingConfig config, string profile)
+    private static void FillNames(ObsImportResult import)
     {
-        var ini = IniFile.Load(System.IO.Path.Combine(ObsConfigWriter.DefaultConfigRoot, "basic", "profiles", profile, "basic.ini"));
-        foreach (var (index, track) in config.Audio.Tracks.Index())
+        foreach (var index in import.UnnamedTracks)
         {
-            if (string.IsNullOrWhiteSpace(ini.GetText("AdvOut", $"Track{index + 1}Name")) && App.Settings.TrackNames.TryGetValue(index, out var name) && name.Length > 0)
+            if (App.Settings.TrackNames.TryGetValue(index, out var name) && name.Length > 0)
             {
-                track.Name = name;
+                import.Config.Audio.Tracks[index].Name = name;
             }
         }
     }

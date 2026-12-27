@@ -22,7 +22,7 @@ internal sealed class Mixer : IDisposable
     /// <summary>Alle Quellen, die ein Mikro (oder anderer Eingang) sind.</summary>
     public IEnumerable<Strip> Microphones => _strips.Where(s => s.Wanted.ObsId is "wasapi_input_capture" or "pulse_input_capture");
 
-    /// <param name="game">Die Spielaufnahme. Den Ton des Spiels liefert sie selbst, er ist keine eigene Quelle.</param>
+    /// <param name="game">Von hier kommt der Ton des Spiels (<see cref="Scene.GameSound"/>), die Quelle gehört der Szene.</param>
     public void Apply(IReadOnlyList<AudioSource> wanted, nint game)
     {
         foreach (var gone in _strips.Where(s => !wanted.Any(w => w.Key == s.Wanted.Key && w.ObsId == s.Wanted.ObsId)
@@ -112,7 +112,7 @@ internal sealed class Strip(AudioSource wanted, nint source, uint channel) : IDi
 
     public nint Source { get; } = source;
 
-    /// <summary>0 = hängt am Bild (Ton des Spiels).</summary>
+    /// <summary>0 = gehört der Szene (Ton des Spiels).</summary>
     public uint Channel { get; } = channel;
 
     public Meter? Meter { get; private set; }
@@ -124,7 +124,7 @@ internal sealed class Strip(AudioSource wanted, nint source, uint channel) : IDi
         if (!first && !wanted.IsGame && !JsonNode.DeepEquals(old.Settings, wanted.Settings))
         {
             var data = ObsCore.Data(wanted.Settings);
-            Obs.obs_source_update(Source, data);
+            Obs.obs_source_reset_settings(Source, data);
             Obs.obs_data_release(data);
         }
 
@@ -153,9 +153,8 @@ internal sealed class Strip(AudioSource wanted, nint source, uint channel) : IDi
             RemoveFilters();
             foreach (var filter in wanted)
             {
-                ObsCore.LoadFor(filter.Id);
                 var data = ObsCore.Data(filter.Settings);
-                var handle = Obs.obs_source_create_private(filter.Id, filter.Name, data);
+                var handle = ObsCore.CanUse(filter.Id, filter.Settings) ? Obs.obs_source_create_private(filter.Id, filter.Name, data) : 0;
                 Obs.obs_data_release(data);
                 if (handle == 0)
                 {
@@ -185,7 +184,7 @@ internal sealed class Strip(AudioSource wanted, nint source, uint channel) : IDi
             if (!JsonNode.DeepEquals(old.Settings, wanted[i].Settings))
             {
                 var data = ObsCore.Data(wanted[i].Settings);
-                Obs.obs_source_update(handle, data);
+                Obs.obs_source_reset_settings(handle, data);
                 Obs.obs_data_release(data);
             }
 
@@ -230,7 +229,11 @@ internal sealed class Strip(AudioSource wanted, nint source, uint channel) : IDi
     {
         Measure(false);
         RemoveFilters();
-        if (!Wanted.IsGame)
+        if (Wanted.IsGame)
+        {
+            Obs.obs_source_set_audio_mixers(Source, 0);
+        }
+        else
         {
             Obs.obs_source_release(Source);
         }

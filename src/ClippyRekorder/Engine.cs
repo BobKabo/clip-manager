@@ -56,7 +56,8 @@ internal sealed class Engine
     /// <summary>Wird gerade ein Clip geschrieben, steht hier, wovon.</summary>
     private sealed record SaveJob(string? Game, string? Title, long Started);
 
-    public Engine(Settings settings) => _settings = settings;
+    /// <param name="paused">War vor einem Neustart pausiert, dann bleibt es dabei.</param>
+    public Engine(Settings settings, bool paused) => (_settings, _paused) = (settings, paused);
 
     /// <summary>Clippy fragt gerade eine neue Taste ab: Beim Einstellen drückt man vielleicht die alte.</summary>
     public volatile bool HotkeysOff;
@@ -162,7 +163,7 @@ internal sealed class Engine
             return;
         }
 
-        _mixer.Apply(settings.Sources, _scene.Game);
+        ApplySound(_scene);
         if (settings.ClipFolder != old.ClipFolder)
         {
             _buffer?.SetFolder(settings.ClipFolder);
@@ -195,13 +196,22 @@ internal sealed class Engine
         _fast = true;
         SetSpeed(fast: false);
         _scene = new Scene(_settings, _size);
-        _mixer.Apply(_settings.Sources, _scene.Game);
+        ApplySound(_scene);
         _games.Forget();
         _rebuild = false;
         Update();
     }
 
     private bool _rebuild;
+
+    private void ApplySound(Scene scene)
+    {
+        VstGuard.Forget(_settings);
+        scene.SetSound(_settings);
+        _mixer.Apply(_settings.Sources, scene.GameSound);
+        scene.DropUnusedSound();
+        MeasureOnlyIfWanted();
+    }
 
     private void SetSpeed(bool fast)
     {
@@ -397,6 +407,7 @@ internal sealed class Engine
         var asleep = now - _lastTick > 15000;
         _lastTick = now;
         _ticks++;
+        VstGuard.Settle();
 
         if (asleep)
         {
@@ -679,6 +690,7 @@ internal sealed class Engine
             StopBuffer();
             _mixer.Dispose();
             _scene?.Dispose();
+            VstGuard.Settle(always: true);
             ObsCore.Stop();
         }
         catch (Exception ex)

@@ -918,6 +918,7 @@ public partial class MainWindow : FluentWindow
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         SaveBounds();
+        Recording.OwnRecorder.Flush(); // Gerade noch an einem Regler gezogen
         base.OnClosing(e);
     }
 

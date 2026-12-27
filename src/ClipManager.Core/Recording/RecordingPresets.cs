@@ -62,7 +62,8 @@ public static class RecordingPresets
             return $"{rate} {level:0}";
         }
 
-        return Number("bitrate") is { } bitrate ? $"{rate} {(bitrate / 1000).ToString("0.#", German)} Mbit/s".Trim() : rate.Length > 0 ? rate : "Standard";
+        // Bei fester Qualität steht oft noch eine Bitrate daneben, die gar nicht gilt
+        return rate is not ("CQP" or "CQ" or "CRF" or "ICQ" or "LA_ICQ" or "CQVBR" or "QVBR") && Number("bitrate") is { } bitrate ? $"{rate} {(bitrate / 1000).ToString("0.#", German)} Mbit/s".Trim() : rate.Length > 0 ? rate : "Standard";
     }
 
     private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");

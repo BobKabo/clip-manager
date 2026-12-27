@@ -123,6 +123,26 @@ public static class ObsConfigReader
         return Read(root, start);
     }
 
+    /// <summary>Mit welcher Hauptversion OBS zuletzt lief, 0 = unbekannt.</summary>
+    public static int MajorVersion(string root)
+    {
+        var file = Path.Combine(root, "global.ini");
+        return File.Exists(file) && uint.TryParse(IniFile.Load(file).Get("General", "LastVersion"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var version)
+            ? (int)(version >> 24) : 0;
+    }
+
+    /// <summary>
+    /// Tasten zum Speichern des Replaypuffers, null = nie eingestellt. Bis OBS 32 stehen sie unter „ReplayBuffer“. OBS 33 übernimmt sie einmal
+    /// nach „OBSBasic.SaveReplayBuffer“ und schaut danach nur noch dort, der alte Eintrag bleibt liegen.
+    /// </summary>
+    public static JsonArray? ClipHotkeys(IniFile ini, int obsMajorVersion)
+    {
+        JsonArray? Bindings(string entry, string name) => ini.GetText("Hotkeys", entry) is { Length: > 0 } json && JsonNode.Parse(json) is JsonObject all ? all[name] as JsonArray : null;
+        JsonArray? Old() => Bindings("ReplayBuffer", "ReplayBuffer.Save");
+        JsonArray? New() => Bindings("OBSBasic.SaveReplayBuffer", "bindings");
+        return obsMajorVersion >= 33 ? New() ?? Old() : Old() ?? New();
+    }
+
     /// <summary>
     /// Einrichtung aus den OBS-Dateien: das in <paramref name="saved"/> gemerkte Profil (sonst „Clippy“).
     /// Felder, die OBS nicht kennt (Namen, Start-Optionen), kommen aus <paramref name="saved"/>.
@@ -186,8 +206,8 @@ public static class ObsConfigReader
                 o = o with { ImportedTracks = tracks };
             }
 
-            if (ini.Get("Hotkeys", "OBSBasic.SaveReplayBuffer") is { Length: > 0 } hotkeyJson
-                && (JsonNode.Parse(hotkeyJson)?["bindings"] as JsonArray)?.FirstOrDefault() is JsonObject binding)
+            var hotkeys = ClipHotkeys(ini, MajorVersion(root));
+            if (hotkeys?.FirstOrDefault() is JsonObject binding)
             {
                 var key = (string?)binding["key"] ?? "";
                 o = o with
@@ -199,7 +219,7 @@ public static class ObsConfigReader
                     HotkeyLabel = key == saved?.Hotkey ? saved.HotkeyLabel : null,
                 };
             }
-            else if (ini.Get("Hotkeys", "OBSBasic.SaveReplayBuffer") is not null || imported)
+            else if (hotkeys is not null || imported)
             {
                 o = o with { Hotkey = "", HotkeyLabel = null };
             }

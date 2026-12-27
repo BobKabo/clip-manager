@@ -15,6 +15,9 @@ public sealed record ObsImportResult(RecordingConfig Config, IReadOnlyList<strin
     /// <summary>Ton aus dem Skript <c>clip-ton.lua</c>, null = Skript nicht eingerichtet.</summary>
     public string? ClipSound { get; init; }
     public int ClipSoundVolume { get; init; } = 100;
+
+    /// <summary>Spuren (ab 0), die in OBS keinen eigenen Namen haben.</summary>
+    public IReadOnlyList<int> UnnamedTracks { get; init; } = [];
 }
 
 /// <summary>
@@ -53,7 +56,8 @@ public static class ObsImport
     /// <summary>null = Profil gibt es nicht oder ist nicht lesbar.</summary>
     /// <param name="root">Ordner der OBS-Einstellungen (<c>%AppData%\obs-studio</c>).</param>
     /// <param name="scenesFile">Dateiname der Szenensammlung ohne „.json“.</param>
-    public static ObsImportResult? Read(string root, string profileDir, string scenesFile)
+    /// <param name="nvidia">Hat dieser PC eine NVIDIA-Karte? OBS nimmt sie im einfachen Modus dann von selbst, ohne es aufzuschreiben.</param>
+    public static ObsImportResult? Read(string root, string profileDir, string scenesFile, bool nvidia = false)
     {
         var profile = Path.Combine(root, "basic", "profiles", profileDir);
         var basic = Path.Combine(profile, "basic.ini");
@@ -64,7 +68,7 @@ public static class ObsImport
 
         var scenesPath = ObsConfigWriter.SceneCollectionPath(root, scenesFile);
         return Convert(IniFile.Load(basic), LoadJson(Path.Combine(profile, "recordEncoder.json")), LoadJson(Path.Combine(profile, "streamEncoder.json")),
-            LoadJson(scenesPath), profileDir, scenesFile);
+            LoadJson(scenesPath), profileDir, scenesFile, nvidia, ObsConfigReader.MajorVersion(root));
     }
 
     private static JsonObject? LoadJson(string path)
@@ -79,16 +83,17 @@ public static class ObsImport
         }
     }
 
-    public static ObsImportResult Convert(IniFile ini, JsonObject? recordEncoder, JsonObject? streamEncoder, JsonObject? scenes, string profileDir = "", string scenesFile = "")
+    public static ObsImportResult Convert(IniFile ini, JsonObject? recordEncoder, JsonObject? streamEncoder, JsonObject? scenes, string profileDir = "", string scenesFile = "",
+        bool nvidia = false, int obsVersion = 0)
     {
         var notes = new List<string>();
         var config = new RecordingConfig();
         var simple = !Text(ini, "Output", "Mode", "Simple").Equals("Advanced", StringComparison.OrdinalIgnoreCase);
         ReadVideo(ini, config.Video);
-        ReadOutput(ini, simple, config, recordEncoder, streamEncoder, notes);
+        ReadOutput(ini, simple, config, recordEncoder, streamEncoder, nvidia, notes);
         config.Audio.SampleRate = Number(ini, "Audio", "SampleRate", 48000);
         config.Audio.Speakers = Text(ini, "Audio", "ChannelSetup", "Stereo");
-        config.Hotkeys.Clip = ReadHotkey(ini);
+        config.Hotkeys.Clip = ReadHotkey(ini, obsVersion);
 
         var tracks = ReadTracks(ini, simple, config);
         ReadScenes(scenes, config, tracks, notes);
@@ -104,6 +109,7 @@ public static class ObsImport
         return new ObsImportResult(config, notes)
         {
             ProfileName = name, ScenesName = scenesName, ClipSound = sound?.Path, ClipSoundVolume = sound?.Volume ?? 100,
+            UnnamedTracks = [.. tracks.Where(t => TrackName(ini, t.Key) is null).Select(t => t.Value)],
         };
     }
 
@@ -129,13 +135,25 @@ public static class ObsImport
         video.Format = Text(ini, "Video", "ColorFormat", "NV12");
         video.Space = Text(ini, "Video", "ColorSpace", "709");
         video.Range = Text(ini, "Video", "ColorRange", "Partial");
+        video.SdrWhite = Number(ini, "Video", "SdrWhiteLevel", 300);
+        video.HdrPeak = Number(ini, "Video", "HdrNominalPeakLevel", 1000);
     }
 
-    private static void ReadOutput(IniFile ini, bool simple, RecordingConfig config, JsonObject? recordEncoder, JsonObject? streamEncoder, List<string> notes)
+    private static void ReadOutput(IniFile ini, bool simple, RecordingConfig config, JsonObject? recordEncoder, JsonObject? streamEncoder, bool nvidia, List<string> notes)
     {
         var section = simple ? "SimpleOutput" : "AdvOut";
         config.Clip.Seconds = Math.Clamp(Number(ini, section, "RecRBTime", 20), 5, 3600);
         config.Clip.Folder = Text(ini, section, simple ? "FilePath" : "RecFilePath", "").Replace('/', '\\');
+        if (config.Clip.Folder.Length == 0)
+        {
+            // Nie umgestellt: Dann steht er nicht in der Datei, und OBS nimmt den Videos-Ordner
+            config.Clip.Folder = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+            if (config.Clip.Folder.Length == 0)
+            {
+                notes.Add("In OBS ist kein Ordner für die Clips eingestellt. Such dir unter „Clip“ einen aus.");
+            }
+        }
+
         config.Clip.Extension = Text(ini, section, "RecFormat2", "hybrid_mp4") switch
         {
             "mkv" => "mkv",
@@ -144,14 +162,14 @@ public static class ObsImport
         };
         if (simple)
         {
-            config.Encoder = SimpleEncoder(ini, config.Video);
+            config.Encoder = SimpleEncoder(ini, config.Video, nvidia);
             config.Audio.Encoder = Text(ini, section, "RecAudioEncoder", "aac") == "opus" ? "ffmpeg_opus" : "";
         }
         else
         {
             var id = Text(ini, section, "RecEncoder", "none");
             var fromStream = id.Equals("none", StringComparison.OrdinalIgnoreCase);
-            if (Text(ini, section, "RecType", "Standard") != "Standard")
+            if (IsCustomOutput(ini))
             {
                 notes.Add("In OBS nimmst du über „Benutzerdefinierte Ausgabe (FFmpeg)“ auf. Das gibt es hier nicht, Clippy nimmt dafür deine Encoder-Einstellungen aus dem Bereich Streaming.");
                 fromStream = true;
@@ -173,6 +191,9 @@ public static class ObsImport
         config.Clip.MaxMegabytes = HasFixedRate(config.Encoder.Settings) ? 0 : Number(ini, section, "RecRBSize", DefaultBufferMegabytes);
     }
 
+    /// <summary>„Benutzerdefinierte Ausgabe (FFmpeg)“ im erweiterten Modus.</summary>
+    private static bool IsCustomOutput(IniFile ini) => Text(ini, "AdvOut", "RecType", "Standard") != "Standard";
+
     private static bool HasFixedRate(JsonObject encoder) =>
         Value(encoder["rate_control"], "CBR").ToUpperInvariant() is "CBR" or "VBR" or "ABR";
 
@@ -189,11 +210,11 @@ public static class ObsImport
     }
 
     /// <summary>Der einfache Modus hat keine eigene Encoder-Datei, OBS rechnet die Werte aus der Qualität aus. Hier genauso.</summary>
-    private static RecordingEncoder SimpleEncoder(IniFile ini, RecordingVideo video)
+    private static RecordingEncoder SimpleEncoder(IniFile ini, RecordingVideo video, bool nvidia)
     {
         var quality = Text(ini, "SimpleOutput", "RecQuality", "Stream");
         var stream = quality is "Stream" or "Lossless";
-        var name = Text(ini, "SimpleOutput", stream ? "StreamEncoder" : "RecEncoder", "x264");
+        var name = Text(ini, "SimpleOutput", stream ? "StreamEncoder" : "RecEncoder", nvidia ? "nvenc" : "x264");
         var id = name switch
         {
             "qsv" => "obs_qsv11_v2", "qsv_av1" => "obs_qsv11_av1", "amd" => "h264_texture_amf", "amd_hevc" => "h265_texture_amf", "amd_av1" => "av1_texture_amf",
@@ -220,7 +241,7 @@ public static class ObsImport
         var lowCpu = name == "x264_lowcpu";
         var level = (quality == "HQ" ? 16 : 23) - (lowCpu ? 2 : 0);
         var diagonal = Math.Sqrt((double)video.OutputWidth * video.OutputWidth + (double)video.OutputHeight * video.OutputHeight);
-        level -= (int)((1 - Math.Min(1500, diagonal) / 1500) * 10);
+        level -= (int)((1 - Math.Min(2000, diagonal) / 2000) * 10);
         if (id == "obs_x264")
         {
             (settings["rate_control"], settings["crf"], settings["preset"]) = ("CRF", level, lowCpu ? "ultrafast" : "veryfast");
@@ -266,13 +287,11 @@ public static class ObsImport
         return new RecordingEncoder { Id = now, Settings = settings };
     }
 
-    private static RecordingHotkey? ReadHotkey(IniFile ini)
+    private static RecordingHotkey? ReadHotkey(IniFile ini, int obsVersion)
     {
         try
         {
-            var json = ini.GetText("Hotkeys", "OBSBasic.SaveReplayBuffer") is { Length: > 0 } now ? JsonNode.Parse(now)?["bindings"]
-                : ini.GetText("Hotkeys", "ReplayBuffer") is { Length: > 0 } before ? JsonNode.Parse(before)?["ReplayBuffer.Save"] : null;
-            if ((json as JsonArray)?.OfType<JsonObject>().FirstOrDefault() is { } binding && Value(binding["key"], "") is { Length: > 0 } key)
+            if (ObsConfigReader.ClipHotkeys(ini, obsVersion)?.OfType<JsonObject>().FirstOrDefault() is { } binding && Value(binding["key"], "") is { Length: > 0 } key)
             {
                 return new RecordingHotkey
                 {
@@ -293,8 +312,8 @@ public static class ObsImport
     /// </summary>
     private static Dictionary<int, int> ReadTracks(IniFile ini, bool simple, RecordingConfig config)
     {
-        var mask = simple && Text(ini, "SimpleOutput", "RecQuality", "Stream") == "Stream" ? 1
-            : Number(ini, simple ? "SimpleOutput" : "AdvOut", "RecTracks", 1);
+        var asStream = simple && Text(ini, "SimpleOutput", "RecQuality", "Stream") == "Stream";
+        var mask = asStream ? 1 : Number(ini, simple ? "SimpleOutput" : "AdvOut", !simple && IsCustomOutput(ini) ? "FFAudioMixes" : "RecTracks", 1);
         if ((mask & 0x3F) == 0)
         {
             mask = 1;
@@ -311,13 +330,17 @@ public static class ObsImport
             map[i] = config.Audio.Tracks.Count;
             config.Audio.Tracks.Add(new RecordingTrack
             {
-                Name = ini.GetText("AdvOut", $"Track{i + 1}Name") is { Length: > 0 } name ? name : i == 0 ? "Alles" : $"Spur {i + 1}",
-                Bitrate = simple ? Number(ini, "SimpleOutput", "ABitrate", 160) : Number(ini, "AdvOut", $"Track{i + 1}Bitrate", 160),
+                Name = TrackName(ini, i) ?? (i == 0 ? "Alles" : $"Spur {i + 1}"),
+
+                // Im einfachen Modus gilt die eingestellte Bitrate nur für „Wie Stream“, sonst nimmt OBS immer 192
+                Bitrate = asStream ? Number(ini, "SimpleOutput", "ABitrate", 160) : simple ? 192 : Number(ini, "AdvOut", $"Track{i + 1}Bitrate", 160),
             });
         }
 
         return map;
     }
+
+    private static string? TrackName(IniFile ini, int track) => ini.GetText("AdvOut", $"Track{track + 1}Name")?.Trim() is { Length: > 0 } name ? name : null;
 
     // ---------- Szene ----------
 
@@ -335,12 +358,17 @@ public static class ObsImport
         var visible = new List<JsonObject>();
         var hidden = new List<string>();
         Collect(current, all, visible, hidden, []);
+
+        // Hier ausgeblendet, in einer eingebetteten Szene aber zu hören
+        hidden = [.. hidden.Distinct().Where(name => visible.All(s => Value(s["name"], "") != name))];
         ReadPicture(visible, config.Video, notes);
 
         // Der Reihe nach wie im Mixer von OBS: erst die festen Geräte, dann die Quellen der Szene
         var fixedDevices = new[] { "DesktopAudioDevice1", "DesktopAudioDevice2", "AuxAudioDevice1", "AuxAudioDevice2", "AuxAudioDevice3", "AuxAudioDevice4" }
             .Select(k => scenes[k]).OfType<JsonObject>();
-        var game = visible.FirstOrDefault(s => Id(s) == "game_capture");
+        // Je Spiel eine eigene Spielaufnahme haben viele, aber nur bei manchen ist „Audio erfassen“ an
+        var games = visible.Where(s => Id(s) == "game_capture").ToList();
+        var game = games.Find(CapturesSound) ?? games.FirstOrDefault();
         foreach (var source in fixedDevices.Concat(visible))
         {
             var id = Id(source);
@@ -350,13 +378,13 @@ public static class ObsImport
                 case RecordingSourceKind.Microphone or RecordingSourceKind.Speakers or RecordingSourceKind.Program:
                     Add(config, source, id, tracks, notes);
                     break;
-                case "game_capture" when source == game && Flag(source["settings"]?["capture_audio"]):
+                case "game_capture" when source == game && CapturesSound(source):
                     Add(config, source, RecordingSourceKind.Game, tracks, notes);
                     break;
                 case "game_capture" when source != game:
                     notes.Add($"„{name}“: Clippy nimmt immer genau ein Spiel auf, eine zweite Spielaufnahme braucht es nicht.");
                     break;
-                case "window_capture" when Flag(source["settings"]?["capture_audio"]):
+                case "window_capture" when CapturesSound(source):
                     notes.Add($"„{name}“ (Fensteraufnahme) kommt nicht mit. Den Ton eines Programms kannst du als eigene Tonquelle hinzufügen.");
                     break;
                 default:
@@ -390,7 +418,7 @@ public static class ObsImport
         }
 
         // OBS speichert die unterste Quelle zuerst. Oben liegende zählen beim Bild mehr
-        foreach (var item in ((source["settings"]?["items"] as JsonArray)?.OfType<JsonObject>() ?? []).Reverse())
+        foreach (var item in ((Child(source["settings"], "items") as JsonArray)?.OfType<JsonObject>() ?? []).Reverse())
         {
             if (Flag(item["group_item_backup"]) || !all.TryGetValue(Value(item["name"], ""), out var child))
             {
@@ -400,7 +428,14 @@ public static class ObsImport
             var name = Value(item["name"], "");
             if (ObsValue.Flag(item["visible"]) == false)
             {
-                if (HasSound(child))
+                if (Id(child) is "scene" or "group")
+                {
+                    // Mit der Gruppe ist auch alles darin stumm
+                    var inside = new List<JsonObject>();
+                    Collect(name, all, inside, hidden, [.. seen]);
+                    hidden.AddRange(inside.Where(HasSound).Select(s => Value(s["name"], "")));
+                }
+                else if (HasSound(child))
                 {
                     hidden.Add(name);
                 }
@@ -416,7 +451,10 @@ public static class ObsImport
         }
     }
 
-    private static bool HasSound(JsonObject source) => Id(source) is RecordingSourceKind.Microphone or RecordingSourceKind.Speakers or RecordingSourceKind.Program;
+    private static bool HasSound(JsonObject source) => Id(source) is RecordingSourceKind.Microphone or RecordingSourceKind.Speakers or RecordingSourceKind.Program
+        || CapturesSound(source);
+
+    private static bool CapturesSound(JsonObject source) => Id(source) is "game_capture" or "window_capture" && Flag(Child(source["settings"], "capture_audio"));
 
     private static void ReadPicture(List<JsonObject> visible, RecordingVideo video, List<string> notes)
     {
@@ -508,7 +546,7 @@ public static class ObsImport
 
     private static (string Path, int Volume)? ReadClipSound(JsonObject? scenes)
     {
-        var script = (scenes?["modules"]?["scripts-tool"] as JsonArray)?.OfType<JsonObject>()
+        var script = (Child(scenes?["modules"], "scripts-tool") as JsonArray)?.OfType<JsonObject>()
             .FirstOrDefault(s => Value(s["path"], "").EndsWith("clip-ton.lua", StringComparison.OrdinalIgnoreCase));
         if (script is null)
         {
@@ -529,6 +567,9 @@ public static class ObsImport
 
     private static int Number(IniFile ini, string section, string key, int otherwise) =>
         int.TryParse(ini.Get(section, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : otherwise;
+
+    /// <summary>In fremden Dateien steht manchmal etwas anderes als erwartet, zum Beispiel eine Liste statt eines Objekts.</summary>
+    private static JsonNode? Child(JsonNode? node, string name) => (node as JsonObject)?[name];
 
     private static string Value(JsonNode? node, string otherwise) => ObsValue.Text(node) is { Length: > 0 } text ? text : otherwise;
 

@@ -61,7 +61,48 @@ public sealed class RecordingConfig
         }
     }
 
-    public static RecordingConfig? Parse(string json) => JsonSerializer.Deserialize<RecordingConfig>(json, Json);
+    /// <summary>Ein <c>null</c> in der Datei zählt wie „nicht angegeben“, dann gilt der Standard.</summary>
+    public static RecordingConfig? Parse(string json)
+    {
+        var root = JsonNode.Parse(json);
+        RemoveNulls(root);
+        return root.Deserialize<RecordingConfig>(Json);
+    }
+
+    private static void RemoveNulls(JsonNode? node)
+    {
+        if (node is JsonObject all)
+        {
+            foreach (var name in all.Where(p => p.Value is null).Select(p => p.Key).ToList())
+            {
+                all.Remove(name);
+            }
+
+            // Die Werte für OBS selbst gehen Clippy nichts an
+            foreach (var (name, value) in all)
+            {
+                if (!name.EndsWith("settings", StringComparison.OrdinalIgnoreCase))
+                {
+                    RemoveNulls(value);
+                }
+            }
+        }
+        else if (node is JsonArray list)
+        {
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                if (list[i] is null)
+                {
+                    list.RemoveAt(i);
+                }
+            }
+
+            foreach (var value in list)
+            {
+                RemoveNulls(value);
+            }
+        }
+    }
 
     public string Serialize() => JsonSerializer.Serialize(this, Json);
 
@@ -75,6 +116,19 @@ public sealed class RecordingConfig
     }
 
     public RecordingConfig Copy() => Parse(Serialize())!;
+
+    /// <summary>Was es in OBS nicht gibt, bleibt beim Übernehmen so, wie es der Nutzer hier eingestellt hatte.</summary>
+    public RecordingConfig KeepFrom(RecordingConfig? before)
+    {
+        if (before is not null)
+        {
+            (NotGames, AlwaysGames) = (before.NotGames, before.AlwaysGames);
+            (UnknownFullscreen, PauseWhenObsRuns, Clip.NameByGame) = (before.UnknownFullscreen, before.PauseWhenObsRuns, before.Clip.NameByGame);
+            Hotkeys.Pause = before.Hotkeys.Pause;
+        }
+
+        return this;
+    }
 
     /// <summary>Freie Kennung für eine neue Tonquelle.</summary>
     public string NewKey()
@@ -153,6 +207,10 @@ public sealed class RecordingVideo
     public string Format { get; set; } = "NV12";
     public string Space { get; set; } = "709";
     public string Range { get; set; } = "Partial";
+
+    /// <summary>Nur bei HDR: Helligkeit von normalem Weiß und vom hellsten Weiß, in nits.</summary>
+    public int SdrWhite { get; set; } = 300;
+    public int HdrPeak { get; set; } = 1000;
 
     [JsonIgnore]
     public double Fps => (double)FpsNum / Math.Max(1, FpsDen);

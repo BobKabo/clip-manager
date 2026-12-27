@@ -38,9 +38,16 @@ internal sealed class GameWatch
             SetTarget(null, settings, scene);
         }
 
+        // Gerade in Clippy als „kein Spiel“ eingetragen
+        if (Target is { } current && !IsAllowed(current, settings))
+        {
+            Log.Write($"Zählt nicht mehr als Spiel: {current.Name}");
+            SetTarget(null, settings, scene);
+        }
+
         // Erst beim zweiten Mal zählt es, sonst reicht schon ein kurz aufblitzendes Fenster
-        var found = GameFinder.InForeground([.. settings.NotGames, .. SoundPrograms(settings)], settings.AlwaysGames);
-        if (found is { Certain: false } && !settings.UnknownFullscreen)
+        var found = GameFinder.InForeground(settings.NotGames, settings.AlwaysGames);
+        if (found is not null && !IsAllowed(found, settings))
         {
             found = null;
         }
@@ -48,8 +55,8 @@ internal sealed class GameWatch
         var settled = found is not null && found.Path == _candidate;
         _candidate = found?.Path;
 
-        // Ein unbekanntes Vollbild-Programm verdrängt kein Spiel, das gerade aufgenommen wird
-        if (settled && (found!.Path != Target?.Path || found.Process != Target.Process) && (found.Certain || !IsHooked))
+        // Ein unbekanntes Vollbild-Programm verdrängt kein richtiges Spiel, das gerade aufgenommen wird
+        if (settled && (found!.Path != Target?.Path || found.Process != Target.Process) && (found.Certain || !IsHooked || Target is { Certain: false }))
         {
             Log.Write($"Spiel erkannt: {found.Name} ({found.Exe}){(found.Certain ? "" : ", nur wegen Vollbild")}");
             SetTarget(found, settings, scene);
@@ -69,7 +76,13 @@ internal sealed class GameWatch
         }
     }
 
-    /// <summary>Programme, die schon als Tonquelle im Mixer stecken (Discord, Spotify), sind kein Spiel.</summary>
+    /// <summary>
+    /// Was nur wegen Vollbild auffällt, zählt nicht, wenn es schon als Tonquelle im Mixer steckt (Discord, Spotify). Ein richtiges Spiel
+    /// schon: Manche nehmen seinen Ton genau so auf.
+    /// </summary>
+    private static bool IsAllowed(Game game, Settings settings) => !settings.NotGames.Contains(game.Exe, StringComparer.OrdinalIgnoreCase)
+        && (game.Certain || settings.UnknownFullscreen && !SoundPrograms(settings).Contains(game.Exe, StringComparer.OrdinalIgnoreCase));
+
     private static IEnumerable<string> SoundPrograms(Settings settings) => settings.Sources
         .Where(s => s.ObsId == "wasapi_process_output_capture")
         .Select(s => s.Settings["window"]?.ToString().Split(':').ElementAtOrDefault(2) ?? "").Where(exe => exe.Length > 0);

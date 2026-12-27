@@ -54,7 +54,7 @@ jobs:
 
       - name: Aufnahme testen
         shell: pwsh
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: pwsh -File src/ClippyRekorder/aufnahme-testen.ps1 -Programm publish -Out aufnahme-test -Obs (Get-Item "$([IO.Path]::GetTempPath())/obs-kern-*" | Where-Object PSIsContainer | Select-Object -First 1).FullName
 
       - uses: actions/upload-artifact@v4

@@ -157,13 +157,13 @@ public class RecordingImportTests
     [Theory]
     [InlineData("HQ", 1920, 1080, 16)]
     [InlineData("Small", 1920, 1080, 23)]
-    [InlineData("HQ", 1280, 720, 16)]
-    [InlineData("HQ", 640, 360, 11)]
+    [InlineData("HQ", 1280, 720, 14)]
+    [InlineData("HQ", 640, 360, 10)]
     public void SimpleMode_CalculatesLikeObs(string quality, int width, int height, int cqp)
     {
         var encoder = Import($"[Output]\nMode=Simple\n[SimpleOutput]\nRecQuality={quality}\nRecEncoder=nvenc\nRecTracks=3\n[Video]\nOutputCX={width}\nOutputCY={height}").Config;
 
-        // 1280x720 hat 1468 Punkte Diagonale, die 2 % Abzug runden sich in OBS weg
+        // 1280x720 hat 1468 Punkte Diagonale, bis 2000 zieht OBS ab (CROSS_DIST_CUTOFF)
         Assert.Equal("obs_nvenc_h264_tex", encoder.Encoder.Id);
         Assert.Equal("CQP", (string?)encoder.Encoder.Settings["rate_control"]);
         Assert.Equal(cqp, (int)encoder.Encoder.Settings["cqp"]!);

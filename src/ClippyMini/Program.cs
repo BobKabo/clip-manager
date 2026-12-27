@@ -9,7 +9,8 @@ namespace ClippyMini;
 
 /// <summary>
 /// Clippys Mini-Programm im Tray. Wartet auf Nachrichten des OBS-Skripts oder der eigenen Aufnahme („Clip gespeichert“, „Spiel gestartet“,
-/// „Mikro ist still“) und zeigt dann kurz die Einblendung. Nimmt Clippy ohne OBS auf, startet es die Aufnahme (<see cref="Recorder"/>). Dazwischen schläft es komplett (kein Abfragen im Takt, 0 % CPU), alles fürs Zeichnen wird erst dann geladen
+/// „Mikro ist still“) und zeigt dann kurz die Einblendung. Nimmt Clippy ohne OBS auf, startet es die Aufnahme (<see cref="Recorder"/>). Dazwischen schläft es (0 % CPU, nur nach der eigenen Aufnahme schaut
+/// es alle 30 Sekunden), alles fürs Zeichnen wird erst dann geladen
 /// und danach wieder weggeworfen.
 /// Aufruf: ohne alles = starten, <c>--beenden</c> = das laufende beenden (Update, Installer), <c>--einmal</c> = nur für einen
 /// Test aus den Einstellungen, danach geht es wieder zu (Einblendung ist noch ausgeschaltet).
@@ -17,7 +18,7 @@ namespace ClippyMini;
 internal static unsafe class Program
 {
     private const uint MsgTray = WmApp + 1, MsgShow = WmApp + 2, MsgPicture = WmApp + 3, MsgRecorder = WmApp + 4;
-    private const nuint TimerTray = 1, TimerMenu = 2, TimerOnce = 3, TimerMic = 4, TimerRecorder = 5;
+    private const nuint TimerTray = 1, TimerMenu = 2, TimerOnce = 3, TimerMic = 4, TimerRecorder = 5, TimerAlive = 6;
     private const int CmdOpen = 1, CmdTest = 2, CmdShow = 3, CmdAutostart = 4, CmdQuit = 5, CmdClip = 6, CmdPause = 7;
 
     /// <summary>So lange wartet das Design „Vorschaubild“ höchstens auf sein Bild, bevor es losgeht.</summary>
@@ -126,10 +127,13 @@ internal static unsafe class Program
             IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
         _taskbarCreated = RegisterWindowMessageW("TaskbarCreated");
 
-        // Falls Clippy (und damit dieses Programm) als Admin läuft, OBS aber nicht
-        ChangeWindowMessageFilterEx(_window, WmCopyData, 1, IntPtr.Zero);
-        ChangeWindowMessageFilterEx(_window, _taskbarCreated, 1, IntPtr.Zero);
-        ChangeWindowMessageFilterEx(_window, WmClose, 1, IntPtr.Zero);
+        if (IsElevated())
+        {
+            // Clippy (und damit dieses Programm) läuft als Admin, OBS und Windows selbst aber nicht
+            ChangeWindowMessageFilterEx(_window, WmCopyData, 1, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(_window, _taskbarCreated, 1, IntPtr.Zero);
+            ChangeWindowMessageFilterEx(_window, WmClose, 1, IntPtr.Zero);
+        }
 
         _icon = LoadImageW(GetModuleHandleW(null), 32512, 1, GetSystemMetrics(49), GetSystemMetrics(50), 0);
         AddTray();
@@ -165,6 +169,20 @@ internal static unsafe class Program
         EndToast();
         Tray(2);
         return 0;
+    }
+
+    private static bool IsElevated()
+    {
+        IntPtr token;
+        if (OpenProcessToken(GetCurrentProcess(), 0x8, &token) == 0)
+        {
+            return false;
+        }
+
+        uint elevated = 0, needed;
+        GetTokenInformation(token, 20, &elevated, sizeof(uint), &needed);
+        CloseHandle(token);
+        return elevated != 0;
     }
 
     private static void Register(string name, delegate* unmanaged<IntPtr, uint, IntPtr, IntPtr, IntPtr> proc)
@@ -372,9 +390,11 @@ internal static unsafe class Program
         {
             _once = false;
             RetryRecorder(Recorder.Start(_window, MsgRecorder));
+            SetTimer(_window, TimerAlive, 30000, IntPtr.Zero);
         }
         else
         {
+            KillTimer(_window, TimerAlive);
             Recorder.Stop();
             Tray(1);
         }
@@ -884,6 +904,9 @@ internal static unsafe class Program
                 case WmTimer when (nuint)w == TimerRecorder:
                     KillTimer(_window, TimerRecorder);
                     RetryRecorder(Recorder.Launch());
+                    return 0;
+                case WmTimer when (nuint)w == TimerAlive:
+                    Recorder.CheckAlive();
                     return 0;
                 case MsgTray when (uint)l == WmRButtonUp:
                     ShowMenu();

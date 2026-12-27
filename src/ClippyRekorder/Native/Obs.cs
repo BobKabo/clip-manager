@@ -74,6 +74,10 @@ internal static unsafe partial class Obs
     [LibraryImport(Lib)]
     public static partial int obs_reset_video(ref VideoInfo info);
 
+    /// <summary>Helligkeit in nits: normales Weiß und das hellste, was HDR darf. Ohne das ist ein HDR-Bild schwarz.</summary>
+    [LibraryImport(Lib)]
+    public static partial void obs_set_video_levels(float sdrWhite, float hdrPeak);
+
     [LibraryImport(Lib)]
     [return: MarshalAs(UnmanagedType.U1)]
     public static partial bool obs_reset_audio2(ref AudioInfo info);
@@ -132,6 +136,10 @@ internal static unsafe partial class Obs
 
     [LibraryImport(Lib)]
     public static partial void obs_source_update(nint source, nint settings);
+
+    /// <summary>Wie <see cref="obs_source_update"/>, aber was nicht mehr drinsteht, fällt auf den Standard zurück.</summary>
+    [LibraryImport(Lib)]
+    public static partial void obs_source_reset_settings(nint source, nint settings);
 
     [LibraryImport(Lib)]
     public static partial nint obs_source_get_settings(nint source);

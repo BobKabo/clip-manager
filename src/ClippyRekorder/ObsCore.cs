@@ -78,13 +78,30 @@ internal static unsafe class ObsCore
         Obs.obs_post_load_modules();
     }
 
-    /// <summary>VST-Plugins ziehen einiges an Speicher nach, deshalb erst, wenn wirklich ein solcher Filter gebraucht wird.</summary>
-    public static void LoadFor(string filterId)
+    /// <summary>
+    /// Vor dem Anlegen eines Filters fragen. VST-Plugins ziehen einiges an Speicher nach, ihr Modul kommt deshalb erst dazu, wenn wirklich
+    /// eins gebraucht wird. Und sie sind fremde Programme, die mit allen Rechten der Aufnahme laufen.
+    /// </summary>
+    public static bool CanUse(string filterId, JsonObject settings)
     {
-        if (filterId == "vst_filter")
+        if (filterId != "vst_filter")
         {
-            Load(VstModule);
+            return true;
         }
+
+        if (OperatingSystem.IsWindows() && Win32.HasExtraRights)
+        {
+            Log.Write("VST-Plugins gibt es nicht, solange die Aufnahme als Administrator läuft");
+            return false;
+        }
+
+        if (!VstGuard.Allow(settings))
+        {
+            return false;
+        }
+
+        Load(VstModule);
+        return true;
     }
 
     private static void Load(string module)
@@ -137,6 +154,8 @@ internal static unsafe class ObsCore
                     ? "Die Grafikkarte kann das nicht aufnehmen. Ist der Grafiktreiber aktuell?"
                     : $"Das Bild ließ sich nicht einrichten (OBS-Fehler {code}).");
             }
+
+            Obs.obs_set_video_levels(settings.SdrWhite, settings.HdrPeak);
         }
         finally
         {
@@ -178,7 +197,7 @@ internal static unsafe class ObsCore
             // 400 = Debug. Davon gibt es sehr viel
             if (level < 400)
             {
-                var text = Obs.Format(format, args);
+                var text = WithoutTitles(Obs.Format(format, args));
                 Log.Write($"[OBS{(level <= 100 ? " FEHLER" : level <= 200 ? " Warnung" : "")}] {text}");
                 LogLine?.Invoke(text);
             }
@@ -188,6 +207,10 @@ internal static unsafe class ObsCore
             // Aus OBS heraus darf hier nichts hochgehen
         }
     }
+
+    /// <summary>In Fenstertiteln stehen auch mal Namen von Servern, Dateien oder Freunden. Das Protokoll schickt man weiter, dort haben sie nichts verloren.</summary>
+    private static string WithoutTitles(string text) => !text.Contains("title:", StringComparison.Ordinal) ? text
+        : string.Join('\n', text.Split('\n').Select(line => line.TrimStart().StartsWith("title:", StringComparison.Ordinal) ? "\ttitle: …" : line));
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnCrash(byte* format, nint args, nint param)

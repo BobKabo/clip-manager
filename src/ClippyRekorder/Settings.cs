@@ -69,6 +69,8 @@ internal sealed class Settings
         Format = Text(video, "format", "NV12");
         ColorSpace = Text(video, "space", "709");
         Range = Text(video, "range", "Partial");
+        SdrWhite = Number(video, "sdrWhite", 300, 80, 480);
+        HdrPeak = Number(video, "hdrPeak", 1000, 400, 10000);
 
         var encoder = Part(root, "encoder");
         Encoder = Text(encoder, "id", "");
@@ -123,6 +125,10 @@ internal sealed class Settings
     public string Format { get; }
     public string ColorSpace { get; }
     public string Range { get; }
+
+    /// <summary>Helligkeit von normalem Weiß und das hellste Weiß bei HDR, in nits.</summary>
+    public int SdrWhite { get; }
+    public int HdrPeak { get; }
     public string Encoder { get; }
     public JsonObject EncoderSettings { get; }
     public int SampleRate { get; }

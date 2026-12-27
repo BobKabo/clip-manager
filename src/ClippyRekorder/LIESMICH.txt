@@ -6,7 +6,7 @@ nicht: Zu sehen ist nur Clippys Symbol neben der Uhr, einstellen kann man alles 
 Es schickt nichts ins Internet: keine Statistik, keine Kennung, keine Fehlerberichte. Auch die Nachfrage, mit der OBS sonst beim Start
 eine Liste mit Spielen bei obsproject.com holt, ist hier ausgeschaltet.
 
-Läuft ein Spiel als Administrator, muss auch die Aufnahme als Administrator laufen, sonst bleibt das Bild schwarz.
+Spiele, die als Administrator laufen, kann die Aufnahme nicht sehen. Starte sie normal, dann klappt es.
 Laptop mit zwei Grafikkarten und kein Bild? Windows-Einstellungen, Bildschirm, Grafik: ClippyRekorder.exe auf "Höchstleistung".
 
 Der OBS-Kern legt Dateien in "C:\ProgramData\obs-studio-hook" ab und trägt sie für Vulkan-Spiele in der Registry ein

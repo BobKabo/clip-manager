@@ -242,7 +242,8 @@ public partial class ToastSettings : UserControl
         var disk = ToastMini.Load();
         _config.Autostart = disk.Autostart;
         _config.Paused = disk.Paused;
-        // … und das hier auf der Seite „Aufnahme“
+        // … und das hier auf der Seite „Aufnahme“. Die Schalter dieser Seite speichern sofort, was hier davon steht, kann nur älter sein
+        (_config.Enabled, _config.MicEnabled, _config.StartEnabled) = (disk.Enabled, disk.MicEnabled, disk.StartEnabled);
         (_config.Recording, _config.ClipSound, _config.ClipSoundVolume) = (disk.Recording, disk.ClipSound, disk.ClipSoundVolume);
         ToastMini.Save(_config);
     }

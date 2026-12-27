@@ -398,7 +398,7 @@ public partial class RecordingPage : UserControl
         }
 
         return window.Import is { } import
-            ? new StartChoice(import.Config, window.StopObsAutostart, Sound(import), import.ClipSoundVolume)
+            ? new StartChoice(import.Config.KeepFrom(OwnRecorder.Config), window.StopObsAutostart, Sound(import), import.ClipSoundVolume)
             : new StartChoice(OwnRecorder.Config ?? OwnRecorder.Fresh(), window.StopObsAutostart, null, 100);
     }
 
@@ -414,11 +414,7 @@ public partial class RecordingPage : UserControl
             return;
         }
 
-        // Eigene Listen gibt es in OBS nicht, die bleiben
-        (import.Config.NotGames, import.Config.AlwaysGames) = (Config.NotGames, Config.AlwaysGames);
-        (import.Config.UnknownFullscreen, import.Config.PauseWhenObsRuns, import.Config.Clip.NameByGame) =
-            (Config.UnknownFullscreen, Config.PauseWhenObsRuns, Config.Clip.NameByGame);
-        OwnRecorder.Use(import.Config);
+        OwnRecorder.Use(import.Config.KeepFrom(Config));
         ToastMini.Change(c => (c.ClipSound, c.ClipSoundVolume) = (Sound(import), import.ClipSoundVolume));
         _source = null;
         _filter = null;

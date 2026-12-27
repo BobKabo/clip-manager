@@ -1,10 +1,13 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using ClippyRekorder.Native;
 using Microsoft.Win32.SafeHandles;
 
 namespace ClippyRekorder;
@@ -16,16 +19,29 @@ namespace ClippyRekorder;
 /// </summary>
 internal sealed partial class Pipe(Engine engine)
 {
-    private const string Name = "ClippyRekorder";
+    /// <summary>
+    /// Mit Sitzung und Benutzer: Pipes gelten für den ganzen PC. Sind zwei Leute angemeldet, hat so jeder seine eigene, und keiner kann sich
+    /// für den anderen ausgeben.
+    /// </summary>
+    private static readonly string Name = OperatingSystem.IsWindows() ? OwnName() : "ClippyRekorder";
     private const int MaxConnections = 8;
 
     /// <summary>Länger ist keine echte Nachricht (Einstellungen mit VST-Zustand können groß sein).</summary>
     private const int MaxLine = 16 * 1024 * 1024;
 
     private static readonly TimeSpan LevelTime = TimeSpan.FromMilliseconds(33);
+    private static bool _created;
     private int _watching;
 
     public void Start() => _ = AcceptAsync();
+
+    [SupportedOSPlatform("windows")]
+    private static string OwnName()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        using var process = Process.GetCurrentProcess();
+        return $"ClippyRekorder-{process.SessionId}-{identity.User!.Value}";
+    }
 
     private async Task AcceptAsync()
     {
@@ -81,13 +97,17 @@ internal sealed partial class Pipe(Engine engine)
             // Clippy ist zu
         }
 
-        SetLevels(client, false);
-        if (client.HotkeysOff)
-        {
-            engine.HotkeysOff = false;
-        }
-
         client.Dispose();
+
+        // Auch das der Reihe nach: Ein Befehl von eben, der noch wartet, würde die Pegel sonst gleich wieder einschalten
+        engine.Post(() =>
+        {
+            SetLevels(client, false);
+            if (client.HotkeysOff)
+            {
+                engine.HotkeysOff = false;
+            }
+        });
     }
 
     /// <summary>Läuft auf dem Aufnahme-Thread, denn dort darf man OBS anfassen.</summary>
@@ -114,10 +134,10 @@ internal sealed partial class Pipe(Engine engine)
                     engine.SetVolume(Text(message, "key"), (float)Real(message, "volume"), Flag(message, "muted"));
                     break;
                 case "levels":
-                    SetLevels(client, Flag(message, "on"));
+                    SetLevels(client, Flag(message, "on") && !client.IsGone);
                     break;
                 case "hotkeys":
-                    client.HotkeysOff = !Flag(message, "on");
+                    client.HotkeysOff = !Flag(message, "on") && !client.IsGone;
                     engine.HotkeysOff = client.HotkeysOff;
                     break;
                 case "state":
@@ -235,7 +255,13 @@ internal sealed partial class Pipe(Engine engine)
             }
         }
 
-        public void Dispose() => pipe.Dispose();
+        public volatile bool IsGone;
+
+        public void Dispose()
+        {
+            IsGone = true;
+            pipe.Dispose();
+        }
     }
 
     // ---------- Pipe anlegen ----------
@@ -252,7 +278,7 @@ internal sealed partial class Pipe(Engine engine)
         }
 
         using var identity = WindowsIdentity.GetCurrent();
-        var rights = $"D:P(D;;GA;;;NU)(A;;GA;;;{identity.User!.Value})S:(ML;;NW;;;ME)";
+        var rights = $"O:{identity.User!.Value}D:P(D;;GA;;;NU)(A;;GA;;;{identity.User.Value})S:(ML;;NW;;;ME)";
         if (!ConvertStringSecurityDescriptorToSecurityDescriptor(rights, 1, out var descriptor, 0))
         {
             throw new Win32Exception(Marshal.GetLastPInvokeError());
@@ -262,12 +288,15 @@ internal sealed partial class Pipe(Engine engine)
         {
             var attributes = new SecurityAttributes { Length = sizeof(SecurityAttributes), Descriptor = descriptor };
 
-            // Beide Richtungen, überlappend; Nachrichten von anderen PCs ablehnen
-            var handle = CreateNamedPipe($@"\\.\pipe\{Name}", 0x3 | 0x40000000, 0x8, MaxConnections, 65536, 65536, 0, &attributes);
+            // Beide Richtungen, überlappend; Nachrichten von anderen PCs ablehnen. Die erste muss wirklich die erste sein (0x80000):
+            // Gibt es den Namen schon, gehört er nicht uns
+            var handle = CreateNamedPipe($@"\\.\pipe\{Name}", 0x3 | 0x40000000 | (_created ? 0u : 0x80000u), 0x8, MaxConnections, 65536, 65536, 0, &attributes);
             if (handle == -1)
             {
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
             }
+
+            _created = true;
 
             return new NamedPipeServerStream(PipeDirection.InOut, true, false, new SafePipeHandle(handle, true));
         }

@@ -1,5 +1,8 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.IO.Pipes;
+using System.Runtime.Versioning;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -12,7 +15,11 @@ namespace ClipManager.Core.Recording;
 /// </summary>
 public sealed class RecorderLink : IAsyncDisposable
 {
-    public const string PipeName = "ClippyRekorder";
+    /// <summary>Für jeden Benutzer und jede Anmeldung eine eigene, damit sich niemand anders dafür ausgeben kann.</summary>
+    public static string PipeName { get; } = ReadName();
+
+    /// <summary>Leiser zeigt die Anzeige nichts mehr an (dB).</summary>
+    private const double Silence = -100;
 
     private static readonly TimeSpan AnswerTime = TimeSpan.FromSeconds(8);
 
@@ -25,7 +32,19 @@ public sealed class RecorderLink : IAsyncDisposable
     private int _number;
     private bool _levels;
 
-    public RecorderLink(string name = PipeName) => _name = name;
+    public RecorderLink(string? name = null) => _name = name ?? PipeName;
+
+    private static string ReadName()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return "ClippyRekorder";
+        }
+
+        using var identity = WindowsIdentity.GetCurrent();
+        using var process = Process.GetCurrentProcess();
+        return $"ClippyRekorder-{process.SessionId}-{identity.User!.Value}";
+    }
 
     /// <summary>Pegel je Quelle in dB: Spitze links, rechts, Mittel links, rechts.</summary>
     public event Action<IReadOnlyDictionary<string, double[]>>? Levels;
@@ -43,8 +62,14 @@ public sealed class RecorderLink : IAsyncDisposable
         {
             try
             {
-                await using var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous);
+                await using var pipe = new NamedPipeClientStream(".", _name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
                 await pipe.ConnectAsync(2000, _stop.Token);
+                if (OperatingSystem.IsWindows() && !IsOurs(pipe))
+                {
+                    await Task.Delay(5000, _stop.Token);
+                    continue;
+                }
+
                 _pipe = pipe;
                 Connected?.Invoke(true);
                 if (_levels)
@@ -81,6 +106,14 @@ public sealed class RecorderLink : IAsyncDisposable
         }
     }
 
+    /// <summary>Hat wirklich derselbe Benutzer die Pipe angelegt?</summary>
+    [SupportedOSPlatform("windows")]
+    private static bool IsOurs(NamedPipeClientStream pipe)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) is SecurityIdentifier owner && owner == identity.User;
+    }
+
     private void Receive(string line)
     {
         JsonObject? message;
@@ -96,7 +129,7 @@ public sealed class RecorderLink : IAsyncDisposable
         if (message?["levels"] is JsonObject levels)
         {
             Levels?.Invoke(levels.Where(l => l.Value is JsonArray { Count: 4 })
-                .ToDictionary(l => l.Key, l => l.Value!.AsArray().Select(v => v!.GetValue<double>()).ToArray()));
+                .ToDictionary(l => l.Key, l => l.Value!.AsArray().Select(v => ObsValue.Number(v) ?? Silence).ToArray()));
         }
         else if (message?["n"] is JsonValue n && n.TryGetValue(out int number) && _waiting.TryRemove(number, out var waiting))
         {
