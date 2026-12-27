@@ -231,7 +231,8 @@ internal static class EncoderChoice
         var bitrate = settings.EncoderSettings["bitrate"] is JsonValue v && v.TryGetValue(out int b) && b > 0 ? b : 12000;
         foreach (var id in Fallback.Where(id => id != settings.Encoder && there.Contains(id)))
         {
-            yield return (id, new JsonObject { ["rate_control"] = "VBR", ["bitrate"] = bitrate, ["max_bitrate"] = bitrate * 5 / 4, ["keyint_sec"] = 1 });
+            var options = new JsonObject { ["rate_control"] = "VBR", ["bitrate"] = bitrate, ["max_bitrate"] = bitrate * 5 / 4, ["keyint_sec"] = 1 };
+            yield return (id, settings.SaveGpu ? Lighter(id, options) : options);
         }
     }
 
@@ -246,6 +247,19 @@ internal static class EncoderChoice
         if (encoder.Contains("nvenc", StringComparison.OrdinalIgnoreCase))
         {
             (copy["lookahead"], copy["multipass"]) = (false, "disabled");
+
+            // „Adaptive Quantisierung“ vergleicht in OBS auch Bilder miteinander, das rechnet neben dem Video-Chip. Der Teil fürs einzelne Bild bleibt
+            var extra = Value("opts");
+            if (!extra.Contains("enableTemporalAQ", StringComparison.Ordinal))
+            {
+                copy["opts"] = $"{extra} enableTemporalAQ=0".Trim();
+            }
+
+            if (Value("tune") == "uhq")
+            {
+                copy["tune"] = "hq";
+            }
+
             foreach (var name in new[] { "preset", "preset2" })
             {
                 // p1 = schnell bis p7 = gründlich. Ohne Angabe nimmt OBS p5

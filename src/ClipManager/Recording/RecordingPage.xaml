@@ -361,7 +361,7 @@
                         <UniformGrid x:Name="PictureTiles" Margin="0,0,-10,0" Rows="1" />
                         <StackPanel x:Name="OnlyGamePanel" Margin="0,8,0,0">
                             <ui:ToggleSwitch x:Name="OnlyGameSwitch" Click="OnlyGame_Click" Content="Nur aufnehmen, solange ein Spiel läuft" />
-                            <TextBlock Margin="52,0,0,0" Style="{StaticResource SwitchHint}" Text="Aus = der Desktop wird immer aufgenommen, auch wenn du gar nicht spielst. Das kostet durchgehend etwas Grafikkarte." />
+                            <TextBlock Margin="52,0,0,0" Style="{StaticResource SwitchHint}" Text="Aus = der Desktop wird immer aufgenommen, auch wenn du gar nicht spielst. Im Task-Manager stehen dann ohne Spiel oft hohe Prozente: Die Grafikkarte taktet herunter und ist dadurch schneller „voll“, wirklich mehr Arbeit ist es nicht." />
                         </StackPanel>
                     </StackPanel>
                 </Border>
@@ -420,7 +420,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Gut zu wissen" />
-                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Hint}" Text="Ohne Spiel ruht die Aufnahme fast ganz, erst im Spiel arbeitet sie richtig. Es geht nichts ins Internet." />
+                        <TextBlock Margin="0,4,0,0" Style="{StaticResource Hint}" Text="Nimmst du nur Spiele auf, ruht die Aufnahme ohne Spiel fast ganz. Es geht nichts ins Internet." />
                         <TextBlock Margin="0,8,0,0" Style="{StaticResource Hint}">
                             <Run Text="Das Aufnahme-Programm benutzt den Kern von OBS Studio und steht deshalb unter der freien Lizenz GPL 2. " /><Hyperlink Click="License_Click"><Run Text="Lizenz und Quellcode" /></Hyperlink>
                         </TextBlock>
