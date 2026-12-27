@@ -21,6 +21,9 @@ public sealed class ClipEditState
 
     public double Out { get; set; }
 
+    /// <summary>Clip-Länge beim Speichern. Null bei alten Einträgen (vor dem 27.12.2026, siehe <see cref="Media.ClipLength"/>).</summary>
+    public double? Length { get; set; }
+
     public List<double> Splits { get; set; } = new();
 
     /// <summary>Startzeitpunkte der entfernten Teile.</summary>
@@ -1345,7 +1348,7 @@ public sealed class EditTimeline
 
     public void Load(ClipEditState state)
     {
-        Restore(state);
+        Restore(Media.ClipLength.ExtendToEnd(state, Duration));
         _undo.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -1392,6 +1395,7 @@ public sealed class EditTimeline
     {
         In = In.TotalSeconds,
         Out = Out.TotalSeconds,
+        Length = Duration.TotalSeconds,
         Splits = _splits.Select(s => s.TotalSeconds).ToList(),
         Removed = _removed.Select(s => s.TotalSeconds).OrderBy(s => s).ToList(),
         Tracks = TracksEdited

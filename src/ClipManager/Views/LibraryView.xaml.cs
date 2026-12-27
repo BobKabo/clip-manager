@@ -1054,7 +1054,8 @@ public partial class LibraryView : UserControl
 
     private void UpdatePreviewProgress()
     {
-        if (_hoverPlayer is not { } player || _hoverTile is not { } tile || !player.NaturalDuration.HasTimeSpan)
+        if (_hoverPlayer is not { } player || _hoverTile is not { } tile
+            || ClipLength.Best(tile.Info?.Duration, player.NaturalDuration.HasTimeSpan ? player.NaturalDuration.TimeSpan : null) is not { } length)
         {
             return;
         }
@@ -1066,7 +1067,7 @@ public partial class LibraryView : UserControl
             position = jump;
         }
 
-        tile.PreviewProgress = ClipPreview.Progress(tile.KeptRanges, position, player.NaturalDuration.TimeSpan);
+        tile.PreviewProgress = ClipPreview.Progress(tile.KeptRanges, position, length);
     }
 
     /// <summary>Clip neben <paramref name="path"/> in der aktuellen Reihenfolge (Filter + Sortierung), sonst null.</summary>
