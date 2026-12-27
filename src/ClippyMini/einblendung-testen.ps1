@@ -30,7 +30,7 @@ public static class Mini {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr h, uint m, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] public static extern bool AllowSetForegroundWindow(int pid);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, IntPtr e);
     [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, ref CopyData l, uint f, uint ms, out IntPtr r);
     public static bool Melden(string text) {
         var b = Encoding.UTF8.GetBytes(text);
@@ -201,14 +201,19 @@ Einstellen 'neon'
 Start-Sleep -Milliseconds 900
 Pruefe (-not (Anders (Foto 'start-aus' $w $h))) 'Ausgeschaltet kommt beim Spielstart nichts'
 
-# 5) Menü am Symbol neben der Uhr: geht auf, Schalter bleibt offen und speichert, Esc macht zu
+# 5) Menü am Symbol neben der Uhr: geht auf, Schalter bleibt offen und speichert, Esc oder ein Klick daneben macht zu
+function MenueAuf {
+    [void] [Mini]::PostMessageW([Mini]::FindWindowW('ClippyMini', $null), 0x8001, 1, 0x205)
+    $da = [IntPtr]::Zero
+    for ($i = 0; $i -lt 150 -and $da -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 20; $da = [Mini]::FindWindowW('ClippyMiniMenue', $null) }
+    Start-Sleep -Milliseconds 700
+    Notiz "       Menü: Fenster $da, jetzt $([Mini]::FindWindowW('ClippyMiniMenue', $null)), vorne $([Mini]::GetForegroundWindow())"
+    return $da
+}
 $rechts = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Right
 [void] [Mini]::SetCursorPos($rechts - 120, 420)
-[void] [Mini]::AllowSetForegroundWindow(-1)
-[void] [Mini]::PostMessageW([Mini]::FindWindowW('ClippyMini', $null), 0x8001, 1, 0x205)
-Start-Sleep -Milliseconds 900
-$menue = [Mini]::FindWindowW('ClippyMiniMenue', $null)
-Pruefe ($menue -ne [IntPtr]::Zero) 'Menü ist offen'
+$menue = MenueAuf
+Pruefe ($menue -ne [IntPtr]::Zero -and [Mini]::FindWindowW('ClippyMiniMenue', $null) -eq $menue) 'Menü ist offen'
 $bild = Foto 'menue' $w 460
 $zeichnen.DrawImage($bild, 0, $reihe * $h)
 # Dreimal hoch, von unten aus: „Beenden“, „Mit Windows starten“, „Einblendungen zeigen“. Leertaste schaltet um
@@ -217,10 +222,15 @@ Start-Sleep -Milliseconds 500
 Pruefe ((Get-Content $datei) -contains 'pause=1') 'Schalter im Menü speichert'
 $bild = Foto 'menue-2' $w 460
 $zeichnen.DrawImage($bild, $w, $reihe * $h)
-Pruefe ([Mini]::FindWindowW('ClippyMiniMenue', $null) -eq $menue) 'Menü bleibt nach einem Schalter offen'
+Pruefe ($menue -ne [IntPtr]::Zero -and [Mini]::FindWindowW('ClippyMiniMenue', $null) -eq $menue) 'Menü bleibt nach einem Schalter offen'
 [void] [Mini]::PostMessageW($menue, 0x100, 0x1B, 0)
 Start-Sleep -Milliseconds 500
 Pruefe ([Mini]::FindWindowW('ClippyMiniMenue', $null) -eq [IntPtr]::Zero) 'Esc macht das Menü zu'
+$menue = MenueAuf
+[void] [Mini]::SetCursorPos(200, 700)
+[Mini]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 150; [Mini]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+Start-Sleep -Milliseconds 400
+Pruefe ($menue -ne [IntPtr]::Zero -and [Mini]::FindWindowW('ClippyMiniMenue', $null) -eq [IntPtr]::Zero) 'Ein Klick daneben macht das Menü auch zu'
 
 # 6) Beenden wie vor einem Update
 $ende = Start-Process $exe -ArgumentList '--beenden' -PassThru -Wait

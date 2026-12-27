@@ -312,6 +312,7 @@ if (Test-Path "$Programm/ClipManager.exe") {
     $alt = (Rekorder).Id
     Stop-Process -Id $alt -Force
     Pruefe (Warte { (Rekorder) -and (Rekorder).Id -ne $alt -and (Stand 'pid') -eq (Rekorder).Id } 40) 'Nach einem Absturz startet auch sie neu'
+    Pruefe ((Rekorder).Path -like "$env:ProgramFiles\Clippy Aufnahme\*") "Und wieder mit Adminrechten: $((Rekorder).Path)"
     [void] (Start-Process "$Programm/ClippyMini.exe" -ArgumentList '--beenden' -PassThru -Wait)
     Pruefe (Warte { -not (Rekorder) } 30) 'Und geht mit dem Tray-Programm zu'
     # Alte Kopie (nach einem Update): Dann geht es ohne Adminrechte weiter

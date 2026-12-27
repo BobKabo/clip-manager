@@ -23,7 +23,7 @@ internal sealed unsafe class TrayMenu : IDisposable
 
     private const double MenuWidth = 268, Shadow = 18, HeadHeight = 58, RowHeight = 36, MainHeight = 40, LineHeight = 11, Edge = 7;
     private const uint White = 0xFFF4F2F6, Grey = 0xFFA9A4B0;
-    private const nuint TimerFade = 1;
+    private const nuint TimerFade = 1, TimerOutside = 2;
     private const int FadeSteps = 7;
 
     private readonly Action<int> _run;
@@ -40,8 +40,9 @@ internal sealed unsafe class TrayMenu : IDisposable
     private string _status = "";
     private uint _dot;
     private int _hover = -1, _fade;
-    private bool _tracking;
-    private Point _place;
+    private bool _tracking, _front;
+    private long _opened;
+    private Point _place, _mouse;
 
     /// <summary>Gerade offen, sonst null.</summary>
     public static TrayMenu? Current { get; private set; }
@@ -54,7 +55,7 @@ internal sealed unsafe class TrayMenu : IDisposable
         (_accent, _content, _run) = (accent, content, run);
         Point at;
         GetCursorPos(&at);
-        _at = at;
+        (_at, _mouse) = (at, at);
         var monitor = MonitorFromPoint(at, 2);
         var info = new MonitorInfoEx { Size = (uint)sizeof(MonitorInfoEx) };
         GetMonitorInfoW(monitor, &info);
@@ -67,11 +68,18 @@ internal sealed unsafe class TrayMenu : IDisposable
             _wolf = wolf();
             Current = this;
             Refresh();
-            ShowWindow(_hwnd, 5);
+            ShowWindow(_hwnd, 8);
 
-            // Nur das vorderste Fenster erfährt, dass man woanders hinklickt
+            // Nur das vorderste Fenster erfährt, dass man woanders hinklickt. Lässt Windows uns nicht nach vorne, sehen wir selbst nach,
+            // sonst ginge das Menü gleich wieder zu oder nie mehr
+            _opened = Environment.TickCount64;
             SetForegroundWindow(_hwnd);
+            _front = GetForegroundWindow() == _hwnd;
             SetTimer(_hwnd, TimerFade, 15, IntPtr.Zero);
+            if (!_front)
+            {
+                SetTimer(_hwnd, TimerOutside, 50, IntPtr.Zero);
+            }
         }
         catch
         {
@@ -372,6 +380,30 @@ internal sealed unsafe class TrayMenu : IDisposable
         }
     }
 
+    /// <summary>Nur solange das Menü nicht das vorderste Fenster ist: Wurde woanders hingeklickt?</summary>
+    private void CheckOutside()
+    {
+        if (GetForegroundWindow() == _hwnd)
+        {
+            _front = true;
+            KillTimer(_hwnd, TimerOutside);
+            return;
+        }
+
+        if (GetAsyncKeyState(1) >= 0 && GetAsyncKeyState(2) >= 0)
+        {
+            return;
+        }
+
+        Point at;
+        GetCursorPos(&at);
+        var edge = Shadow * _scale;
+        if (at.X < _place.X + edge || at.X >= _place.X + _canvas!.Width - edge || at.Y < _place.Y + edge || at.Y >= _place.Y + _canvas.Height - edge)
+        {
+            Dispose();
+        }
+    }
+
     /// <returns>true = erledigt.</returns>
     public bool Handle(IntPtr hwnd, uint msg, IntPtr w, IntPtr l)
     {
@@ -382,6 +414,9 @@ internal sealed unsafe class TrayMenu : IDisposable
 
         switch (msg)
         {
+            case WmTimer when (nuint)w == TimerOutside:
+                CheckOutside();
+                return true;
             case WmTimer:
                 if (++_fade >= FadeSteps)
                 {
@@ -397,7 +432,15 @@ internal sealed unsafe class TrayMenu : IDisposable
                     _tracking = TrackMouseEvent(&track) != 0;
                 }
 
-                Hover(ItemAt(l));
+                // Windows meldet das auch, wenn sich nur das Fenster ändert. Dann zählt weiter die Taste
+                Point mouse;
+                GetCursorPos(&mouse);
+                if (mouse.X != _mouse.X || mouse.Y != _mouse.Y)
+                {
+                    _mouse = mouse;
+                    Hover(ItemAt(l));
+                }
+
                 return true;
             case WmMouseLeave:
                 _tracking = false;
@@ -424,8 +467,16 @@ internal sealed unsafe class TrayMenu : IDisposable
                 }
 
                 return true;
-            case WmActivate when ((long)w & 0xFFFF) == 0:
-                Dispose();
+            case WmActivate when ((long)w & 0xFFFF) == 0 && _front:
+                if (Environment.TickCount64 - _opened > 400)
+                {
+                    Dispose();
+                    return true;
+                }
+
+                // So schnell klickt niemand weg: Da hat sich beim Aufgehen ein anderes Programm vorgedrängelt
+                _front = false;
+                SetTimer(_hwnd, TimerOutside, 50, IntPtr.Zero);
                 return true;
         }
 

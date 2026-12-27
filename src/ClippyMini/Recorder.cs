@@ -200,6 +200,8 @@ internal static unsafe class Recorder
     /// <summary>Nach einem Neustart mit Adminrechten soll sie nicht von selbst loslegen, wenn man sie angehalten hatte.</summary>
     public static void StateChanged()
     {
+        // Wer sich meldet, ist auch gestartet, selbst wenn sie gleich danach abstürzt
+        _seen = true;
         if (_pauseAgain && State.Name != "paused")
         {
             Send("""{"cmd":"pause","on":true}""");

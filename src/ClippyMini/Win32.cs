@@ -175,6 +175,7 @@ internal static unsafe class Win32
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string? className, string? title);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, uint* pid);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern int SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] public static extern int IsWindowVisible(IntPtr hwnd);
