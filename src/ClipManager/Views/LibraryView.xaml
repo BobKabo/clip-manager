@@ -95,7 +95,7 @@
 
         <!-- Eintrag der Spiel-Auswahl: Name links, Anzahl rechts; Überschriften (SPIELE, ORDNER) klein und blass -->
         <DataTemplate x:Key="GameChoiceTemplate" DataType="{x:Type local:GameChoice}">
-            <DockPanel MinWidth="150">
+            <DockPanel MinWidth="150" ToolTip="{Binding Folder}">
                 <!-- Trennlinie über Abschnitts-Überschriften -->
                 <Border
                     x:Name="Line"
@@ -111,6 +111,29 @@
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                     Text="{Binding CountText}" />
+                <!-- Ordner: eingerückt, mit Pfeil zum Aufklappen der Unterordner -->
+                <Border
+                    Width="22"
+                    Height="22"
+                    Margin="{Binding Indent}"
+                    DockPanel.Dock="Left"
+                    Visibility="{Binding HasArrowSpace, Converter={StaticResource BoolToVis}}">
+                    <Border
+                        x:Name="Arrow"
+                        Margin="-4,0,2,0"
+                        Background="Transparent"
+                        CornerRadius="6"
+                        Tag="Arrow"
+                        Visibility="{Binding CanExpand, Converter={StaticResource BoolToVis}}">
+                        <ui:SymbolIcon
+                            x:Name="ArrowIcon"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Symbol="ChevronRight24" />
+                    </Border>
+                </Border>
                 <ContentControl
                     Width="20"
                     Height="20"
@@ -131,10 +154,15 @@
                 <TextBlock
                     x:Name="Label"
                     VerticalAlignment="Center"
-                    Text="{Binding Label}"
-                    TextTrimming="CharacterEllipsis" />
+                    TextTrimming="CharacterEllipsis"><Run Text="{Binding Label, Mode=OneTime}" /><Run FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Text="{Binding Hint, Mode=OneTime}" /></TextBlock>
             </DockPanel>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                    <Setter TargetName="ArrowIcon" Property="Symbol" Value="ChevronDown24" />
+                </DataTrigger>
+                <Trigger SourceName="Arrow" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Arrow" Property="Background" Value="{DynamicResource GlassHoverBrush}" />
+                </Trigger>
                 <DataTrigger Binding="{Binding IsHeader}" Value="True">
                     <Setter TargetName="Label" Property="FontSize" Value="10.5" />
                     <Setter TargetName="Label" Property="FontWeight" Value="SemiBold" />
@@ -503,7 +531,7 @@
                                     DockPanel.Dock="Top"
                                     FontSize="13"
                                     Icon="{ui:SymbolIcon Search24}"
-                                    PlaceholderText="{l:T 'Spiel suchen …'}"
+                                    PlaceholderText="{l:T 'Spiel oder Ordner suchen …'}"
                                     PreviewKeyDown="GameSearch_PreviewKeyDown"
                                     TextChanged="GameSearch_TextChanged" />
                                 <TextBlock
@@ -511,15 +539,17 @@
                                     Margin="10,10,10,12"
                                     DockPanel.Dock="Top"
                                     Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                    Text="{l:T 'Kein Spiel gefunden'}"
+                                    Text="{l:T 'Nichts gefunden'}"
                                     Visibility="Collapsed" />
                                 <ListBox
                                     x:Name="GameList"
+                                    FocusVisualStyle="{x:Null}"
                                     MaxHeight="460"
                                     Background="Transparent"
                                     BorderThickness="0"
                                     ItemTemplate="{StaticResource GameChoiceTemplate}"
                                     KeyDown="GameList_KeyDown"
+                                    PreviewKeyDown="GameList_PreviewKeyDown"
                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                     VirtualizingPanel.IsVirtualizing="True">
                                     <ListBox.ItemContainerStyle>

@@ -216,7 +216,8 @@ public sealed class AudioTrackCache
 
     private void CleanupOld()
     {
-        foreach (var file in System.IO.Directory.EnumerateFiles(_cacheDirectory, "*.wav"))
+        // Im selben Ordner liegen auch die Vorschau-Kopien (PlayableCopies).
+        foreach (var file in System.IO.Directory.EnumerateFiles(_cacheDirectory).Where(f => f.EndsWith(".wav") || f.EndsWith(".mp4")))
         {
             try
             {
