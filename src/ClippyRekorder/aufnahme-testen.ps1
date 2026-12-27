@@ -92,7 +92,8 @@ Rename-Item "$steam/common/testspiel_ordner/ffplay.exe" spiel.exe
 Copy-Item $ff "$Out/browser" -Recurse
 Rename-Item "$Out/browser/ffplay.exe" zen.exe
 '"AppState" { "appid" "1" "name" "Mein Testspiel: Teil 2™" "installdir" "testspiel_ordner" }' | Set-Content "$steam/appmanifest_1.acf"
-Set-Content "$env:APPDATA/Clippy-eyt/settings.json" '{ "RecorderEnabled": true }' -Encoding utf8NoBOM
+# LastRunVersion: sonst kommt auf main, wo es das Release schon gibt, „Was ist neu“, und unter einem offenen Fenster wechselt Clippy die Seite nicht
+Set-Content "$env:APPDATA/Clippy-eyt/settings.json" '{ "RecorderEnabled": true, "LastRunVersion": "999.0.0" }' -Encoding utf8NoBOM
 Set-Content "$env:APPDATA/Clippy-eyt/einblendung.txt" "an=1" -Encoding utf8NoBOM
 
 $clippy = Start-Process "$Programm/ClipManager.exe" -PassThru

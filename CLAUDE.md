@@ -31,7 +31,10 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
 - **Startbildschirm:** eigener „eyt.to“ (Standard), nimmt die Farbe des Programms.
 - **Updates** kommen aus diesem Fork (`UpdateChecker.Owner`), sonst würde der Update-Knopf das Original drüberinstallieren. SAM 2 lädt weiter vom Original.
 - **Keine öffentlichen Betas:** PR-Builds legen hier keine Vorabversion an (Actions-Variable `BETA_VERSIONEN` = „an“ schaltet sie ein, eyt 25.12.2026).
-  Test-.exe und Installer liegen als Artifacts am Lauf. Ein Push auf `main` veröffentlicht weiterhin ein Release.
+  Test-.exe und Installer liegen als Artifacts am Lauf. Ein Push auf `main` veröffentlicht weiterhin ein Release. Ändert ein PR nichts am Programm
+  (nur Tests, Texte hier), kommt `[skip ci]` in den Titel des Merge-Commits, sonst bekommen alle ein leeres Update.
+- **Tests, die Clippy starten:** `"LastRunVersion": "999.0.0"` in die Test-Einstellungen, sonst liegt auf `main` das Fenster „Was ist neu“ davor
+  (in PRs nicht, weil es deren Release nicht gibt).
 - **Eingebaute Aufnahme** (eyt 26.12.2026, „OBS nicht extra brauchen“): `src/ClippyRekorder` = eigenes Programm `rekorder\ClippyRekorder.exe` mit dem Kern
   von OBS (`obs-kern-holen.ps1`, feste Version + Prüfsumme) über ObsKit.NET. **Steht unter GPL-2.0, deshalb keinen Code von Clippy hinein und umgekehrt**;
   verbunden nur über Dateien und Nachrichten: Stand in `%AppData%\Clippy-eyt\rekorder.txt` (`RecorderStatus`), Einblendung per `WM_COPYDATA`,
