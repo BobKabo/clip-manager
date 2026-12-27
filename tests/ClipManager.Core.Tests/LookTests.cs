@@ -323,6 +323,14 @@ public sealed class LookTests : IDisposable
         }
     }
 
+    /// <summary>Die Einstellungen greifen direkt auf Look.Icons zu (Icon tauschen, zurücksetzen), null wäre dort ein Absturz.</summary>
+    [Fact]
+    public void Settings_IconsNull_CanStillBeSwapped()
+    {
+        var look = Store("""{ "Version": 3, "Look": { "Icons": null } }""").Load().Look;
+        Assert.NotNull(look.Icons);
+    }
+
     [Fact]
     public void HasBackup_AlsoBeforeAVersionChange_UntilLookIsBack()
     {
