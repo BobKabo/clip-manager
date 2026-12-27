@@ -84,6 +84,19 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Spiel-Icons -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="SPIEL-ICONS" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Zeigt kleine Icons der Spiele auf den Clips, in der Spiel-Auswahl und an Kategorien, die wie ein Spiel heißen. Clippy sucht sie zuerst auf deinem PC. Fehlt eins, wird der Name des Spiels einmal an die Steam-Suche geschickt." />
+                            <ui:ToggleSwitch
+                                x:Name="GameIconsSwitch"
+                                Checked="GameIconsSwitch_Changed"
+                                Content="Spiel-Icons zeigen"
+                                Unchecked="GameIconsSwitch_Changed" />
+                        </StackPanel>
+                    </Border>
+
                     <!-- Neue Clips -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -664,6 +677,20 @@
                                 Margin="0,12,0,0"
                                 Style="{StaticResource Hint}"
                                 Text="Beta = neue Sachen zum Testen, bevor sie für alle kommen. Kann noch Fehler haben. Ausschalten: beim nächsten normalen Update bist du wieder auf der normalen Version." />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Startmenü -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="STARTMENÜ" />
+                            <ui:ToggleSwitch
+                                x:Name="StartMenuSwitch"
+                                Margin="0,4,0,0"
+                                Checked="StartMenuSwitch_Changed"
+                                Content="Clippy im Startmenü"
+                                Unchecked="StartMenuSwitch_Changed" />
+                            <TextBlock x:Name="StartMenuHint" Margin="0,6,0,0" Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Border>
 

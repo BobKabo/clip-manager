@@ -117,11 +117,12 @@ public partial class LibraryView : UserControl
 
         var exportFolder = App.ExportFolder;
         var subfolders = App.Settings.ScanSubfolders;
-        var (clips, favorites, durations, edits, names, seen, hidden, games) = await Task.Run(() =>
-            (ClipScanner.Scan(folders, exportFolder, subfolders), App.Db.GetFavorites(), App.Db.GetDurations(), App.Db.GetEdits(), App.Db.GetDisplayNames(), App.Db.GetSeen(), App.Db.GetHidden(), App.Db.GetGames()));
+        var (clips, favorites, durations, edits, names, seen, hidden, games, clipIcons) = await Task.Run(() =>
+            (ClipScanner.Scan(folders, exportFolder, subfolders), App.Db.GetFavorites(), App.Db.GetDurations(), App.Db.GetEdits(), App.Db.GetDisplayNames(), App.Db.GetSeen(), App.Db.GetHidden(), App.Db.GetGames(), App.Db.GetClipIcons()));
         var edited = new HashSet<string>(edits.Keys, StringComparer.OrdinalIgnoreCase);
         _hidden = hidden;
         _games = games;
+        _clipIcons = clipIcons;
         LoadCategories();
 
         if (version != _refreshVersion)
@@ -304,6 +305,7 @@ public partial class LibraryView : UserControl
                     KeptRanges = kept,
                     ThumbnailAt = thumbnail == null ? null : at,
                     Thumbnail = thumbnail,
+                    GameIcon = IconOf(c),
                 };
             })
             .ToList();
@@ -382,6 +384,7 @@ public partial class LibraryView : UserControl
         {
             var path = tile.Clip.Path;
             tile.IsFavorite = _favorites.Contains(path);
+            tile.GameIcon = IconOf(tile.Clip);
             tile.IsEdited = _edited.Contains(path);
             tile.DisplayName = _names.GetValueOrDefault(path);
             tile.IsNew = NewClips.IsNew(tile.Clip, App.Settings.NewClipsSince, _seen);
@@ -529,8 +532,8 @@ public partial class LibraryView : UserControl
 
         _gameChoices = items;
         _gameChoice = items.FirstOrDefault(i => i.SameAs(_gameChoice)) ?? items[0];
-        GameButtonText.Text = _gameChoice.Label;
-        GameButtonCount.Text = _gameChoice.CountText;
+        ShowGameChoice();
+        UpdateChipIcons();
         if (GamePopup.IsOpen)
         {
             FillGameList();
@@ -545,7 +548,15 @@ public partial class LibraryView : UserControl
     {
         var search = GameSearch.Text?.Trim();
         var searching = !string.IsNullOrEmpty(search);
-        GameChoice Mark(GameChoice c) => c with { IsCurrent = c.SameAs(_gameChoice) };
+        GameChoice Mark(GameChoice c) => c with
+        {
+            IsCurrent = c.SameAs(_gameChoice),
+            Icon = IsGame(c) ? GameIcons.Get(c.Label) : null,
+            Symbol = !App.Settings.GameIcons || IsGame(c) ? Wpf.Ui.Controls.SymbolRegular.Empty
+                : c.Folder != null ? Wpf.Ui.Controls.SymbolRegular.Folder24
+                : c.Game == ClipGames.UnknownKey ? Wpf.Ui.Controls.SymbolRegular.QuestionCircle24
+                : Wpf.Ui.Controls.SymbolRegular.Games24,
+        };
 
         var top = _gameChoices.Where(c => c.Game is null or ClipGames.UnknownKey && c.Folder == null)
             .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
@@ -667,8 +678,7 @@ public partial class LibraryView : UserControl
     {
         GamePopup.IsOpen = false;
         _gameChoice = _gameChoices.FirstOrDefault(c => c.SameAs(choice)) ?? choice;
-        GameButtonText.Text = _gameChoice.Label;
-        GameButtonCount.Text = _gameChoice.CountText;
+        ShowGameChoice();
         ApplyFilter(resetPage: true);
     }
 
@@ -1319,8 +1329,12 @@ public partial class LibraryView : UserControl
 
         try
         {
-            ShellFiles.MoveToRecycleBin(tile.Clip.Path);
+            await ShellFiles.MoveToRecycleBinWithRetryAsync(tile.Clip.Path, attempts: 3);
             App.Db.RemovePath(tile.Clip.Path);
+        }
+        catch (ShellFiles.RecycleCanceledException)
+        {
+            // Bewusst behalten, dazu braucht es keine Meldung.
         }
         catch (IOException ex)
         {
@@ -1415,6 +1429,11 @@ public partial class LibraryView : UserControl
                 ShellFiles.MoveToRecycleBin(path);
                 App.Db.RemovePath(path);
                 _selected.Remove(path);
+            }
+            catch (ShellFiles.RecycleCanceledException)
+            {
+                // „Nein“ gilt auch für den Rest, sonst fragt Windows bei jedem Clip einzeln. Alles Übrige bleibt ausgewählt.
+                break;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
@@ -1512,11 +1531,17 @@ public partial class LibraryView : UserControl
         PromptPath.Text = "/" + title.ToLower(German);
 
         CategoryChips.Children.Clear();
+        _chipIcons.Clear();
         foreach (var category in _categories)
         {
             var active = Equals(select, category.Id);
             var count = _members.GetValueOrDefault(category.Id)?.Count ?? 0;
-            var chip = new Button { Content = $"{category.Name} · {count}", Tag = category.Id, ToolTip = "Rechtsklick: umbenennen oder löschen" };
+            var icon = NewGameIcon(16, new Thickness(-3, 0, 7, 0));
+            var chipContent = new StackPanel { Orientation = Orientation.Horizontal };
+            chipContent.Children.Add(icon);
+            chipContent.Children.Add(new TextBlock { Text = $"{category.Name} · {count}", VerticalAlignment = VerticalAlignment.Center });
+            _chipIcons.Add((icon, category.Name));
+            var chip = new Button { Content = chipContent, Tag = category.Id, ToolTip = "Rechtsklick: umbenennen oder löschen" };
             chip.SetResourceReference(StyleProperty, active ? "ChipButtonActive" : "ChipButton");
             var categoryId = category.Id;
             chip.Click += async (_, _) => await SelectShowAsync(Equals(ShowTag, categoryId) ? "all" : categoryId);
@@ -1556,6 +1581,7 @@ public partial class LibraryView : UserControl
             CategoryChips.Children.Add(more);
         }
 
+        UpdateChipIcons();
         UpdateTabCounts();
         UpdateCategoryButtons();
         FitToWidth();

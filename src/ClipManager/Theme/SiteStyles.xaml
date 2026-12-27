@@ -1395,4 +1395,22 @@
         <Setter Property="Foreground" Value="{DynamicResource SiteLitBrush}" />
         <Setter Property="OpacityMask" Value="{StaticResource SiteStripes}" />
     </Style>
+
+    <!-- Spiel-Icon (GameIcon): Bild, sonst farbiges Feld mit Anfangsbuchstabe. Größe gibt das ContentControl vor. -->
+    <DataTemplate x:Key="GameIconTemplate" DataType="{x:Type views:GameIcon}">
+        <Grid Background="{DynamicResource SiteWellBrush}" UseLayoutRounding="True">
+            <Border Background="{Binding LetterBackground}" Visibility="{Binding LetterVisibility}">
+                <Viewbox Margin="3">
+                    <TextBlock
+                        FontWeight="Bold"
+                        Foreground="White"
+                        Text="{Binding Letter}" />
+                </Viewbox>
+            </Border>
+            <Image
+                RenderOptions.BitmapScalingMode="HighQuality"
+                Source="{Binding Image}"
+                Stretch="UniformToFill" />
+        </Grid>
+    </DataTemplate>
 </ResourceDictionary>

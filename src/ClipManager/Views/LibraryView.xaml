@@ -55,6 +55,12 @@
                     <ui:SymbolIcon Symbol="FolderOpen24" />
                 </MenuItem.Icon>
             </MenuItem>
+            <MenuItem Header="Icon ändern" SubmenuOpened="MenuIcon_SubmenuOpened">
+                <MenuItem.Icon>
+                    <ui:SymbolIcon Symbol="Image24" />
+                </MenuItem.Icon>
+                <MenuItem Header="…" IsEnabled="False" />
+            </MenuItem>
             <MenuItem Header="Spiel zuordnen" SubmenuOpened="MenuGame_SubmenuOpened">
                 <MenuItem.Icon>
                     <ui:SymbolIcon Symbol="Games24" />
@@ -104,6 +110,23 @@
                     DockPanel.Dock="Right"
                     Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                     Text="{Binding CountText}" />
+                <ContentControl
+                    Width="20"
+                    Height="20"
+                    Margin="0,0,10,0"
+                    Content="{Binding Icon}"
+                    ContentTemplate="{StaticResource GameIconTemplate}"
+                    DockPanel.Dock="Left"
+                    Focusable="False"
+                    Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}" />
+                <ui:SymbolIcon
+                    Width="20"
+                    Margin="0,0,10,0"
+                    DockPanel.Dock="Left"
+                    FontSize="16"
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Symbol="{Binding Symbol}"
+                    Visibility="{Binding HasSymbol, Converter={StaticResource BoolToVis}}" />
                 <TextBlock
                     x:Name="Label"
                     VerticalAlignment="Center"
@@ -236,20 +259,36 @@
                 <!-- Unter dem Bild: Name, Infos, Länge; rechts Stern und Menü -->
                 <Grid Grid.Row="1" Margin="0,11,0,0">
                     <StackPanel theme:Backdrop.Calm="True">
-                        <TextBlock
-                            FontSize="15"
-                            FontWeight="Bold"
-                            Foreground="{DynamicResource SiteBoneBrush}"
-                            Text="{Binding Name}"
-                            TextTrimming="CharacterEllipsis"
-                            ToolTip="{Binding ToolTipText}" />
-                        <TextBlock
-                            Margin="0,5,0,0"
-                            FontSize="13"
-                            Foreground="{DynamicResource SiteMutedBrush}"
-                            Text="{Binding MetaText}"
-                            TextTrimming="CharacterEllipsis"
-                            ToolTip="{Binding MetaToolTip}" />
+                        <DockPanel>
+                            <!-- Spiel-Icon: 32 wie die Icons von Steam, damit sie scharf bleiben -->
+                            <ContentControl
+                                Width="32"
+                                Height="32"
+                                Margin="0,2,10,0"
+                                VerticalAlignment="Top"
+                                Content="{Binding GameIcon}"
+                                ContentTemplate="{StaticResource GameIconTemplate}"
+                                DockPanel.Dock="Left"
+                                Focusable="False"
+                                ToolTip="{Binding GameIcon.Name}"
+                                Visibility="{Binding HasGameIcon, Converter={StaticResource BoolToVis}}" />
+                            <StackPanel>
+                                <TextBlock
+                                    FontSize="15"
+                                    FontWeight="Bold"
+                                    Foreground="{DynamicResource SiteBoneBrush}"
+                                    Text="{Binding Name}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTip="{Binding ToolTipText}" />
+                                <TextBlock
+                                    Margin="0,5,0,0"
+                                    FontSize="13"
+                                    Foreground="{DynamicResource SiteMutedBrush}"
+                                    Text="{Binding MetaText}"
+                                    TextTrimming="CharacterEllipsis"
+                                    ToolTip="{Binding MetaToolTip}" />
+                            </StackPanel>
+                        </DockPanel>
                         <StackPanel
                             Margin="0,9,0,0"
                             Orientation="Horizontal"
@@ -416,6 +455,21 @@
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Right"
                                         Foreground="{DynamicResource SiteFaintBrush}" />
+                                    <ui:SymbolIcon
+                                        x:Name="GameButtonSymbol"
+                                        Margin="0,0,8,0"
+                                        DockPanel.Dock="Left"
+                                        FontSize="16"
+                                        Symbol="Games24" />
+                                    <ContentControl
+                                        x:Name="GameButtonIcon"
+                                        Width="20"
+                                        Height="20"
+                                        Margin="0,0,8,0"
+                                        ContentTemplate="{StaticResource GameIconTemplate}"
+                                        DockPanel.Dock="Left"
+                                        Focusable="False"
+                                        Visibility="Collapsed" />
                                     <TextBlock
                                         x:Name="GameButtonText"
                                         VerticalAlignment="Center"
