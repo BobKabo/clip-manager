@@ -336,7 +336,7 @@ if (Test-Path "$Programm/ClipManager.exe") {
     $p = Start-Process "$Programm/ClipManager.exe" -ArgumentList '--aufnahme-admin aus' -PassThru -Wait
     & schtasks /Query /TN "Clippy eyt\Aufnahme $ich" 2>&1 | Out-Null
     Pruefe ($p.ExitCode -eq 0 -and $LASTEXITCODE -ne 0 -and -not (Test-Path $kopie)) 'Beim Deinstallieren ist alles wieder weg'
-    foreach ($log in 'log.txt', 'mini-log.txt') { if (Test-Path "$env:LOCALAPPDATA/Clippy-eyt/$log") { Notiz (Get-Content "$env:LOCALAPPDATA/ClipManager/$log" -Raw) } }
+    foreach ($log in 'log.txt', 'mini-log.txt') { if (Test-Path "$env:LOCALAPPDATA/Clippy-eyt/$log") { Notiz (Get-Content "$env:LOCALAPPDATA/Clippy-eyt/$log" -Raw) } }
     $global:LASTEXITCODE = 0
 }
 
