@@ -167,7 +167,7 @@ Type: files; Name: "{autoprograms}\{#AppName}.lnk"
 ; Normale Installation: Haken "Clippy jetzt starten" auf der letzten Seite.
 Filename: "{app}\{#AppExe}"; Description: "{cm:StartNow}"; Flags: nowait postinstall skipifsilent
 ; Update aus dem Programm (/SILENT /UPDATE): Clippy danach wieder starten, als normaler Benutzer.
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: IsUpdate and not OldClippyRuns
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: CanRestart
 
 [Code]
 const
@@ -176,7 +176,7 @@ const
 
 var
   DeleteUserData, OldClippyRuns, Installed: Boolean;
-  MovedFiles: TStringList;
+  MovedFrom, MovedTo: TStringList;
 
 // True, wenn der Update-Knopf im Programm den Installer gestartet hat.
 function IsUpdate: Boolean;
@@ -279,6 +279,12 @@ begin
   end;
 end;
 
+// Nach einem Update startet Clippy von selbst, außer das alte hängt noch.
+function CanRestart: Boolean;
+begin
+  Result := IsUpdate and not OldClippyRuns;
+end;
+
 // Räumt Dateien vom letzten Mal weg, soweit sie niemand mehr benutzt. Mit Move macht es zusätzlich Platz für die neuen: Eine laufende exe
 // oder geladene DLL lässt sich nicht überschreiben, aber umbenennen. Das andere Programm (ein Spiel, das Snipping Tool, ein hängendes Clippy) merkt nichts.
 procedure MoveLockedFiles(Folder: String; Move: Boolean);
@@ -308,7 +314,8 @@ begin
         if RenameFile(Path, Target) then
         begin
           Log('Noch in Benutzung, umbenannt: ' + Path);
-          MovedFiles.Values[Path] := Target;
+          MovedFrom.Add(Path);
+          MovedTo.Add(Target);
           if CompareText(Find.Name, '{#AppExe}') = 0 then
             OldClippyRuns := True;
         end;
@@ -321,7 +328,8 @@ end;
 
 function InitializeSetup: Boolean;
 begin
-  MovedFiles := TStringList.Create;
+  MovedFrom := TStringList.Create;
+  MovedTo := TStringList.Create;
   Result := True;
 end;
 
@@ -332,7 +340,7 @@ begin
   if CurStep = ssPostInstall then
     Installed := True;
   // Beim Update gibt es keine letzte Seite, auf der es stehen könnte
-  if (CurStep = ssDone) and OldClippyRuns and WizardSilent then
+  if (CurStep = ssDone) and OldClippyRuns and IsUpdate then
     MsgBox(CustomMessage('RestartPc'), mbInformation, MB_OK);
 end;
 
@@ -347,11 +355,11 @@ procedure DeinitializeSetup;
 var
   I: Integer;
 begin
-  if (MovedFiles = nil) or Installed then
+  if (MovedTo = nil) or Installed then
     Exit;
-  for I := 0 to MovedFiles.Count - 1 do
-    if not FileExists(MovedFiles.Names[I]) then
-      RenameFile(MovedFiles.Values[MovedFiles.Names[I]], MovedFiles.Names[I]);
+  for I := 0 to MovedFrom.Count - 1 do
+    if not FileExists(MovedFrom[I]) then
+      RenameFile(MovedTo[I], MovedFrom[I]);
 end;
 
 // "Mit Adminrechten aufnehmen": Windows-Aufgabe und Kopie unter "Programme" räumt Clippy selbst weg (AdminSetup.cs), Windows fragt dafür einmal nach.
