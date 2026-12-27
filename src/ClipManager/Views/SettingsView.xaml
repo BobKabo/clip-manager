@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:recording="clr-namespace:ClipManager.Recording"
     xmlns:views="clr-namespace:ClipManager.Views"
     FocusVisualStyle="{x:Null}">
     <UserControl.Resources>
@@ -103,12 +104,6 @@
                         <TextBlock VerticalAlignment="Center" FontSize="14" Text="Export" />
                     </StackPanel>
                 </ListBoxItem>
-                <ListBoxItem Tag="SecTracks">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="MusicNote224" />
-                        <TextBlock VerticalAlignment="Center" FontSize="14" Text="Tonspuren" />
-                    </StackPanel>
-                </ListBoxItem>
                 <ListBoxItem Tag="SecDesign">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="Color24" />
@@ -118,7 +113,7 @@
                 <ListBoxItem Tag="SecObs">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="Record24" />
-                        <TextBlock VerticalAlignment="Center" FontSize="14" Text="OBS" />
+                        <TextBlock VerticalAlignment="Center" FontSize="14" Text="Aufnahme" />
                     </StackPanel>
                 </ListBoxItem>
                 <ListBoxItem Tag="SecToast">
@@ -133,7 +128,7 @@
                         <TextBlock VerticalAlignment="Center" FontSize="14" Text="Programm" />
                     </StackPanel>
                 </ListBoxItem>
-                <ListBoxItem x:Name="FeedbackNavItem" Tag="SecFeedback">
+                <ListBoxItem Tag="SecFeedback">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon Margin="0,0,10,0" FontSize="18" Symbol="Chat24" />
                         <TextBlock VerticalAlignment="Center" FontSize="14" Text="Feedback" />
@@ -145,7 +140,7 @@
 
         <!-- Rechts: Inhalt des gewählten Bereichs -->
         <ScrollViewer x:Name="SectionScroller" Grid.Column="1" FocusVisualStyle="{x:Null}" VerticalScrollBarVisibility="Auto">
-            <StackPanel MaxWidth="760" Margin="0,0,12,0" HorizontalAlignment="Left">
+            <StackPanel x:Name="SectionContent" MaxWidth="760" Margin="0,0,12,0" HorizontalAlignment="Left">
                 <!-- Allgemein -->
                 <StackPanel x:Name="SecGeneral" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Allgemein" />
@@ -508,79 +503,6 @@
                     </Border>
                 </StackPanel>
 
-                <!-- Tonspuren -->
-                <StackPanel x:Name="SecTracks" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="Tonspuren" />
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Namen, Farben und welche Spuren beim Öffnen an sind." />
-                    <!-- Tonspur-Namen -->
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="Tonspuren" />
-                            <TextBlock Style="{StaticResource Hint}" Text="So heißen die Spuren im Editor bei jedem Clip, und in dieser Farbe wird ihre Wellenform gezeichnet. Mit dem Haken legst du fest, welche Spuren beim Öffnen eines Clips an sind. Z.B. Spur 1 = Alles, Spur 2 = Spiel, Spur 3 = Mikro. Leer lassen = &quot;Spur N&quot;. Auf das Farbfeld klicken, um die Farbe zu ändern." />
-                            <ItemsControl x:Name="TrackNameList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,0,0,8">
-                                            <TextBlock
-                                                Width="70"
-                                                DockPanel.Dock="Left"
-                                                Style="{StaticResource Label}"
-                                                Text="{Binding Label}" />
-                                            <Button
-                                                Width="28"
-                                                Height="28"
-                                                Margin="0,0,8,0"
-                                                Padding="0"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Click="TrackColor_Click"
-                                                Cursor="Hand"
-                                                DockPanel.Dock="Left"
-                                                ToolTip="Farbe ändern">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border
-                                                            Background="{Binding ColorBrush}"
-                                                            BorderBrush="#40FFFFFF"
-                                                            BorderThickness="1"
-                                                            CornerRadius="6" />
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                            </Button>
-                                            <ui:Button
-                                                Margin="8,0,0,0"
-                                                Padding="8,6"
-                                                Appearance="Transparent"
-                                                Click="RemoveTrackName_Click"
-                                                DockPanel.Dock="Right"
-                                                Icon="{ui:SymbolIcon Dismiss24}"
-                                                ToolTip="Letzte Spur entfernen"
-                                                Visibility="{Binding RemoveVisibility}" />
-                                            <CheckBox
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Click="TrackEnabled_Click"
-                                                Content="Standardmäßig an"
-                                                DockPanel.Dock="Right"
-                                                IsChecked="{Binding Enabled}"
-                                                ToolTip="Ist diese Spur beim Öffnen eines Clips angehakt (im Export)?" />
-                                            <ui:TextBox
-                                                LostFocus="TrackName_LostFocus"
-                                                PlaceholderText="{Binding Placeholder}"
-                                                Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ui:Button
-                                HorizontalAlignment="Left"
-                                Click="AddTrackName_Click"
-                                Content="Spur hinzufügen"
-                                Icon="{ui:SymbolIcon Add24}" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
                 <!-- Design -->
                 <StackPanel x:Name="SecDesign" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Design" />
@@ -653,8 +575,10 @@
                 <!-- Programm -->
                 <!-- OBS -->
                 <StackPanel x:Name="SecObs" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="OBS" />
-                    <TextBlock Style="{StaticResource SectionHint}" Text="OBS nimmt deine Clips auf. Clippy kann es für dich fertig einrichten." />
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Aufnahme" />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Wer nimmt deine Clips auf? Umschalten geht jederzeit, auch wieder zurück." />
+                    <recording:RecordingPage x:Name="RecordingPage" />
+                    <StackPanel x:Name="ObsPage">
                     <!-- Hinweis: OBS läuft -->
                     <Border
                         x:Name="ObsRunningBox"
@@ -758,12 +682,22 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+
+                    <!-- Tonspuren (nimmt Clippy selbst auf, stehen sie auf dessen Seite) -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Tonspuren" />
+                            <TextBlock Style="{StaticResource Hint}" Text="So heißen die Spuren im Editor, und in dieser Farbe siehst du sie dort. Was auf welche Spur kommt, stellst du in OBS ein." />
+                            <ContentControl x:Name="ObsTracks" Focusable="False" IsTabStop="False" />
+                        </StackPanel>
+                    </Border>
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Clip-Einblendung (eigene Datei: ToastSettings) -->
                 <StackPanel x:Name="SecToast" Visibility="Collapsed">
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Einblendung" />
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, wenn OBS einen Clip gespeichert hat, ein Spiel aufnimmt oder dein Mikro nichts aufnimmt." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, wenn ein Clip gespeichert ist, die Aufnahme ein Spiel erfasst oder dein Mikro nichts aufnimmt." />
                     <views:ToastSettings x:Name="ToastSettings" />
                 </StackPanel>
 

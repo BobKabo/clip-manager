@@ -11,15 +11,16 @@ public static class ObsTask
 {
     public const string Name = @"Clippy\OBS Studio";
 
-    /// <summary>XML für schtasks /Create /XML. userId z.B. „PC\Kev“.</summary>
-    public static string Xml(string exe, string arguments, string workingDirectory, string userId, bool atLogon)
+    /// <summary>XML für schtasks /Create /XML. userId z.B. „PC\Kev“ oder die Kennung (SID).</summary>
+    public static string Xml(string exe, string arguments, string workingDirectory, string userId, bool atLogon,
+        string description = "Startet OBS Studio mit Admin-Rechten (eingerichtet von Clippy).", int priority = 7)
     {
         static string E(string s) => SecurityElement.Escape(s) ?? "";
         return $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
               <RegistrationInfo>
-                <Description>Startet OBS Studio mit Admin-Rechten (eingerichtet von Clippy).</Description>
+                <Description>{E(description)}</Description>
               </RegistrationInfo>
               <Triggers>
                 <LogonTrigger>
@@ -52,7 +53,7 @@ public static class ObsTask
                 <RunOnlyIfIdle>false</RunOnlyIfIdle>
                 <WakeToRun>false</WakeToRun>
                 <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
-                <Priority>7</Priority>
+                <Priority>{priority}</Priority>
               </Settings>
               <Actions Context="Author">
                 <Exec>

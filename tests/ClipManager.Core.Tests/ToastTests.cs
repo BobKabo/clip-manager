@@ -318,3 +318,60 @@ public class ToastTests
         Assert.True(close > 0 && close < script.IndexOf("robocopy", StringComparison.Ordinal));
     }
 }
+
+/// <summary>Clip-Ton leiser und die neuen Meldungen der eigenen Aufnahme.</summary>
+public class ToastRecordingTests
+{
+    private static byte[] Wav(int bits, int format, params byte[] samples)
+    {
+        using var stream = new MemoryStream();
+        using var w = new BinaryWriter(stream);
+        w.Write("RIFF"u8); w.Write(36 + samples.Length); w.Write("WAVE"u8);
+        w.Write("fmt "u8); w.Write(16); w.Write((short)format); w.Write((short)1); w.Write(48000); w.Write(48000 * bits / 8); w.Write((short)(bits / 8)); w.Write((short)bits);
+        w.Write("data"u8); w.Write(samples.Length); w.Write(samples);
+        return stream.ToArray();
+    }
+
+    [Fact]
+    public void Sound_HalfAsLoud()
+    {
+        var wav = Wav(16, 1, [.. BitConverter.GetBytes((short)10000), .. BitConverter.GetBytes((short)-20000)]);
+        var quiet = ToastSound.Scale(wav, 0.5)!;
+        Assert.Equal((5000, -10000), (BitConverter.ToInt16(quiet, 44), BitConverter.ToInt16(quiet, 46)));
+        Assert.Equal(10000, BitConverter.ToInt16(wav, 44));
+
+        var floats = ToastSound.Scale(Wav(32, 3, BitConverter.GetBytes(0.8f)), 0.5)!;
+        Assert.Equal(0.4f, BitConverter.ToSingle(floats, 44), 4);
+    }
+
+    [Fact]
+    public void Sound_UnknownFormat_IsNull()
+    {
+        Assert.Null(ToastSound.Scale(new byte[100], 0.5));
+        Assert.Null(ToastSound.Scale([1, 2], 0.5));
+        Assert.Null(ToastSound.Scale(Wav(4, 17, 1, 2, 3, 4), 0.5)); // ADPCM
+    }
+
+    [Fact]
+    public void Config_KeepsRecording_AndRunsMini()
+    {
+        var config = new ToastConfig { Recording = true, ClipSound = @"C:\Töne\0 Clippy.wav", ClipSoundVolume = 35 };
+        var again = ToastConfig.Parse(config.Serialize());
+        Assert.True(again.Recording);
+        Assert.True(again.Active);
+        Assert.Equal((@"C:\Töne\0 Clippy.wav", 35), (again.ClipSound, again.ClipSoundVolume));
+        Assert.False(ToastConfig.Parse("aufnahme=0").Active);
+    }
+
+    [Theory]
+    [InlineData(ToastSignal.ClipError)]
+    [InlineData(ToastSignal.Problem)]
+    [InlineData(ToastSignal.State)]
+    [InlineData(ToastSignal.Config)]
+    public void Signals_OfTheRecorder(string name)
+    {
+        var signal = ToastSignal.Parse($"event={name}\ntext=Kein Platz = voll\nsource=clippy\n")!;
+        Assert.Equal((name, "Kein Platz = voll", true), (signal.Event, signal.Text, signal.FromRecorder));
+        Assert.False(ToastSignal.Parse("event=clip")!.FromRecorder);
+    }
+}

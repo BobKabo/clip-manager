@@ -85,10 +85,10 @@ public partial class LibraryView : UserControl
 
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Feedback-Seite öffnen (Sprechblase oben rechts in der Glas-Leiste).</summary>
-    public event EventHandler? FeedbackRequested;
+    /// <summary>Neuer Nutzer will, dass Clippy selbst aufnimmt: Einstellungen → Aufnahme öffnen.</summary>
+    public event EventHandler? RecordingRequested;
 
-    private void Feedback_Click(object sender, RoutedEventArgs e) => FeedbackRequested?.Invoke(this, EventArgs.Empty);
+    private void EmptyRecord_Click(object sender, RoutedEventArgs e) => RecordingRequested?.Invoke(this, EventArgs.Empty);
 
     private void SelectMode_Click(object sender, RoutedEventArgs e)
     {
@@ -272,7 +272,7 @@ public partial class LibraryView : UserControl
 
         if (App.Settings.ClipFolders.Count == 0)
         {
-            ShowEmpty("Noch keine Clip-Ordner", "Füge den Ordner hinzu, in den OBS deine Clips speichert.");
+            ShowEmpty("Noch keine Clip-Ordner", "Füge den Ordner mit deinen Clips hinzu. Noch keine Clips? Dann lass Clippy oder OBS welche aufnehmen.");
             return;
         }
 
@@ -446,6 +446,7 @@ public partial class LibraryView : UserControl
     {
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
+        EmptyRecordButton.Visibility = App.Settings.ClipFolders.Count == 0 && Recording.OwnRecorder.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
         EmptyObsButton.Visibility = App.Settings.ClipFolders.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         TileList.ItemsSource = null;
         _shownPaths.Clear();

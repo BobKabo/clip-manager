@@ -310,39 +310,7 @@ public partial class ObsSetupWindow : FluentWindow
             return;
         }
 
-        var items = new List<UIElement>();
-        foreach (var track in ObsSetupPlan.Tracks(Options()))
-        {
-            var color = (Color)ColorConverter.ConvertFromString(App.Settings.TrackColor(track.Number - 1));
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(new Border
-            {
-                Width = 22,
-                Height = 22,
-                CornerRadius = new CornerRadius(6),
-                Background = new SolidColorBrush(color),
-                Margin = new Thickness(0, 0, 8, 0),
-                Child = new TextBlock
-                {
-                    Text = track.Number.ToString(),
-                    Foreground = Brushes.Black,
-                    FontWeight = FontWeights.Bold,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
-            });
-            row.Children.Add(new TextBlock { Text = track.Name, VerticalAlignment = VerticalAlignment.Center });
-            items.Add(new Border
-            {
-                Background = (Brush)FindResource("CardBackgroundFillColorDefaultBrush"),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(8, 6, 12, 6),
-                Margin = new Thickness(0, 0, 8, 8),
-                Child = row,
-            });
-        }
-
-        TrackList.ItemsSource = items;
+        TrackList.ItemsSource = ObsSetupPlan.Tracks(Options()).Select(t => Recording.TrackChip.Create(t.Number - 1, t.Name)).ToList();
     }
 
     private void Audio_Changed(object sender, RoutedEventArgs e) => ShowTracks();

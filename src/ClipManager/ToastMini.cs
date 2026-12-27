@@ -38,6 +38,12 @@ public static class ToastMini
         {
             FillFromClippy(config);
             config.Save(ToastConfig.DefaultPath);
+            var recording = new OwnRecordingMemory(config.Recording, config.ClipSound, config.ClipSoundVolume);
+            if (App.Settings.OwnRecording != recording && (config.Recording || App.Settings.OwnRecording is not null))
+            {
+                App.Settings.OwnRecording = recording;
+                App.SaveSettings();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -95,6 +101,12 @@ public static class ToastMini
         try
         {
             var config = Load();
+            if (!config.KnowsRecording && App.Settings.OwnRecording is { On: true } before)
+            {
+                Log.Info("Aufnahme: nach einer älteren Version wieder eingeschaltet");
+                (config.Recording, config.Autostart, config.ClipSound, config.ClipSoundVolume) = (true, true, before.ClipSound, before.ClipSoundVolume);
+            }
+
             if (!config.Active || !IsAvailable)
             {
                 return;
@@ -126,7 +138,15 @@ public static class ToastMini
 
         if (config.Active)
         {
-            Start();
+            if (IsRunning)
+            {
+                // Die Aufnahme ein- oder ausschalten macht das Mini-Programm selbst, sobald es die neue Datei gelesen hat
+                Send(new ToastSignal(ToastSignal.Config));
+            }
+            else
+            {
+                Start();
+            }
         }
         else
         {
@@ -179,6 +199,16 @@ public static class ToastMini
         }
 
         return Send(signal);
+    }
+
+    /// <summary>
+    /// Einzelne Werte ändern, ohne den Rest anzufassen (Einblendung und Aufnahme teilen sich die Datei), und gleich anwenden.
+    /// </summary>
+    public static ToastConfig Change(Action<ToastConfig> change)
+    {
+        var config = ToastConfig.Update(ToastConfig.DefaultPath, change);
+        Apply(config);
+        return config;
     }
 
     private static bool Send(ToastSignal signal)

@@ -6,6 +6,7 @@ internal static unsafe class Win32
 {
     public const uint WmDestroy = 0x2, WmClose = 0x10, WmCopyData = 0x4A, WmTimer = 0x113, WmDisplayChange = 0x7E, WmApp = 0x8000;
     public const uint WmLButtonDblClk = 0x203, WmRButtonUp = 0x205, WmContextMenu = 0x7B;
+    public const uint WmActivate = 0x6, WmKeyDown = 0x100, WmMouseMove = 0x200, WmLButtonUp = 0x202, WmMouseLeave = 0x2A3;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct WndClassEx
@@ -58,6 +59,14 @@ internal static unsafe class Win32
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct TrackMouse
+    {
+        public uint Size, Flags;
+        public IntPtr Hwnd;
+        public uint HoverTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct CopyData
     {
         public nint Id;
@@ -99,8 +108,26 @@ internal static unsafe class Win32
         public byte Op, Flags, Alpha, Format;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct StartupInfo
+    {
+        public uint Size;
+        public IntPtr Reserved, Desktop, Title;
+        public uint X, Y, Width, Height, CharsX, CharsY, Fill, Flags;
+        public ushort Show, Reserved2;
+        public IntPtr Reserved3, Input, Output, Error;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct ProcessInfo
+    {
+        public IntPtr Process, Thread;
+        public uint ProcessId, ThreadId;
+    }
+
     [DllImport("kernel32.dll")] public static extern IntPtr GetModuleHandleW(char* name);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr CreateMutexW(IntPtr attributes, int owner, string name);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr OpenMutexW(uint access, int inherit, string name);
     [DllImport("kernel32.dll")] public static extern IntPtr GetCurrentProcess();
     [DllImport("kernel32.dll")] public static extern int SetProcessWorkingSetSize(IntPtr process, nint min, nint max);
     [DllImport("kernel32.dll")] public static extern IntPtr CreateWaitableTimerExW(IntPtr attributes, char* name, uint flags, uint access);
@@ -109,6 +136,28 @@ internal static unsafe class Win32
     [DllImport("kernel32.dll")] public static extern IntPtr OpenProcess(uint access, int inherit, uint pid);
     [DllImport("kernel32.dll")] public static extern uint WaitForSingleObject(IntPtr handle, uint ms);
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern int CreateProcessW(string? app, char* line, IntPtr processAttributes,
+        IntPtr threadAttributes, int inherit, uint flags, IntPtr environment, string? folder, StartupInfo* startup, ProcessInfo* process);
+    [DllImport("kernel32.dll")] public static extern int TerminateProcess(IntPtr process, uint code);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr OpenEventW(uint access, int inherit, string name);
+    [DllImport("kernel32.dll")] public static extern int SetEvent(IntPtr handle);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
+    [DllImport("kernel32.dll")] public static extern int ProcessIdToSessionId(uint pid, uint* session);
+    [DllImport("kernel32.dll")] public static extern IntPtr LocalFree(IntPtr memory);
+    [DllImport("advapi32.dll")] public static extern int OpenProcessToken(IntPtr process, uint access, IntPtr* token);
+    [DllImport("advapi32.dll")] public static extern int GetTokenInformation(IntPtr token, int kind, void* data, uint size, uint* needed);
+    [DllImport("advapi32.dll")] public static extern int ConvertSidToStringSidW(IntPtr sid, char** text);
+    [DllImport("kernel32.dll")] public static extern int GetExitCodeProcess(IntPtr process, uint* code);
+    [DllImport("kernel32.dll")] public static extern int RegisterWaitForSingleObject(IntPtr* wait, IntPtr handle, delegate* unmanaged<IntPtr, byte, void> callback,
+        IntPtr context, uint ms, uint flags);
+    [DllImport("kernel32.dll")] public static extern int UnregisterWaitEx(IntPtr wait, IntPtr done);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr attributes, uint mode, uint flags, IntPtr template);
+    [DllImport("kernel32.dll")] public static extern int WriteFile(IntPtr file, byte* data, uint bytes, uint* written, IntPtr overlapped);
+    [DllImport("winmm.dll")] public static extern int PlaySoundW(char* sound, IntPtr module, uint flags);
+
+    [DllImport("user32.dll")] public static extern int MessageBeep(uint type);
+    [DllImport("user32.dll")] public static extern IntPtr CreateIconFromResourceEx(byte* data, uint bytes, int isIcon, uint version, int w, int h, uint flags);
+    [DllImport("user32.dll")] public static extern int DestroyIcon(IntPtr icon);
     [DllImport("user32.dll")] public static extern ushort RegisterClassExW(WndClassEx* wc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr CreateWindowExW(uint exStyle, string className, string? title, uint style,
         int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
@@ -126,6 +175,7 @@ internal static unsafe class Win32
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowW(string? className, string? title);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, uint* pid);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] public static extern int SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern int AllowSetForegroundWindow(int pid);
     [DllImport("user32.dll")] public static extern int IsWindowVisible(IntPtr hwnd);
@@ -143,12 +193,10 @@ internal static unsafe class Win32
     [DllImport("user32.dll")] public static extern int EnumDisplayMonitors(IntPtr dc, IntPtr clip, delegate* unmanaged<IntPtr, IntPtr, Rect*, IntPtr, int> proc, IntPtr data);
     [DllImport("user32.dll")] public static extern IntPtr LoadImageW(IntPtr instance, IntPtr name, uint type, int w, int h, uint flags);
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
-    [DllImport("user32.dll")] public static extern IntPtr CreatePopupMenu();
-    [DllImport("user32.dll")] public static extern int DestroyMenu(IntPtr menu);
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int AppendMenuW(IntPtr menu, uint flags, nuint id, string? text);
-    [DllImport("user32.dll")] public static extern int SetMenuDefaultItem(IntPtr menu, uint item, uint byPos);
-    [DllImport("user32.dll")] public static extern int TrackPopupMenuEx(IntPtr menu, uint flags, int x, int y, IntPtr hwnd, IntPtr param);
     [DllImport("user32.dll")] public static extern int GetCursorPos(Point* pt);
+    [DllImport("user32.dll")] public static extern int TrackMouseEvent(TrackMouse* track);
+    [DllImport("user32.dll")] public static extern IntPtr LoadCursorW(IntPtr instance, IntPtr name);
+    [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr monitor, int kind, uint* x, uint* y);
 
     [DllImport("shell32.dll")] public static extern int Shell_NotifyIconW(uint message, NotifyIconData* data);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr ShellExecuteW(IntPtr hwnd, string? verb, string file, string? args, string? dir, int show);

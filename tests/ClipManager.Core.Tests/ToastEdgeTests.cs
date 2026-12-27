@@ -372,6 +372,11 @@ public partial class ToastEdgeTests
         Assert.True(mini < lines.FindIndex(l => l.StartsWith("start ")));
         Assert.Single(lines, l => l.Contains("ClippyMini"));
 
+        // Erst das Mini-Programm, sonst startet es die Aufnahme gleich wieder
+        var recorder = lines.FindIndex(l => l.Contains("ClippyRekorder.exe"));
+        Assert.Equal(@"if exist ""D:\Meine Spiele & Größen\Clippy\rekorder\ClippyRekorder.exe"" start """" /wait ""D:\Meine Spiele & Größen\Clippy\rekorder\ClippyRekorder.exe"" --beenden", lines[recorder]);
+        Assert.True(mini < recorder && recorder < lines.FindIndex(l => l.StartsWith("robocopy")));
+
         // Installierte Fassung: das macht der Installer selbst (PrepareToInstall)
         Assert.DoesNotContain("ClippyMini", UpdateScript.BuildSetup(77, @"C:\Temp\Clippy-Setup.exe"));
     }
@@ -383,7 +388,8 @@ public partial class ToastEdgeTests
         var iss = File.ReadAllText(RepoFile("installer", "Clippy.iss"));
         Assert.Contains($@"RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', '{ToastAutostart.ValueName}')", iss);
         Assert.Contains("#define MiniExe \"ClippyMini.exe\"", iss);
-        Assert.Contains("'--beenden'", iss);
+        Assert.Contains("#define RecorderExe \"rekorder\\ClippyRekorder.exe\"", iss);
+        Assert.True(iss.IndexOf("Exec(Mini, '--beenden'", StringComparison.Ordinal) is > 0 and var mini && mini < iss.IndexOf("Exec(Recorder, '--beenden'", StringComparison.Ordinal));
     }
 
     // ---------- OBS-Skript ----------

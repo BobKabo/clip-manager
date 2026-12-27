@@ -23,6 +23,8 @@ public static class UpdateScript
             ")",
             // Mini-Programm der Clip-Einblendung zumachen, sonst ist seine exe gesperrt (Clippy startet es wieder)
             $"if exist \"{app}\\ClippyMini.exe\" start \"\" /wait \"{app}\\ClippyMini.exe\" --beenden",
+            // Dann die eingebaute Aufnahme. Diese Reihenfolge, weil das Mini-Programm sie sonst wieder startet
+            $"if exist \"{app}\\rekorder\\ClippyRekorder.exe\" start \"\" /wait \"{app}\\rekorder\\ClippyRekorder.exe\" --beenden",
             $"robocopy \"{staging}\" \"{app}\" /E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP >nul",
             $"start \"\" \"{app}\\{exeName}\"",
             $"rmdir /S /Q \"{staging}\" >nul 2>&1",

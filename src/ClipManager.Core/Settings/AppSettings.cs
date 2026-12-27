@@ -80,6 +80,25 @@ public sealed class AppSettings
     public string TrackColor(int index) =>
         TrackColors.TryGetValue(index, out var own) && IsHexColor(own) ? own : DefaultTrackColor(index);
 
+    /// <summary>Spur weg: Name, Farbe und an/aus der Spuren dahinter rutschen mit auf.</summary>
+    /// <param name="count">So viele Spuren gab es bis eben.</param>
+    public void RemoveTrack(int index, int count)
+    {
+        TrackNames = Without(TrackNames);
+        TrackEnabledByDefault = Without(TrackEnabledByDefault);
+
+        // Die Standardfarbe hängt an der Nummer. Damit die Spuren ihre Farbe behalten, steht sie danach fest dabei
+        for (var i = index + 1; i < count; i++)
+        {
+            TrackColors[i] = TrackColor(i);
+        }
+
+        TrackColors = Without(TrackColors);
+
+        Dictionary<int, T> Without<T>(Dictionary<int, T> all) =>
+            all.Where(e => e.Key != index).ToDictionary(e => e.Key > index ? e.Key - 1 : e.Key, e => e.Value);
+    }
+
     /// <summary>Prüft auf "#RRGGBB".</summary>
     public static bool IsHexColor(string? value) =>
         value is { Length: 7 } && value[0] == '#' && value.Skip(1).All(Uri.IsHexDigit);
@@ -276,6 +295,15 @@ public sealed class AppSettings
     /// <summary>Was zuletzt im OBS-Assistenten eingestellt wurde (Anzeige in den Einstellungen, Vorbelegung beim Ändern). Null = noch nie eingerichtet.</summary>
     public Obs.ObsSetupOptions? ObsSetup { get; set; }
 
+    /// <summary>Clippy hat den Autostart von OBS ausgeschaltet, weil es selbst aufnimmt. Beim Zurückschalten kommt er wieder.</summary>
+    public bool ObsAutostartOff { get; set; }
+
+    /// <summary>
+    /// Kopie dessen, was in der Datei des Mini-Programms zur Aufnahme steht. War zwischendurch eine ältere Clippy-Version da, ist es dort weg,
+    /// und ohne diese Kopie würde nach dem Update einfach nicht mehr aufgenommen. null = nie eingeschaltet.
+    /// </summary>
+    public OwnRecordingMemory? OwnRecording { get; set; }
+
     public static Dictionary<DiscordTier, int> DefaultLimits() => new()
     {
         [DiscordTier.Free] = 20,
@@ -313,3 +341,6 @@ public sealed class AppSettings
     public static bool PathsEqual(string a, string b) =>
         string.Equals(NormalizeFolder(a), NormalizeFolder(b), StringComparison.OrdinalIgnoreCase);
 }
+
+/// <summary>Siehe <see cref="AppSettings.OwnRecording"/>.</summary>
+public sealed record OwnRecordingMemory(bool On, string ClipSound, double ClipSoundVolume);

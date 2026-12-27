@@ -17,7 +17,7 @@
 
 https://github.com/user-attachments/assets/8d4500fe-e0c5-4a80-b141-20b9b651ac55
 
-Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümmert sich um alles danach. Deine Originale bleiben dabei unberührt, außer du willst sie ausdrücklich ersetzen.
+Clippy nimmt deine Clips selbst auf oder überlässt das [OBS](https://obsproject.com) mit seinem Replaypuffer. Danach kümmert es sich um den Rest. Deine Originale bleiben dabei unberührt, außer du willst sie ausdrücklich ersetzen.
 
 ## Was Clippy kann
 
@@ -47,8 +47,11 @@ Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümm
 
 ### Rund ums Aufnehmen
 
-- **OBS einrichten lassen:** Ein Assistent stellt Qualität, Tonspuren, Clip-Taste und Autostart ein. Deine bisherigen OBS-Einstellungen bleiben erhalten
-- **Game-Audio-Anzeige:** zeigt unten in der Bibliothek, welches Programm OBS gerade aufnimmt
+- **Aufnehmen ohne OBS:** Ein kleines Programm neben der Uhr erkennt dein Spiel, nimmt es auf und speichert per Taste die letzten Sekunden. Clippy selbst muss dafür nicht offen sein, ins Internet geht dabei nichts
+- **Aus OBS übernehmen:** Qualität, Auflösung, Clip-Taste, Tonspuren, Lautstärken und Filter kommen 1:1 mit. Dein OBS-Profil bleibt, wie es ist, und du kannst jederzeit zurück
+- **Mixer mit Pegeln:** siehst du sofort, ob Mikro, Spiel und Discord ankommen, dazu dieselben Filter wie in OBS (Limiter, Rauschunterdrückung, Kompressor …)
+- **Oder mit OBS:** Ein Assistent stellt Qualität, Tonspuren, Clip-Taste und Autostart ein. Deine bisherigen OBS-Einstellungen bleiben erhalten
+- **Game-Audio-Anzeige:** zeigt unten in der Bibliothek, welches Programm gerade aufgenommen wird
 - **Einblendungen auf dem Monitor:** wenn ein Clip gespeichert wurde, wenn ein Spiel aufgenommen wird („Recording: Valorant“) und wenn dein Mikro länger nichts aufnimmt. Viele Designs, für den Clip auch eigene GIFs. Alle drei sind am Anfang aus
 
 ### Aussehen
@@ -57,7 +60,7 @@ Aufnehmen macht [OBS](https://obsproject.com) mit dem Replaypuffer, Clippy kümm
 
 ## Spiele-Erkennung
 
-Mit dem mitgelieferten OBS-Skript heißen neue Clips gleich nach dem Spiel:
+Nimmt Clippy selbst auf, oder mit dem mitgelieferten OBS-Skript, heißen neue Clips gleich nach dem Spiel:
 
 `Replay 2026-12-11 20-15-03.mp4` wird zu `Valorant 2026-12-11 20-15-03.mp4`
 
@@ -66,7 +69,7 @@ Mit dem mitgelieferten OBS-Skript heißen neue Clips gleich nach dem Spiel:
 - **Ältere Clips:** Auch Dateinamen von SteelSeries und NVIDIA werden erkannt, wenn das Spiel vor dem Datum steht.
 - **Nicht oder falsch erkannt?** Rechtsklick auf den Clip → **Spiel zuordnen**. Die Datei selbst bleibt, wie sie ist.
 
-Das Skript trägt der OBS-Assistent mit ein. Wer OBS selbst eingerichtet hat, fügt es in OBS unter **Werkzeuge → Skripte** hinzu: In Clippy öffnet **Einstellungen → OBS → Skript-Ordner öffnen** den Ordner, die Datei heißt `spiel-erfassung.lua`.
+Das Skript trägt der OBS-Assistent mit ein. Wer OBS selbst eingerichtet hat, fügt es in OBS unter **Werkzeuge → Skripte** hinzu: In Clippy öffnet **Einstellungen → Aufnahme → Skript-Ordner öffnen** den Ordner, die Datei heißt `spiel-erfassung.lua`.
 
 ## Programm herunterladen
 
@@ -91,7 +94,7 @@ Die Datei heißt aus technischen Gründen weiter `ClipManager.exe`, damit der Up
 
 ## Erste Schritte
 
-1. **OBS einrichten:** Beim ersten Start auf **OBS mit Clippy einrichten …** klicken (später unter **Einstellungen → OBS**). Hast du schon ein eigenes Profil, übernimmt **Aus OBS einlesen …** Spurnamen und Clip-Ordner.
+1. **Aufnahme einrichten:** Beim ersten Start **Clippy selbst aufnehmen lassen …** oder **OBS mit Clippy einrichten …** wählen (später unter **Einstellungen → Aufnahme**). Hast du OBS schon eingerichtet, übernimmt Clippy deine Einstellungen von dort.
 2. **Clip-Ordner hinzufügen**, falls der Assistent das nicht schon gemacht hat.
 3. **Clip anklicken, schneiden, exportieren.**
 
@@ -122,6 +125,8 @@ Credits to Yippie for the Logo and the Name.
 
 KI fürs Verfolgen: VitTrack (OpenCV Zoo) und SAM 2.1 (Meta, ONNX-Fassung von square-zero-labs), Apache License 2.0.
 
+Aufnahme ohne OBS: Kern von [OBS Studio](https://obsproject.com) (GPL 2), Vorlage für Teile davon von [BobKabo](https://github.com/BobKabo/clip-manager) (GPL 2). Dieses Aufnahme-Programm (`src/ClippyRekorder`) steht deshalb unter der GPL 2, siehe [LICENSE](src/ClippyRekorder/LICENSE).
+
 Fonts "Pacifico" (The Pacifico Project Authors) and "Anton" (The Anton Project Authors), SIL Open Font License 1.1, https://openfontlicense.org
 
 ## Für Entwickler
@@ -131,7 +136,8 @@ Ausführliche Übergabe für Agents und Entwickler: [CLAUDE.md](CLAUDE.md).
 - C# / .NET 10, WPF mit [WPF-UI](https://github.com/lepoco/wpfui), NAudio für den Ton, FFmpeg als externes Programm.
 - `src/ClipManager.Core`: Logik ohne Oberfläche (läuft auch unter Linux, hat Tests).
 - `src/ClipManager`: WPF-Oberfläche (nur Windows).
-- `src/ClippyMini`: kleines Tray-Programm für die Einblendungen.
+- `src/ClippyMini`: kleines Tray-Programm für die Einblendungen, startet auch die Aufnahme.
+- `src/ClippyRekorder`: Aufnahme ohne OBS, eigenes Programm unter der GPL 2.
 - `obs`: Skripte und Töne für OBS.
 - `installer`: Inno-Setup-Skript für `Clippy-Setup.exe`.
 - Tests: `dotnet test tests/ClipManager.Core.Tests`

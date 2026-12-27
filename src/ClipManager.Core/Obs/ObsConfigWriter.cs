@@ -288,7 +288,9 @@ public static class ObsConfigWriter
 
         if (!string.IsNullOrWhiteSpace(options.Hotkey))
         {
-            ini.Set("Hotkeys", "OBSBasic.SaveReplayBuffer", HotkeyJson(options));
+            // Der zweite Eintrag gilt bis OBS 32, der erste ab OBS 33 (siehe ObsConfigReader.ClipHotkeys)
+            ini.Set("Hotkeys", "OBSBasic.SaveReplayBuffer", HotkeyJson(options, "bindings"));
+            ini.Set("Hotkeys", "ReplayBuffer", HotkeyJson(options, "ReplayBuffer.Save"));
         }
     }
 
@@ -300,14 +302,14 @@ public static class ObsConfigWriter
         ini.Set("Basic", "SceneCollectionFile", ObsSetupPlan.SceneCollectionName);
     }
 
-    public static string HotkeyJson(ObsSetupOptions options)
+    public static string HotkeyJson(ObsSetupOptions options, string name = "bindings")
     {
         var binding = new JsonObject();
         if (options.HotkeyShift) binding["shift"] = true;
         if (options.HotkeyCtrl) binding["control"] = true;
         if (options.HotkeyAlt) binding["alt"] = true;
         binding["key"] = options.Hotkey;
-        return new JsonObject { ["bindings"] = new JsonArray(binding) }.ToJsonString();
+        return new JsonObject { [name] = new JsonArray(binding) }.ToJsonString();
     }
 
     /// <summary>Encoder-Werte (recordEncoder.json). Für NVENC genau Kevs Einstellung, Bitrate je nach Stufe.</summary>

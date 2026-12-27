@@ -83,8 +83,25 @@ public sealed class ToastConfig
 
     public ToastLook StartLook { get; set; } = new(ToastDesigns.Start[0].Id, 1, 0, 32, MonitorGame, 3.4, 100, 1, 100, AutoColor);
 
+    /// <summary>Clippy nimmt selbst auf (ohne OBS). Das Mini-Programm startet die Aufnahme und passt auf sie auf.</summary>
+    public bool Recording { get; set; }
+
+    /// <summary>Die Aufnahme mit Adminrechten starten, für Spiele, die selbst so laufen (<see cref="RecorderAdmin"/>).</summary>
+    public bool RecordingAdmin { get; set; }
+
+    /// <summary>Ton nach jedem Clip der eigenen Aufnahme (WAV), leer = keiner. Bei OBS spielt ihn das Skript.</summary>
+    public string ClipSound { get; set; } = "";
+
+    /// <summary>0 bis 100.</summary>
+    public double ClipSoundVolume { get; set; } = 100;
+
+    /// <summary>
+    /// Steht die Aufnahme überhaupt in der Datei? Eine ältere Clippy-Version kennt sie nicht und lässt sie beim Speichern weg.
+    /// </summary>
+    public bool KnowsRecording { get; private set; }
+
     /// <summary>Das Mini-Programm hat etwas zu tun.</summary>
-    public bool Active => Enabled || MicEnabled || StartEnabled;
+    public bool Active => Enabled || MicEnabled || StartEnabled || Recording;
 
     /// <summary>Im Tray „Einblendung zeigen“ abgehakt: Mini-Programm läuft weiter, zeigt aber nichts.</summary>
     public bool Paused { get; set; }
@@ -258,6 +275,7 @@ public sealed class ToastConfig
         c.MicMargin = Limit(MicMargin, 0, 200, 32);
         c.MicColor = TryHex(MicColor, out _) ? MicColor.ToUpperInvariant() : AutoColor;
         c.MicMonitor = string.IsNullOrWhiteSpace(MicMonitor) ? MonitorGame : OneLine(MicMonitor);
+        c.ClipSoundVolume = Limit(ClipSoundVolume, 0, 100, 100);
         c.StartText = OneLine(StartText);
         c.StartBoxColor = TryHex(StartBoxColor, out _) ? StartBoxColor.ToUpperInvariant() : AutoColor;
         c.StartBoxOpacity = StartBoxOpacity < 0 ? -1 : Limit(StartBoxOpacity, 0, 100, -1);
@@ -330,6 +348,10 @@ public sealed class ToastConfig
         Num("startkastendeckkraft", StartBoxOpacity);
         Add("startschrift", StartTextColor);
         Flag("startpunkt", StartDot);
+        Flag("aufnahme", Recording);
+        Flag("aufnahmeadmin", RecordingAdmin);
+        Add("clipton", ClipSound);
+        Num("cliptonlaut", ClipSoundVolume);
         return sb.ToString();
     }
 
@@ -382,6 +404,11 @@ public sealed class ToastConfig
         c.StartBoxOpacity = Num("startkastendeckkraft", c.StartBoxOpacity);
         c.StartTextColor = Str("startschrift", c.StartTextColor);
         c.StartDot = Flag("startpunkt", c.StartDot);
+        c.KnowsRecording = values.ContainsKey("aufnahme");
+        c.Recording = Flag("aufnahme", c.Recording);
+        c.RecordingAdmin = Flag("aufnahmeadmin", c.RecordingAdmin);
+        c.ClipSound = Str("clipton", c.ClipSound);
+        c.ClipSoundVolume = Num("cliptonlaut", c.ClipSoundVolume);
         var s = c.StartLook;
         c.StartLook = new ToastLook(Str("startdesign", s.Design), Num("startx", c.X), Num("starty", c.Y), Num("startrand", c.Margin),
             Str("startmonitor", c.Monitor), Num("startdauer", s.Duration), Num("startgroesse", c.Size), Num("starttempo", s.Tempo),

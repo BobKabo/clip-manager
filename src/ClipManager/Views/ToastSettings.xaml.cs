@@ -242,6 +242,9 @@ public partial class ToastSettings : UserControl
         var disk = ToastMini.Load();
         _config.Autostart = disk.Autostart;
         _config.Paused = disk.Paused;
+        // … und das hier auf der Seite „Aufnahme“. Die Schalter dieser Seite speichern sofort, was hier davon steht, kann nur älter sein
+        (_config.Enabled, _config.MicEnabled, _config.StartEnabled) = (disk.Enabled, disk.MicEnabled, disk.StartEnabled);
+        (_config.Recording, _config.ClipSound, _config.ClipSoundVolume) = (disk.Recording, disk.ClipSound, disk.ClipSoundVolume);
         ToastMini.Save(_config);
     }
 
@@ -767,7 +770,9 @@ public partial class ToastSettings : UserControl
             _statusTimer.Start();
         }
 
-        var status = GameAudioStatus.Read(Path.Combine(
+        // Nimmt Clippy selbst auf, meldet sich die Aufnahme direkt, das Skript in OBS braucht es dann nicht
+        var own = _config.Recording;
+        var status = own ? Recording.OwnRecorder.Status().Audio : GameAudioStatus.Read(Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ClipManager", GameAudioStatus.FileName), DateTimeOffset.Now);
         var loaded = status.State is GameAudioState.Capturing or GameAudioState.NotCapturing;
         var (good, text, button) = (false, "", false);
@@ -787,6 +792,10 @@ public partial class ToastSettings : UserControl
         {
             text = "Pausiert: Im Tray-Menü ist „Einblendung zeigen“ ausgeschaltet.";
         }
+        else if (!_config.Enabled && !_config.StartEnabled && !_config.MicEnabled)
+        {
+            (good, text) = (true, "Läuft für die Aufnahme. Einblendungen sind alle aus.");
+        }
         else if (loaded && status.CanSignal)
         {
             // Mit nur der Mikro-Warnung kommt es darauf an, was unten beim Mikro steht
@@ -797,6 +806,10 @@ public partial class ToastSettings : UserControl
                 : mic ? (true, "Alles bereit für die Mikro-Warnung.")
                 : (false, "Die Mikro-Warnung geht so noch nicht, der Grund steht im Reiter „Mikro-Warnung“.");
         }
+        else if (own)
+        {
+            text = "Die Aufnahme läuft gerade nicht. Schau unter „Aufnahme“ nach, was los ist.";
+        }
         else
         {
             var root = ObsConfigWriter.DefaultConfigRoot;
@@ -806,7 +819,7 @@ public partial class ToastSettings : UserControl
             {
                 (ObsScriptState.Ready, true) => (false, "OBS hat noch das alte Skript geladen. Starte OBS einmal neu, dann geht es.", false),
                 (ObsScriptState.Ready, false) => (true, "OBS ist gerade zu. Sobald es läuft, ist alles bereit.", false),
-                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „OBS“ ein.", false),
+                (ObsScriptState.NoCollection, _) => (false, "OBS wurde nicht gefunden. Richte es zuerst unter „Aufnahme“ ein.", false),
                 (_, true) => (false, "OBS muss Clippy noch Bescheid geben können. Mach OBS kurz zu, dann kannst du es hier eintragen.", false),
                 _ => (false, "OBS muss Clippy noch Bescheid geben können. Dafür kommt ein kleines Skript in deine OBS-Szenensammlung (vorher wird eine Kopie davon gemacht).", true),
             };
@@ -819,13 +832,20 @@ public partial class ToastSettings : UserControl
         }
 
         ObsButton.Visibility = button ? Visibility.Visible : Visibility.Collapsed;
-        ShowMicStatus(loaded, status.Mic);
+        ShowMicStatus(loaded, status.Mic, own);
     }
 
     /// <summary>Hört OBS das Mikro gerade? So sieht man gleich, ob die Warnung überhaupt funktionieren kann.</summary>
-    private void ShowMicStatus(bool loaded, MicState mic)
+    private void ShowMicStatus(bool loaded, MicState mic, bool own)
     {
-        var (good, text) = (loaded, mic) switch
+        var (good, text) = own ? (loaded, mic) switch
+        {
+            (false, _) => (false, "Sobald die Aufnahme läuft, siehst du hier, ob dein Mikro ankommt."),
+            (_, MicState.Ok) => (true, "Clippy hört dein Mikro."),
+            (_, MicState.Silent) => (false, "Vom Mikro kommt gerade nichts an."),
+            (_, MicState.None) => (false, "In der Aufnahme ist kein Mikro eingerichtet, deshalb gibt es nichts zu warnen."),
+            _ => (true, "Sobald ein Spiel läuft, siehst du hier, ob dein Mikro ankommt."),
+        } : (loaded, mic) switch
         {
             (false, _) => (true, "Sobald OBS läuft, siehst du hier, ob dein Mikro ankommt."),
             (_, MicState.Idle) => (true, "Sobald OBS aufnimmt oder der Replaypuffer läuft, siehst du hier, ob dein Mikro ankommt."),
