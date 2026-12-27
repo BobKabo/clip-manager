@@ -205,7 +205,7 @@ Grundregel: Alles, was sich ohne Fenster testen lässt, gehört nach `ClipManage
 | Eingefügte Bilder für Objekte (Kopie, Name = Prüfsumme) | `%AppData%\ClipManager\Objekt-Bilder\` |
 | Eingefügte Sounds für Objekte (WAV-Kopie, Name = Prüfsumme) | `%LocalAppData%\ClipManager\Objekt-Sounds\` |
 | Einstellungen der Clip-Einblendung (für Clippy und `ClippyMini.exe`) | `%AppData%\ClipManager\einblendung.txt`, Fehler in `%LocalAppData%\ClipManager\mini-log.txt` |
-| Aufnahme ohne OBS: Einstellungen, Stand und Protokoll | `%AppData%\ClipManager\aufnahme.json`, `aufnahme-stand.txt`, `%LocalAppData%\ClipManager\rekorder\protokoll.txt` |
+| Aufnahme ohne OBS: Einstellungen, Stand und Protokoll | `%AppData%\ClipManager\aufnahme.json`, `aufnahme-stand.txt`, `%LocalAppData%\ClipManager\aufnahme\protokoll.txt` |
 | Eigene GIFs für die Clip-Einblendung (Einzelbilder) | `%LocalAppData%\ClipManager\Einblendung-GIFs\` |
 | Gefundene und eigene Spiel-Icons | `%LocalAppData%\ClipManager\Spiel-Icons\` |
 | Stand der OBS-Spielaufnahme (vom Skript `spiel-erfassung.lua`) | `%AppData%\ClipManager\obs-spiel.txt` |
