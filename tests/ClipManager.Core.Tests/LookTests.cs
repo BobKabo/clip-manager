@@ -1,0 +1,275 @@
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
+using System.IO.Compression;
+using System.Text;
+using ClipManager.Core.Settings;
+
+namespace ClipManager.Core.Tests;
+
+public sealed class LookTests : IDisposable
+{
+    private static readonly byte[] Png = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
+
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "clippy-look-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_folder))
+        {
+            Directory.Delete(_folder, true);
+        }
+    }
+
+    private DesignImages Images(string name = "a") => new(Path.Combine(_folder, name));
+
+    // ---- Farben ----
+
+    [Fact]
+    public void Colors_Default_StayAsTheyWere()
+    {
+        foreach (var c in new[] { SiteColors.From(null), SiteColors.From(null, "quatsch", ""), SiteColors.From(null, "#0e110f", "#ece8de") })
+        {
+            Assert.Equal("#0E110F", c.Ink);
+            Assert.Equal("#ECE8DE", c.Bone);
+            Assert.Equal("#ABA99E", c.Muted);
+            Assert.Equal("#8B8982", c.Faint);
+            Assert.Equal("#FF5A4F", c.Danger);
+            Assert.False(c.IsLight);
+        }
+    }
+
+    [Theory]
+    [InlineData("#C8FF00", "#FFFFFF", null)]
+    [InlineData("#C8FF00", "#F4EFE6", "#F4EFE6")]
+    [InlineData("#0000FF", "#000000", "#111111")]
+    [InlineData("#FFFFFF", "#FFFFFF", "#FFFFFF")]
+    [InlineData("#3DA5FF", "#0B1020", "#E6EAF5")]
+    public void Colors_AreReadableOnAnyBackground(string signal, string background, string? text)
+    {
+        var c = SiteColors.From(signal, background, text);
+        Assert.Equal(background, c.Ink);
+        Assert.True(SiteColors.Contrast(c.Signal, c.Ink) >= 5);
+        Assert.True(SiteColors.Contrast(c.Danger, c.Ink) >= 5);
+        Assert.True(SiteColors.Contrast(c.Bone, c.Ink) >= 7);
+        Assert.True(SiteColors.Contrast(c.Muted, c.Ink) >= 3);
+    }
+
+    [Fact]
+    public void Colors_LightBackground_GetsDarkText()
+    {
+        var c = SiteColors.From(null, "#FFFFFF");
+        Assert.True(c.IsLight);
+        Assert.Equal(SiteColors.DefaultInk, c.Bone);
+    }
+
+    [Fact]
+    public void Presets_KeepTheirColors()
+    {
+        // Was in der Vorlage steht, soll auch so ankommen und nicht erst lesbar gemacht werden müssen
+        foreach (var preset in DesignPreset.All.Where(p => p.Look.Background != null))
+        {
+            var c = SiteColors.From(preset.Accent, preset.Look.Background, preset.Look.Text);
+            Assert.Equal((preset.Name, preset.Accent, preset.Look.Text), (preset.Name, c.Signal, c.Bone));
+        }
+    }
+
+    // ---- Einstellungen ----
+
+    [Fact]
+    public void Look_InvalidValues_FallBack()
+    {
+        var look = new LookSettings
+        {
+            Background = "rot", Text = "#12", Font = "  ", Corners = double.NaN, Grid = (GridMode)9, Logo = "..\\geheim.png", Icons = null!,
+        };
+        Assert.Equal(new LookSettings().Signature, look.Signature);
+        look.Corners = 99;
+        Assert.Equal(LookSettings.MaxCorners, look.ValidCorners());
+    }
+
+    [Theory]
+    [InlineData("Segoe UI", true)]
+    [InlineData("\\\\server\\share\\#Font", false)]
+    [InlineData("file:///c:/x/#Font", false)]
+    [InlineData("A, B", false)]
+    public void Look_FontIsOnlyAName(string font, bool ok) => Assert.Equal(ok ? font : null, new LookSettings { Font = font }.ValidFont());
+
+    [Fact]
+    public void Look_Icons_OnlySymbolsAndOwnImages()
+    {
+        var image = Images().Add(Png)!;
+        var look = new LookSettings
+        {
+            Icons = { ["Delete"] = "Bin", ["Play"] = image, ["Cut"] = "../x.png", ["1x"] = "Bin", ["Save"] = "" },
+        };
+        Assert.Equal(new[] { "Delete", "Play" }, look.ValidIcons().Keys.Order());
+        Assert.Equal(new[] { image }, look.Images());
+    }
+
+    [Theory]
+    [InlineData("Delete24", "Delete")]
+    [InlineData("ArrowUndo20", "ArrowUndo")]
+    [InlineData("Speaker216", "Speaker2")]
+    public void BaseName_CutsTheSize(string symbol, string expected) => Assert.Equal(expected, LookSettings.BaseName(symbol));
+
+    [Fact]
+    public void Look_IsKeptInSettingsFile()
+    {
+        Directory.CreateDirectory(_folder);
+        var store = new SettingsStore(Path.Combine(_folder, "settings.json"));
+        var settings = new AppSettings();
+        DesignPreset.All[1].ApplyTo(settings);
+        store.Save(settings);
+        Assert.Equal(settings.Look.Signature, store.Load().Look.Signature);
+    }
+
+    [Fact]
+    public void Preset_KeepsLogoAndIcons_AndKnowsWhenActive()
+    {
+        var image = Images().Add(Png)!;
+        var settings = new AppSettings { Look = new() { Logo = image, Icons = { ["Delete"] = "Bin" } } };
+        settings.Theme.Enabled = true;
+        var (first, second) = (DesignPreset.All[0], DesignPreset.All[1]);
+        second.ApplyTo(settings);
+        Assert.Equal(image, settings.Look.Logo);
+        Assert.Equal("Bin", settings.Look.Icons["Delete"]);
+        Assert.True(second.IsActive(settings));
+        Assert.False(first.IsActive(settings));
+        settings.Look.Corners = 1.9;
+        Assert.False(second.IsActive(settings));
+    }
+
+    // ---- Bilder ----
+
+    [Fact]
+    public void Images_SameContentOnce_UnusedGoAway()
+    {
+        var images = Images();
+        var name = images.Add(Png)!;
+        Assert.Equal(name, images.Add(Png));
+        Assert.Single(Directory.GetFiles(images.Folder));
+        File.WriteAllText(Path.Combine(images.Folder, "fremd.txt"), "x");
+        images.RemoveUnused(new[] { name });
+        Assert.NotNull(images.Find(name));
+        images.RemoveUnused(Array.Empty<string>());
+        Assert.Null(images.Find(name));
+        Assert.True(File.Exists(Path.Combine(images.Folder, "fremd.txt")));
+    }
+
+    [Fact]
+    public void Images_RejectsEverythingElse()
+    {
+        var images = Images();
+        Assert.Null(images.Add("MZ kein Bild"u8.ToArray()));
+        Assert.Null(images.Add(Array.Empty<byte>()));
+        Assert.Null(images.Find("..\\..\\settings.png"));
+        Assert.Null(images.Find(new string('g', 32) + ".png"));
+    }
+
+    // ---- Design-Datei ----
+
+    [Fact]
+    public void File_RoundTrip_BringsImagesAlong()
+    {
+        var from = Images("von");
+        var image = from.Add(Png)!;
+        var design = new Design
+        {
+            Accent = "#3da5ff",
+            Theme = new() { Enabled = true, Colors = new() { "#111111", "#222222" }, Angle = 45, Strength = 0.4 },
+            Look = new() { Background = "#101010", Logo = image, Icons = { ["Delete"] = image, ["Play"] = "Star" }, Corners = 0 },
+        };
+        using var stream = new MemoryStream();
+        DesignFile.Write(stream, design, from);
+        stream.Position = 0;
+        var to = Images("nach");
+        var read = DesignFile.Read(stream, to);
+        Assert.Equal("#3DA5FF", read.Accent);
+        Assert.True(read.Theme.Enabled);
+        Assert.Equal(45, read.Theme.Angle);
+        Assert.Equal(design.Look.Signature, read.Look.Signature);
+        Assert.Equal(Png, File.ReadAllBytes(to.Find(image)!));
+    }
+
+    [Fact]
+    public void File_WrongOrMissingImages_FallBackToDefault()
+    {
+        var image = Images("von").Add(Png)!;
+        var json = $$"""{ "Look": { "Logo": "{{image}}", "Icons": { "Delete": "{{image}}", "Play": "Star" } } }""";
+        var to = Images("nach");
+        foreach (var content in new[] { null, "MZ böse"u8.ToArray(), Png.Append((byte)9).ToArray() })
+        {
+            var read = DesignFile.Read(Zip(json, content == null ? null : "bilder/" + image, content), to);
+            Assert.Null(read.Look.Logo);
+            Assert.Equal(new[] { "Play" }, read.Look.Icons.Keys);
+        }
+
+        Assert.Null(DesignFile.Read(Zip(json, "bilder/" + image, Png), to, _ => false).Look.Logo);
+        Assert.False(Directory.Exists(to.Folder));
+    }
+
+    [Fact]
+    public void File_Broken_Throws()
+    {
+        var images = Images();
+        Assert.Throws<InvalidDataException>(() => DesignFile.Read(new MemoryStream("kein zip"u8.ToArray()), images));
+        Assert.Throws<InvalidDataException>(() => DesignFile.Read(Zip("{kaputt", null, null), images));
+        Assert.Throws<InvalidDataException>(() => DesignFile.Read(Zip("null", null, null), images));
+        Assert.Throws<InvalidDataException>(() => DesignFile.Read(Zip(new string(' ', 2_000_000) + "{}", null, null), images));
+    }
+
+    [Fact]
+    public void File_NullParts_AreDefault() =>
+        Assert.Equal(new LookSettings().Signature, DesignFile.Read(Zip("""{"Accent":null,"Theme":null,"Look":null}""", null, null), Images()).Look.Signature);
+
+    private static MemoryStream Zip(string json, string? name, byte[]? content)
+    {
+        var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var entry = zip.CreateEntry("design.json").Open())
+            {
+                entry.Write(Encoding.UTF8.GetBytes(json));
+            }
+
+            if (name != null)
+            {
+                using var entry = zip.CreateEntry(name).Open();
+                entry.Write(content!);
+            }
+        }
+
+        stream.Position = 0;
+        return stream;
+    }
+
+    [Fact]
+    public void IsOneColor_NeedsOneColorOnClearGround()
+    {
+        Assert.True(DesignImages.IsOneColor([0, 0, 0, 0, 10, 10, 10, 255, 20, 20, 20, 255]));
+        Assert.False(DesignImages.IsOneColor([0, 0, 0, 0, 10, 10, 10, 255, 10, 10, 200, 255])); // Zwei Farben
+        Assert.False(DesignImages.IsOneColor([10, 10, 10, 255, 10, 10, 10, 255])); // Volle Fläche, kein Zeichen
+        Assert.False(DesignImages.IsOneColor([0, 0, 0, 0])); // Ganz leer
+    }
+
+    /// <summary>Jedes Symbol, das im Programm vorkommt, muss man auch tauschen können.</summary>
+    [Fact]
+    public void DesignIcons_HasEveryUsedSymbol()
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(SourceFile())!, "..", "..", "src", "ClipManager");
+        var used = Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
+            .Where(f => f.EndsWith(".cs") || f.EndsWith(".xaml"))
+            .Select(f => f.Replace('\\', '/'))
+            .Where(f => !f.Contains("/obj/") && !f.Contains("/bin/"))
+            .SelectMany(f => Regex.Matches(File.ReadAllText(f), @"(?:SymbolRegular\.|SymbolIcon |Symbol=""|Value="")([A-Z][A-Za-z0-9]*?)(?:10|12|16|20|24|28|32|48)\b"))
+            .Select(m => m.Groups[1].Value)
+            .ToHashSet();
+
+        Assert.True(used.Count > 50);
+        Assert.Empty(used.Except(DesignIcons.All.Select(i => i.Name)).Except(["Gif"]));
+        Assert.Empty(DesignIcons.All.Select(i => i.Name).Except(used));
+        Assert.Equal(DesignIcons.All.Count, DesignIcons.All.Select(i => i.Label).Distinct().Count());
+    }
+
+    private static string SourceFile([CallerFilePath] string path = "") => path;
+}

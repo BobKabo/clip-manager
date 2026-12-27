@@ -14,6 +14,13 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
   gerechnet wie das `color-mix` der Webseite. `Theme/SiteTheme.cs` macht daraus alle Pinsel (`Site…Brush`, die alten `Accent…`/`Glass…`-Namen und die
   grauen Pinsel von WPF-UI). Im XAML immer `DynamicResource`, im Code `App.Colors`. „Passend zum Design“ = Lime, mit eigenem Farbverlauf dessen bunteste Farbe.
   Eigene Farben mit Bedeutung in der Zeitleiste stehen gesammelt in `Editor/EditorColors.cs`.
+- **Design selbst anpassen (27.12.2026):** Einstellungen → Design (`Views/SettingsView.Look.cs`): fertige Designs, Hintergrund, Schriftfarbe, Schrift, Ecken, Raster,
+  Lichter, Icons, Logo. Gespeichert in `AppSettings.Look` (`Core/Settings/LookSettings`), fertige Designs und die Datei `.clippydesign` (ZIP mit `design.json` + Bildern)
+  in `Core/Settings/DesignFile.cs`, eigene Bilder in `%AppData%\Clippy-eyt\Design-Bilder` (`DesignImages`). Spec: `docs/superpowers/specs/2026-12-27-design-anpassen-design.md`.
+  - Farben können auch **hell** sein: kein festes Schwarz oder Weiß in Oberflächen, Schrift auf der Signalfarbe und Schrift/Grau aus `App.Colors`. Ecken über `SiteCorner…`.
+  - Icons tauscht `Theme/Icons.cs` über einen Stil an jedem `SymbolIcon`. Ein neues Icon im Programm gehört mit Namen in `Core/Settings/DesignIcons.cs`, `LookTests` prüft das.
+  - Fallen: Der Startbildschirm läuft in einem eigenen Thread und fasst `SiteTheme` zuerst an, dort also nichts Thread-Gebundenes in statische Felder.
+    Die Symbolschrift braucht Basis-Uri plus `./#FluentSystemIcons-…`, sonst sind alle Icons leere Kästchen. Schwarze Icons: siehe Kommentar in `Icons.OnChanged`.
 - **Stile:** `Theme/SiteStyles.xaml` (ersetzt `Views/GlassStyles.xaml`): Knöpfe mit dicker Unterkante (`Look.Edge`/`Look.Depth`, ragt 4 px unter den Knopf),
   pro Ansicht höchstens einer in Signalfarbe, aktiv = Rand, Kante und Schrift im Signal, Bilder scharfkantig, keine Pillen, kein Leuchten.
 - **Bauteile in `Theme/`:** `Backdrop` (Lichtflecken + wanderndes Zeichen-Raster, gerechnet in `Core/Theme/GlyphField`, weicht Elementen mit
