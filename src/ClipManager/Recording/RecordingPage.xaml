@@ -49,7 +49,7 @@
             <StackPanel>
                 <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'TONSPUREN'}" />
                 <TextBlock Style="{StaticResource Hint}" Text="{l:T 'So heißen die Spuren im Editor, in dieser Farbe siehst du ihre Wellenform. Ohne Namen heißen sie „Spur 1“, „Spur 2“ und so weiter.'}" />
-                <ContentControl x:Name="OtherTracks" MaxWidth="900" HorizontalAlignment="Left" Focusable="False" IsTabStop="False" />
+                <ContentControl x:Name="OtherTracks" MinWidth="560" MaxWidth="900" HorizontalAlignment="Left" Focusable="False" IsTabStop="False" />
             </StackPanel>
         </Border>
 

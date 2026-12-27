@@ -202,7 +202,7 @@ public partial class RecordingPage
     {
         var button = new Button
         {
-            Width = AddWidth, MinHeight = 90, Margin = new Thickness(0, 0, 10, 10), VerticalAlignment = VerticalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
+            Width = AddWidth, MinHeight = 90, Padding = new Thickness(4), Margin = new Thickness(0, 0, 10, 10), VerticalAlignment = VerticalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
             ToolTip = L.T("Mikro, PC-Ton oder ein Programm dazunehmen"),
         };
         button.Content = new TextBlock { Text = L.T("+\nTonquelle"), TextAlignment = TextAlignment.Center };
