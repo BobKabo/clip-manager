@@ -33,7 +33,17 @@ internal static class OwnRecorder
     public static bool IsOn => _isOn ??= ToastMini.Load().Recording;
 
     /// <summary>Einstellungen, null = noch nie eingerichtet. Nach dem Ändern <see cref="Save"/> aufrufen.</summary>
-    public static RecordingConfig? Config => _config ??= RecordingConfig.Load(RecordingConfig.DefaultPath);
+    public static RecordingConfig? Config => _config ??= Load();
+
+    /// <summary>Die Einstellungen waren kaputt und liegen jetzt hier, null = alles gut.</summary>
+    public static string? BrokenConfig { get; private set; }
+
+    private static RecordingConfig? Load()
+    {
+        var config = RecordingConfig.LoadOrSetAside(RecordingConfig.DefaultPath, DateTime.Now, out var aside);
+        BrokenConfig = aside ?? BrokenConfig;
+        return config;
+    }
 
     public static RecordingStatus Status() => RecordingStatus.Read(Path.Combine(DataFolder, RecordingStatus.FileName), DateTimeOffset.UtcNow);
 

@@ -99,6 +99,11 @@ internal sealed class Settings
         var keys = Part(root, "hotkeys");
         ClipKey = ReadKey(keys, "clip");
         PauseKey = ReadKey(keys, "pause");
+        if (PauseKey == ClipKey)
+        {
+            PauseKey = null; // Sonst hielte jeder Clip die Aufnahme an
+        }
+
         NotGames = Texts(root, "notGames");
         AlwaysGames = Texts(root, "alwaysGames");
         PauseWhenObsRuns = Flag(root, "pauseWhenObsRuns", true);

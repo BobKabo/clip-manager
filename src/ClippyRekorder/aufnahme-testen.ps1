@@ -70,7 +70,7 @@ function Frage([hashtable] $befehl) {
     } finally { $pipe.Dispose() }
 }
 
-function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0, [bool] $spielton = $true, [bool] $nurspiel = $false) {
+function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter = -6, [int] $bps = 60, [int] $hoehe = 0, [bool] $spielton = $true, [bool] $nurspiel = $false, [string] $pausentaste = '') {
     New-Item -ItemType Directory -Force $daten, $clips | Out-Null
     $e = @{
         video = @{ source = $quelle; fpsNum = $bps; outputHeight = $hoehe }
@@ -87,6 +87,7 @@ function Einstellungen([string] $quelle, [int] $sekunden = 10, [double] $limiter
         hotkeys = @{ clip = @{ key = 'OBS_KEY_F9' } }
         onlyWithGame = $nurspiel
     }
+    if ($pausentaste) { $e.hotkeys.pause = @{ key = $pausentaste } }
     if (-not $spielton) { $e.sources = @($e.sources | Where-Object { $_.key -ne 'spiel' }) }
     $e | ConvertTo-Json -Depth 9 | Set-Content "$daten/aufnahme.json" -Encoding utf8NoBOM
 }
@@ -261,6 +262,48 @@ Pruefe ((Get-Content "$daten/aufnahme.json" -Raw) -eq $vorher) 'Und in den Einst
 Start-Sleep 5
 Notiz "       Stand in Ruhe: $((Frage @{ cmd = 'state' }).data | ConvertTo-Json -Compress)"
 
+# ---------- 6b) Fehler, die früher niemand bemerkt hat ----------
+$minilog = "$env:LOCALAPPDATA/Clippy-eyt/mini-log.txt"
+Einstellungen 'gameOrMonitor' 8 -6 30 480 -pausentaste 'OBS_KEY_F9'
+[void] (Frage @{ cmd = 'reload' })
+Pruefe (Warte { (Stand 'recorder') -eq 'capturing' } 20) 'Spiel, sonst Desktop: nimmt ohne Spiel den Desktop auf'
+Start-Sleep 3
+$vorher = @(Get-ChildItem $clips -Filter *.mp4).Count
+Taste 0x78
+Pruefe (Warte { @(Get-ChildItem $clips -Filter *.mp4).Count -gt $vorher } 15) 'Clip- und Pausen-Taste gleich: Clip kommt trotzdem'
+Start-Sleep 2
+Pruefe ((Stand 'recorder') -eq 'capturing') "Und die Aufnahme läuft danach weiter (Stand: $(Stand 'recorder'))"
+Einstellungen 'gameOrMonitor' 8 -6 30 480
+[void] (Frage @{ cmd = 'reload' }); [void] (Frage @{ cmd = 'pause'; on = $false })
+
+# Ohne Direct3D gezeichnet: An so ein Fenster kommt die Spielaufnahme nicht heran, wie bei einem Anti-Cheat
+$env:SDL_RENDER_DRIVER = 'software'; $env:SDL_FRAMEBUFFER_ACCELERATION = '0'
+$spiel = Start-Process "$steam/common/testspiel_ordner/spiel.exe" -PassThru -ArgumentList "-x 1000 -y 560 $testbild"
+$env:SDL_RENDER_DRIVER = $null; $env:SDL_FRAMEBUFFER_ACCELERATION = $null
+Start-Sleep 2; NachVorne $spiel
+Pruefe (Warte { (Stand 'picture') -eq '0' } 40) "Spiel ohne Bild fällt auf (Spiel: $(Stand 'game'))"
+Pruefe ((Stand 'recorder') -eq 'capturing' -and (Stand 'state') -eq 'idle') 'Der Stand sagt, dass solange der Desktop im Bild ist'
+Pruefe (Warte { (Get-Content $minilog -Raw -ErrorAction SilentlyContinue) -match 'kein Bild von Mein Testspiel Teil 2' } 5) 'Das Symbol neben der Uhr weiß es auch'
+Einstellungen 'game' 8 -6 30 480
+[void] (Frage @{ cmd = 'reload' })
+Pruefe (Warte { (Get-Content $minilog -Raw -ErrorAction SilentlyContinue) -cmatch 'Kein Bild von Mein Testspiel Teil 2' } 45) 'Bei „Nur das Spiel“ genauso'
+$spiel.Kill()
+
+# Virenscanner nimmt das Aufnahme-Programm weg und gibt es später zurück
+[void] (Warte { (Stand 'recorder') -eq 'idle' } 20)
+Stop-Process -Id (Rekorder).Id -Force
+Rename-Item "$Programm/rekorder/ClippyRekorder.exe" weg.exe
+Pruefe (Warte { (Get-Content $minilog -Raw -ErrorAction SilentlyContinue) -match 'Aufnahme fehlt' } 10) 'Fehlendes Aufnahme-Programm wird bemerkt'
+Start-Sleep 9; Foto '4-aufnahme-fehlt'
+Rename-Item "$Programm/rekorder/weg.exe" ClippyRekorder.exe
+Pruefe (Warte { (Rekorder) -and (Stand 'pid') -eq (Rekorder).Id } 70) 'Ist es wieder da, geht es von selbst weiter'
+if (-not (Rekorder)) {
+    # Damit der Rest trotzdem geprüft wird
+    & "$Programm/ClippyMini.exe" --beenden | Out-Null
+    $mini = Start-Process "$Programm/ClippyMini.exe" -PassThru
+    [void] (Warte { (Stand 'recorder') -eq 'idle' } 30)
+}
+
 # ---------- 7) Neben dem normalen OBS messen ----------
 if ($Obs) {
     Einstellungen 'monitor' 30 -6 60 720
@@ -338,6 +381,30 @@ if (Test-Path "$Programm/ClipManager.exe") {
     Pruefe ($p.ExitCode -eq 0 -and $LASTEXITCODE -ne 0 -and -not (Test-Path $kopie)) 'Beim Deinstallieren ist alles wieder weg'
     foreach ($log in 'log.txt', 'mini-log.txt') { if (Test-Path "$env:LOCALAPPDATA/Clippy-eyt/$log") { Notiz (Get-Content "$env:LOCALAPPDATA/Clippy-eyt/$log" -Raw) } }
     $global:LASTEXITCODE = 0
+}
+
+# ---------- 10) Clippy mit kaputten Dateien ----------
+if (Test-Path "$Programm/ClipManager.exe") {
+    Set-Content "$daten/einblendung.txt" 'an=0' -Encoding utf8NoBOM
+    Set-Content "$daten/settings.json" '{ "LastRunVersion": "999.0.0", "Language": "de" }' -Encoding utf8NoBOM
+    Set-Content "$daten/library.db" ('Das ist keine Datenbank. ' * 500) -Encoding utf8NoBOM
+    Set-Content "$daten/aufnahme.json" '{ "clip": { "seconds": 30' -Encoding utf8NoBOM
+    $clippy = Start-Process "$Programm/ClipManager.exe" -PassThru
+    Pruefe (Warte { @(Get-ChildItem $daten -Filter 'library.kaputt-*.db').Count -eq 1 } 40) 'Kaputte Bibliothek liegt beiseite'
+    Pruefe (Warte { @(Get-ChildItem $daten -Filter 'aufnahme.kaputt-*.json').Count -eq 1 } 10) 'Kaputte Aufnahme-Einstellungen auch'
+    # Die Meldung „konnte nicht gestartet werden“ heißt auch „Clippy“: Erst eine echte neue Datenbank zeigt, dass es weitergeht
+    $echt = {
+        try {
+            $datei = [IO.File]::Open("$daten/library.db", 'Open', 'Read', 'ReadWrite, Delete')
+            try { $kopf = [byte[]]::new(15); $n = $datei.Read($kopf, 0, 15); $n -eq 15 -and [Text.Encoding]::ASCII.GetString($kopf) -eq 'SQLite format 3' } finally { $datei.Dispose() }
+        } catch { $false }
+    }
+    Pruefe (Warte $echt 20) 'Eine neue, leere Bibliothek ist da'
+    Pruefe (Warte { $clippy.Refresh(); $clippy.MainWindowTitle -match 'Clippy|kaputt' } 30) "Clippy startet trotzdem (Fenster: $($clippy.MainWindowTitle))"
+    Start-Sleep 6; Foto '5-kaputte-dateien'
+    Pruefe (-not $clippy.HasExited) 'Und bleibt offen'
+    if (-not $clippy.HasExited) { $clippy.Kill() }
+    Remove-Item "$daten/library*.db", "$daten/aufnahme.kaputt-*.json", "$daten/settings.json" -ErrorAction SilentlyContinue
 }
 
 Copy-Item $protokoll, $stand, "$daten/aufnahme.json" $Out -ErrorAction SilentlyContinue

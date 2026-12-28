@@ -1,6 +1,7 @@
 using System.Text.Json;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Media;
+using ClipManager.Core.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace ClipManager.Core.Library;
@@ -71,6 +72,27 @@ public sealed class LibraryDb
                 icon TEXT NOT NULL
             );
             """);
+    }
+
+    /// <summary>
+    /// Wie der Konstruktor, aber eine kaputte Datei verhindert nicht für immer den Start: Sie wird umbenannt (nie gelöscht), und es geht leer weiter.
+    /// Ist sie nur gesperrt oder nicht erreichbar, bleibt sie, wo sie ist, und der Fehler kommt durch.
+    /// </summary>
+    /// <param name="aside">Dort liegt die kaputte Datei jetzt, null = alles in Ordnung.</param>
+    public static LibraryDb OpenOrSetAside(string filePath, DateTime now, out string? aside)
+    {
+        aside = null;
+        try
+        {
+            return new LibraryDb(filePath);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is 11 or 26) // SQLITE_CORRUPT, SQLITE_NOTADB
+        {
+            Log.Error("Bibliothek ist kaputt", ex);
+            SqliteConnection.ClearAllPools(); // Sonst hält die Verbindung die Datei noch offen
+            aside = BrokenFiles.SetAside(filePath, now, "-wal", "-shm", "-journal");
+            return new LibraryDb(filePath);
+        }
     }
 
     /// <summary>Versteckte Clips (nur gemerkt, die Datei bleibt, wo sie ist).</summary>

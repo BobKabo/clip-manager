@@ -983,12 +983,12 @@
                 ToolTip="{l:T 'Öffnet den Speichern-Dialog: in voller Qualität als Kopie, an einen anderen Ort oder Original ersetzen'}" />
             <ui:Button
                 x:Name="QuickSaveButton"
-                Margin="8,0,0,0"
+                Margin="32,0,0,0"
                 Click="QuickSave_Click"
                 Content="{l:T 'Original überschreiben'}"
                 Focusable="False"
                 Icon="{ui:SymbolIcon Save24}"
-                ToolTip="{l:T 'Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb)'}" />
+                ToolTip="{l:T 'Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb). Alle Tonspuren werden dabei zu einer gemischt.'}" />
         </StackPanel>
         <WrapPanel x:Name="ToolsBar">
             <WrapPanel.Resources>

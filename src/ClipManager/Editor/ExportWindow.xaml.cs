@@ -576,16 +576,16 @@ public partial class ExportWindow : FluentWindow
         DragDrop.DoDragDrop(DragCard, data, DragDropEffects.Copy);
     }
 
-    private void CopyFile_Click(object sender, RoutedEventArgs e)
+    private async void CopyFile_Click(object sender, RoutedEventArgs e)
     {
         if (_outputPath == null)
         {
             return;
         }
 
-        var files = new System.Collections.Specialized.StringCollection { _outputPath };
-        Clipboard.SetFileDropList(files);
-        DoneText.Text = L.T("Kopiert. In Discord einfach Strg+V drücken.");
+        DoneText.Text = await ClipboardFiles.SetFileAsync(_outputPath)
+            ? L.T("Kopiert. In Discord einfach Strg+V drücken.")
+            : L.T("Kopieren ging nicht, ein anderes Programm blockiert die Zwischenablage. Nochmal drücken oder den Clip reinziehen.");
     }
 
     private async void SaveAs_Click(object sender, RoutedEventArgs e)

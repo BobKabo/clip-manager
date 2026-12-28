@@ -32,7 +32,7 @@ Drück beim Spielen **F9** und Clippy speichert die letzte Minute als Clip. Dana
 
 ### Aufnehmen
 
-- **Clip per Taste:** F9 (änderbar) speichert die letzten 30 Sekunden bis 5 Minuten. Bis dahin liegt alles nur im Arbeitsspeicher
+- **Clip per Taste:** F9 (änderbar) speichert die letzten Sekunden oder Minuten (einstellbar von 5 Sekunden bis 60 Minuten). Bis dahin liegt alles nur im Arbeitsspeicher
 - **Spiele von selbst erkennen:** Nur das Spiel kommt ins Bild, nicht der Desktop. Der Clip heißt gleich nach dem Spiel
 - **Bis zu sechs Tonspuren:** alles gemischt, Spiel, Mikro, Discord, Musik und Browser. Welche Programme das sind, wählst du aus
 - **Mikro einstellen:** Gerät auswählen, live sehen, wie laut du im Clip bist, und lauter oder leiser stellen, auch mitten im Spiel

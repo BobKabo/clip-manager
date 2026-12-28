@@ -20,9 +20,10 @@ internal static unsafe class TrayLink
     public static nint Window => OperatingSystem.IsWindows() ? Win32.FindWindow(WindowClass, null) : 1;
 
     /// <param name="source"><c>source=clippy</c>: Hier gibt es kein OBS-Skript, das den Clip-Ton spielt, das macht dann das Tray-Programm.</param>
-    public static void Send(string name, string? game = null, string? title = null, string? path = null, int seconds = 0, string? text = null)
+    /// <param name="noPicture">Dieses Spiel läuft, ist aber nicht im Bild. Eigene Zeile, ältere Tray-Programme überlesen sie.</param>
+    public static void Send(string name, string? game = null, string? title = null, string? path = null, int seconds = 0, string? text = null, string? noPicture = null)
     {
-        var message = $"event={name}\ngame={Flat(game)}\ntitle={Flat(title)}\npath={Flat(path)}\nseconds={seconds}\ntext={Flat(text)}\nsource=clippy\n";
+        var message = $"event={name}\ngame={Flat(game)}\ntitle={Flat(title)}\npath={Flat(path)}\nseconds={seconds}\ntext={Flat(text)}\nnopicture={Flat(noPicture)}\nsource=clippy\n";
         if (name != "state")
         {
             Log.Write($"Meldung: {name} {game} {(seconds > 0 ? $"{seconds} s" : "")}".TrimEnd());

@@ -2470,8 +2470,8 @@ Speichern unter …
 Original überschreiben
 = Overwrite original
 
-Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb)
-= Quick save without asking: the original is replaced by the cut clip (full quality, the old original goes to the Recycle Bin)
+Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb). Alle Tonspuren werden dabei zu einer gemischt.
+= Quick save without asking: the original is replaced by the cut clip (full quality, the old original goes to the Recycle Bin). All audio tracks are mixed into one.
 
 Alles vor dem Abspielkopf fällt weg
 = Drops everything before the playhead
@@ -4936,3 +4936,30 @@ Farben, Schrift, Ecken und Hintergrund werden ersetzt. Eigene Icons und dein Log
 
 Farben, Schrift, Ecken, Hintergrund, Icons und Logo werden ersetzt. Mit „Als Datei speichern …“ kannst du dein Design vorher sichern.
 = Colours, font, corners, background, icons and logo will be replaced. Use “Save as file …” to keep a copy of your design first.
+
+Schon vergeben, nimm eine andere
+= Already in use, pick another
+
+Nimmt den Desktop auf, kein Bild von {0}
+= Recording the desktop, no picture from {0}
+
+Solange ist dein Desktop im Clip.
+= Until then your desktop is in the clip.
+
+Kopieren ging nicht, ein anderes Programm blockiert die Zwischenablage. Nochmal drücken oder den Clip reinziehen.
+= Copying didn't work, another program is blocking the clipboard. Press again or drag the clip in.
+
+Bibliothek war kaputt
+= Library was damaged
+
+Die Datei mit Favoriten, Schnitten, Namen und Kategorien ließ sich nicht mehr lesen. Clippy fängt damit leer an. Deine Videos sind alle noch da.\n\n
+= The file with favorites, cuts, names and categories could no longer be read. Clippy starts over with an empty one. All your videos are still there.\n\n
+
+Die alte Datei ist nicht gelöscht, sie liegt hier:\n{0}
+= The old file is not deleted, it is here:\n{0}
+
+Aufnahme-Einstellungen waren kaputt
+= Recording settings were damaged
+
+Clippy konnte die Einstellungen der Aufnahme nicht mehr lesen. Schau bitte unter Einstellungen → Aufnahme nach und richte sie neu ein, sonst gibt es vielleicht keine Clips.\n\n
+= Clippy could no longer read the recording settings. Please check Settings → Recording and set it up again, otherwise there may be no clips.\n\n

@@ -28,6 +28,9 @@ internal sealed partial class HotkeyBox : Button
 
     public event Action<RecordingHotkey?>? Edited;
 
+    /// <summary>Ist die Taste schon für etwas anderes da? Dann nimmt das Feld sie nicht und wartet weiter.</summary>
+    public Func<RecordingHotkey, bool>? IsTaken { get; set; }
+
     public RecordingHotkey? Hotkey
     {
         get => _hotkey;
@@ -58,6 +61,12 @@ internal sealed partial class HotkeyBox : Button
 
     private void Take(RecordingHotkey? hotkey)
     {
+        if (hotkey is not null && IsTaken?.Invoke(hotkey) == true)
+        {
+            Content = L.T("Schon vergeben, nimm eine andere");
+            return;
+        }
+
         _hotkey = hotkey;
         Wait(false);
         Edited?.Invoke(hotkey);
