@@ -72,7 +72,7 @@ internal static class SplashScenes
         {
             // Wie eine Karte der Webseite, mit dicker Unterkante
             p.Rect(-w / 2, (-h / 2) + 12, w, h - 4, 14, Solid(c.Side));
-            p.Rect(-w / 2, -h / 2, w, h, 14, Solid(SiteColors.Ink), Stroke(Solid(c.Side), 1.5));
+            p.Rect(-w / 2, -h / 2, w, h, 14, Solid(SiteColors.DefaultInk), Stroke(Solid(c.Side), 1.5));
             using (p.Clip(Frozen(new RectangleGeometry(new Rect((-w / 2) + 2, (-h / 2) + 2, w - 4, h - 4), 12, 12))))
             {
                 p.Circle(-w * 0.2, -h * 0.4, w * 0.62, Radial(-w * 0.2, -h * 0.4, w * 0.62, Rgb(c.Signal, 0.15), Rgb(c.Signal, 0.06), Rgb(c.Signal, 0)));
@@ -84,7 +84,7 @@ internal static class SplashScenes
                 foreach (var (column, row, glyph) in field.Changes)
                 {
                     var i = glyph - 1;
-                    var brush = Solid(SiteColors.Mix(SiteColors.Ink, c.Signal, 0.3 + (0.36 * Math.Min(1, (double)i / GlyphField.Levels))));
+                    var brush = Solid(SiteColors.Mix(SiteColors.DefaultInk, c.Signal, 0.3 + (0.36 * Math.Min(1, (double)i / GlyphField.Levels))));
                     using (p.At((-w / 2) + (column * cell) + 4, (-h / 2) + (row * cell) + 4))
                     {
                         var line = GlyphField.Glyphs[i].Line;
@@ -110,15 +110,15 @@ internal static class SplashScenes
                 }
 
                 const double left = (-w / 2) + 30;
-                var x = left + p.Write("clippy", left, 112, 15, Solid(SiteColors.Bone), font: Site);
+                var x = left + p.Write("clippy", left, 112, 15, Solid(SiteColors.DefaultBone), font: Site);
                 x += p.Write(" > ", x, 112, 15, Solid(c.Signal), font: Site);
-                x += p.Write(f.Step.TrimEnd('…', ' ').ToLowerInvariant(), x, 112, 15, Solid(SiteColors.Muted), font: Site);
+                x += p.Write(f.Step.TrimEnd('…', ' ').ToLowerInvariant(), x, 112, 15, Solid(SiteColors.DefaultMuted), font: Site);
                 if (t % 1 < 0.6)
                 {
                     p.Rect(x + 4, 99, 9, 17, 0, Solid(c.Signal));
                 }
 
-                p.Write(f.Version, (w / 2) - 30, 112, 13, Solid(SiteColors.Faint), font: Site, align: TextAlignment.Right);
+                p.Write(f.Version, (w / 2) - 30, 112, 13, Solid(SiteColors.DefaultFaint), font: Site, align: TextAlignment.Right);
                 const int ticks = 98;
                 var lit = (int)Math.Round(Clamp01(f.Progress) * ticks);
                 for (var i = 0; i < ticks; i++)
@@ -162,7 +162,7 @@ internal static class SplashScenes
                 var alpha = Seg(k, 0, 0.35) * (1 - q);
                 using (p.Transform(m))
                 {
-                    p.Fill(shape, isTile ? Solid(SiteColors.Ink, alpha) : LogoBrush(f.Colors, alpha: alpha));
+                    p.Fill(shape, isTile ? Solid(SiteColors.DefaultInk, alpha) : LogoBrush(f.Colors, alpha: alpha));
                     var flash = k >= 1 ? 1 - Seg(f.Progress, start + 0.13, start + 0.22) : 0;
                     if (flash > 0 && q <= 0)
                     {
@@ -336,7 +336,7 @@ internal static class SplashScenes
                 p.Sprite("stickerweiss", 0, 0, box, box, new Layer(s => Form(s, Brushes.White), Shadow(12, 0.55, 3)));
                 using (p.Logo(0, 0, size))
                 {
-                    p.Fill(LogoTile, Solid(SiteColors.Ink));
+                    p.Fill(LogoTile, Solid(SiteColors.DefaultInk));
                     p.Fill(LogoShape, LogoBrush(f.Colors));
                     // Glitzerfolie: schräger Regenbogen, der langsam durchläuft
                     p.Fill(LogoShape, Holo(t));
@@ -482,7 +482,7 @@ internal static class SplashScenes
                     {
                         using (s.Logo(0, 0, 96))
                         {
-                            s.Fill(LogoTile, Solid(SiteColors.Ink));
+                            s.Fill(LogoTile, Solid(SiteColors.DefaultInk));
                             s.Fill(LogoShape, LogoBrush(f.Colors));
                         }
                     },
@@ -490,7 +490,7 @@ internal static class SplashScenes
             }
 
             Rise(p, t, 0.45, () => p.Write("Clippy", left + 140, top + 75, 40, Solid("#F1EEF8"), FontWeights.SemiBold));
-            Rise(p, t, 0.6, () => p.Write("Clips aufnehmen & teilen", left + 142, top + 102, 14, Solid("#A39CB8")));
+            Rise(p, t, 0.6, () => p.Write(L.T("Clips aufnehmen & teilen"), left + 142, top + 102, 14, Solid("#A39CB8")));
             Rise(p, t, 0.75, () =>
             {
                 const double x = left + 26, width = w - 52, y = top + 142;
@@ -501,7 +501,7 @@ internal static class SplashScenes
                 p.Write(f.Step, x, y + 27, 12, TextMain);
                 p.Write(Percent(f), x + width, y + 27, 12, TextMain, align: TextAlignment.Right);
                 p.Write("Version " + f.Version, x, y + 58, 11, TextSoft);
-                p.Write("Von KevOnFire · Design: eyt", x + width, y + 58, 11, TextSoft, align: TextAlignment.Right);
+                p.Write(L.T("Von KevOnFire · Design: eyt"), x + width, y + 58, 11, TextSoft, align: TextAlignment.Right);
             });
         }
     }
@@ -556,7 +556,7 @@ internal static class SplashScenes
         p.Write(f.Step, left, line, 14, TextMain);
         p.Write(Percent(f), left + inner, line, 14, TextMain, FontWeights.SemiBold, align: TextAlignment.Right);
         p.Write("Version " + f.Version, left, line + 19, 11.5, TextSoft);
-        p.Write(width < 300 ? "KevOnFire & eyt" : "Von KevOnFire · Design: eyt", left + inner, line + 19, 11.5, TextSoft, align: TextAlignment.Right);
+        p.Write(width < 300 ? "KevOnFire & eyt" : L.T("Von KevOnFire · Design: eyt"), left + inner, line + 19, 11.5, TextSoft, align: TextAlignment.Right);
     }
 
     private static string Percent(SplashFrame f) => $"{Math.Round(f.Progress * 100):0} %";

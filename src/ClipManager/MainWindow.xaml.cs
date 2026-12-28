@@ -12,6 +12,7 @@ using ClipManager.Core.Settings;
 using ClipManager.Core.Updates;
 using ClipManager.Theme;
 using ClipManager.Editor;
+using ClipManager.Recording;
 using ClipManager.Views;
 using Wpf.Ui.Controls;
 
@@ -29,6 +30,7 @@ public partial class MainWindow : FluentWindow
         InitializeComponent();
         VersionText.Text = $"Version {AppUpdater.CurrentVersionText}";
         _library.SettingsRequested += (_, _) => ShowSettings();
+        _library.RecorderRequested += (_, _) => ShowRecorder(setup: true);
         _settings.LibraryRequested += (_, _) => ShowLibrary();
         _settings.MarkAllSeenRequested += (_, _) => _library.MarkAllSeen();
         FirstLoad = ShowLibrary();
@@ -169,42 +171,60 @@ public partial class MainWindow : FluentWindow
     private readonly DispatcherTimer _recorderTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private static readonly Brush RecordingBrush = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
     private static readonly Brush IdleBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private RecorderStatus? _recorder;
+    private RecordingHealth? _recorder;
 
-    /// <summary>Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Neue Clips kommen von selbst in die Bibliothek.</summary>
+    /// <summary>Kleine Anzeige: grün = nimmt auf, rot = nimmt nicht auf, grau = bereit oder aus. Neue Clips kommen von selbst in die Bibliothek.</summary>
     private void RefreshRecorder()
     {
-        var recorder = RecorderApp.Status();
-        if (RecorderApp.AddClipFolder(recorder))
-        {
-            _ = _library.RefreshAsync();
-        }
-
-        if (recorder == _recorder)
+        var health = OwnRecorder.Health();
+        if (health == _recorder)
         {
             return;
         }
 
-        _recorder = recorder;
-        RecorderPanel.Visibility = RecorderApp.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-        RecorderPanel.ToolTip = recorder.State == RecorderState.Closed ? "Klick: Clippy nimmt deine Spiele auf" : "Klick: Aufnahme öffnen";
-        RecorderText.Text = recorder.Text;
-        RecorderDot.Fill = recorder.State switch
+        _recorder = health;
+        // Fehlt das Programm, obwohl die Aufnahme an ist, muss das erst recht dastehen
+        RecorderPanel.Visibility = OwnRecorder.IsAvailable || health.IsBad ? Visibility.Visible : Visibility.Collapsed;
+        RecorderPanel.ToolTip = (health.Reason.Length > 0 ? health.Reason + "\n" : "") + L.T("Klick: Aufnahme ansehen und einstellen");
+        RecorderText.Text = health.Headline;
+        RecorderDot.Fill = health.Mood switch
         {
-            RecorderState.Capturing => RecordingBrush,
-            RecorderState.Failed => WarnBrush,
+            RecorderMood.NotRecording => WarnBrush,
+            RecorderMood.Recording => RecordingBrush,
             _ => IdleBrush,
         };
-    }
-
-    private void RecorderPanel_Click(object sender, MouseButtonEventArgs e)
-    {
-        if (!App.Settings.RecorderEnabled)
+        if (health.IsBad)
         {
-            RecorderApp.SetEnabled(true);
+            RecorderText.Foreground = WarnBrush;
+        }
+        else
+        {
+            RecorderText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "SiteMutedBrush");
         }
 
-        RecorderApp.ShowWindow();
+        _library.RecorderChanged();
+    }
+
+    private void RecorderPanel_Click(object sender, MouseButtonEventArgs e) => ShowRecorder();
+
+    /// <summary>
+    /// Einstellungen → Aufnahme zeigen. Kommt auch von außen (Symbol der Aufnahme neben der Uhr): Ist gerade ein Dialog offen, bleibt
+    /// alles, wie es ist, sonst ginge der Editor unter einem laufenden Export zu.
+    /// </summary>
+    /// <param name="setup">Gleich einschalten, beim ersten Mal mit dem Einrichtungs-Assistenten.</param>
+    public void ShowRecorder(bool setup = false)
+    {
+        if (System.Windows.Interop.ComponentDispatcher.IsThreadModal)
+        {
+            return;
+        }
+
+        _settings.ShowRecorder();
+        ShowSettings();
+        if (setup)
+        {
+            _settings.StartRecording();
+        }
     }
 
     // ---------- Speicherplatz ----------
@@ -239,10 +259,10 @@ public partial class MainWindow : FluentWindow
                 else if (warn && _diskWarned.Add(usage.Drive))
                 {
                     await Dialogs.ConfirmAsync(
-                        "Festplatte fast voll",
-                        $"Laufwerk {usage.Label} ist zu {usage.UsedPercent:0} % belegt, nur noch {DiskUsage.FormatBytes(usage.FreeBytes)} frei.\n\n" +
-                        "Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n" +
-                        "Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten.",
+                        L.T("Festplatte fast voll"),
+                        L.F($"Laufwerk {usage.Label} ist zu {usage.UsedPercent:0} % belegt, nur noch {DiskUsage.FormatBytes(usage.FreeBytes)} frei.\n\n") +
+                        L.T("Lösch am besten ein paar alte Clips, sonst passen bald keine neuen mehr drauf.\n") +
+                        L.T("Die Warnung kannst du in den Einstellungen unter „Allgemein“ ändern oder ausschalten."),
                         "OK");
                 }
             }
@@ -257,13 +277,13 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private static readonly Brush WarnBrush = new SolidColorBrush(SiteTheme.ColorOf(SiteColors.Danger));
+    private static Brush WarnBrush => SiteTheme.Brush(App.Colors.Danger);
 
     private FrameworkElement DiskItem(DiskUsage usage, bool warn)
     {
         var bar = new SegmentBar { Width = 58, Value = usage.UsedPercent / 100, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var icon = new SymbolIcon { Symbol = SymbolRegular.HardDrive20, FontSize = 15, Margin = new Thickness(0, 0, 6, 0) };
-        var text = new Wc.TextBlock { Text = $"{usage.Label} {DiskUsage.FormatBytes(usage.FreeBytes)} frei", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+        var text = new Wc.TextBlock { Text = L.F($"{usage.Label} {DiskUsage.FormatBytes(usage.FreeBytes)} frei"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
         if (warn)
         {
             bar.Fill = WarnBrush;
@@ -284,11 +304,11 @@ public partial class MainWindow : FluentWindow
         {
             Padding = new Thickness(8, 3, 8, 3),
             Margin = new Thickness(2, 0, 0, 0),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Theme.SiteTheme.Corner(6),
             Background = System.Windows.Media.Brushes.Transparent,
             Child = panel,
-            ToolTip = $"Laufwerk {usage.Label}: {usage.UsedPercent:0} % belegt, {DiskUsage.FormatBytes(usage.FreeBytes)} von {DiskUsage.FormatBytes(usage.TotalBytes)} frei" +
-                (warn ? " – fast voll!" : ""),
+            ToolTip = L.F($"Laufwerk {usage.Label}: {usage.UsedPercent:0} % belegt, {DiskUsage.FormatBytes(usage.FreeBytes)} von {DiskUsage.FormatBytes(usage.TotalBytes)} frei") +
+                (warn ? L.T(" – fast voll!") : ""),
         };
         return item;
     }
@@ -367,7 +387,7 @@ public partial class MainWindow : FluentWindow
             var entries = Changelog.Between(releases, last, current, App.Settings.BetaUpdates);
             if (entries.Count > 0)
             {
-                await Dialogs.ShowChangelogAsync($"Was ist neu in Clippy {AppUpdater.CurrentVersionText}", entries);
+                await Dialogs.ShowChangelogAsync(L.F($"Was ist neu in Clippy {AppUpdater.CurrentVersionText}"), entries);
             }
         }
         catch (Exception ex)
@@ -436,7 +456,7 @@ public partial class MainWindow : FluentWindow
         UpdateButton.Visibility = release == null ? Visibility.Collapsed : Visibility.Visible;
         if (release != null && !_installing)
         {
-            UpdateButton.Content = $"Update auf {BetaChoice.Display(release)}";
+            UpdateButton.Content = L.F($"Update auf {BetaChoice.Display(release)}");
         }
     }
 
@@ -452,28 +472,28 @@ public partial class MainWindow : FluentWindow
         if (!AppUpdater.CanInstall(release))
         {
             await Dialogs.ErrorAsync(
-                "Das Programm liegt in einem geschützten Ordner (z.B. \"Programme\") und kann sich dort nicht selbst aktualisieren. " +
-                "Installier Clippy am besten mit Clippy-Setup.exe von der GitHub-Seite, dann klappt der Update-Knopf auch dort.");
+                L.T("Das Programm liegt in einem geschützten Ordner (z.B. \"Programme\") und kann sich dort nicht selbst aktualisieren. ") +
+                L.T("Installier Clippy am besten mit Clippy-Setup.exe von der GitHub-Seite, dann klappt der Update-Knopf auch dort."));
             return;
         }
 
         // Unter "Programme" installiert: Der Installer braucht Adminrechte, Windows fragt einmal nach.
         var adminHint = AppUpdater.UsesInstaller(release) && !AppUpdater.CanWriteAppDirectory()
-            ? " Windows fragt dabei einmal nach Adminrechten."
+            ? L.T(" Windows fragt dabei einmal nach Adminrechten.")
             : "";
         var older = !UpdateChecker.IsNewer(release.Version, AppUpdater.CurrentVersion);
         var name = BetaChoice.Display(release);
         var ok = chosenVersion && older
             ? await Dialogs.ConfirmAsync(
-                $"Version {name} installieren?",
-                $"Clippy wechselt auf Version {name} und startet kurz neu.{adminHint} " +
-                "Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Was es in der älteren Version noch nicht gab, fehlt dort, " +
-                "kommt aber mit dem nächsten Update zurück. Der Update-Knopf bietet dir danach wieder die neueste Version an.",
-                "Installieren")
+                L.F($"Version {name} installieren?"),
+                L.F($"Clippy wechselt auf Version {name} und startet kurz neu.{adminHint} ") +
+                L.T("Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Was es in der älteren Version noch nicht gab, fehlt dort, ") +
+                L.T("kommt aber mit dem nächsten Update zurück. Der Update-Knopf bietet dir danach wieder die neueste Version an."),
+                L.T("Installieren"))
             : await Dialogs.ConfirmAsync(
-                "Update installieren?",
-                $"Version {name} wird heruntergeladen. Danach startet Clippy kurz neu.{adminHint}",
-                "Installieren");
+                L.T("Update installieren?"),
+                L.F($"Version {name} wird heruntergeladen. Danach startet Clippy kurz neu.{adminHint}"),
+                L.T("Installieren"));
         if (!ok)
         {
             return;
@@ -482,7 +502,7 @@ public partial class MainWindow : FluentWindow
         _installing = true;
         UpdateButton.Visibility = Visibility.Visible;
         UpdateButton.IsEnabled = false;
-        var progress = new Progress<double>(p => UpdateButton.Content = $"Lade … {p:P0}");
+        var progress = new Progress<double>(p => UpdateButton.Content = L.F($"Lade … {p:P0}"));
         try
         {
             await AppUpdater.PrepareAsync(release, progress);
@@ -493,7 +513,7 @@ public partial class MainWindow : FluentWindow
                 App.SettingsStore.BackupForVersionChange();
             }
 
-            UpdateButton.Content = "Starte neu …";
+            UpdateButton.Content = L.T("Starte neu …");
             Application.Current.Shutdown();
         }
         catch (Exception ex)
@@ -501,7 +521,7 @@ public partial class MainWindow : FluentWindow
             _installing = false;
             UpdateButton.IsEnabled = true;
             ShowUpdate(release);
-            await Dialogs.ErrorAsync($"Das Update konnte nicht installiert werden:\n{ex.Message}");
+            await Dialogs.ErrorAsync(L.F($"Das Update konnte nicht installiert werden:\n{ex.Message}"));
         }
     }
 
@@ -764,6 +784,9 @@ public partial class MainWindow : FluentWindow
         UpdateChrome();
     }
 
+    /// <summary>Darf das Raster wandern? Im Editor steht es immer.</summary>
+    private bool MayMove => App.Settings.Look.ValidGrid() == GridMode.Moving && !(_editor != null && ReferenceEquals(PageHost.Content, _editor));
+
     /// <summary>
     /// Design anwenden: Lichtflecken und Zeichen-Raster in der gewählten Farbe, mit eigenem Farbverlauf dieser
     /// statt der Lichtflecken.
@@ -777,7 +800,9 @@ public partial class MainWindow : FluentWindow
 
         Backdrop.SetColors(App.Colors);
         var theme = App.Settings.Theme;
-        Backdrop.Glow = !theme.Enabled;
+        Backdrop.Glow = !theme.Enabled && App.Settings.Look.Lights;
+        Backdrop.Grid = App.Settings.Look.ValidGrid() != GridMode.Off;
+        Backdrop.Moving = MayMove;
         ThemeLayer.Visibility = theme.Enabled ? Visibility.Visible : Visibility.Collapsed;
         if (theme.Enabled)
         {
@@ -797,7 +822,7 @@ public partial class MainWindow : FluentWindow
         var inSettings = ReferenceEquals(PageHost.Content, _settings);
         TitleLogo.Visibility = inEditor ? Visibility.Visible : Visibility.Collapsed;
         PlaceStatus(inLibrary ? _library.StatusHost : inSettings ? _settings.StatusHost : StatusParking);
-        Backdrop.Moving = !inEditor;
+        Backdrop.Moving = MayMove;
         var fullscreen = _editor?.IsFullscreen == true && inEditor;
 
         // Wechsel zwischen Bibliothek, Editor und Einstellungen: neue Seite weich einblenden
@@ -847,11 +872,13 @@ public partial class MainWindow : FluentWindow
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         SaveBounds();
+        OwnRecorder.Flush();
         base.OnClosing(e);
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        App.EndForSure();
         CloseFullscreenWindow();
         CloseEditor();
         base.OnClosed(e);

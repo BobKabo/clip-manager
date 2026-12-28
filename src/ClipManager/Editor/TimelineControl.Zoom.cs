@@ -33,7 +33,7 @@ public sealed partial class TimelineControl
     private static Pen ZoomBandPen => EditorColors.Pen(App.Colors.Line, 1);
     private static Brush ZoomPathBrush => EditorColors.Brush(EditorColors.Signal, 0.2);
     private static Pen ZoomPathPen => EditorColors.Pen(EditorColors.Signal, 1, 0.75);
-    private static Brush ZoomUnsureBrush => EditorColors.Brush(SiteColors.Danger);
+    private static Brush ZoomUnsureBrush => EditorColors.Brush(App.Colors.Danger);
     private static Brush ZoomLabelBrush => EditorColors.Brush(EditorColors.Bone);
 
     private bool _showZoom;
@@ -196,7 +196,7 @@ public sealed partial class TimelineControl
         }
 
         var label = new FormattedText(
-            "Verfolgen",
+            L.T("Verfolgen"),
             CultureInfo.CurrentUICulture,
             FlowDirection.LeftToRight,
             Font,
@@ -435,7 +435,7 @@ public sealed partial class TimelineControl
 
             dc.DrawGeometry(selected ? ZoomSelectedBrush : ZoomDiamondBrush, ZoomDiamondPen, diamond);
             var label = new FormattedText(
-                key.Zoom.ToString("0.0", CultureInfo.GetCultureInfo("de-DE")) + "×" + (key.HasPath ? " · Pfad" : string.Empty),
+                key.Zoom.ToString("0.0", L.Culture) + "×" + (key.HasPath ? L.T(" · Pfad") : string.Empty),
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 Font,
@@ -449,8 +449,8 @@ public sealed partial class TimelineControl
         {
             var hint = new FormattedText(
                 tl.Zooms.Count == 0
-                    ? "Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle (oder links „+ Zoom hier“)."
-                    : "Raute anklicken = einstellen · ziehen = Zeit ändern · Rechtsklick in die Spur = neuer Zoom",
+                    ? L.T("Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle (oder links „+ Zoom hier“).")
+                    : L.T("Raute anklicken = einstellen · ziehen = Zeit ändern · Rechtsklick in die Spur = neuer Zoom"),
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 Font,
@@ -462,7 +462,7 @@ public sealed partial class TimelineControl
         else if (tl.Zooms.Count == 0)
         {
             var hint = new FormattedText(
-                "Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle.",
+                L.T("Noch kein Zoom. Rechtsklick in die Spur = Zoom an dieser Stelle."),
                 CultureInfo.CurrentUICulture,
                 FlowDirection.LeftToRight,
                 Font,

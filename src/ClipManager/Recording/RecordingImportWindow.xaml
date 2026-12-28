@@ -1,0 +1,75 @@
+<ui:FluentWindow
+    x:Class="ClipManager.Recording.RecordingImportWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:l="clr-namespace:ClipManager.Language"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:editor="clr-namespace:ClipManager.Editor"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="{l:T 'Aus OBS übernehmen'}"
+    Width="800"
+    MaxHeight="760"
+    ExtendsContentIntoTitleBar="True"
+    Icon="{DynamicResource SiteWindowIcon}"
+    ResizeMode="NoResize"
+    ShowInTaskbar="False"
+    SizeToContent="Height"
+    FontFamily="{DynamicResource ContentControlThemeFontFamily}"
+    Foreground="{DynamicResource SiteBoneBrush}"
+    WindowBackdropType="None"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterOwner">
+    <!-- Eigene Fläche: WPF-UI setzt den Fenster-Hintergrund selbst auf Grau -->
+    <DockPanel Background="{DynamicResource SiteInkBrush}">
+        <editor:DialogTitleBar Title="{l:T 'Aus OBS übernehmen'}" DockPanel.Dock="Top" />
+        <Grid Margin="24,10,24,20" DockPanel.Dock="Bottom">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:Button Grid.Column="1" Margin="8,0" Content="{l:T 'Abbrechen'}" IsCancel="True" />
+            <ui:Button x:Name="TakeButton" Grid.Column="2" Appearance="Primary" Click="Take_Click" Content="{l:T 'Übernehmen'}" IsDefault="True" />
+        </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,2,24,0">
+                <TextBlock
+                    Foreground="{DynamicResource SiteMutedBrush}"
+                    Text="{l:T 'Clippy liest nur. Dein Profil und deine Szenen in OBS bleiben genau so, wie sie sind.'}"
+                    TextWrapping="Wrap" />
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Margin="0,0,0,5" Text="{l:T 'Profil'}" />
+                        <ComboBox x:Name="ProfileCombo" SelectionChanged="Selection_Changed" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Margin="0,0,0,5" Text="{l:T 'Szenensammlung'}" />
+                        <ComboBox x:Name="ScenesCombo" SelectionChanged="Selection_Changed" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Margin="0,18,0,4" FontSize="15" FontWeight="Bold" Text="{l:T 'Das kommt mit'}" />
+                <Grid x:Name="TakenGrid">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="22" />
+                        <ColumnDefinition Width="150" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                </Grid>
+                <StackPanel x:Name="NotesPanel">
+                    <TextBlock Margin="0,16,0,4" FontSize="15" FontWeight="Bold" Text="{l:T 'Das ist hier anders'}" />
+                    <StackPanel x:Name="NotesList" />
+                </StackPanel>
+                <TextBlock
+                    x:Name="ErrorText"
+                    Margin="0,14,0,0"
+                    Foreground="{DynamicResource SiteDangerBrush}"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</ui:FluentWindow>

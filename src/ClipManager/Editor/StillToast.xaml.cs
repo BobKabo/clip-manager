@@ -13,7 +13,7 @@ namespace ClipManager.Editor;
 public partial class StillToast : UserControl
 {
     private static Brush HintColor => EditorColors.Brush(EditorColors.Bone);
-    private static Brush ErrorColor => EditorColors.Brush(SiteColors.Danger);
+    private static Brush ErrorColor => EditorColors.Brush(App.Colors.Danger);
     private Point? _dragStart;
 
     public StillToast()
@@ -55,7 +55,7 @@ public partial class StillToast : UserControl
     public void ShowBusy(string info)
     {
         ThumbImage.ImageSource = null;
-        Show("Hole das Bild …", "", info, check: false, ready: false);
+        Show(L.T("Hole das Bild …"), "", info, check: false, ready: false);
     }
 
     public void ShowDone(string title, string hint, string info, ImageSource? image)

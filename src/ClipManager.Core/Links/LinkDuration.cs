@@ -16,20 +16,20 @@ public static class LinkDuration
 
     public static string Label(int hours) => hours switch
     {
-        Forever => "Bleibt online",
-        1 => "1 Stunde online",
-        24 => "1 Tag online",
-        72 => "3 Tage online",
-        _ => $"{hours} Stunden online",
+        Forever => L.T("Bleibt online"),
+        1 => L.T("1 Stunde online"),
+        24 => L.T("1 Tag online"),
+        72 => L.T("3 Tage online"),
+        _ => L.F($"{hours} Stunden online"),
     };
 
     /// <summary>Satz für Hinweise: was mit dem Clip später passiert.</summary>
     public static string Explain(int hours) => hours switch
     {
-        Forever => "Er bleibt online, selbst löschen kannst du ihn nicht.",
-        1 => "Nach 1 Stunde verschwindet er von selbst.",
-        24 => "Nach 1 Tag verschwindet er von selbst.",
-        72 => "Nach 3 Tagen verschwindet er von selbst.",
-        _ => $"Nach {hours} Stunden verschwindet er von selbst.",
+        Forever => L.T("Er bleibt online, selbst löschen kannst du ihn nicht."),
+        1 => L.T("Nach 1 Stunde verschwindet er von selbst."),
+        24 => L.T("Nach 1 Tag verschwindet er von selbst."),
+        72 => L.T("Nach 3 Tagen verschwindet er von selbst."),
+        _ => L.F($"Nach {hours} Stunden verschwindet er von selbst."),
     };
 }

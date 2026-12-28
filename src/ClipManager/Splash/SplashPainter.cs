@@ -16,7 +16,7 @@ internal sealed class SplashPainter
 {
     public static readonly FontFamily Ui = new("Segoe UI Variable Display, Segoe UI");
     public static readonly FontFamily Script = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Pacifico, Segoe Script");
-    public static readonly FontFamily Site = Theme.SiteTheme.Font;
+    public static readonly FontFamily Site = Theme.SiteTheme.DefaultFont;
     public static readonly FontFamily Heavy = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Anton, Impact");
 
     public static readonly Geometry[] LogoParts = EytLogo.Parts.Select(p => Parse(p.Data)).ToArray();
@@ -26,7 +26,7 @@ internal sealed class SplashPainter
     public static readonly IReadOnlyList<Point> OutlinePoints = EytLogo.Outline.Append(EytLogo.Outline[0]).Select(p => new Point(p.X, p.Y)).ToList();
     public static readonly double OutlineLength = Length(OutlinePoints);
 
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    private static readonly CultureInfo Numbers = L.Culture;
 
     private readonly Dictionary<string, ImageSource> _sprites = new();
     private readonly Popper _popper;
@@ -207,7 +207,7 @@ internal sealed class SplashPainter
     }
 
     public FormattedText Text(string text, double size, Brush brush, FontWeight? weight = null, FontFamily? font = null) =>
-        new(text, German, FlowDirection.LeftToRight, new Typeface(font ?? Ui, FontStyles.Normal, weight ?? FontWeights.Normal, FontStretches.Normal), size, brush, PixelScale);
+        new(text, Numbers, FlowDirection.LeftToRight, new Typeface(font ?? Ui, FontStyles.Normal, weight ?? FontWeights.Normal, FontStretches.Normal), size, brush, PixelScale);
 
     /// <summary>Text mit der Grundlinie auf <paramref name="y"/>. Gibt die Breite zurück.</summary>
     public double Write(string text, double x, double y, double size, Brush brush, FontWeight? weight = null, FontFamily? font = null, TextAlignment align = TextAlignment.Left)

@@ -39,7 +39,7 @@ public partial class EditorView
         UpdateMasterFx();
         if (_timeline.Effects.Count > 0 && VstHost.Instance.CrashedPlugin is { } crashed)
         {
-            _ = Dialogs.ErrorAsync($"Clippy ist beim letzten Mal mit diesem Plugin abgestürzt, es wird nicht mehr geladen:\n{crashed}");
+            _ = Dialogs.ErrorAsync(L.F($"Clippy ist beim letzten Mal mit diesem Plugin abgestürzt, es wird nicht mehr geladen:\n{crashed}"));
         }
     }
 
@@ -82,7 +82,7 @@ public partial class EditorView
     /// <summary>Plugins hörbar und eingeschaltet (aus = Export ohne Plugins, wie die Vorschau).</summary>
     private bool UsesEffects => App.Settings.VstPlugins && _timeline?.HasActiveEffects == true;
 
-    public static async Task<string?> RenderEffectsMixAsync(ClipFile clip, EditTimeline timeline, TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct)
+    public static async Task<string?> RenderEffectsMixAsync(ClipFile clip, EditTimeline timeline, TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct, int? onlyTrack = null)
     {
         var ffmpeg = App.LocateFfmpeg();
         if (ffmpeg == null)
@@ -98,7 +98,7 @@ public partial class EditorView
 
         Directory.CreateDirectory(App.ExportTempFolder);
         var path = Path.Combine(App.ExportTempFolder, "ton-plugins-" + Guid.NewGuid().ToString("N")[..8] + ".wav");
-        await EffectRender.RenderAsync(timeline, wavs, from, to, path, progress, ct);
+        await EffectRender.RenderAsync(timeline, wavs, from, to, path, progress, ct, onlyTrack);
         return path;
     }
 
@@ -145,10 +145,10 @@ public partial class EditorView
     {
         var all = _fxTrack == AudioEffect.AllTracks;
         FxTitle.Text = all
-            ? "Effekte · Alle Spuren"
+            ? L.T("Effekte · Alle Spuren")
             : _fxRange != null && _timeline?.FindEffectRange(_fxRange) is { } range
-            ? $"Effekte · {TrackNameOf(_fxTrack)} · {TimeText.Format(TimeSpan.FromSeconds(range.Start))}–{TimeText.Format(TimeSpan.FromSeconds(range.End))}"
-            : $"Effekte · {TrackNameOf(_fxTrack)}";
+            ? L.F($"Effekte · {TrackNameOf(_fxTrack)} · {TimeText.Format(TimeSpan.FromSeconds(range.Start))}–{TimeText.Format(TimeSpan.FromSeconds(range.End))}")
+            : L.F($"Effekte · {TrackNameOf(_fxTrack)}");
     }
 
     /// <summary>Neuer Effekt-Bereich aus dem Menü der Spur-Auswahl: anlegen und gleich Plugin aussuchen.</summary>
@@ -184,14 +184,14 @@ public partial class EditorView
         var chain = _timeline.EffectsFor(range.Track, id);
         var items = new List<(string, Wpf.Ui.Controls.SymbolRegular, Action)>
         {
-            ("Plugins bearbeiten …", Wpf.Ui.Controls.SymbolRegular.Settings24, () => OpenEffectRange(id)),
+            (L.T("Plugins bearbeiten …"), Wpf.Ui.Controls.SymbolRegular.Settings24, () => OpenEffectRange(id)),
         };
         foreach (var effect in chain.Where(e => _effects?.IsLoaded(e.Id) == true))
         {
-            items.Add(($"Fenster von „{effect.Name}“ öffnen", Wpf.Ui.Controls.SymbolRegular.WindowNew24, () => OpenFxWindow(effect.Id)));
+            items.Add((L.F($"Fenster von „{effect.Name}“ öffnen"), Wpf.Ui.Controls.SymbolRegular.WindowNew24, () => OpenFxWindow(effect.Id)));
         }
 
-        items.Add(("Plugin-Bereich löschen", Wpf.Ui.Controls.SymbolRegular.Delete24, () => _timeline?.RemoveEffectRange(id)));
+        items.Add((L.T("Plugin-Bereich löschen"), Wpf.Ui.Controls.SymbolRegular.Delete24, () => _timeline?.RemoveEffectRange(id)));
         ShowMenu(items.ToArray());
     }
 
@@ -205,7 +205,7 @@ public partial class EditorView
     }
 
     private string TrackNameOf(int track) =>
-        _trackRows.FirstOrDefault(r => r.Index == track)?.Name ?? $"Spur {track + 1}";
+        _trackRows.FirstOrDefault(r => r.Index == track)?.Name ?? L.F($"Spur {track + 1}");
 
     private void ShowFxChain()
     {
@@ -238,10 +238,10 @@ public partial class EditorView
         }
 
         FxHint.Text = _fxTrack == AudioEffect.AllTracks
-            ? "Wirkt auf den fertigen Mix aller Spuren. Reihenfolge: oben zuerst."
+            ? L.T("Wirkt auf den fertigen Mix aller Spuren. Reihenfolge: oben zuerst.")
             : _fxRange != null
-            ? "Wirkt nur im markierten Bereich. Hall und Echo klingen danach noch aus. Ränder in der Spur ziehen = Bereich ändern."
-            : chain.Count > 1 ? "Reihenfolge: oben zuerst, dann Lautstärke und stumme Stellen der Spur." : string.Empty;
+            ? L.T("Wirkt nur im markierten Bereich. Hall und Echo klingen danach noch aus. Ränder in der Spur ziehen = Bereich ändern.")
+            : chain.Count > 1 ? L.T("Reihenfolge: oben zuerst, dann Lautstärke und stumme Stellen der Spur.") : string.Empty;
         FxHint.Visibility = FxHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -254,24 +254,24 @@ public partial class EditorView
             Focusable = false,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 6, 0),
-            ToolTip = "An/Aus (aus = Ton läuft unverändert durch)",
+            ToolTip = L.T("An/Aus (aus = Ton läuft unverändert durch)"),
             IsEnabled = error == null,
         };
         toggle.Click += (_, _) => _timeline?.SetEffectEnabled(effect.Id, toggle.IsChecked == true);
         DockPanel.SetDock(toggle, Dock.Left);
 
-        var remove = SmallButton(Wpf.Ui.Controls.SymbolRegular.Dismiss16, "Entfernen", () => _timeline?.RemoveEffect(effect.Id));
-        var down = SmallButton(Wpf.Ui.Controls.SymbolRegular.ChevronDown16, "Nach unten (später)", () => _timeline?.MoveEffect(effect.Id, 1));
-        var up = SmallButton(Wpf.Ui.Controls.SymbolRegular.ChevronUp16, "Nach oben (früher)", () => _timeline?.MoveEffect(effect.Id, -1));
+        var remove = SmallButton(Wpf.Ui.Controls.SymbolRegular.Dismiss16, L.T("Entfernen"), () => _timeline?.RemoveEffect(effect.Id));
+        var down = SmallButton(Wpf.Ui.Controls.SymbolRegular.ChevronDown16, L.T("Nach unten (später)"), () => _timeline?.MoveEffect(effect.Id, 1));
+        var up = SmallButton(Wpf.Ui.Controls.SymbolRegular.ChevronUp16, L.T("Nach oben (früher)"), () => _timeline?.MoveEffect(effect.Id, -1));
         up.IsEnabled = index > 0;
         down.IsEnabled = index < count - 1;
         var window = new Wpf.Ui.Controls.Button
         {
-            Content = "Fenster",
+            Content = L.T("Fenster"),
             Style = (Style)FindResource("EditorSmallUiButton"),
             Margin = new Thickness(6, 0, 0, 0),
             IsEnabled = error == null,
-            ToolTip = "Plugin-Fenster öffnen",
+            ToolTip = L.T("Plugin-Fenster öffnen"),
         };
         window.Click += (_, _) => OpenFxWindow(effect.Id);
         foreach (var b in new UIElement[] { remove, down, up, window })
@@ -284,7 +284,7 @@ public partial class EditorView
         {
             Text = error ?? effect.Vendor,
             FontSize = 12,
-            Foreground = EditorColors.Brush(error != null ? SiteColors.Danger : SiteColors.Muted),
+            Foreground = EditorColors.Brush(error != null ? App.Colors.Danger : App.Colors.Muted),
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = error,
         };
@@ -302,7 +302,7 @@ public partial class EditorView
         return new Border
         {
             Background = EditorColors.Brush(App.Colors.Well),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = Theme.SiteTheme.Corner(8),
             Padding = new Thickness(8, 6, 6, 6),
             Margin = new Thickness(0, 6, 0, 0),
             Child = dock,
@@ -331,7 +331,7 @@ public partial class EditorView
             return;
         }
 
-        var where = effect.Track == AudioEffect.AllTracks ? "Alle Spuren" : TrackNameOf(effect.Track);
+        var where = effect.Track == AudioEffect.AllTracks ? L.T("Alle Spuren") : TrackNameOf(effect.Track);
         if (effect.RangeId != null && _timeline.FindEffectRange(effect.RangeId) is { } range)
         {
             where += $" ({TimeText.Format(TimeSpan.FromSeconds(range.Start))}–{TimeText.Format(TimeSpan.FromSeconds(range.End))})";
@@ -394,9 +394,9 @@ public partial class EditorView
             {
                 var names = string.Join("\n", blocked.Select(Path.GetFileNameWithoutExtension));
                 if (await Dialogs.ConfirmAsync(
-                    "Gesperrte Plugins",
-                    $"Diese Plugins haben Clippy abstürzen lassen und sind gesperrt:\n{names}\n\nWieder freigeben und neu versuchen?",
-                    "Freigeben"))
+                    L.T("Gesperrte Plugins"),
+                    L.F($"Diese Plugins haben Clippy abstürzen lassen und sind gesperrt:\n{names}\n\nWieder freigeben und neu versuchen?"),
+                    L.T("Freigeben")))
                 {
                     foreach (var path in blocked)
                     {
@@ -418,7 +418,7 @@ public partial class EditorView
         FxPopup.StaysOpen = true;
         try
         {
-            var dialog = new OpenFolderDialog { Title = "Ordner mit VST3-Plugins auswählen" };
+            var dialog = new OpenFolderDialog { Title = L.T("Ordner mit VST3-Plugins auswählen") };
             if (dialog.ShowDialog(Window.GetWindow(this)) == true
                 && !App.Settings.VstFolders.Contains(dialog.FolderName, StringComparer.OrdinalIgnoreCase))
             {
@@ -440,7 +440,7 @@ public partial class EditorView
     private async Task ScanPluginsAsync()
     {
         var host = VstHost.Instance;
-        FxPickStatus.Text = "Suche Plugins …";
+        FxPickStatus.Text = L.T("Suche Plugins …");
         var progress = new Progress<string>(text => FxPickStatus.Text = text);
         try
         {
@@ -460,7 +460,7 @@ public partial class EditorView
         var host = VstHost.Instance;
         var all = host.Library.Plugins;
         var found = VstLibrary.Search(all, FxSearch.Text);
-        foreach (var group in found.GroupBy(p => string.IsNullOrWhiteSpace(p.Vendor) ? "Andere" : p.Vendor))
+        foreach (var group in found.GroupBy(p => string.IsNullOrWhiteSpace(p.Vendor) ? L.T("Andere") : p.Vendor))
         {
             FxPickList.Children.Add(new TextBlock
             {
@@ -483,10 +483,10 @@ public partial class EditorView
 
         var blocked = host.Library.State.Blocked.Count;
         FxPickStatus.Text = all.Count == 0
-            ? "Keine VST3-Plugins gefunden. Gesucht in: " + string.Join(", ", VstHost.SearchFolders) + ". Nur 64-Bit-VST3 geht (kein VST2)."
+            ? L.T("Keine VST3-Plugins gefunden. Gesucht in: ") + string.Join(", ", VstHost.SearchFolders) + L.T(". Nur 64-Bit-VST3 geht (kein VST2).")
             : found.Count == 0
-            ? "Nichts gefunden."
-            : $"{all.Count} Plugins" + (blocked > 0 ? $" · {blocked} gesperrt (Absturz), „Neu suchen“ kann sie freigeben" : string.Empty);
+            ? L.T("Nichts gefunden.")
+            : $"{all.Count} Plugins" + (blocked > 0 ? L.F($" · {blocked} gesperrt (Absturz), „Neu suchen“ kann sie freigeben") : string.Empty);
     }
 
     private UIElement PickItem(VstPluginInfo plugin)
@@ -496,7 +496,7 @@ public partial class EditorView
         {
             Text = plugin.Kind,
             FontSize = 12,
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
         };
@@ -508,7 +508,7 @@ public partial class EditorView
             Background = EditorColors.Brush(App.Colors.Well),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Theme.SiteTheme.Corner(6),
             Padding = new Thickness(9, 7, 9, 7),
             Margin = new Thickness(0, 3, 0, 0),
             Cursor = System.Windows.Input.Cursors.Hand,

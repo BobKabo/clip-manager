@@ -59,6 +59,12 @@ public sealed class ToastConfig
 
     public string MicMonitor { get; set; } = MonitorGame;
 
+    /// <summary>
+    /// Beim Spielen warnen, wenn die eigene Aufnahme steht (vergessene Pause, kein Bild vom Spiel …). Von Anfang an an: Sonst merkt man es erst,
+    /// wenn der Clip fehlt.
+    /// </summary>
+    public bool WarnEnabled { get; set; } = true;
+
     /// <summary>„Recording: Spiel“ zeigen, wenn ein neu gestartetes Spiel aufgenommen wird.</summary>
     public bool StartEnabled { get; set; }
 
@@ -83,8 +89,25 @@ public sealed class ToastConfig
 
     public ToastLook StartLook { get; set; } = new(ToastDesigns.Start[0].Id, 1, 0, 32, MonitorGame, 3.4, 100, 1, 100, AutoColor);
 
+    /// <summary>Clippy nimmt selbst auf (ohne OBS). Das Mini-Programm startet die Aufnahme und passt auf sie auf.</summary>
+    public bool Recording { get; set; }
+
+    /// <summary>Die Aufnahme mit Adminrechten starten, für Spiele, die selbst so laufen (<see cref="RecorderAdmin"/>).</summary>
+    public bool RecordingAdmin { get; set; }
+
+    /// <summary>Ton nach jedem Clip der eigenen Aufnahme (WAV), leer = keiner. Bei OBS spielt ihn das Skript.</summary>
+    public string ClipSound { get; set; } = "";
+
+    /// <summary>0 bis 100.</summary>
+    public double ClipSoundVolume { get; set; } = 100;
+
+    /// <summary>
+    /// Steht die Aufnahme überhaupt in der Datei? Eine ältere Clippy-Version kennt sie nicht und lässt sie beim Speichern weg.
+    /// </summary>
+    public bool KnowsRecording { get; private set; }
+
     /// <summary>Das Mini-Programm hat etwas zu tun.</summary>
-    public bool Active => Enabled || MicEnabled || StartEnabled;
+    public bool Active => Enabled || MicEnabled || StartEnabled || Recording;
 
     /// <summary>Im Tray „Einblendung zeigen“ abgehakt: Mini-Programm läuft weiter, zeigt aber nichts.</summary>
     public bool Paused { get; set; }
@@ -195,6 +218,17 @@ public sealed class ToastConfig
     }
 
     /// <summary>
+    /// So sieht eine Meldung aus, die man lesen muss: rot, am Platz der Clip-Einblendung, aber immer im Design mit zwei Zeilen Text und lange genug.
+    /// </summary>
+    public ToastConfig ForAlarm(string text)
+    {
+        var c = Clamped();
+        (c.Design, c.Text, c.Color) = (ToastDesigns.All[0].Id, text, "#E5484D");
+        c.Duration = Math.Max(c.Duration, 5);
+        return c;
+    }
+
+    /// <summary>
     /// So wird „Recording: Spiel“ gezeigt: Kopie, in der Design, Platz, Dauer, Farbe und Text die eigenen Werte sind.
     /// Zurück mit <see cref="SetStartLook"/>.
     /// </summary>
@@ -215,7 +249,7 @@ public sealed class ToastConfig
         StartLook = new ToastLook(c.Design, c.X, c.Y, c.Margin, c.Monitor, c.Duration, c.Size, c.Tempo, c.Opacity, c.Color);
 
     /// <summary>Der Text der Einblendung (leer = Standard).</summary>
-    public string DisplayText => string.IsNullOrWhiteSpace(Text) ? DefaultText : Text.Trim();
+    public string DisplayText => string.IsNullOrWhiteSpace(Text) || Text == DefaultText ? L.T(DefaultText) : Text.Trim();
 
     /// <summary>Zweite Zeile: „Valorant · 18:52“.</summary>
     public string SubLine(string? game, DateTime now)
@@ -258,6 +292,7 @@ public sealed class ToastConfig
         c.MicMargin = Limit(MicMargin, 0, 200, 32);
         c.MicColor = TryHex(MicColor, out _) ? MicColor.ToUpperInvariant() : AutoColor;
         c.MicMonitor = string.IsNullOrWhiteSpace(MicMonitor) ? MonitorGame : OneLine(MicMonitor);
+        c.ClipSoundVolume = Limit(ClipSoundVolume, 0, 100, 100);
         c.StartText = OneLine(StartText);
         c.StartBoxColor = TryHex(StartBoxColor, out _) ? StartBoxColor.ToUpperInvariant() : AutoColor;
         c.StartBoxOpacity = StartBoxOpacity < 0 ? -1 : Limit(StartBoxOpacity, 0, 100, -1);
@@ -330,6 +365,11 @@ public sealed class ToastConfig
         Num("startkastendeckkraft", StartBoxOpacity);
         Add("startschrift", StartTextColor);
         Flag("startpunkt", StartDot);
+        Flag("aufnahme", Recording);
+        Flag("warnung", WarnEnabled);
+        Flag("aufnahmeadmin", RecordingAdmin);
+        Add("clipton", ClipSound);
+        Num("cliptonlaut", ClipSoundVolume);
         return sb.ToString();
     }
 
@@ -382,6 +422,12 @@ public sealed class ToastConfig
         c.StartBoxOpacity = Num("startkastendeckkraft", c.StartBoxOpacity);
         c.StartTextColor = Str("startschrift", c.StartTextColor);
         c.StartDot = Flag("startpunkt", c.StartDot);
+        c.WarnEnabled = Flag("warnung", c.WarnEnabled);
+        c.KnowsRecording = values.ContainsKey("aufnahme");
+        c.Recording = Flag("aufnahme", c.Recording);
+        c.RecordingAdmin = Flag("aufnahmeadmin", c.RecordingAdmin);
+        c.ClipSound = Str("clipton", c.ClipSound);
+        c.ClipSoundVolume = Num("cliptonlaut", c.ClipSoundVolume);
         var s = c.StartLook;
         c.StartLook = new ToastLook(Str("startdesign", s.Design), Num("startx", c.X), Num("starty", c.Y), Num("startrand", c.Margin),
             Str("startmonitor", c.Monitor), Num("startdauer", s.Duration), Num("startgroesse", c.Size), Num("starttempo", s.Tempo),

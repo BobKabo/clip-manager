@@ -87,7 +87,8 @@ $startmenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Clippy eyt.ln
 
 # 1) Normale Installation, Seite für Seite mit Enter (= Standard-Knopf)
 Notiz "Installer: $Setup ($([math]::Round((Get-Item $Setup).Length / 1MB, 1)) MB)"
-$proc = Start-Process $Setup -PassThru
+# Das Windows auf GitHub ist englisch, die Tasten unten passen zum deutschen Assistenten
+$proc = Start-Process $Setup -ArgumentList '/LANG=de' -PassThru
 Start-Sleep 6; Foto '1-fuer-wen'
 Taste 'Clippy-Setup*' '{ENTER}'   # Nur für mich (empfohlen)
 Start-Sleep 4; Foto '2-willkommen'
@@ -123,19 +124,30 @@ $uninstallKey = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\U
 Pruefe ($null -ne $uninstallKey) 'Eintrag unter "Apps & Features"'
 if ($uninstallKey) { Notiz ("       Version dort: " + (Get-ItemProperty $uninstallKey.PSPath).DisplayVersion) }
 
-# Einblendung einschalten: Das Mini-Programm läuft dann beim Update und beim Deinstallieren im Hintergrund
+# Einblendung und eingebaute Aufnahme einschalten: Beide Programme laufen dann beim Update und beim Deinstallieren im Hintergrund
 New-Item -ItemType Directory -Force (Join-Path $env:APPDATA 'Clippy-eyt') | Out-Null
-Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\einblendung.txt') "an=1`nautostart=1" -Encoding utf8NoBOM
+Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\einblendung.txt') "an=1`nautostart=1`naufnahme=1" -Encoding utf8NoBOM
+@{ video = @{ source = 'monitor'; fpsNum = 30; outputHeight = 480 }; encoder = @{ id = 'obs_x264'; settings = @{ rate_control = 'CBR'; bitrate = 1500; preset = 'veryfast' } }
+   audio = @{ tracks = @(@{ name = 'Alles'; bitrate = 128 }) }; sources = @(); clip = @{ seconds = 10; folder = (Join-Path $env:TEMP 'test-clips') } } |
+    ConvertTo-Json -Depth 9 | Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\aufnahme.json') -Encoding utf8NoBOM
+$stand = Join-Path $env:APPDATA 'Clippy-eyt\aufnahme-stand.txt'
+function NimmtAuf([int] $sekunden) {
+    for ($i = 0; $i -lt $sekunden; $i++) {
+        $p = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
+        if ($p -and (Test-Path $stand) -and (Get-Content $stand -Raw) -match "recorder=capturing[\s\S]*pid=$($p.Id)\b") { return $p }
+        Start-Sleep 1
+    }
+}
 Start-Process $mini
-Start-Sleep 2
+$rekVorher = NimmtAuf 40
+Pruefe ($null -ne $rekVorher) 'Eingebaute Aufnahme läuft'
 $vorher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $vorher) 'Mini-Programm läuft'
-# Aufnahme genauso, sie hält viele Dateien im Programmordner offen
-Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\settings.json') '{ "RecorderEnabled": true, "RecorderAutostart": true }' -Encoding utf8NoBOM
-Start-Process $rekorder '--tray'
-Start-Sleep 6
-$aufnahmeVorher = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
-Pruefe ($null -ne $aufnahmeVorher) 'Aufnahme läuft'
+# Bis v0.29 startete die Aufnahme selbst mit Windows, nach dem Update macht das nur noch das Mini-Programm
+$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run)) { New-Item $run -Force | Out-Null }
+Set-ItemProperty $run 'Clippy eyt Aufnahme' "`"$rekorder`" --tray"
+Set-Content (Join-Path $env:APPDATA 'Clippy-eyt\settings.json') '{ "RecorderEnabled": true, "RecorderAutostart": true, "LastRunVersion": "999.0.0" }' -Encoding utf8NoBOM
 
 # 2) Update wie der Update-Knopf: Desktop-Symbol vorher löschen, es darf nicht wiederkommen
 Remove-Item $desktop -ErrorAction SilentlyContinue
@@ -150,36 +162,94 @@ Pruefe ($null -ne $laeuft) 'Clippy startet nach dem Update von selbst'
 Foto '9-clippy-nach-update'
 $nachher = Get-Process ClippyMini -ErrorAction SilentlyContinue
 Pruefe ($null -ne $nachher -and $nachher.Id -ne $vorher.Id) 'Mini-Programm wurde fürs Update beendet und läuft wieder'
-$run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
-$aufnahmeNachher = Get-Process ClippyRekorder -ErrorAction SilentlyContinue
-Pruefe ($null -ne $aufnahmeNachher -and $aufnahmeNachher.Id -ne $aufnahmeVorher.Id) 'Aufnahme wurde fürs Update beendet und läuft wieder'
-Pruefe ((Get-ItemProperty $run).'Clippy eyt Aufnahme' -like '*ClippyRekorder.exe" --tray') 'Aufnahme startet mit Windows'
+$rekNachher = NimmtAuf 40
+Pruefe ($null -ne $rekNachher -and $rekNachher.Id -ne $rekVorher.Id) 'Aufnahme wurde fürs Update beendet und nimmt wieder auf'
+Pruefe ($null -eq (Get-ItemProperty $run).'Clippy eyt Aufnahme') 'Alter Autostart der Aufnahme ist weg'
 Pruefe ((Get-ItemProperty $run).'Clippy eyt Einblendung' -like '*ClippyMini.exe*') 'Mini-Programm startet mit Windows'
 $laeuft | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep 2
 Pruefe (-not (Test-Path $desktop)) 'Gelöschtes Desktop-Symbol bleibt nach Update weg'
 Pruefe (Test-Path $startmenu) 'Startmenü-Eintrag bleibt nach Update'
 
+# 2b) Von Hand drüberinstallieren, während Clippy hängt und ein fremdes Programm (wie das Snipping Tool) eine DLL von OBS geladen hat
+Add-Type -Namespace Clippy -Name Prozess -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);'
+$hook = Join-Path $appDir 'rekorder\core\win-capture\data\graphics-hook64.dll'
+# 1 = nur laden, nichts daraus starten
+$fremdCode = "Add-Type -Namespace T -Name K -MemberDefinition '[DllImport(""kernel32.dll"", CharSet = CharSet.Unicode)] public static extern System.IntPtr LoadLibraryExW(string f, System.IntPtr z, uint a);'; " +
+    "if ([T.K]::LoadLibraryExW('$hook', [IntPtr]::Zero, 1) -eq [IntPtr]::Zero) { exit 1 }; Start-Sleep 300"
+$fremd = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($fremdCode))) -WindowStyle Hidden -PassThru
+$haengt = Start-Process $exe -PassThru
+Start-Sleep 12
+Pruefe (-not $fremd.HasExited) 'Fremdes Programm hat die DLL geladen'
+$gesperrt = $false
+try { [IO.File]::Open($hook, 'Open', 'ReadWrite', 'ReadWrite').Dispose() } catch { $gesperrt = $true }
+Pruefe $gesperrt 'DLL ist dadurch gesperrt'
+[void] [Clippy.Prozess]::NtSuspendProcess($haengt.Handle)
+# Gehört nicht zu Clippy, liegt aber im selben Ordner und ist offen: muss so heißen bleiben
+$fremdeDatei = Join-Path $appDir 'rekorder\fremd.dll'
+Set-Content $fremdeDatei 'fremd'
+$offeneDatei = [IO.File]::Open($fremdeDatei, 'Open', 'Read', 'Read, Delete')
+$setupLog = Join-Path $Out 'setup-von-hand.txt'
+$hand = Start-Process $Setup -ArgumentList '/LANG=de', '/NORESTART', "/LOG=`"$setupLog`"" -PassThru
+Start-Sleep 6
+# Willkommen, Zielordner, Symbole, Bereit
+foreach ($seite in 1..4) { Taste 'Clippy-Setup*' '{ENTER}'; Start-Sleep 2 }
+Start-Sleep 5; Foto '10-clippy-offen-frage'
+Pruefe (-not $haengt.HasExited) 'Setup fragt, bevor es Clippy schließt'
+Taste 'Clippy-Setup*' '{ENTER}'  # Ja, schließen
+for ($i = 0; $i -lt 90 -and -not ((Test-Path $setupLog) -and (Get-Content $setupLog -Raw) -match 'Installation process succeeded'); $i++) { Start-Sleep 1 }
+Start-Sleep 5; Foto '11-von-hand-fertig'
+Pruefe ((Get-Content $setupLog -Raw) -match 'Installation process succeeded') 'Drüberinstallieren klappt'
+Pruefe $haengt.HasExited 'Hängendes Clippy wurde beendet'
+Pruefe (-not $fremd.HasExited) 'Fremdes Programm läuft weiter'
+Pruefe ((Test-Path $hook) -and (Test-Path "$hook.clippy-alt1")) 'Gesperrte DLL ist umbenannt, die neue liegt da'
+Pruefe (Test-Path $fremdeDatei) 'Fremde Datei im selben Ordner heißt noch gleich'
+$offeneDatei.Dispose()
+Remove-Item $fremdeDatei
+$fremd | Stop-Process -Force
+Taste 'Clippy-Setup*' ' '        # Haken "Clippy jetzt starten" raus
+Start-Sleep 1
+Taste 'Clippy-Setup*' '{ENTER}'
+for ($i = 0; $i -lt 3 -and -not $hand.WaitForExit(10000); $i++) { Taste 'Clippy-Setup*' '{ENTER}' }
+Pruefe $hand.HasExited 'Setup danach zu'
+
+# 2c) Update, während Clippy noch offen ist: Es wird normal geschlossen, alte Reste verschwinden
+$offen = Start-Process $exe -PassThru
+Start-Sleep 12
+$upd = Start-Process $Setup -ArgumentList '/SILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /UPDATE' -PassThru
+$upd.WaitForExit(180000) | Out-Null
+Start-Sleep 8
+Pruefe ($upd.ExitCode -eq 0 -and $offen.HasExited) 'Update schließt ein offenes Clippy selbst'
+Pruefe ($null -ne (Get-Process ClipManager -ErrorAction SilentlyContinue)) 'Clippy läuft danach wieder'
+Pruefe ($null -eq (Get-ChildItem $appDir -Recurse -Filter '*.clippy-alt*')) 'Umbenannte Datei vom letzten Mal ist weg'
+
 # 3) Deinstallieren: Nachfrage, dann Frage nach den eigenen Daten (Standard: behalten)
 $dataDir = Join-Path $env:APPDATA 'Clippy-eyt'
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 Set-Content (Join-Path $dataDir 'test.txt') 'bleibt' -Encoding utf8
 $un = Start-Process (Join-Path $appDir 'unins000.exe') -PassThru
-Start-Sleep 4; Foto '10-deinstallieren'
+Start-Sleep 4; Foto '12-deinstallieren'
 Taste '' 'j'                     # Ja, entfernen (Standard-Knopf ist dort Nein)
-Start-Sleep 4; Foto '11-daten-frage'
+Start-Sleep 4; Foto '13-daten-frage'
 Taste '' '{ENTER}'               # Nein, behalten (Standard)
-for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }
-Start-Sleep 2; Foto '12-entfernt'
+# ClipManager.exe geht zuerst, der Rest kann noch dauern
+for ($i = 0; $i -lt 60 -and ((Test-Path $exe) -or (Test-Path (Split-Path $rekorder))); $i++) { Start-Sleep 1 }
+Start-Sleep 2; Foto '14-entfernt'
 Taste '' '{ENTER}'
 Start-Sleep 3
 Pruefe (-not (Test-Path $exe)) 'Programm entfernt'
 Pruefe (-not (Test-Path $mini)) 'Mini-Programm entfernt'
-Pruefe (-not (Test-Path (Split-Path $rekorder))) 'Aufnahme entfernt'
-$eintraege = Get-ItemProperty $run
-Pruefe ($null -eq $eintraege.'Clippy eyt Einblendung' -and $null -eq $eintraege.'Clippy eyt Aufnahme') 'Autostart-Einträge entfernt'
+Pruefe (-not (Test-Path (Split-Path $rekorder))) 'Eingebaute Aufnahme entfernt'
+Pruefe ($null -eq (Get-Process ClippyRekorder -ErrorAction SilentlyContinue)) 'Aufnahme läuft nicht mehr'
+Pruefe ($null -eq (Get-ItemProperty $run).'Clippy eyt Einblendung') 'Autostart-Eintrag entfernt'
 Pruefe (-not (Test-Path $startmenu)) 'Startmenü-Eintrag entfernt'
 Pruefe (Test-Path (Join-Path $dataDir 'test.txt')) 'Eigene Daten bei "Nein" behalten'
+
+# 5) Englischer Assistent: nur ansehen
+Start-Process $Setup -ArgumentList '/LANG=en'
+Start-Sleep 6; Foto '15-englisch-fuer-wen'
+Taste 'Clippy-Setup*' '{ENTER}'
+Start-Sleep 4; Foto '16-englisch-willkommen'
 
 Aufraeumen
 Notiz "Fehler: $fehler"

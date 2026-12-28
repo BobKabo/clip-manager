@@ -1,4 +1,6 @@
 using ClipManager.Core.Toast;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -22,6 +24,9 @@ public partial class App : Application
     public static FilmstripCache Filmstrips { get; private set; } = null!;
 
     public static AudioTrackCache AudioTracks { get; private set; } = null!;
+
+    /// <summary>Kopien fürs Abspielen, wenn der Windows-Player das Format nicht kann (WebM).</summary>
+    public static PlayableCopies PlayableCopies { get; private set; } = null!;
 
     /// <summary>Hier landen Exporte, bis man sie speichert (Reinziehen/Kopieren braucht keine zweite Datei).</summary>
     public static string ExportTempFolder => Path.Combine(Path.GetTempPath(), AppIdentity.DataFolder, "Export");
@@ -59,6 +64,7 @@ public partial class App : Application
         {
             MaxBytes = Settings.AudioCacheMaxBytes(),
         };
+        PlayableCopies = new PlayableCopies(AudioTracks.Directory);
     }
 
     /// <summary>
@@ -126,7 +132,8 @@ public partial class App : Application
     public static void ApplyAccent(bool force = false)
     {
         var palette = AccentColors.PaletteOf(AccentColors.Stops(Settings, WindowsAccent()));
-        var signature = palette.Signature;
+        var look = Settings?.Look ?? new LookSettings();
+        var signature = palette.Signature + look.Signature;
         if (!force && signature == _accentSignature)
         {
             return;
@@ -147,8 +154,8 @@ public partial class App : Application
 
         // Alles auf einmal austauschen: ein eigenes Wörterbuch zuletzt eingehängt hat Vorrang vor dem Design von WPF-UI.
         // Schlüssel, die WPF-UI direkt in die App-Ressourcen schreibt, werden dort entfernt, damit unsere gelten.
-        Colors = SiteColors.From(palette.Main.Primary);
-        var dictionary = SiteTheme.Create(Colors);
+        Colors = SiteColors.From(palette.Main.Primary, look.Background, look.Text);
+        var dictionary = SiteTheme.Create(Colors, look, DesignImages);
         var resources = Current.Resources;
         foreach (var key in dictionary.Keys)
         {
@@ -169,6 +176,10 @@ public partial class App : Application
     }
 
     private static ResourceDictionary? _accentDictionary;
+
+    /// <summary>Eigene Bilder für Logo und Icons.</summary>
+    public static DesignImages DesignImages { get; } = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, "Design-Bilder"));
 
     /// <summary>Aktuelle Farben, für alles, was im Code gezeichnet wird (Hintergrund, Zeitleiste, Startbildschirm).</summary>
     public static SiteColors Colors { get; private set; } = SiteColors.From(null);
@@ -192,8 +203,18 @@ public partial class App : Application
         var localDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppIdentity.DataFolder);
         Log.FilePath = Path.Combine(localDir, "log.txt");
 
+        // Für „Mit Adminrechten aufnehmen“ startet Clippy sich selbst, macht nur das und geht wieder zu
+        if (Recording.AdminSetup.RunIfAsked(e.Args) is { } done)
+        {
+            Shutdown(done);
+            return;
+        }
+
+        WaitForRestart(e.Args);
+
         // Läuft Clippy schon? Dann das offene Fenster nach vorne holen statt ein zweites zu öffnen.
-        if (!SingleInstance.TryStart(() => SingleInstance.BringToFront(MainWindow is ClipManager.MainWindow { IsLoaded: true } main ? main : null)))
+        _openRecorder = e.Args.Contains("--aufnahme");
+        if (!SingleInstance.TryStart(_openRecorder, OnSecondStart))
         {
             Log.Info("Clippy läuft schon, das offene Fenster wird nach vorne geholt");
             Shutdown();
@@ -202,18 +223,118 @@ public partial class App : Application
 
         Log.Info($"Start, Version {AppUpdater.CurrentVersionText}, Ordner {AppDirectory} (BaseDirectory {AppContext.BaseDirectory})");
 
+        ApplyLanguage();
+
         // Einstellungen zuerst (geht schnell): da steht drin, welcher Startbildschirm kommt.
         LoadSettings();
         var splash = ShowSplash();
         _ = StartAsync(splash, localDir);
     }
 
+    /// <summary>Gleich nach dem Start Einstellungen → Aufnahme zeigen (<c>--aufnahme</c>, vom Symbol der Aufnahme neben der Uhr).</summary>
+    private bool _openRecorder;
+
+    private void OnSecondStart(bool recorderPage)
+    {
+        if (MainWindow is not ClipManager.MainWindow { IsLoaded: true } main)
+        {
+            _openRecorder |= recorderPage; // Startet noch
+            return;
+        }
+
+        SingleInstance.BringToFront(main);
+        if (recorderPage)
+        {
+            main.ShowRecorder();
+        }
+    }
+
     private static string DataFolder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder);
 
-    private static void LoadSettings()
+    /// <summary>„de“ oder „en“ für eine Einstellung (null = wie Windows).</summary>
+    public static string LanguageFor(string? setting) => L.Resolve(setting, CultureInfo.CurrentUICulture);
+
+    private static void ApplyLanguage()
     {
         SettingsStore = new SettingsStore(Path.Combine(DataFolder, "settings.json"));
+        var language = LanguageFor(SettingsStore.ReadLanguage());
+        L.Set(language);
+        CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = L.Culture;
+        try
+        {
+            // Für die Aufnahme und das Mini-Programm
+            Directory.CreateDirectory(DataFolder);
+            File.WriteAllText(Path.Combine(DataFolder, L.FileName), language);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Sprache weitergeben", ex);
+        }
+    }
+
+    /// <summary>
+    /// Ab hier ist das Fenster zu und alles gespeichert. Hängt danach noch etwas (z.B. ein Ton-Treiber), liefe Clippy unsichtbar weiter:
+    /// Ein neuer Start ginge nicht, und das Update käme nicht an die Dateien.
+    /// </summary>
+    public static void EndForSure()
+    {
+        new Thread(() =>
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(15));
+            Log.Info("Clippy hängt beim Beenden und wird hart beendet");
+            Process.GetCurrentProcess().Kill();
+        }) { IsBackground = true, Name = "Clippy-Ende" }.Start();
+    }
+
+    private const string RestartArgument = "--neustart";
+
+    /// <summary>Clippy neu starten, samt Aufnahme und Mini-Programm (die startet das neue Clippy wieder).</summary>
+    public static async Task RestartAsync()
+    {
+        await ToastMini.StopAsync();
+        using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, $"{RestartArgument} {Environment.ProcessId}")
+        {
+            UseShellExecute = false,
+            WorkingDirectory = AppDirectory,
+        });
+        Current.Shutdown();
+    }
+
+    /// <summary>Nach <see cref="RestartAsync"/>: warten, bis das alte Clippy zu ist.</summary>
+    private static void WaitForRestart(string[] args)
+    {
+        if (args is not [RestartArgument, var id] || !int.TryParse(id, out var processId))
+        {
+            return;
+        }
+
+        try
+        {
+            using var old = Process.GetProcessById(processId);
+            old.WaitForExit(15000);
+        }
+        catch (ArgumentException)
+        {
+            // Ist schon zu
+        }
+    }
+
+    /// <summary>Die mitgelieferten Clip-Töne liegen an einem festen Ort, der auch nach einem Umzug von Clippy noch stimmt.</summary>
+    private static void CopyClipSounds()
+    {
+        try
+        {
+            Core.Obs.ObsScripts.Sync(Path.Combine(AppDirectory, "obs"), Core.Obs.ObsScripts.DefaultTarget);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Clip-Töne kopieren", ex);
+        }
+    }
+
+    private static void LoadSettings()
+    {
         try
         {
             Settings = SettingsStore.Load();
@@ -276,7 +397,7 @@ public partial class App : Application
 
         try
         {
-            await Step("Einstellungen laden …", 12);
+            await Step(L.T("Einstellungen laden …"), 12);
             Settings ??= SettingsStore.Load();
             if (Settings.NewClipsSince == null)
             {
@@ -284,31 +405,37 @@ public partial class App : Application
                 Settings.NewClipsSince = DateTime.UtcNow;
                 SaveSettings();
             }
-            Db = new LibraryDb(Path.Combine(DataFolder, "library.db"));
+            Db = LibraryDb.OpenOrSetAside(Path.Combine(DataFolder, "library.db"), DateTime.Now, out var brokenLibrary);
 
-            await Step("Zwischenspeicher vorbereiten …", 25);
+            await Step(L.T("Zwischenspeicher vorbereiten …"), 25);
             DefaultCacheRoot = localDir;
             ApplyCacheRoot();
             await Task.Run(() => AudioTracks.Cleanup());
             await Task.Run(CleanupExportTemp);
+            await Task.Run(CopyClipSounds);
+            Recording.OwnRecorder.TakeOverOldSettings();
             ToastMini.OnStartup();
-            RecorderApp.OnStartup();
 
-            await Step("FFmpeg suchen …", 40);
+            await Step(L.T("FFmpeg suchen …"), 40);
             var ffmpeg = LocateFfmpeg();
             Log.Info(ffmpeg == null ? "FFmpeg nicht gefunden" : $"FFmpeg: {ffmpeg.Ffmpeg}, ffprobe: {ffmpeg.Ffprobe ?? "fehlt"}");
 
             // Grafikkarten-Test läuft im Hintergrund weiter; höchstens kurz darauf warten.
-            await Step("Grafikkarte prüfen …", 55);
+            await Step(L.T("Grafikkarte prüfen …"), 55);
             await Task.WhenAny(GetFfmpegStatusAsync(), Task.Delay(1500));
 
-            await Step("Clips einlesen …", 75);
+            await Step(L.T("Clips einlesen …"), 75);
             // Farben vor dem ersten Fenster setzen: im Code gebaute Symbole übernehmen später geänderte Farben nicht
             ApplyAccent();
+            if (!SettingsStore.HasBackup)
+            {
+                await Task.Run(() => DesignImages.RemoveUnused(Settings.Look.Images()));
+            }
+
             var window = new MainWindow();
             await Task.WhenAny(window.FirstLoad, Task.Delay(5000));
 
-            await Step("Fertig", 100);
+            await Step(L.T("Fertig"), 100);
 
             // Animation zu Ende spielen lassen, dann verschwindet sie über dem Hauptfenster.
             if (splash != null)
@@ -319,18 +446,42 @@ public partial class App : Application
             MainWindow = window;
             window.Show();
             window.Activate();
+            if (_openRecorder)
+            {
+                window.ShowRecorder();
+            }
+
             splash?.BeginExit();
+            await TellBrokenFilesAsync(brokenLibrary);
         }
         catch (Exception ex)
         {
             Log.Error("Fehler beim Start", ex);
             splash?.Close();
             MessageBox.Show(
-                $"Clippy konnte nicht starten:\n\n{ex.Message}",
+                L.F($"Clippy konnte nicht starten:\n\n{ex.Message}"),
                 "Clippy",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown();
+        }
+    }
+
+    /// <summary>Etwas war kaputt und liegt jetzt beiseite. Nicht verschweigen: Sonst wundert man sich, wo die Sterne sind.</summary>
+    private static async Task TellBrokenFilesAsync(string? library)
+    {
+        if (library is not null)
+        {
+            await Dialogs.InfoAsync(L.T("Bibliothek war kaputt"),
+                L.T("Die Datei mit Favoriten, Schnitten, Namen und Kategorien ließ sich nicht mehr lesen. Clippy fängt damit leer an. Deine Videos sind alle noch da.\n\n")
+                + L.F($"Die alte Datei ist nicht gelöscht, sie liegt hier:\n{library}"));
+        }
+
+        if (Recording.OwnRecorder.BrokenConfig is { } recording)
+        {
+            await Dialogs.InfoAsync(L.T("Aufnahme-Einstellungen waren kaputt"),
+                L.T("Clippy konnte die Einstellungen der Aufnahme nicht mehr lesen. Schau bitte unter Einstellungen → Aufnahme nach und richte sie neu ein, sonst gibt es vielleicht keine Clips.\n\n")
+                + L.F($"Die alte Datei ist nicht gelöscht, sie liegt hier:\n{recording}"));
         }
     }
 
@@ -352,7 +503,7 @@ public partial class App : Application
     {
         Log.Error("Unbehandelter Fehler", e.Exception);
         MessageBox.Show(
-            $"Da ist etwas schiefgelaufen:\n\n{e.Exception.Message}",
+            L.F($"Da ist etwas schiefgelaufen:\n\n{e.Exception.Message}"),
             "Clippy",
             MessageBoxButton.OK,
             MessageBoxImage.Error);

@@ -9,16 +9,16 @@ namespace ClipManager.Editor;
 /// <summary>
 /// Blauer Bereich im Filmstreifen, solange die GIF-Karte offen ist: daraus wird das GIF. Ränder ziehen ändert die Länge,
 /// in der Mitte ziehen verschiebt ihn, ein einfacher Klick springt wie immer an die Stelle.
+/// Die Karte für Discord-Sounds benutzt denselben Bereich, dann ist er grün (<see cref="GifRangeIsSound"/>).
 /// </summary>
 public partial class TimelineControl
 {
-    private static Brush GifBrush => EditorColors.Brush(EditorColors.Gif);
-    private static Brush GifFillBrush => EditorColors.Brush(EditorColors.Gif, 0.28);
-    private static Pen GifPen => EditorColors.Pen(EditorColors.Gif, 2);
+    private static string GifColor(bool sound) => sound ? EditorColors.Sound : EditorColors.Gif;
     private static Brush GifTextBrush => EditorColors.Brush(EditorColors.Ink);
-    private static readonly Typeface GifFont = new(SiteTheme.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+    private static Typeface GifFont => new(SiteTheme.Font, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
 
     private TimeRange? _gifRange;
+    private bool _gifRangeIsSound;
     private string _gifLabel = "GIF";
     private int _gifDragEdge; // -1 = Anfang, 1 = Ende, 0 = ganzer Bereich
     private TimeSpan _gifDragGrab; // Abstand Maus ↔ gezogener Rand (bzw. Anfang)
@@ -50,6 +50,20 @@ public partial class TimelineControl
             if (_gifLabel != value)
             {
                 _gifLabel = value;
+                InvalidateVisual();
+            }
+        }
+    }
+
+    /// <summary>Der Bereich gehört zur Karte für Discord-Sounds.</summary>
+    public bool GifRangeIsSound
+    {
+        get => _gifRangeIsSound;
+        set
+        {
+            if (_gifRangeIsSound != value)
+            {
+                _gifRangeIsSound = value;
                 InvalidateVisual();
             }
         }
@@ -149,7 +163,8 @@ public partial class TimelineControl
 
         dc.PushClip(new RectangleGeometry(new Rect(strip.Left - 1, strip.Top, strip.Width + 2, strip.Height)));
         var frame = new Rect(rect.Left + 1, rect.Top + 1, Math.Max(1, rect.Width - 2), rect.Height - 2);
-        dc.DrawRectangle(GifFillBrush, GifPen, frame);
+        var color = GifColor(_gifRangeIsSound);
+        dc.DrawRectangle(EditorColors.Brush(color, 0.28), EditorColors.Pen(color, 2), frame);
 
         var text = new FormattedText(
             _gifLabel, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, GifFont, 11, GifTextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip);
@@ -158,7 +173,7 @@ public partial class TimelineControl
         // Kurze Bereiche sind schmaler als das Schild: es darf rechts rausschauen, aber nicht aus dem Filmstreifen.
         var left = Math.Clamp(rect.Left + 5, strip.Left + 3, Math.Max(strip.Left + 3, strip.Right - width - 3));
         var chip = new Rect(left, rect.Bottom - 5 - 17, width, 17);
-        dc.DrawRectangle(GifBrush, null, chip);
+        dc.DrawRectangle(EditorColors.Brush(color), null, chip);
         dc.DrawText(text, new Point(chip.Left + 6, chip.Top + (chip.Height - text.Height) / 2));
         dc.Pop();
     }

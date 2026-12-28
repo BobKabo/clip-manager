@@ -8,6 +8,7 @@ using ClipManager.Core;
 using ClipManager.Core.Editing;
 using ClipManager.Core.Library;
 using ClipManager.Core.Media;
+using ClipManager.Recording;
 
 namespace ClipManager.Views;
 
@@ -82,6 +83,9 @@ public partial class LibraryView : UserControl
     /// <summary>Einstellungen öffnen (Zahnrad unten rechts).</summary>
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Aufnahme eingeschaltet: ihre Seite in den Einstellungen zeigen.</summary>
+    public event EventHandler? RecorderRequested;
+
     private void Settings_Click(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
     private void SelectMode_Click(object sender, RoutedEventArgs e)
@@ -89,7 +93,7 @@ public partial class LibraryView : UserControl
         SetSelecting(!_selecting);
         if (_selecting)
         {
-            SelectionText.Text = "Clips anklicken oder gedrückt über Clips ziehen";
+            SelectionText.Text = L.T("Clips anklicken oder gedrückt über Clips ziehen");
         }
     }
 
@@ -112,16 +116,17 @@ public partial class LibraryView : UserControl
 
         if (!onlyIfChanged)
         {
-            SummaryText.Text = "Suche Clips …";
+            SummaryText.Text = L.T("Suche Clips …");
         }
 
         var exportFolder = App.ExportFolder;
         var subfolders = App.Settings.ScanSubfolders;
-        var (clips, favorites, durations, edits, names, seen, hidden, games) = await Task.Run(() =>
-            (ClipScanner.Scan(folders, exportFolder, subfolders), App.Db.GetFavorites(), App.Db.GetDurations(), App.Db.GetEdits(), App.Db.GetDisplayNames(), App.Db.GetSeen(), App.Db.GetHidden(), App.Db.GetGames()));
+        var (clips, favorites, durations, edits, names, seen, hidden, games, clipIcons) = await Task.Run(() =>
+            (ClipScanner.Scan(folders, exportFolder, subfolders), App.Db.GetFavorites(), App.Db.GetDurations(), App.Db.GetEdits(), App.Db.GetDisplayNames(), App.Db.GetSeen(), App.Db.GetHidden(), App.Db.GetGames(), App.Db.GetClipIcons()));
         var edited = new HashSet<string>(edits.Keys, StringComparer.OrdinalIgnoreCase);
         _hidden = hidden;
         _games = games;
+        _clipIcons = clipIcons;
         LoadCategories();
 
         if (version != _refreshVersion)
@@ -261,25 +266,25 @@ public partial class LibraryView : UserControl
 
         if (App.Settings.ClipFolders.Count == 0)
         {
-            ShowEmpty("Noch keine Clip-Ordner", "Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen.");
+            ShowNoClips(L.T("Noch keine Clip-Ordner"), L.T("Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen."));
             return;
         }
 
         if (_allClips.Count == 0)
         {
-            ShowEmpty("Keine Clips gefunden", "In deinen Clip-Ordnern liegen noch keine Videos.");
+            ShowNoClips(L.T("Keine Clips gefunden"), L.T("In deinen Clip-Ordnern liegen noch keine Videos."));
             return;
         }
 
         if (_filtered.Count == 0 && ShowingHidden && _hidden.Count == 0)
         {
-            ShowEmpty("Keine versteckten Clips", "Versteck einen Clip per Rechtsklick → „Verstecken“, dann taucht er hier auf.");
+            ShowEmpty(L.T("Keine versteckten Clips"), L.T("Versteck einen Clip per Rechtsklick → „Verstecken“, dann taucht er hier auf."));
             return;
         }
 
         if (_filtered.Count == 0)
         {
-            ShowEmpty("Nichts gefunden", "Kein Clip passt zu deinem Filter.");
+            ShowEmpty(L.T("Nichts gefunden"), L.T("Kein Clip passt zu deinem Filter."));
             return;
         }
 
@@ -304,6 +309,7 @@ public partial class LibraryView : UserControl
                     KeptRanges = kept,
                     ThumbnailAt = thumbnail == null ? null : at,
                     Thumbnail = thumbnail,
+                    GameIcon = IconOf(c),
                 };
             })
             .ToList();
@@ -382,6 +388,7 @@ public partial class LibraryView : UserControl
         {
             var path = tile.Clip.Path;
             tile.IsFavorite = _favorites.Contains(path);
+            tile.GameIcon = IconOf(tile.Clip);
             tile.IsEdited = _edited.Contains(path);
             tile.DisplayName = _names.GetValueOrDefault(path);
             tile.IsNew = NewClips.IsNew(tile.Clip, App.Settings.NewClipsSince, _seen);
@@ -429,12 +436,48 @@ public partial class LibraryView : UserControl
         NextButton.IsEnabled = _page < pages - 1;
     }
 
-    private void ShowEmpty(string title, string hint)
+    /// <summary>
+    /// Noch gar keine Clips. Ist die Aufnahme aus, führt immer ein Knopf dorthin, ist sie an, steht hier, wie man zum ersten Clip kommt.
+    /// </summary>
+    private void ShowNoClips(string title, string hint)
     {
+        var health = OwnRecorder.Health();
+        if (health.IsBad)
+        {
+            ShowEmpty(L.T("Clippy nimmt gerade NICHT auf"), health.Reason, L.T("Aufnahme ansehen"));
+        }
+        else if (health.Mood is not null)
+        {
+            ShowEmpty(L.T("Bereit"), OwnRecorder.Config?.Hotkeys.Clip is { Key.Length: > 0 } key
+                ? L.F($"Starte ein Spiel und drück {key.Text}, dann ist hier dein erster Clip.")
+                : L.T("Starte ein Spiel. „Clip speichern“ findest du mit einem Rechtsklick auf das Symbol neben der Uhr."));
+        }
+        else
+        {
+            ShowEmpty(title, hint, OwnRecorder.IsAvailable ? L.T("Mit Clippy aufnehmen") : null);
+        }
+
+        _noClips = true;
+    }
+
+    private bool _noClips;
+
+    /// <summary>Der Stand der Aufnahme hat gewechselt. Steht er gerade in der leeren Bibliothek, dort auch.</summary>
+    public void RecorderChanged()
+    {
+        if (_noClips && EmptyState.Visibility == Visibility.Visible)
+        {
+            ShowPage();
+        }
+    }
+
+    private void ShowEmpty(string title, string hint, string? recorderButton = null)
+    {
+        _noClips = false;
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
-        EmptyRecorderButton.Visibility = RecorderApp.IsAvailable && !App.Settings.RecorderEnabled && App.Settings.ClipFolders.Count == 0
-            ? Visibility.Visible : Visibility.Collapsed;
+        EmptyRecorderButton.Content = recorderButton;
+        EmptyRecorderButton.Visibility = recorderButton is null ? Visibility.Collapsed : Visibility.Visible;
         TileList.ItemsSource = null;
         _shownPaths.Clear();
         TileList.Visibility = Visibility.Collapsed;
@@ -446,12 +489,10 @@ public partial class LibraryView : UserControl
         }
     }
 
-    /// <summary>Neuer Nutzer ohne Clip-Ordner: eingebaute Aufnahme starten. Ihr Ordner kommt gleich danach von selbst dazu.</summary>
+    /// <summary>Aufnahme einrichten (ihr Ordner kommt dabei von selbst dazu) oder nachsehen, was bei ihr klemmt.</summary>
     private void EmptyRecorder_Click(object sender, RoutedEventArgs e)
     {
-        RecorderApp.SetEnabled(true);
-        RecorderApp.ShowWindow();
-        EmptyRecorderButton.Visibility = Visibility.Collapsed;
+        RecorderRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Clips, die gerade auf der Seite zu sehen sind (für das Einblenden nur neuer Kacheln).</summary>
@@ -476,20 +517,20 @@ public partial class LibraryView : UserControl
         var folders = App.Settings.ClipFolders;
         var missing = folders.Count(f => !Directory.Exists(f));
         var counts = LibraryQuery.Count(_allClips, _favorites, _edited, _hidden);
-        var text = $"{counts.All} Clips · {Core.Storage.DiskUsage.FormatBytes(counts.AllBytes)} · {folders.Count} Ordner";
+        var text = L.F($"{counts.All} Clips · {Core.Storage.DiskUsage.FormatBytes(counts.AllBytes)} · {folders.Count} Ordner");
         if (missing > 0)
         {
-            text += $" · {missing} Ordner nicht gefunden";
+            text += L.F($" · {missing} Ordner nicht gefunden");
         }
 
         if (App.LocateFfmpeg() == null)
         {
-            text += " · ⚠ FFmpeg fehlt, keine Vorschaubilder (siehe Einstellungen)";
+            text += L.T(" · ⚠ FFmpeg fehlt, keine Vorschaubilder (siehe Einstellungen)");
         }
 
         if (analyzed is { } done)
         {
-            text += $" · analysiere {done} …";
+            text += L.F($" · analysiere {done} …");
         }
 
         SummaryText.Text = text;
@@ -497,13 +538,13 @@ public partial class LibraryView : UserControl
 
     // ---------- Spiel-Auswahl (Knopf + aufklappende Liste mit Suche) ----------
 
-    private GameChoice _gameChoice = new("Alle Spiele");
+    private GameChoice _gameChoice = new(L.T("Alle Spiele"));
     private List<GameChoice> _gameChoices = new();
     private DateTime _gamePopupClosedAt;
 
     /// <summary>
     /// Baut die Einträge der Spiel-Auswahl (ersetzt „Alle Ordner“): Alle Spiele, Nicht erkannt, dann alle erkannten
-    /// Spiele (meiste Clips zuerst) und bei mehreren Clip-Ordnern die Ordner. Gezählt werden die nicht versteckten Clips.
+    /// Spiele (meiste Clips zuerst) und die Clip-Ordner mit Unterordnern (ein einzelner ohne Unterordner wäre dasselbe wie „Alle Spiele“). Gezählt werden die nicht versteckten Clips.
     /// Die bisherige Auswahl bleibt, solange es sie noch gibt.
     /// </summary>
     private void UpdateGameChoices()
@@ -513,24 +554,28 @@ public partial class LibraryView : UserControl
 
         var items = new List<GameChoice>
         {
-            new("Alle Spiele", Count: visible.Count),
-            new("Nicht erkannt", Game: ClipGames.UnknownKey, Count: unknown),
+            new(L.T("Alle Spiele"), Count: visible.Count),
+            new(L.T("Nicht erkannt"), Game: ClipGames.UnknownKey, Count: unknown),
         };
         items.AddRange(games.Select(g => new GameChoice(g.Name, Game: g.Key, Count: g.Count)));
 
-        var folders = App.Settings.ClipFolders;
+        var folders = ClipFolders.Tree(visible, App.Settings.ClipFolders);
         if (folders.Count > 1)
         {
-            items.AddRange(folders.Select(f => new GameChoice(
-                Path.GetFileName(f.TrimEnd('\\', '/')) is { Length: > 0 } n ? n : f,
-                Folder: f,
-                Count: visible.Count(c => AppSettingsPathEquals(f, c.RootFolder)))));
+            var arrows = folders.Any(f => f.HasChildren);
+            items.AddRange(folders.Select(f => new GameChoice(f.Name, Folder: f.Path, Count: f.Count)
+            {
+                ParentFolder = f.Parent,
+                Depth = f.Depth,
+                CanExpand = f.HasChildren,
+                HasArrowSpace = arrows,
+            }));
         }
 
         _gameChoices = items;
         _gameChoice = items.FirstOrDefault(i => i.SameAs(_gameChoice)) ?? items[0];
-        GameButtonText.Text = _gameChoice.Label;
-        GameButtonCount.Text = _gameChoice.CountText;
+        ShowGameChoice();
+        UpdateChipIcons();
         if (GamePopup.IsOpen)
         {
             FillGameList();
@@ -545,26 +590,41 @@ public partial class LibraryView : UserControl
     {
         var search = GameSearch.Text?.Trim();
         var searching = !string.IsNullOrEmpty(search);
-        GameChoice Mark(GameChoice c) => c with { IsCurrent = c.SameAs(_gameChoice) };
+        GameChoice Mark(GameChoice c) => c with
+        {
+            IsCurrent = c.SameAs(_gameChoice),
+            Icon = IsGame(c) ? GameIcons.Get(c.Label) : null,
+            Symbol = !App.Settings.GameIcons || IsGame(c) ? Wpf.Ui.Controls.SymbolRegular.Empty
+                : c.Folder != null ? Wpf.Ui.Controls.SymbolRegular.Folder24
+                : c.Game == ClipGames.UnknownKey ? Wpf.Ui.Controls.SymbolRegular.QuestionCircle24
+                : Wpf.Ui.Controls.SymbolRegular.Games24,
+        };
 
         var top = _gameChoices.Where(c => c.Game is null or ClipGames.UnknownKey && c.Folder == null)
             .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
         var games = _gameChoices.Where(c => c.Game is { } g && g != ClipGames.UnknownKey)
             .Where(c => ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+
+        // Ordner: normal zum Aufklappen, bei der Suche alle Treffer flach mit dem Ordner darüber dahinter.
         var folders = _gameChoices.Where(c => c.Folder != null)
-            .Where(c => !searching || ClipGames.Matches(c.Label, search)).Select(Mark).ToList();
+            .Where(c => searching ? ClipGames.Matches(c.Label, search) : IsShownInTree(c))
+            .Select(Mark)
+            .Select(c => searching
+                ? c with { Depth = 0, CanExpand = false, HasArrowSpace = false, Hint = FolderChoice(c.ParentFolder) is { } p ? $"  in {p.Label}" : string.Empty }
+                : c with { IsExpanded = c.CanExpand && _openFolders.Contains(c.Folder!) })
+            .ToList();
 
         var list = new List<GameChoice>(top);
         if (games.Count > 0)
         {
             var total = _gameChoices.Count(c => c.Game is { } g && g != ClipGames.UnknownKey);
-            list.Add(new GameChoice("SPIELE", Count: searching ? null : total, IsHeader: true));
+            list.Add(new GameChoice(L.T("SPIELE"), Count: searching ? null : total, IsHeader: true));
             list.AddRange(games);
         }
 
         if (folders.Count > 0)
         {
-            list.Add(new GameChoice("ORDNER", IsHeader: true));
+            list.Add(new GameChoice(L.T("ORDNER"), IsHeader: true));
             list.AddRange(folders);
         }
 
@@ -581,6 +641,7 @@ public partial class LibraryView : UserControl
             return;
         }
 
+        OpenFoldersToSelection();
         GameSearch.Text = string.Empty;
         FillGameList();
         GamePopup.IsOpen = true;
@@ -658,7 +719,15 @@ public partial class LibraryView : UserControl
     {
         if (sender is ListBoxItem { DataContext: GameChoice { IsHeader: false } choice })
         {
-            PickGame(choice);
+            if (choice.CanExpand && IsOnArrow(e.OriginalSource as DependencyObject))
+            {
+                ToggleFolder(choice);
+            }
+            else
+            {
+                PickGame(choice);
+            }
+
             e.Handled = true;
         }
     }
@@ -667,13 +736,9 @@ public partial class LibraryView : UserControl
     {
         GamePopup.IsOpen = false;
         _gameChoice = _gameChoices.FirstOrDefault(c => c.SameAs(choice)) ?? choice;
-        GameButtonText.Text = _gameChoice.Label;
-        GameButtonCount.Text = _gameChoice.CountText;
+        ShowGameChoice();
         ApplyFilter(resetPage: true);
     }
-
-    private static bool AppSettingsPathEquals(string a, string? b) =>
-        b != null && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // ---------- Vorschaubilder und Infos ----------
 
@@ -806,7 +871,7 @@ public partial class LibraryView : UserControl
                 await Task.WhenAll(chunk.Select(c => GetMediaInfoAsync(c, ffmpeg, cts.Token)));
                 done += chunk.Length;
                 UpdateSummary(analyzed: null);
-                SummaryText.Text += $" · Clip-Infos {done}/{missing.Count}";
+                SummaryText.Text += L.F($" · Clip-Infos {done}/{missing.Count}");
             }
         }
         catch (OperationCanceledException)
@@ -940,7 +1005,7 @@ public partial class LibraryView : UserControl
         _hoverTimer.Tick += (_, _) =>
         {
             _hoverTimer?.Stop();
-            StartPreview(grid);
+            _ = StartPreviewAsync(grid);
         };
         _hoverTimer.Start();
     }
@@ -953,7 +1018,54 @@ public partial class LibraryView : UserControl
         }
     }
 
-    private void StartPreview(Grid grid)
+    /// <summary>Bricht das Erstellen der abspielbaren Kopie ab, wenn die Maus vorher weitergeht.</summary>
+    private CancellationTokenSource? _hoverCopy;
+
+    /// <summary>WebM kann der Windows-Player nicht: erst die abspielbare Kopie holen, dann loslegen.</summary>
+    private async Task StartPreviewAsync(Grid grid)
+    {
+        if (grid.DataContext is not ClipTileViewModel tile)
+        {
+            return;
+        }
+
+        var path = tile.Clip.Path;
+        if (PlayableCopies.IsNeededFor(path))
+        {
+            if (App.LocateFfmpeg() is not { } ffmpeg || !File.Exists(path))
+            {
+                return;
+            }
+
+            var cts = _hoverCopy = new CancellationTokenSource();
+            try
+            {
+                var copy = await App.PlayableCopies.GetOrCreateAsync(ffmpeg.Ffmpeg, tile.Clip, tile.Info, null, cts.Token);
+                if (copy == null || cts.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                path = copy;
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Vorschau für \"{path}\" konnte nicht vorbereitet werden", ex);
+                return;
+            }
+        }
+
+        if (ReferenceEquals(grid.DataContext, tile))
+        {
+            StartPreview(grid, path);
+        }
+    }
+
+    private void StartPreview(Grid grid, string path)
     {
         if (!ReferenceEquals(grid, _hoverGrid) || grid.DataContext is not ClipTileViewModel tile || !File.Exists(tile.Clip.Path))
         {
@@ -994,7 +1106,7 @@ public partial class LibraryView : UserControl
             player.Play();
         };
         player.MediaFailed += (_, _) => StopPreviews();
-        player.Source = new Uri(tile.Clip.Path);
+        player.Source = new Uri(path);
 
         // Über dem Vorschaubild, aber unter Dauer, Schere und Glasstreifen
         var index = Math.Min(2, grid.Children.Count);
@@ -1009,6 +1121,8 @@ public partial class LibraryView : UserControl
     {
         _hoverTimer?.Stop();
         _hoverTimer = null;
+        _hoverCopy?.Cancel();
+        _hoverCopy = null;
         if (_hoverPlayer is { } player)
         {
             player.Stop();
@@ -1031,7 +1145,8 @@ public partial class LibraryView : UserControl
 
     private void UpdatePreviewProgress()
     {
-        if (_hoverPlayer is not { } player || _hoverTile is not { } tile || !player.NaturalDuration.HasTimeSpan)
+        if (_hoverPlayer is not { } player || _hoverTile is not { } tile
+            || ClipLength.Best(tile.Info?.Duration, player.NaturalDuration.HasTimeSpan ? player.NaturalDuration.TimeSpan : null) is not { } length)
         {
             return;
         }
@@ -1043,7 +1158,7 @@ public partial class LibraryView : UserControl
             position = jump;
         }
 
-        tile.PreviewProgress = ClipPreview.Progress(tile.KeptRanges, position, player.NaturalDuration.TimeSpan);
+        tile.PreviewProgress = ClipPreview.Progress(tile.KeptRanges, position, length);
     }
 
     /// <summary>Clip neben <paramref name="path"/> in der aktuellen Reihenfolge (Filter + Sortierung), sonst null.</summary>
@@ -1166,10 +1281,10 @@ public partial class LibraryView : UserControl
         }
 
         var name = await Dialogs.PromptAsync(
-            "Namen im Programm ändern",
-            $"So heißt der Clip nur hier in Clippy, die Datei bleibt \"{Path.GetFileName(tile.Clip.Path)}\". Leer lassen = Dateiname.",
+            L.T("Namen im Programm ändern"),
+            L.F($"So heißt der Clip nur hier in Clippy, die Datei bleibt \"{Path.GetFileName(tile.Clip.Path)}\". Leer lassen = Dateiname."),
             tile.DisplayName ?? tile.Clip.Name,
-            "Speichern");
+            L.T("Speichern"));
         if (name == null)
         {
             return;
@@ -1198,7 +1313,7 @@ public partial class LibraryView : UserControl
             return;
         }
 
-        var name = await Dialogs.PromptAsync("Datei umbenennen", "Neuer Dateiname:", tile.Clip.Name, "Umbenennen");
+        var name = await Dialogs.PromptAsync(L.T("Datei umbenennen"), L.T("Neuer Dateiname:"), tile.Clip.Name, L.T("Umbenennen"));
         if (name == null)
         {
             return;
@@ -1233,7 +1348,7 @@ public partial class LibraryView : UserControl
 
         try
         {
-            SummaryText.Text = "Kopiere …";
+            SummaryText.Text = L.T("Kopiere …");
             var copy = await Task.Run(() => ClipFileOps.CreateCopy(tile.Clip.Path));
             MarkSeen(copy);
         }
@@ -1309,9 +1424,9 @@ public partial class LibraryView : UserControl
         }
 
         var ok = await Dialogs.ConfirmAsync(
-            "Clip löschen?",
-            $"\"{tile.Name}\" wird in den Papierkorb verschoben. Von dort kannst du ihn wiederherstellen.",
-            "Löschen");
+            L.T("Clip löschen?"),
+            L.F($"\"{tile.Name}\" wird in den Papierkorb verschoben. Von dort kannst du ihn wiederherstellen."),
+            L.T("Löschen"));
         if (!ok)
         {
             return;
@@ -1319,8 +1434,12 @@ public partial class LibraryView : UserControl
 
         try
         {
-            ShellFiles.MoveToRecycleBin(tile.Clip.Path);
+            await ShellFiles.MoveToRecycleBinWithRetryAsync(tile.Clip.Path, attempts: 3);
             App.Db.RemovePath(tile.Clip.Path);
+        }
+        catch (ShellFiles.RecycleCanceledException)
+        {
+            // Bewusst behalten, dazu braucht es keine Meldung.
         }
         catch (IOException ex)
         {
@@ -1397,11 +1516,11 @@ public partial class LibraryView : UserControl
             return;
         }
 
-        var what = paths.Count == 1 ? "Der ausgewählte Clip wird" : $"Die {paths.Count} ausgewählten Clips werden";
+        var what = paths.Count == 1 ? L.T("Der ausgewählte Clip wird") : L.F($"Die {paths.Count} ausgewählten Clips werden");
         var ok = await Dialogs.ConfirmAsync(
-            paths.Count == 1 ? "Clip löschen?" : $"{paths.Count} Clips löschen?",
-            $"{what} in den Papierkorb verschoben. Von dort kannst du {(paths.Count == 1 ? "ihn" : "sie")} wiederherstellen.",
-            "Löschen");
+            paths.Count == 1 ? L.T("Clip löschen?") : L.F($"{paths.Count} Clips löschen?"),
+            L.F($"{what} in den Papierkorb verschoben. Von dort kannst du {(paths.Count == 1 ? L.T("ihn") : L.T("sie"))} wiederherstellen."),
+            L.T("Löschen"));
         if (!ok)
         {
             return;
@@ -1416,6 +1535,11 @@ public partial class LibraryView : UserControl
                 App.Db.RemovePath(path);
                 _selected.Remove(path);
             }
+            catch (ShellFiles.RecycleCanceledException)
+            {
+                // „Nein“ gilt auch für den Rest, sonst fragt Windows bei jedem Clip einzeln. Alles Übrige bleibt ausgewählt.
+                break;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.Error($"\"{path}\" konnte nicht gelöscht werden", ex);
@@ -1427,8 +1551,8 @@ public partial class LibraryView : UserControl
         await RefreshAsync();
         if (failed.Count > 0)
         {
-            var list = string.Join("\n", failed.Take(8)) + (failed.Count > 8 ? $"\n… und {failed.Count - 8} weitere" : "");
-            await Dialogs.ErrorAsync($"Diese Clips konnten nicht gelöscht werden (evtl. gerade geöffnet):\n{list}");
+            var list = string.Join("\n", failed.Take(8)) + (failed.Count > 8 ? L.F($"\n… und {failed.Count - 8} weitere") : "");
+            await Dialogs.ErrorAsync(L.F($"Diese Clips konnten nicht gelöscht werden (evtl. gerade geöffnet):\n{list}"));
         }
     }
 
@@ -1452,15 +1576,15 @@ public partial class LibraryView : UserControl
         FillShowBar(ShowTag);
     }
 
-    private static readonly System.Globalization.CultureInfo German = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
+    private static readonly System.Globalization.CultureInfo Numbers = L.Culture;
 
     private static readonly (string Tag, string Label)[] Tabs =
     {
         ("all", "Clips"),
-        ("fav", "Favoriten"),
-        ("edited", "Geschnitten"),
-        ("unedited", "Ungeschnitten"),
-        ("hidden", "Versteckt"),
+        ("fav", L.T("Favoriten")),
+        ("edited", L.T("Geschnitten")),
+        ("unedited", L.T("Ungeschnitten")),
+        ("hidden", L.T("Versteckt")),
     };
 
     private readonly Dictionary<string, TextBlock> _tabCounts = new();
@@ -1488,7 +1612,7 @@ public partial class LibraryView : UserControl
             var active = Equals(select, tag);
             // Klein geschrieben wie das Menü der Webseite, dahinter die Anzahl
             var content = new StackPanel { Orientation = Orientation.Horizontal };
-            content.Children.Add(new TextBlock { Text = label.ToLower(German), VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(new TextBlock { Text = label.ToLower(Numbers), VerticalAlignment = VerticalAlignment.Center });
             var count = new TextBlock { FontWeight = FontWeights.Normal, Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             count.SetResourceReference(TextBlock.ForegroundProperty, active ? "SiteSignalBrush" : "SiteFaintBrush");
             content.Children.Add(count);
@@ -1499,24 +1623,30 @@ public partial class LibraryView : UserControl
             ShowTabs.Children.Add(button);
         }
 
-        var settings = new Button { Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.Settings24, 18), ToolTip = "Einstellungen", Width = 44 };
+        var settings = new Button { Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.Settings24, 18), ToolTip = L.T("Einstellungen"), Width = 44 };
         settings.SetResourceReference(StyleProperty, "TabButton");
         settings.Padding = new Thickness(0);
-        System.Windows.Automation.AutomationProperties.SetName(settings, "Einstellungen");
+        System.Windows.Automation.AutomationProperties.SetName(settings, L.T("Einstellungen"));
         settings.Click += Settings_Click;
         ShowTabs.Children.Add(settings);
 
         // Überschrift und Eingabezeile zeigen, wo man ist
         var title = Tabs.FirstOrDefault(t => Equals(select, t.Tag)).Label ?? CurrentCategory?.Name ?? "Clips";
-        PageTitle.Text = title.ToUpper(German);
-        PromptPath.Text = "/" + title.ToLower(German);
+        PageTitle.Text = title.ToUpper(Numbers);
+        PromptPath.Text = "/" + title.ToLower(Numbers);
 
         CategoryChips.Children.Clear();
+        _chipIcons.Clear();
         foreach (var category in _categories)
         {
             var active = Equals(select, category.Id);
             var count = _members.GetValueOrDefault(category.Id)?.Count ?? 0;
-            var chip = new Button { Content = $"{category.Name} · {count}", Tag = category.Id, ToolTip = "Rechtsklick: umbenennen oder löschen" };
+            var icon = NewGameIcon(16, new Thickness(-3, 0, 7, 0));
+            var chipContent = new StackPanel { Orientation = Orientation.Horizontal };
+            chipContent.Children.Add(icon);
+            chipContent.Children.Add(new TextBlock { Text = $"{category.Name} · {count}", VerticalAlignment = VerticalAlignment.Center });
+            _chipIcons.Add((icon, category.Name));
+            var chip = new Button { Content = chipContent, Tag = category.Id, ToolTip = L.T("Rechtsklick: umbenennen oder löschen") };
             chip.SetResourceReference(StyleProperty, active ? "ChipButtonActive" : "ChipButton");
             var categoryId = category.Id;
             chip.Click += async (_, _) => await SelectShowAsync(Equals(ShowTag, categoryId) ? "all" : categoryId);
@@ -1538,7 +1668,7 @@ public partial class LibraryView : UserControl
         var add = new Button
         {
             Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.Add24, 14),
-            ToolTip = "Neue Kategorie",
+            ToolTip = L.T("Neue Kategorie"),
         };
         add.SetResourceReference(StyleProperty, "ChipButtonAdd");
         add.Click += async (_, _) => await SelectShowAsync(NewCategoryTag);
@@ -1549,13 +1679,14 @@ public partial class LibraryView : UserControl
             var more = new Button
             {
                 Content = Theme.SiteTheme.Icon(Wpf.Ui.Controls.SymbolRegular.MoreHorizontal24, 14),
-                ToolTip = "Kategorie umbenennen oder löschen",
+                ToolTip = L.T("Kategorie umbenennen oder löschen"),
             };
             more.SetResourceReference(StyleProperty, "ChipButtonAdd");
             more.Click += (_, _) => ShowCategoryMenu(more);
             CategoryChips.Children.Add(more);
         }
 
+        UpdateChipIcons();
         UpdateTabCounts();
         UpdateCategoryButtons();
         FitToWidth();
@@ -1604,7 +1735,7 @@ public partial class LibraryView : UserControl
         {
             if (_tabCounts.TryGetValue(tag, out var text))
             {
-                text.Text = value.ToString(German);
+                text.Text = value.ToString(Numbers);
             }
         }
 
@@ -1621,7 +1752,7 @@ public partial class LibraryView : UserControl
         RemoveFromCategoryButton.Visibility = category != null ? Visibility.Visible : Visibility.Collapsed;
         if (category != null)
         {
-            RemoveFromCategoryButton.Content = $"Aus „{category.Name}“ entfernen";
+            RemoveFromCategoryButton.Content = L.F($"Aus „{category.Name}“ entfernen");
         }
     }
 
@@ -1659,7 +1790,7 @@ public partial class LibraryView : UserControl
     /// <summary>Fragt nach einem Namen und legt die Kategorie an (null = abgebrochen).</summary>
     private async Task<ClipCategory?> AskNewCategoryAsync()
     {
-        var name = await Dialogs.PromptAsync("Neue Kategorie", "Name der Kategorie (z.B. Aces, Lustig, Fails):", string.Empty, "Anlegen");
+        var name = await Dialogs.PromptAsync(L.T("Neue Kategorie"), L.T("Name der Kategorie (z.B. Aces, Lustig, Fails):"), string.Empty, L.T("Anlegen"));
         if (string.IsNullOrWhiteSpace(name))
         {
             return null;
@@ -1688,10 +1819,10 @@ public partial class LibraryView : UserControl
         }
 
         var menu = new ContextMenu { PlacementTarget = target };
-        var rename = new MenuItem { Header = "Umbenennen", Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Rename24 } };
+        var rename = new MenuItem { Header = L.T("Umbenennen"), Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Rename24 } };
         rename.Click += async (_, _) =>
         {
-            var name = await Dialogs.PromptAsync("Kategorie umbenennen", "Neuer Name:", category.Name, "Umbenennen");
+            var name = await Dialogs.PromptAsync(L.T("Kategorie umbenennen"), L.T("Neuer Name:"), category.Name, L.T("Umbenennen"));
             if (name == null)
             {
                 return;
@@ -1699,19 +1830,19 @@ public partial class LibraryView : UserControl
 
             if (!App.Db.RenameCategory(category.Id, name))
             {
-                await Dialogs.ErrorAsync("Der Name ist leer oder schon vergeben.");
+                await Dialogs.ErrorAsync(L.T("Der Name ist leer oder schon vergeben."));
                 return;
             }
 
             LoadCategories();
         };
-        var delete = new MenuItem { Header = "Kategorie löschen", Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Delete24 } };
+        var delete = new MenuItem { Header = L.T("Kategorie löschen"), Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Delete24 } };
         delete.Click += async (_, _) =>
         {
             var ok = await Dialogs.ConfirmAsync(
-                "Kategorie löschen",
-                $"Kategorie „{category.Name}“ löschen? Die Clips selbst bleiben, sie sind nur nicht mehr in dieser Kategorie.",
-                "Löschen");
+                L.T("Kategorie löschen"),
+                L.F($"Kategorie „{category.Name}“ löschen? Die Clips selbst bleiben, sie sind nur nicht mehr in dieser Kategorie."),
+                L.T("Löschen"));
             if (!ok)
             {
                 return;
@@ -1778,12 +1909,12 @@ public partial class LibraryView : UserControl
 
     private void UpdateSelectionText()
     {
-        SelectionText.Text = _selected.Count == 1 ? "1 Clip ausgewählt" : $"{_selected.Count} Clips ausgewählt";
+        SelectionText.Text = _selected.Count == 1 ? L.T("1 Clip ausgewählt") : L.F($"{_selected.Count} Clips ausgewählt");
         AddToCategoryButton.IsEnabled = _selected.Count > 0;
         RemoveFromCategoryButton.IsEnabled = _selected.Count > 0;
         DeleteSelectedButton.IsEnabled = _selected.Count > 0;
         HideSelectedButton.IsEnabled = _selected.Count > 0;
-        HideSelectedButton.Content = ShowingHidden ? "Wieder anzeigen" : "Verstecken";
+        HideSelectedButton.Content = ShowingHidden ? L.T("Wieder anzeigen") : L.T("Verstecken");
         HideSelectedButton.Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = ShowingHidden ? Wpf.Ui.Controls.SymbolRegular.Eye24 : Wpf.Ui.Controls.SymbolRegular.EyeOff24 };
         UpdateCategoryButtons();
     }
@@ -1930,7 +2061,7 @@ public partial class LibraryView : UserControl
             menu.Items.Add(new Separator());
         }
 
-        var create = new MenuItem { Header = "Neue Kategorie …", Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24 } };
+        var create = new MenuItem { Header = L.T("Neue Kategorie …"), Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24 } };
         create.Click += async (_, _) =>
         {
             if (await AskNewCategoryAsync() is { } category)
@@ -1961,8 +2092,8 @@ public partial class LibraryView : UserControl
         SetSelecting(false);
         FillShowBar(keep);
         SummaryText.Text = paths.Count == 1
-            ? $"1 Clip zu „{category.Name}“ hinzugefügt"
-            : $"{paths.Count} Clips zu „{category.Name}“ hinzugefügt";
+            ? L.F($"1 Clip zu „{category.Name}“ hinzugefügt")
+            : L.F($"{paths.Count} Clips zu „{category.Name}“ hinzugefügt");
     }
 
     private async void RemoveFromCategory_Click(object sender, RoutedEventArgs e)
@@ -2070,7 +2201,7 @@ public partial class LibraryView : UserControl
         var paths = _selected.ToList();
         if (paths.Count == 0)
         {
-            SummaryText.Text = "Erst Clips auswählen";
+            SummaryText.Text = L.T("Erst Clips auswählen");
             return;
         }
 
@@ -2108,10 +2239,10 @@ public partial class LibraryView : UserControl
             menu.Items.Add(new Separator());
         }
 
-        var create = new MenuItem { Header = "Neues Spiel …", Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24 } };
+        var create = new MenuItem { Header = L.T("Neues Spiel …"), Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Add24 } };
         create.Click += async (_, _) =>
         {
-            var name = await Dialogs.PromptAsync("Spiel zuordnen", "Name des Spiels (z.B. Valorant, Minecraft):", string.Empty, "Zuordnen");
+            var name = await Dialogs.PromptAsync(L.T("Spiel zuordnen"), L.T("Name des Spiels (z.B. Valorant, Minecraft):"), string.Empty, L.T("Zuordnen"));
             if (!string.IsNullOrWhiteSpace(name) && ClipGames.Key(name).Length > 0)
             {
                 await AssignGameAsync(paths, name.Trim());
@@ -2121,7 +2252,7 @@ public partial class LibraryView : UserControl
 
         var none = new MenuItem
         {
-            Header = "Kein Spiel (Nicht erkannt)",
+            Header = L.T("Kein Spiel (Nicht erkannt)"),
             IsChecked = current == ClipGames.UnknownKey,
             Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.QuestionCircle24 },
         };
@@ -2132,7 +2263,7 @@ public partial class LibraryView : UserControl
         {
             var auto = new MenuItem
             {
-                Header = "Automatisch (aus dem Dateinamen)",
+                Header = L.T("Automatisch (aus dem Dateinamen)"),
                 Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.ArrowReset24 },
             };
             auto.Click += async (_, _) => await AssignGameAsync(paths, null);
@@ -2176,12 +2307,12 @@ public partial class LibraryView : UserControl
         StopPreviews();
         UpdateGameChoices();
         ApplyFilter(resetPage: false);
-        var count = paths.Count == 1 ? "1 Clip" : $"{paths.Count} Clips";
+        var count = paths.Count == 1 ? L.T("1 Clip") : L.F($"{paths.Count} Clips");
         SummaryText.Text = game switch
         {
-            null => $"{count}: Spiel wieder automatisch aus dem Namen",
-            "" => $"{count} bei „Nicht erkannt“",
-            _ => $"{count} zu „{game.Trim()}“ zugeordnet",
+            null => L.F($"{count}: Spiel wieder automatisch aus dem Namen"),
+            "" => L.F($"{count} bei „Nicht erkannt“"),
+            _ => L.F($"{count} zu „{game.Trim()}“ zugeordnet"),
         };
     }
 

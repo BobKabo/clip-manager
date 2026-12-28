@@ -89,7 +89,7 @@ public sealed class VstHost
         foreach (var (path, stamp) in todo)
         {
             i++;
-            progress?.Report($"Prüfe Plugins … {i}/{todo.Count}: {Path.GetFileNameWithoutExtension(path)}");
+            progress?.Report(L.F($"Prüfe Plugins … {i}/{todo.Count}: {Path.GetFileNameWithoutExtension(path)}"));
             try
             {
                 using (Library.Guard(path))
@@ -149,13 +149,13 @@ public sealed class VstHost
         error = null;
         if (Library.IsBlocked(effect.Path))
         {
-            error = "Gesperrt, weil Clippy damit abgestürzt ist.";
+            error = L.T("Gesperrt, weil Clippy damit abgestürzt ist.");
             return null;
         }
 
         if (!File.Exists(effect.Path) && !Directory.Exists(effect.Path))
         {
-            error = "Plugin ist auf diesem PC nicht (mehr) installiert.";
+            error = L.T("Plugin ist auf diesem PC nicht (mehr) installiert.");
             return null;
         }
 
@@ -173,7 +173,7 @@ public sealed class VstHost
                     ?? module.GetClasses().FirstOrDefault(c => c.IsEffect && c.Name == effect.Name);
                 if (info == null)
                 {
-                    error = "Plugin steckt nicht mehr in der Datei (anderes Update?).";
+                    error = L.T("Plugin steckt nicht mehr in der Datei (anderes Update?).");
                     return null;
                 }
 
@@ -181,7 +181,7 @@ public sealed class VstHost
                 if (plugin.InputChannelCount < 1 || plugin.OutputChannelCount < 1)
                 {
                     plugin.Dispose();
-                    error = "Plugin hat keinen Ton-Eingang (Instrument?).";
+                    error = L.T("Plugin hat keinen Ton-Eingang (Instrument?).");
                     return null;
                 }
 

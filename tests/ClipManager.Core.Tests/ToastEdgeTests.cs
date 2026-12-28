@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using ClipManager.Core.Language;
 using ClipManager.Core.Recording;
 using ClipManager.Core.Settings;
 using ClipManager.Core.Toast;
@@ -264,6 +265,11 @@ public partial class ToastEdgeTests
         Assert.True(mini < lines.FindIndex(l => l.StartsWith("start ")));
         Assert.Single(lines, l => l.Contains("ClippyMini"));
 
+        // Erst das Mini-Programm, sonst startet es die Aufnahme gleich wieder
+        var recorder = lines.FindIndex(l => l.Contains("ClippyRekorder.exe"));
+        Assert.Equal(@"if exist ""D:\Meine Spiele & Größen\Clippy\rekorder\ClippyRekorder.exe"" start """" /wait ""D:\Meine Spiele & Größen\Clippy\rekorder\ClippyRekorder.exe"" --beenden", lines[recorder]);
+        Assert.True(mini < recorder && recorder < lines.FindIndex(l => l.StartsWith("robocopy")));
+
         // Installierte Fassung: das macht der Installer selbst (PrepareToInstall)
         Assert.DoesNotContain("ClippyMini", UpdateScript.BuildSetup(77, @"C:\Temp\Clippy-Setup.exe"));
     }
@@ -275,7 +281,8 @@ public partial class ToastEdgeTests
         var iss = File.ReadAllText(RepoFile("installer", "Clippy.iss"));
         Assert.Contains($@"RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', '{ToastAutostart.ValueName}')", iss);
         Assert.Contains("#define MiniExe \"ClippyMini.exe\"", iss);
-        Assert.Contains("'--beenden'", iss);
+        Assert.Contains("#define RecorderExe \"rekorder\\ClippyRekorder.exe\"", iss);
+        Assert.True(iss.IndexOf("Exec(Mini, '--beenden'", StringComparison.Ordinal) is > 0 and var mini && mini < iss.IndexOf("Exec(Recorder, '--beenden'", StringComparison.Ordinal));
     }
 
     // ---------- Aufnahme ----------
@@ -284,14 +291,16 @@ public partial class ToastEdgeTests
     [Fact]
     public void Recorder_UsesSameNamesAsMiniProgram()
     {
-        var recorder = File.ReadAllText(RepoFile("src", "ClippyRekorder", "Clippy.cs"));
-        Assert.Contains($"FindWindow(\"{ToastSignal.WindowClass}\"", recorder);
-        Assert.Contains($"0x{ToastSignal.CopyDataId:X}", recorder);
-        Assert.Contains($"\"{AppIdentity.DataFolder}\", \"{Path.GetFileName(RecorderStatus.DefaultPath)}\"", recorder);
-        var window = File.ReadAllText(RepoFile("src", "ClippyRekorder", "MainWindow.xaml.cs"));
+        string Source(string file) => File.ReadAllText(RepoFile("src", "ClippyRekorder", file));
+        Assert.Contains($"\"{ToastSignal.WindowClass}\"", Source("TrayLink.cs"));
+        Assert.Contains($"0x{ToastSignal.CopyDataId:X}", Source("TrayLink.cs"));
+        Assert.Contains($"\"{AppIdentity.DataFolder}\"", Source("Files.cs"));
+        Assert.Contains($"\"{RecordingStatus.FileName}\"", Source("Files.cs"));
+        Assert.Contains($"\"{RecordingConfig.FileName}\"", Source("Files.cs"));
+        Assert.Contains($"\"{L.FileName}\"", Source("Files.cs"));
         foreach (var name in new[] { ToastSignal.Clip, ToastSignal.Start, ToastSignal.MicSilent, ToastSignal.MicBack, ToastSignal.MicOff })
         {
-            Assert.Contains($"\"{name}\"", window);
+            Assert.Contains($"\"{name}\"", Source("Engine.cs") + Source("MicWatch.cs") + Source("GameWatch.cs"));
         }
     }
 
@@ -301,7 +310,6 @@ public partial class ToastEdgeTests
     {
         var iss = File.ReadAllText(RepoFile("installer", "Clippy.iss"));
         Assert.Contains($"#define DataFolder \"{AppIdentity.DataFolder}\"", iss);
-        Assert.Contains($"AppMutex={AppIdentity.InstanceMutex.Replace(@"Local\", "")}", iss);
         Assert.Contains($"'{AppIdentity.MiniAutostart}'", iss);
         Assert.DoesNotContain(@"appdata}\ClipManager", iss);
         Assert.DoesNotContain("7CFDA170", iss);

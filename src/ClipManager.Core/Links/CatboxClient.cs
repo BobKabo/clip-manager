@@ -19,8 +19,8 @@ public sealed class CatboxClient(HttpClient http)
     private const string Permanent = "https://catbox.moe/user/api.php";
     private const string Temporary = "https://litterbox.catbox.moe/resources/internals/api.php";
 
-    private const string NoConnection = "Keine Verbindung zu Catbox. Prüf dein Internet und versuch es nochmal.";
-    private const string Aborted = "Die Verbindung ist beim Hochladen abgebrochen. Versuch es nochmal.";
+    private static string NoConnection => L.T("Keine Verbindung zu Catbox. Prüf dein Internet und versuch es nochmal.");
+    private static string Aborted => L.T("Die Verbindung ist beim Hochladen abgebrochen. Versuch es nochmal.");
 
     /// <summary><paramref name="progress"/> läuft von 0 bis 1.</summary>
     /// <param name="hours">Eine Stufe aus <see cref="LinkDuration.Choices"/>.</param>
@@ -35,8 +35,8 @@ public sealed class CatboxClient(HttpClient http)
         {
             Log.Error($"Datei zum Hochladen nicht lesbar ({ex.GetType().Name})");
             throw new LinkUploadException(ex is FileNotFoundException or DirectoryNotFoundException
-                ? "Die fertige Datei ist nicht mehr da. Mach den Clip bitte nochmal."
-                : "Die fertige Datei wird gerade von einem anderen Programm benutzt. Versuch es gleich nochmal.");
+                ? L.T("Die fertige Datei ist nicht mehr da. Mach den Clip bitte nochmal.")
+                : L.T("Die fertige Datei wird gerade von einem anderen Programm benutzt. Versuch es gleich nochmal."));
         }
 
         HttpStatusCode status;
@@ -74,11 +74,11 @@ public sealed class CatboxClient(HttpClient http)
         {
             // So antwortet Catbox gesperrten Anschlüssen (Rechenzentren, VPNs)
             _ when body.Contains("Invalid uploader", StringComparison.OrdinalIgnoreCase) =>
-                "Catbox nimmt von deinem Internet-Anschluss gerade nichts an. Falls ein VPN an ist, schalte es aus und versuch es nochmal.",
-            HttpStatusCode.RequestEntityTooLarge => "Der Clip ist für Catbox zu groß. Kürzer schneiden hilft.",
-            HttpStatusCode.TooManyRequests => "Gerade zu viel hochgeladen. Warte ein paar Minuten.",
-            >= HttpStatusCode.InternalServerError => "Catbox hat gerade Probleme. Versuch es später nochmal.",
-            _ => $"Catbox hat den Clip nicht angenommen (Fehler {(int)status}).",
+                L.T("Catbox nimmt von deinem Internet-Anschluss gerade nichts an. Falls ein VPN an ist, schalte es aus und versuch es nochmal."),
+            HttpStatusCode.RequestEntityTooLarge => L.T("Der Clip ist für Catbox zu groß. Kürzer schneiden hilft."),
+            HttpStatusCode.TooManyRequests => L.T("Gerade zu viel hochgeladen. Warte ein paar Minuten."),
+            >= HttpStatusCode.InternalServerError => L.T("Catbox hat gerade Probleme. Versuch es später nochmal."),
+            _ => L.F($"Catbox hat den Clip nicht angenommen (Fehler {(int)status})."),
         });
     }
 

@@ -23,7 +23,7 @@ public static class UpdateScript
             ")",
             // Mini-Programm der Clip-Einblendung zumachen, sonst ist seine exe gesperrt (Clippy startet es wieder)
             $"if exist \"{app}\\ClippyMini.exe\" start \"\" /wait \"{app}\\ClippyMini.exe\" --beenden",
-            // Eingebaute Aufnahme genauso, der Clip von gerade eben wird noch fertig gespeichert
+            // Dann die eingebaute Aufnahme. Diese Reihenfolge, weil das Mini-Programm sie sonst wieder startet
             $"if exist \"{app}\\rekorder\\ClippyRekorder.exe\" start \"\" /wait \"{app}\\rekorder\\ClippyRekorder.exe\" --beenden",
             $"robocopy \"{staging}\" \"{app}\" /E /R:10 /W:1 /NFL /NDL /NJH /NJS /NP >nul",
             $"start \"\" \"{app}\\{exeName}\"",
@@ -36,7 +36,8 @@ public static class UpdateScript
     /// <summary>
     /// Für installierte Versionen: wartet, bis das Programm zu ist, und startet dann den neuen Installer
     /// unsichtbar im Update-Modus (gleicher Ordner, gleiche Rechte, Verknüpfungen bleiben). Der Installer
-    /// startet Clippy danach selbst wieder. Liegt Clippy unter "Programme", fragt Windows einmal nach Adminrechten.
+    /// startet Clippy danach selbst wieder. Hängt Clippy beim Beenden, geht es nach 30 Sekunden trotzdem weiter, der Installer
+    /// macht es dann zu. Liegt Clippy unter "Programme", fragt Windows einmal nach Adminrechten.
     /// </summary>
     public static string BuildSetup(int processId, string setupPath)
     {
@@ -44,12 +45,15 @@ public static class UpdateScript
         {
             "@echo off",
             "chcp 65001 >nul",
+            "set tries=0",
             ":wait",
             $"tasklist /FI \"PID eq {processId}\" 2>nul | find \"{processId}\" >nul",
-            "if not errorlevel 1 (",
-            "  timeout /t 1 /nobreak >nul",
-            "  goto wait",
-            ")",
+            "if errorlevel 1 goto install",
+            "set /a tries+=1",
+            "if %tries% geq 30 goto install",
+            "timeout /t 1 /nobreak >nul",
+            "goto wait",
+            ":install",
             $"\"{setupPath}\" {SetupArguments}",
             $"del \"{setupPath}\" >nul 2>&1",
             "(goto) 2>nul & del \"%~f0\"",

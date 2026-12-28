@@ -63,11 +63,11 @@ public sealed record DiskUsage(string Drive, long TotalBytes, long FreeBytes)
     /// <summary>Größe lesbar: "312 GB", "1,4 TB", "850 MB".</summary>
     public static string FormatBytes(long bytes)
     {
-        var de = CultureInfo.GetCultureInfo("de-DE");
+        var numbers = L.Culture;
         const double kb = 1024, mb = kb * 1024, gb = mb * 1024, tb = gb * 1024;
-        return bytes >= tb ? (bytes / tb).ToString("0.0", de) + " TB"
-            : bytes >= 100 * gb ? (bytes / gb).ToString("0", de) + " GB"
-            : bytes >= gb ? (bytes / gb).ToString("0.0", de) + " GB"
-            : (bytes / mb).ToString("0", de) + " MB";
+        return bytes >= tb ? (bytes / tb).ToString("0.0", numbers) + " TB"
+            : bytes >= 100 * gb ? (bytes / gb).ToString("0", numbers) + " GB"
+            : bytes >= gb ? (bytes / gb).ToString("0.0", numbers) + " GB"
+            : (bytes / mb).ToString("0", numbers) + " MB";
     }
 }

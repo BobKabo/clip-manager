@@ -88,6 +88,9 @@ public class UpdateTests
         var wait = script.IndexOf("PID eq 4242", StringComparison.Ordinal);
         var run = script.IndexOf(@"""C:\Temp\ClipManagerUpdate\Clippy-Setup.exe"" /SILENT", StringComparison.Ordinal);
         Assert.True(wait >= 0 && run > wait);
+        // Hängt Clippy, darf das Update nicht ewig warten
+        Assert.Contains("if %tries% geq 30 goto install", script);
+        Assert.InRange(script.IndexOf("\r\n:install\r\n", StringComparison.Ordinal), wait, run);
         Assert.Contains("/UPDATE", script);
         Assert.Contains("/SUPPRESSMSGBOXES", script);
         Assert.DoesNotContain("robocopy", script);

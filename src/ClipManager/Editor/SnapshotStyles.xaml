@@ -71,7 +71,7 @@
                         Padding="2,1"
                         BorderBrush="{TemplateBinding Foreground}"
                         BorderThickness="1.5"
-                        CornerRadius="4"
+                        CornerRadius="{DynamicResource SiteCorner4}"
                         SnapsToDevicePixels="True">
                         <TextBlock
                             FontSize="11"
@@ -88,7 +88,7 @@
     <!-- Umschalter: dunkler Kasten, gewählt = Rand und Schrift im Signal -->
     <Style x:Key="SnapSegmentBox" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SiteWellBrush}" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="{DynamicResource SiteCorner8}" />
         <Setter Property="Padding" Value="2,3" />
     </Style>
     <Style x:Key="SnapSegment" TargetType="RadioButton">
@@ -107,7 +107,7 @@
                         Background="Transparent"
                         BorderBrush="Transparent"
                         BorderThickness="1"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>

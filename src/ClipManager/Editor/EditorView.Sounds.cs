@@ -100,7 +100,7 @@ public partial class EditorView
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
             Log.Error($"Bild \"{file}\" konnte nicht übernommen werden", ex);
-            _ = Dialogs.ErrorAsync($"Das Bild konnte nicht geladen werden: {ex.Message}");
+            _ = Dialogs.ErrorAsync(L.F($"Das Bild konnte nicht geladen werden: {ex.Message}"));
             return;
         }
 
@@ -121,7 +121,7 @@ public partial class EditorView
 
         if (file == null)
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Sound einfügen", Filter = OverlaySounds.DialogFilter };
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = L.T("Sound einfügen"), Filter = OverlaySounds.DialogFilter };
             if (dialog.ShowDialog() != true)
             {
                 return;
@@ -150,7 +150,7 @@ public partial class EditorView
         {
             Log.Error($"Sound \"{file}\" konnte nicht eingefügt werden", ex);
             Mouse.OverrideCursor = null;
-            await Dialogs.ErrorAsync($"Der Sound konnte nicht geladen werden: {ex.Message}");
+            await Dialogs.ErrorAsync(L.F($"Der Sound konnte nicht geladen werden: {ex.Message}"));
             return;
         }
         finally
@@ -287,42 +287,42 @@ public partial class EditorView
         }
 
         SoundCardTitle.Text = item.Label;
-        SoundCardInfo.Text = $"Länge {TimeText.Format(TimeSpan.FromSeconds(item.SoundLength))}"
-            + (item.SoundOffset > 0.05 ? $" · ab {TimeText.Format(TimeSpan.FromSeconds(item.SoundOffset))}" : "");
+        SoundCardInfo.Text = L.F($"Länge {TimeText.Format(TimeSpan.FromSeconds(item.SoundLength))}")
+            + (item.SoundOffset > 0.05 ? L.F($" · ab {TimeText.Format(TimeSpan.FromSeconds(item.SoundOffset))}") : "");
         if (item.SoundPath == null || !System.IO.File.Exists(item.SoundPath))
         {
             SoundCardPanel.Children.Add(new TextBlock
             {
-                Text = "Die Sound-Datei fehlt, der Sound ist stumm.",
-                Foreground = EditorColors.Brush(SiteColors.Danger),
+                Text = L.T("Die Sound-Datei fehlt, der Sound ist stumm."),
+                Foreground = EditorColors.Brush(App.Colors.Danger),
                 Margin = new Thickness(0, 0, 0, 8),
             });
         }
 
         static string Percent(double v) => $"{Math.Round(v * 100):0} %";
         static string Seconds(double v) => $"{v:0.0} s";
-        AddSoundSlider("Lautstärke", 0, OverlayItem.MaxSoundVolume, item.Volume, Percent, (o, v) => o.Volume = v, id);
-        AddSoundSlider("Einblenden", 0, OverlayItem.MaxSoundFade, item.FadeIn, Seconds, (o, v) => o.FadeIn = Math.Round(v, 1), id);
-        AddSoundSlider("Ausblenden", 0, OverlayItem.MaxSoundFade, item.FadeOut, Seconds, (o, v) => o.FadeOut = Math.Round(v, 1), id);
+        AddSoundSlider(L.T("Lautstärke"), 0, OverlayItem.MaxSoundVolume, item.Volume, Percent, (o, v) => o.Volume = v, id);
+        AddSoundSlider(L.T("Einblenden"), 0, OverlayItem.MaxSoundFade, item.FadeIn, Seconds, (o, v) => o.FadeIn = Math.Round(v, 1), id);
+        AddSoundSlider(L.T("Ausblenden"), 0, OverlayItem.MaxSoundFade, item.FadeOut, Seconds, (o, v) => o.FadeOut = Math.Round(v, 1), id);
 
         var duck = new CheckBox
         {
-            Content = "Clip-Ton leiser, solange er läuft",
+            Content = L.T("Clip-Ton leiser, solange er läuft"),
             IsChecked = item.DuckClip,
             Focusable = false,
             Margin = new Thickness(0, 6, 0, 0),
-            ToolTip = "Für Musik: die Tonspuren des Clips werden um 12 dB leiser, mit weichem Übergang",
+            ToolTip = L.T("Für Musik: die Tonspuren des Clips werden um 12 dB leiser, mit weichem Übergang"),
         };
         duck.Click += (_, _) => _timeline?.UpdateOverlay(id, o => o.DuckClip = duck.IsChecked == true);
         SoundCardPanel.Children.Add(duck);
 
         var loop = new CheckBox
         {
-            Content = "Wiederholen",
+            Content = L.T("Wiederholen"),
             IsChecked = item.Loop,
             Focusable = false,
             Margin = new Thickness(0, 2, 0, 0),
-            ToolTip = "Am Ende von vorne anfangen. Dann kann der Balken länger sein als der Sound",
+            ToolTip = L.T("Am Ende von vorne anfangen. Dann kann der Balken länger sein als der Sound"),
         };
         loop.Click += (_, _) =>
         {
@@ -331,13 +331,24 @@ public partial class EditorView
         };
         SoundCardPanel.Children.Add(loop);
 
+        var keepSpeed = new CheckBox
+        {
+            Content = L.T("Zeitlupe / Zeitraffer ignorieren"),
+            IsChecked = item.KeepSpeed,
+            Focusable = false,
+            Margin = new Thickness(0, 2, 0, 0),
+            ToolTip = L.T("Der Sound läuft immer normal schnell, auch wenn der Clip an der Stelle langsamer oder schneller ist"),
+        };
+        keepSpeed.Click += (_, _) => _timeline?.UpdateOverlay(id, o => o.KeepSpeed = keepSpeed.IsChecked == true);
+        SoundCardPanel.Children.Add(keepSpeed);
+
         var listen = new Wpf.Ui.Controls.Button
         {
-            Content = "Anhören",
+            Content = L.T("Anhören"),
             Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Play24, FontSize = 14 },
             Style = (Style)FindResource("EditorSmallUiButton"),
             Margin = new Thickness(0, 12, 0, 4),
-            ToolTip = "Ab dem Anfang des Sounds abspielen",
+            ToolTip = L.T("Ab dem Anfang des Sounds abspielen"),
         };
         listen.Click += (_, _) =>
         {
@@ -354,7 +365,7 @@ public partial class EditorView
     {
         var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
         var name = new TextBlock { Text = label, Width = 92, VerticalAlignment = VerticalAlignment.Center };
-        var shown = new TextBlock { Text = format(value), Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = EditorColors.Brush(SiteColors.Muted) };
+        var shown = new TextBlock { Text = format(value), Width = 50, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Foreground = EditorColors.Brush(App.Colors.Muted) };
         DockPanel.SetDock(name, Dock.Left);
         DockPanel.SetDock(shown, Dock.Right);
         var slider = new Slider

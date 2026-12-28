@@ -34,8 +34,8 @@ public sealed partial class TimelineControl : FrameworkElement
     private static Brush LaneBrush => EditorColors.Brush(App.Colors.Well);
     private static Brush WaveBrush => EditorColors.Brush(EditorColors.Signal);
     private static Brush WaveOffBrush => EditorColors.Brush(App.Colors.Side);
-    private static Brush LaneMutedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, SiteColors.Danger, 0.2), 0.85);
-    private static Pen LaneMutedPen => EditorColors.Pen(SiteColors.Danger, 1.5);
+    private static Brush LaneMutedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, App.Colors.Danger, 0.2), 0.85);
+    private static Pen LaneMutedPen => EditorColors.Pen(App.Colors.Danger, 1.5);
     private const double HandleWidth = 10;
     private const double GrabDistance = 9;
     private const double EdgeGrab = 6;
@@ -72,7 +72,7 @@ public sealed partial class TimelineControl : FrameworkElement
     private TimeSpan _blockGrab;
     private IReadOnlyList<TimeRange> _blockMuted = Array.Empty<TimeRange>();
     private IReadOnlyList<DuckRange> _blockDucks = Array.Empty<DuckRange>();
-    private static Brush MutedGripBrush => EditorColors.Brush(SiteColors.Danger);
+    private static Brush MutedGripBrush => EditorColors.Brush(App.Colors.Danger);
     private static Brush RemovedGripBrush => EditorColors.Brush(EditorColors.Bone);
     private static Pen GripOutlinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.75);
     private static Pen GripLinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.6);
@@ -84,16 +84,16 @@ public sealed partial class TimelineControl : FrameworkElement
 
     private static Brush Background => EditorColors.Brush(EditorColors.Ink);
     private static Brush OutsideBrush => EditorColors.Brush(EditorColors.Ink, 0.8);
-    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, SiteColors.Danger, 0.35), 0.75);
-    private static Pen RemovedPen => EditorColors.Pen(SiteColors.Danger, 2);
+    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, App.Colors.Danger, 0.35), 0.75);
+    private static Pen RemovedPen => EditorColors.Pen(App.Colors.Danger, 2);
     private static Brush AccentBrush => EditorColors.Brush(EditorColors.Signal);
     private static Pen AccentPen => EditorColors.Pen(EditorColors.Signal, 3);
     private static Pen SplitPen => EditorColors.Pen(EditorColors.Bone, 2);
     private static Brush PlayheadBrush => EditorColors.Brush(EditorColors.Signal);
     private static Pen PlayheadPen => EditorColors.Pen(EditorColors.Signal, 2);
     private static Pen TickPen => EditorColors.Pen(App.Colors.Side, 1);
-    private static Brush TickTextBrush => EditorColors.Brush(SiteColors.Muted);
-    private static readonly Typeface Font = new(SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static Brush TickTextBrush => EditorColors.Brush(App.Colors.Muted);
+    private static Typeface Font => new(SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     private EditTimeline? _timeline;
     private ImageSource? _filmstrip;
@@ -147,6 +147,8 @@ public sealed partial class TimelineControl : FrameworkElement
     private double _dragOverlayStart;
     private double _dragOverlayEnd;
     private double _dragOverlayOffset;
+    private bool _dragOverlayFull;
+    private double _dragOverlayLength;
     private TimeSpan _dragDownTime;
     private double? _snapLine;
 
@@ -467,7 +469,12 @@ public sealed partial class TimelineControl : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, ActualWidth, ActualHeight));
         using (var content = _content.RenderOpen())
         {
+            // Reingezoomt liegen Griffe, Rahmen, Schnitte und Balken weit außerhalb. Ohne diesen Rand würde das
+            // zwischengespeicherte Bild so breit wie der ganze gezoomte Clip, und Windows verkleinert es dann auf
+            // die größte erlaubte Bildbreite: alles unscharf (Kev, 27.12.2026). ClipToBounds reicht dafür nicht.
+            content.PushClip(new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight)));
             RenderContent(content);
+            content.Pop();
         }
 
         RenderPlayhead();
@@ -999,6 +1006,8 @@ public sealed partial class TimelineControl : FrameworkElement
                     _dragOverlayStart = item.Start;
                     _dragOverlayEnd = item.End;
                     _dragOverlayOffset = item.SoundOffset;
+                    _dragOverlayLength = item.WishLength ?? item.End - item.Start;
+                    _dragOverlayFull = SoundTiming.IsFull(item, _timeline.Speeds, _timeline.Duration.TotalSeconds);
                     _dragDownTime = TimeAt(x);
                     _timeline.BeginChange();
                     CaptureMouse();
@@ -1168,7 +1177,7 @@ public sealed partial class TimelineControl : FrameworkElement
         if (_drag == DragMode.None && SiblingAt(point) is { } sibling)
         {
             Cursor = Cursors.Hand;
-            var tip = $"Hier hast du auch geclippt: {sibling.Clip.Name} ({sibling.SavedAt:HH:mm:ss})\nKlick öffnet diesen Clip an derselben Stelle";
+            var tip = L.F($"Hier hast du auch geclippt: {sibling.Clip.Name} ({sibling.SavedAt:HH:mm:ss})\nKlick öffnet diesen Clip an derselben Stelle");
             if (!Equals(ToolTip, tip))
             {
                 ToolTip = tip;
@@ -1891,7 +1900,7 @@ public sealed partial class TimelineControl : FrameworkElement
 
         if (right - left > 30)
         {
-            var names = tl.EffectsFor(range.Track, range.Id).Select(e => e.Enabled ? e.Name : e.Name + " (aus)").ToList();
+            var names = tl.EffectsFor(range.Track, range.Id).Select(e => e.Enabled ? e.Name : e.Name + L.T(" (aus)")).ToList();
             var text = new FormattedText(
                 "FX" + (names.Count > 0 ? " · " + string.Join(", ", names) : string.Empty),
                 CultureInfo.InvariantCulture,
@@ -2292,13 +2301,16 @@ public sealed partial class TimelineControl : FrameworkElement
         var sound = tl.FindOverlay(id) is { IsSound: true } snd ? snd : null;
         var minStart = 0.0;
         var maxEnd = duration;
+        OverlayItem? dragged = null;
         if (sound != null)
         {
-            minStart = Math.Max(0, _dragOverlayStart - _dragOverlayOffset);
-            if (!sound.Loop && sound.SoundLength > 0)
-            {
-                maxEnd = Math.Min(duration, _dragOverlayStart + sound.SoundLength - _dragOverlayOffset);
-            }
+            // Stand beim Anfassen: "Zeitlupe ignorieren" rechnet mit dem Tempo unter dem Balken.
+            dragged = sound.Clone();
+            dragged.Start = _dragOverlayStart;
+            dragged.End = _dragOverlayEnd;
+            dragged.SoundOffset = _dragOverlayOffset;
+            minStart = SoundTiming.MinStart(dragged, tl.Speeds);
+            maxEnd = SoundTiming.MaxEnd(dragged, tl.Speeds, duration);
         }
 
         switch (_drag)
@@ -2309,10 +2321,12 @@ public sealed partial class TimelineControl : FrameworkElement
                 (start, end, line) = snap ? OverlaySnap.Move(start, start + length, targets, tolerance, duration) : (start, start + length, null);
                 break;
             case DragMode.OverlayStart:
-                start = Math.Clamp(start + delta, minStart, end - min);
+                // Sehr kurze Sounds: der Anfang kann dann gar nicht weiter nach rechts
+                var maxStart = Math.Max(minStart, end - min);
+                start = Math.Clamp(start + delta, minStart, maxStart);
                 if (snap)
                 {
-                    (start, line) = OverlaySnap.Edge(start, targets, tolerance, minStart, end - min);
+                    (start, line) = OverlaySnap.Edge(start, targets, tolerance, minStart, maxStart);
                 }
 
                 break;
@@ -2328,13 +2342,29 @@ public sealed partial class TimelineControl : FrameworkElement
 
         _snapLine = line;
 
-        var offset = sound != null && _drag == DragMode.OverlayStart
-            ? Math.Max(0, _dragOverlayOffset + (start - _dragOverlayStart))
+        var offset = dragged != null && _drag == DragMode.OverlayStart
+            ? SoundTiming.OffsetFor(dragged, tl.Speeds, start)
             : (double?)null;
+
+        double? wish = null;
+        if (dragged is { KeepSpeed: true } && _drag == DragMode.OverlayMove && !_dragOverlayFull)
+        {
+            wish = _dragOverlayLength; // unterwegs evtl. kürzer (Zeitlupe), danach wieder so lang wie vorher
+        }
+
+        // Verschoben: ein Sound, der bis zum Ende seiner Datei ging, geht auch an der neuen Stelle genau bis dahin
+        // (in einer Zeitlupe ist sein Balken kürzer als daneben).
+        if (dragged is { KeepSpeed: true } && _drag == DragMode.OverlayMove && _dragOverlayFull)
+        {
+            dragged.Start = start;
+            end = SoundTiming.MaxEnd(dragged, tl.Speeds, duration);
+        }
+
         tl.UpdateOverlay(id, o =>
         {
             o.Start = start;
             o.End = end;
+            o.WishLength = wish;
             if (offset is { } off)
             {
                 o.SoundOffset = off;
@@ -2404,12 +2434,13 @@ public sealed partial class TimelineControl : FrameworkElement
         var half = rect.Height / 2 - 3;
         var left = Math.Max(rect.Left + 1, 0);
         var right = Math.Min(rect.Right - 1, ActualWidth);
+        var timing = new SoundTiming(item, _timeline?.Speeds ?? Array.Empty<SpeedRange>());
         using (var g = geometry.Open())
         {
             for (var x = left; x < right; x += 2)
             {
                 var t = TimeAt(x).TotalSeconds;
-                if (item.SoundTimeAt(t) is not { } at)
+                if (timing.FileTimeAt(t) is not { } at)
                 {
                     continue;
                 }
@@ -2420,7 +2451,7 @@ public sealed partial class TimelineControl : FrameworkElement
                     continue;
                 }
 
-                var h = Waveform.DisplayHeight(peaks[index]) * Math.Min(1, item.SoundGainAt(t)) * half;
+                var h = Waveform.DisplayHeight(peaks[index]) * Math.Min(1, timing.GainAt(t)) * half;
                 if (h < 0.5)
                 {
                     continue;

@@ -25,7 +25,7 @@ public partial class EditorView
         Resize,
     }
 
-    private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
+    private static readonly CultureInfo Numbers = L.Culture;
 
     private bool _showZoom;
     private string? _selectedZoom;
@@ -45,6 +45,12 @@ public partial class EditorView
     private bool _zoomPickBox;
     private Point? _zoomBoxStart;
     private CancellationTokenSource? _zoomTrackCts;
+
+    /// <summary>Läuft das Verfolgen, hält FFmpeg den Clip offen (vor Löschen und Ersetzen darauf warten).</summary>
+    private Task _zoomTrackTask = Task.CompletedTask;
+
+    /// <summary>Der Clip wurde losgelassen (Editor zu, gelöscht, ersetzt): Ergebnisse vom Verfolgen kommen zu spät.</summary>
+    private bool _clipReleased;
 
     // Live-Anzeige beim Verfolgen (Kev 13.12., Vorschau https://claude.ai/artifact/3XarFrKrFRxLmmdmAcvgWB, Variante A)
     private List<ClipManager.Core.Media.TrackSample>? _zoomLive;
@@ -256,24 +262,24 @@ public partial class EditorView
             var current = key.HasPath ? CurrentZoomPoint(key) : null;
             ZoomStrengthSlider.Value = current?.Zoom ?? key.Zoom;
             ZoomStrengthLabel.Text = current != null
-                ? $"Stärke P{key.Points.IndexOf(current) + 1}"
-                : key.HasPath ? "Stärke alle" : "Stärke";
+                ? L.F($"Stärke P{key.Points.IndexOf(current) + 1}")
+                : key.HasPath ? L.T("Stärke alle") : L.T("Stärke");
             ZoomStrengthLabel.ToolTip = key.HasPath
-                ? "Steht der Abspielkopf auf einem Punkt, gilt die Stärke nur für diesen Punkt, sonst für alle"
+                ? L.T("Steht der Abspielkopf auf einem Punkt, gilt die Stärke nur für diesen Punkt, sonst für alle")
                 : null;
-            ZoomStrengthText.Text = (current?.Zoom ?? key.Zoom).ToString("0.0", German) + "×";
+            ZoomStrengthText.Text = (current?.Zoom ?? key.Zoom).ToString("0.0", Numbers) + "×";
             ZoomTransitionSlider.Value = key.Transition;
             ZoomTransitionSlider.IsEnabled = key.Motion != ZoomMotion.Cut;
-            ZoomTransitionText.Text = key.Motion == ZoomMotion.Cut ? "sofort" : key.Transition.ToString("0.0", German) + " s";
+            ZoomTransitionText.Text = key.Motion == ZoomMotion.Cut ? L.T("sofort") : key.Transition.ToString("0.0", Numbers) + " s";
             ZoomSmoothButton.IsChecked = key.Motion == ZoomMotion.Smooth;
             ZoomLinearButton.IsChecked = key.Motion == ZoomMotion.Linear;
             ZoomCutButton.IsChecked = key.Motion == ZoomMotion.Cut;
-            ZoomEditButton.Content = _zoomEditing ? "Ergebnis ansehen" : key.Advanced ? "Punkte setzen" : "Ausschnitt ändern";
+            ZoomEditButton.Content = _zoomEditing ? L.T("Ergebnis ansehen") : key.Advanced ? L.T("Punkte setzen") : L.T("Ausschnitt ändern");
             ZoomEditButton.ToolTip = _zoomEditing
-                ? "Rahmen ausblenden und zeigen, wie es im Export aussieht"
+                ? L.T("Rahmen ausblenden und zeigen, wie es im Export aussieht")
                 : key.Advanced
-                ? "Ganzes Bild mit Pfad zeigen: Klick ins Bild = Punkt zur aktuellen Zeit"
-                : "Ganzes Bild mit Rahmen zeigen: Rahmen ziehen = verschieben, Ecke = Größe";
+                ? L.T("Ganzes Bild mit Pfad zeigen: Klick ins Bild = Punkt zur aktuellen Zeit")
+                : L.T("Ganzes Bild mit Rahmen zeigen: Rahmen ziehen = verschieben, Ecke = Größe");
 
             // Automatisch vor dem Verfolgen: kein „Punkte setzen“ (Kev 14.12.: erst Zeitraum, dann Rahmen)
             ZoomEditButton.Visibility = AutoNotTracked(key) ? Visibility.Collapsed : Visibility.Visible;
@@ -293,13 +299,13 @@ public partial class EditorView
             SetZoomStepOnly(false);
             ZoomAdvancedHint.Text = mode == "Fixed"
                 ? _zoomEditing
-                    ? "Den Rahmen im Video an die Stelle ziehen, auf die gezoomt werden soll. Ecke ziehen = Größe."
-                    : "„Ausschnitt ändern“ zeigt den Rahmen im Video."
+                    ? L.T("Den Rahmen im Video an die Stelle ziehen, auf die gezoomt werden soll. Ecke ziehen = Größe.")
+                    : L.T("„Ausschnitt ändern“ zeigt den Rahmen im Video.")
                 : string.Empty;
             if (key.Advanced)
             {
-                ZoomPointsChip.Text = key.Points.Count == 1 ? "1 Punkt" : $"{key.Points.Count} Punkte";
-                ZoomEngineChip.Text = App.Settings.Sam2Tracking ? "SAM 2" : "Kleine KI";
+                ZoomPointsChip.Text = key.Points.Count == 1 ? L.T("1 Punkt") : L.F($"{key.Points.Count} Punkte");
+                ZoomEngineChip.Text = App.Settings.Sam2Tracking ? "SAM 2" : L.T("Kleine KI");
                 ZoomEngineDevice.Text = DeviceShort(App.Settings.Sam2Tracking ? _lastSam2Device : _lastVitDevice);
                 ZoomEngineDevice.Visibility = ZoomEngineDevice.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                 var tracking = _zoomTrackCts != null;
@@ -312,15 +318,15 @@ public partial class EditorView
                     ZoomTrackEta.Text = TrackEtaText() ?? string.Empty;
                     var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
                     var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
-                    ZoomTrackWhat.Text = $"{_zoomLiveEngine} · Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}";
+                    ZoomTrackWhat.Text = L.F($"{_zoomLiveEngine} · Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}");
                 }
                 ZoomPointsHint.Text = _zoomAutoStep
-                    ? $"Ins Video klicken = Punkt hier. Danach springt das Video {StepLabel(_zoomStep)} weiter."
-                    : "Ins Video klicken = Punkt hier. Dann „Weiter ▶“ und wieder klicken.";
+                    ? L.F($"Ins Video klicken = Punkt hier. Danach springt das Video {StepLabel(_zoomStep)} weiter.")
+                    : L.T("Ins Video klicken = Punkt hier. Dann „Weiter ▶“ und wieder klicken.");
                 ZoomSmoothSlider.Value = key.Smooth;
-                ZoomSmoothText.Text = key.Smooth < 0.01 ? "aus" : $"{key.Smooth * 100:0} %";
+                ZoomSmoothText.Text = key.Smooth < 0.01 ? L.T("aus") : $"{key.Smooth * 100:0} %";
                 ZoomRampOutSlider.Value = key.RampOut;
-                ZoomRampOutText.Text = key.RampOut < 0.05 ? "bleibt" : key.RampOut.ToString("0.0", German) + " s";
+                ZoomRampOutText.Text = key.RampOut < 0.05 ? L.T("bleibt") : key.RampOut.ToString("0.0", Numbers) + " s";
                 EnsureTrackRange(key);
                 if (mode == "Auto")
                 {
@@ -332,7 +338,7 @@ public partial class EditorView
                 var busy = _zoomTrackCts != null;
                 ZoomTrackFromButton.IsEnabled = !busy;
                 ZoomTrackToButton.IsEnabled = !busy;
-                ZoomTrackButton.Content = busy || _zoomPickBox ? "Abbrechen" : "Rahmen um das Objekt ziehen";
+                ZoomTrackButton.Content = busy || _zoomPickBox ? L.T("Abbrechen") : L.T("Rahmen um das Objekt ziehen");
                 // Erst Zeitraum, dann Rahmen-Knopf (Kev 14.12.)
                 var waiting = AutoWaitsForRange(key);
                 ZoomRangeOkButton.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
@@ -344,7 +350,7 @@ public partial class EditorView
                     b.Appearance = Look(Math.Abs(double.Parse((string)b.Tag, CultureInfo.InvariantCulture) - _zoomStep) < 1e-6);
                 }
 
-                ZoomStepNextButton.Content = $"Weiter ▶  +{StepLabel(_zoomStep)}";
+                ZoomStepNextButton.Content = L.F($"Weiter ▶  +{StepLabel(_zoomStep)}");
                 // Liste: bei „Punkte“ immer, bei „Automatisch“ sobald verfolgt wurde (rote Punkte prüfen)
                 var showList = mode == "Points" || key.Points.Count > 1;
                 ZoomPointsBox.Visibility = showList ? Visibility.Visible : Visibility.Collapsed;
@@ -357,18 +363,18 @@ public partial class EditorView
                     ?? (_zoomTrackCts != null
                         ? string.Empty
                         : _zoomPickBox
-                        ? $"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)})."
+                        ? L.F($"Zieh jetzt im Video einen Rahmen um das, was verfolgt werden soll (Bild bei {ZoomTimeLabel(_zoomTrackFrom)}).")
                         : AutoWaitsForRange(key)
-                        ? "Zieh den orangen Balken „Verfolgen“ unten in der Zoom-Spur über die Stelle (Ränder = Anfang/Ende) oder nimm Von/bis vom Abspielkopf."
+                        ? L.T("Zieh den orangen Balken „Verfolgen“ unten in der Zoom-Spur über die Stelle (Ränder = Anfang/Ende) oder nimm Von/bis vom Abspielkopf.")
                         : mode == "Auto" && key.Points.Count <= 1
-                        ? "Jetzt auf „Rahmen um das Objekt ziehen“ klicken und im Video einen Rahmen um das Objekt ziehen."
+                        ? L.T("Jetzt auf „Rahmen um das Objekt ziehen“ klicken und im Video einen Rahmen um das Objekt ziehen.")
                         : mode == "Auto"
-                        ? "Fertig verfolgt. Rote Punkte kannst du per Hand korrigieren."
+                        ? L.T("Fertig verfolgt. Rote Punkte kannst du per Hand korrigieren.")
                         : string.Empty);
                 SetZoomStepOnly(waiting);
                 if (waiting)
                 {
-                    ZoomRangeOkButton.Content = $"Zeitraum {ZoomTimeLabel(_zoomTrackFrom)} – {ZoomTimeLabel(_zoomTrackTo)} übernehmen ✓";
+                    ZoomRangeOkButton.Content = L.F($"Zeitraum {ZoomTimeLabel(_zoomTrackFrom)} – {ZoomTimeLabel(_zoomTrackTo)} übernehmen ✓");
                     ZoomAdvancedHint.Text = string.Empty;
                 }
             }
@@ -531,10 +537,10 @@ public partial class EditorView
         ZoomTrackHudPercent.Text = $"{pct}%";
         ZoomTrackHudBar.Value = pct / 100.0;
         var device = DeviceShort(App.Settings.Sam2Tracking ? _lastSam2Device : _lastVitDevice);
-        ZoomTrackHudTitle.Text = $"{_zoomLiveEngine} verfolgt …" + (device.Length > 0 ? $" · {device}" : string.Empty);
+        ZoomTrackHudTitle.Text = L.F($"{_zoomLiveEngine} verfolgt …") + (device.Length > 0 ? $" · {device}" : string.Empty);
         var frames = (int)Math.Round(_zoomLiveTotal * _zoomLiveFps);
         var frame = Math.Min(frames, (int)Math.Round(_zoomLiveSeconds * _zoomLiveFps));
-        ZoomTrackHudWhat.Text = $"Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}";
+        ZoomTrackHudWhat.Text = L.F($"Bild {frame} von {frames} · {ZoomTimeLabel(_zoomTrackFrom + _zoomLiveSeconds)}");
         ZoomTrackHudEta.Text = TrackEtaText() ?? string.Empty;
     }
 
@@ -724,7 +730,7 @@ public partial class EditorView
     private void ShowZoomAddMenu(TimeSpan at)
     {
         SelectZoom(null);
-        ShowMenu(("Zoom hier hinzufügen", Wpf.Ui.Controls.SymbolRegular.ZoomIn24, () => AddZoomAt(at)));
+        ShowMenu((L.T("Zoom hier hinzufügen"), Wpf.Ui.Controls.SymbolRegular.ZoomIn24, () => AddZoomAt(at)));
     }
 
     private void AddZoom_Click(object sender, RoutedEventArgs e) => AddZoomAt(Position);
@@ -844,15 +850,17 @@ public partial class EditorView
     {
         if (_selectedZoom != null)
         {
-            _timeline?.UpdateZoom(_selectedZoom, k =>
-            {
-                k.Zoom = 1;
-                k.X = 0.5;
-                k.Y = 0.5;
-                k.Points = k.Points.Select(p => p with { Zoom = 1 }).ToList();
-            });
+            SetZoomFull(_selectedZoom);
         }
     }
+
+    private void SetZoomFull(string id) => _timeline?.UpdateZoom(id, k =>
+    {
+        k.Zoom = 1;
+        k.X = 0.5;
+        k.Y = 0.5;
+        k.Points = k.Points.Select(p => p with { Zoom = 1 }).ToList();
+    });
 
     private void ZoomDelete_Click(object sender, RoutedEventArgs e)
     {
@@ -877,19 +885,14 @@ public partial class EditorView
 
         ShowMenu(new (string, Wpf.Ui.Controls.SymbolRegular, Action)[]
         {
-            ("Einstellen …", Wpf.Ui.Controls.SymbolRegular.Settings24, () => SelectZoom(id, seek: true)),
-            ("Zoom löschen", Wpf.Ui.Controls.SymbolRegular.Delete24, () =>
+            (L.T("Einstellen …"), Wpf.Ui.Controls.SymbolRegular.Settings24, () => SelectZoom(id, seek: true)),
+            (L.T("Zoom löschen"), Wpf.Ui.Controls.SymbolRegular.Delete24, () =>
             {
                 _timeline?.RemoveZoom(id);
                 SelectZoom(null);
             }),
-            ("Auf ganzes Bild (1×)", Wpf.Ui.Controls.SymbolRegular.ZoomOut24, () => _timeline?.UpdateZoom(id, k =>
-            {
-                k.Zoom = 1;
-                k.X = 0.5;
-                k.Y = 0.5;
-            })),
-            ("Dorthin springen", Wpf.Ui.Controls.SymbolRegular.Previous24, () => Seek(TimeSpan.FromSeconds(key.Time))),
+            (L.T("Auf ganzes Bild (1×)"), Wpf.Ui.Controls.SymbolRegular.ZoomOut24, () => SetZoomFull(id)),
+            (L.T("Dorthin springen"), Wpf.Ui.Controls.SymbolRegular.Previous24, () => Seek(TimeSpan.FromSeconds(key.Time))),
         });
     }
 
@@ -944,7 +947,7 @@ public partial class EditorView
         ZoomRect.Height = Math.Max(4, h);
         Canvas.SetLeft(ZoomGrip, left * fw + w - 9);
         Canvas.SetTop(ZoomGrip, top * fh + h - 9);
-        ZoomRectLabel.Text = frame.Zoom.ToString("0.0", German) + "×";
+        ZoomRectLabel.Text = frame.Zoom.ToString("0.0", Numbers) + "×";
         ZoomDim.Data = new CombinedGeometry(
             GeometryCombineMode.Exclude,
             new RectangleGeometry(new Rect(0, 0, fw, fh)),
@@ -1155,8 +1158,8 @@ public partial class EditorView
             {
                 Width = size,
                 Height = size,
-                CornerRadius = new CornerRadius(3),
-                Background = q.Unsure ? EditorColors.Brush(SiteColors.Danger) : current ? signal : ink,
+                CornerRadius = Theme.SiteTheme.Corner(3),
+                Background = q.Unsure ? EditorColors.Brush(App.Colors.Danger) : current ? signal : ink,
                 BorderBrush = current ? bone : signal,
                 BorderThickness = new Thickness(current ? 2.5 : 1.5),
                 Child = new TextBlock
@@ -1168,7 +1171,7 @@ public partial class EditorView
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },
-                ToolTip = $"{ZoomTimeLabel(q.Time)} · {q.Zoom.ToString("0.0", German)}×",
+                ToolTip = $"{ZoomTimeLabel(q.Time)} · {q.Zoom.ToString("0.0", Numbers)}×",
             };
             Canvas.SetLeft(dot, q.X * fw - size / 2);
             Canvas.SetTop(dot, q.Y * fh - size / 2);
@@ -1199,23 +1202,23 @@ public partial class EditorView
         // Anleitung oben im Video, damit klar ist, was ein Klick gerade macht (Kev 12.12.: schwer zu verstehen)
         DrawZoomLive(fw, fh);
         var text = _zoomTrackCts != null
-            ? $"{_zoomLiveEngine} verfolgt … {TrackPercent()} %" + (TrackEtaText() is { } etaText ? " · " + etaText : string.Empty) + " · Esc = abbrechen"
+            ? L.F($"{_zoomLiveEngine} verfolgt … {TrackPercent()} %") + (TrackEtaText() is { } etaText ? " · " + etaText : string.Empty) + L.T(" · Esc = abbrechen")
             : _zoomPickBox
-            ? $"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)} · Esc = abbrechen"
+            ? L.F($"Zieh einen Rahmen um das, was verfolgt werden soll · {ZoomTimeLabel(_zoomTrackFrom)} bis {ZoomTimeLabel(_zoomTrackTo)} · Esc = abbrechen")
             : autoEmpty && AutoWaitsForRange(key)
-            ? "Schritt 1: Zeitraum festlegen · orangen Balken unten in der Zoom-Spur ziehen"
+            ? L.T("Schritt 1: Zeitraum festlegen · orangen Balken unten in der Zoom-Spur ziehen")
             : autoEmpty
-            ? "Schritt 2: in der Karte „Rahmen um das Objekt ziehen“ klicken"
-            : $"Klick ins Bild = Punkt bei {ZoomTimeLabel(now)}"
-              + (_zoomAutoStep ? $" · danach geht's {StepLabel(_zoomStep)} weiter" : $" · dann „Weiter ▶“ in der Karte (+{StepLabel(_zoomStep)})")
-              + " · Punkt ziehen = verschieben · Rechtsklick = löschen";
+            ? L.T("Schritt 2: in der Karte „Rahmen um das Objekt ziehen“ klicken")
+            : L.F($"Klick ins Bild = Punkt bei {ZoomTimeLabel(now)}")
+              + (_zoomAutoStep ? L.F($" · danach geht's {StepLabel(_zoomStep)} weiter") : L.F($" · dann „Weiter ▶“ in der Karte (+{StepLabel(_zoomStep)})"))
+              + L.T(" · Punkt ziehen = verschieben · Rechtsklick = löschen");
         var banner = new Grid { Width = fw, IsHitTestVisible = false };
         banner.Children.Add(new Border
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(8, 8, 8, 0),
             Padding = new Thickness(10, 4, 10, 4),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Theme.SiteTheme.Corner(6),
             Background = EditorColors.Brush(EditorColors.Ink, 0.92),
             BorderBrush = _zoomPickBox ? orange : signal,
             BorderThickness = new Thickness(1),
@@ -1259,7 +1262,7 @@ public partial class EditorView
         {
             Width = w,
             Height = h,
-            BorderBrush = last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? EditorColors.Brush(SiteColors.Danger) : orange,
+            BorderBrush = last.Score < ClipManager.Core.Media.ObjectTracker.LostScore ? EditorColors.Brush(App.Colors.Danger) : orange,
             BorderThickness = new Thickness(2),
             IsHitTestVisible = false,
         };
@@ -1286,10 +1289,10 @@ public partial class EditorView
     {
         if (_zoomLiveEta is not { } e)
         {
-            return _zoomLiveFirst == null ? "KI startet …" : null;
+            return _zoomLiveFirst == null ? L.T("KI startet …") : null;
         }
 
-        return e < 1.5 ? "gleich fertig" : e < 60 ? $"noch ~{Math.Ceiling(e):0} s" : $"noch ~{Math.Ceiling(e / 60):0} min";
+        return e < 1.5 ? L.T("gleich fertig") : e < 60 ? L.F($"noch ~{Math.Ceiling(e):0} s") : L.F($"noch ~{Math.Ceiling(e / 60):0} min");
     }
 
     /// <summary>„GPU“ / „CPU“ fürs Abzeichen, wenn schon einmal gerechnet wurde.</summary>
@@ -1405,7 +1408,7 @@ public partial class EditorView
             EnsureTrackRange(key);
             if (_zoomTrackTo - _zoomTrackFrom < 0.3)
             {
-                _zoomTrackStatus = "„Bis“ muss nach „Von“ liegen.";
+                _zoomTrackStatus = L.T("„Bis“ muss nach „Von“ liegen.");
             }
             else
             {
@@ -1469,12 +1472,12 @@ public partial class EditorView
         _zoomTrackStatus = null;
         if (t <= _zoomTrackFrom + 0.3)
         {
-            _zoomTrackStatus = "„Bis“ muss nach „Von“ liegen: erst weiterspulen, dann „bis“ anklicken.";
+            _zoomTrackStatus = L.T("„Bis“ muss nach „Von“ liegen: erst weiterspulen, dann „bis“ anklicken.");
         }
         else if (t - _zoomTrackFrom > ZoomTrackMaxSeconds)
         {
             _zoomTrackTo = _zoomTrackFrom + ZoomTrackMaxSeconds;
-            _zoomTrackStatus = $"Höchstens {ZoomTrackMaxSeconds:0} s am Stück, „bis“ ist auf {ZoomTimeLabel(_zoomTrackTo)} gesetzt.";
+            _zoomTrackStatus = L.F($"Höchstens {ZoomTrackMaxSeconds:0} s am Stück, „bis“ ist auf {ZoomTimeLabel(_zoomTrackTo)} gesetzt.");
         }
         else
         {
@@ -1513,7 +1516,7 @@ public partial class EditorView
         });
         _zoomEditing = true;
         SetPlaying(false);
-        _zoomTrackStatus = $"Punkt bei {ZoomTimeLabel(t)} gesetzt. Zieh ihn im Video an die richtige Stelle.";
+        _zoomTrackStatus = L.F($"Punkt bei {ZoomTimeLabel(t)} gesetzt. Zieh ihn im Video an die richtige Stelle.");
         UpdateZoomPanel();
         UpdateZoomVisuals();
     }
@@ -1536,7 +1539,7 @@ public partial class EditorView
         return (before ?? after)?.Zoom ?? k.Zoom;
     }
 
-    private static string StepLabel(double s) => s.ToString("0.##", German) + " s";
+    private static string StepLabel(double s) => s.ToString("0.##", Numbers) + " s";
 
     private void ZoomStep_Click(object sender, RoutedEventArgs e)
     {
@@ -1595,8 +1598,8 @@ public partial class EditorView
         _zoomPointsSignature = signature;
         ZoomPointsList.Children.Clear();
         var canDelete = key.Points.Count > 1;
-        var dim = EditorColors.Brush(SiteColors.Muted);
-        var red = EditorColors.Brush(SiteColors.Danger);
+        var dim = EditorColors.Brush(App.Colors.Muted);
+        var red = EditorColors.Brush(App.Colors.Danger);
         var rowBack = EditorColors.Brush(App.Colors.Well);
         var rowHover = EditorColors.Brush(App.Colors.FaceHover);
         var rowCurrent = EditorColors.Brush(App.Colors.Side);
@@ -1618,7 +1621,7 @@ public partial class EditorView
                 Focusable = false,
                 Cursor = Cursors.Hand,
                 IsEnabled = canDelete,
-                ToolTip = canDelete ? "Punkt löschen" : "Der letzte Punkt bleibt (oben „Fest“ = normaler Zoom)",
+                ToolTip = canDelete ? L.T("Punkt löschen") : L.T("Der letzte Punkt bleibt (oben „Fest“ = normaler Zoom)"),
                 Style = (Style)FindResource("SiteGhostButton"),
             };
             delete.Click += (_, _) => DeleteZoomPoint(time);
@@ -1627,7 +1630,7 @@ public partial class EditorView
 
             var zoomText = new TextBlock
             {
-                Text = q.Zoom.ToString("0.#", German) + "×",
+                Text = q.Zoom.ToString("0.#", Numbers) + "×",
                 FontSize = 12.5,
                 Foreground = dim,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1655,7 +1658,7 @@ public partial class EditorView
             line.Children.Add(dot);
             line.Children.Add(new TextBlock
             {
-                Text = $"P{i + 1} · {ZoomTimeLabel(q.Time)}" + (q.Unsure ? " · unsicher" : string.Empty),
+                Text = $"P{i + 1} · {ZoomTimeLabel(q.Time)}" + (q.Unsure ? L.T(" · unsicher") : string.Empty),
                 FontSize = 12.5,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = q.Unsure ? red : EditorColors.Brush(EditorColors.Bone),
@@ -1666,10 +1669,10 @@ public partial class EditorView
             {
                 Margin = new Thickness(0, 0, 4, 4),
                 Padding = new Thickness(8, 3, 4, 3),
-                CornerRadius = new CornerRadius(6),
+                CornerRadius = Theme.SiteTheme.Corner(6),
                 Background = current ? rowCurrent : rowBack,
                 Cursor = Cursors.Hand,
-                ToolTip = "Hinspringen",
+                ToolTip = L.T("Hinspringen"),
                 Child = line,
             };
             row.MouseEnter += (_, _) => { if (!current) row.Background = rowHover; };
@@ -1715,7 +1718,7 @@ public partial class EditorView
 
         if (ffmpeg == null)
         {
-            _zoomTrackStatus = "FFmpeg fehlt, Verfolgen geht nicht.";
+            _zoomTrackStatus = L.T("FFmpeg fehlt, Verfolgen geht nicht.");
             UpdateZoomPanel();
             return;
         }
@@ -1732,7 +1735,7 @@ public partial class EditorView
         _zoomLiveSeconds = 0;
         _zoomLiveTotal = max;
         _zoomLiveFps = App.Settings.Sam2Tracking ? AiTracking.Sam2Fps : ClipManager.Core.Media.GrayFrameReader.Fps;
-        _zoomLiveEngine = App.Settings.Sam2Tracking ? "SAM 2" : "KI";
+        _zoomLiveEngine = App.Settings.Sam2Tracking ? "SAM 2" : L.T("KI");
         _zoomLiveClock = System.Diagnostics.Stopwatch.StartNew();
         _zoomLiveFirst = null;
         _zoomLiveEta = null;
@@ -1743,7 +1746,7 @@ public partial class EditorView
         {
             var progress = new Progress<double>(s =>
             {
-                if (_zoomTrackCts != cts || _zoomLiveClock == null)
+                if (_clipReleased || _zoomTrackCts != cts || _zoomLiveClock == null)
                 {
                     return;
                 }
@@ -1767,7 +1770,7 @@ public partial class EditorView
             });
             var live = new Progress<ClipManager.Core.Media.TrackSample>(sample =>
             {
-                if (_zoomTrackCts != cts || _zoomLive == null)
+                if (_clipReleased || _zoomTrackCts != cts || _zoomLive == null)
                 {
                     return;
                 }
@@ -1778,9 +1781,17 @@ public partial class EditorView
                 UpdateZoomVisuals(at);
             });
             var kind = App.Settings.Sam2Tracking ? TrackerKind.Sam2 : TrackerKind.Vit;
-            var run = await AiTracking.TrackAsync(
-                ffmpeg.Ffmpeg, _clip.Path, start, max, _info?.Width ?? 0, _info?.Height ?? 0, frac, kind,
-                App.VitModelPath, App.Sam2Folder, progress, cts.Token, m => Log.Info(m), live);
+            var (sourceWidth, sourceHeight, token) = (_info?.Width ?? 0, _info?.Height ?? 0, cts.Token);
+            var tracking = Task.Run(() => AiTracking.TrackAsync(
+                ffmpeg.Ffmpeg, _clip.Path, start, max, sourceWidth, sourceHeight, frac, kind,
+                App.VitModelPath, App.Sam2Folder, progress, token, m => Log.Info(m), live));
+            _zoomTrackTask = tracking;
+            var run = await tracking;
+            if (_clipReleased)
+            {
+                return;
+            }
+
             var samples = run.Samples;
             if (run.Kind == TrackerKind.Sam2)
             {
@@ -1795,7 +1806,7 @@ public partial class EditorView
             var points = ClipManager.Core.Media.ObjectTracker.ToPoints(samples, zoom);
             if (points.Count < 2 || _timeline.FindZoom(id) == null)
             {
-                _zoomTrackStatus = "Nicht gefunden. Zieh den Rahmen etwas größer um das Objekt, oder setz die Punkte per Hand.";
+                _zoomTrackStatus = L.T("Nicht gefunden. Zieh den Rahmen etwas größer um das Objekt, oder setz die Punkte per Hand.");
                 return;
             }
 
@@ -1811,17 +1822,21 @@ public partial class EditorView
             var by = run.Kind switch
             {
                 TrackerKind.Sam2 => "SAM 2",
-                TrackerKind.Vit => "KI",
-                _ => "ohne KI",
+                TrackerKind.Vit => L.T("KI"),
+                _ => L.T("ohne KI"),
             };
-            _zoomTrackStatus = $"{ZoomTimeLabel(start)} bis {ZoomTimeLabel(end)} verfolgt ({by}, {run.Device}), {points.Count} Punkte"
-                + (unsure > 0 ? $", {unsure} unsicher (rot, bitte prüfen)" : string.Empty) + "."
-                + (lost ? $" Bei {ZoomTimeLabel(end)} verloren: dort einen Punkt per Hand setzen und von da neu verfolgen." : string.Empty);
+            _zoomTrackStatus = L.F($"{ZoomTimeLabel(start)} bis {ZoomTimeLabel(end)} verfolgt ({by}, {L.T(run.Device)}), {points.Count} Punkte")
+                + (unsure > 0 ? L.F($", {unsure} unsicher (rot, bitte prüfen)") : string.Empty) + "."
+                + (lost ? L.F($" Bei {ZoomTimeLabel(end)} verloren: dort einen Punkt per Hand setzen und von da neu verfolgen.") : string.Empty);
+        }
+        catch (OperationCanceledException) when (_clipReleased)
+        {
+            // Editor wurde geschlossen
         }
         catch (Exception ex)
         {
             Log.Error($"Verfolgen in \"{_clip.Path}\" fehlgeschlagen", ex);
-            _zoomTrackStatus = "Verfolgen hat nicht geklappt (Details im Log).";
+            _zoomTrackStatus = L.T("Verfolgen hat nicht geklappt (Details im Log).");
         }
         finally
         {
@@ -1833,8 +1848,11 @@ public partial class EditorView
                 TimelineView.TrackDone = null;
             }
 
-            UpdateZoomPanel();
-            UpdateZoomVisuals();
+            if (!_clipReleased)
+            {
+                UpdateZoomPanel();
+                UpdateZoomVisuals();
+            }
         }
     }
 

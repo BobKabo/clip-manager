@@ -17,7 +17,7 @@ public partial class ExportWindow
     private (DiscordChannel Channel, DiscordWebhook Webhook, DiscordMessage Message)? _sent;
 
     private static string SendLabel(DiscordChannel? channel) =>
-        channel == null ? "Erst einen Channel hinzufügen" : $"An {channel.Label} senden";
+        channel == null ? L.T("Erst einen Channel hinzufügen") : L.F($"An {channel.Label} senden");
 
     private void UpdateSendButton()
     {
@@ -64,7 +64,7 @@ public partial class ExportWindow
             _smallerPath = path;
             if (!fits && !_closing)
             {
-                ShowSendError($"Der Clip ist zu lang für {channel.Label} (max. {channel.ExportLimitMb} MB). Kürzer schneiden hilft.");
+                ShowSendError(L.F($"Der Clip ist zu lang für {channel.Label} (max. {channel.ExportLimitMb} MB). Kürzer schneiden hilft."));
             }
         }
 
@@ -103,7 +103,7 @@ public partial class ExportWindow
     {
         if (DiscordChannels.WebhookOf(channel) is not { } webhook)
         {
-            ShowSendError($"Der Link zu {channel.Label} lässt sich nicht mehr lesen. Rechtsklick auf den Channel, „Bearbeiten“ und den Link neu eintragen.");
+            ShowSendError(L.F($"Der Link zu {channel.Label} lässt sich nicht mehr lesen. Rechtsklick auf den Channel, „Bearbeiten“ und den Link neu eintragen."));
             return;
         }
 
@@ -112,7 +112,7 @@ public partial class ExportWindow
         SendErrorText.Visibility = LinkErrorText.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
         ProgressBarControl.Value = 0;
-        ProgressText.Text = $"Lade hoch in {channel.Label} …";
+        ProgressText.Text = L.F($"Lade hoch in {channel.Label} …");
         using var cts = new CancellationTokenSource();
         _cts = cts;
         var uploaded = false;
@@ -120,7 +120,7 @@ public partial class ExportWindow
         {
             uploaded = f >= 0.99;
             ProgressBarControl.Value = f;
-            ProgressText.Text = f < 0.99 ? $"Lade hoch in {channel.Label} …" : "Discord verarbeitet den Clip …";
+            ProgressText.Text = f < 0.99 ? L.F($"Lade hoch in {channel.Label} …") : L.T("Discord verarbeitet den Clip …");
         });
         try
         {
@@ -135,8 +135,8 @@ public partial class ExportWindow
         catch (OperationCanceledException)
         {
             ShowSendError(uploaded
-                ? "Abgebrochen, aber der Clip war schon hochgeladen. Schau kurz im Channel nach, ob er angekommen ist."
-                : "Abgebrochen.");
+                ? L.T("Abgebrochen, aber der Clip war schon hochgeladen. Schau kurz im Channel nach, ob er angekommen ist.")
+                : L.T("Abgebrochen."));
         }
         catch (DiscordException ex)
         {
@@ -145,7 +145,7 @@ public partial class ExportWindow
         catch (Exception ex)
         {
             Log.Error("Senden an Discord fehlgeschlagen", ex);
-            ShowSendError("Das Senden hat nicht geklappt.");
+            ShowSendError(L.T("Das Senden hat nicht geklappt."));
         }
         finally
         {
@@ -157,7 +157,7 @@ public partial class ExportWindow
     {
         ProgressPanel.Visibility = Visibility.Collapsed;
         DoneSend.Text = string.Empty;
-        SentTitle.Text = $"✓ Ist in {channel.Label}";
+        SentTitle.Text = L.F($"✓ Ist in {channel.Label}");
         SentOpenButton.Visibility = _sent?.Message.Link(channel.GuildId) != null ? Visibility.Visible : Visibility.Collapsed;
         SentDeleteButton.Visibility = Visibility.Visible;
         SentDeleteButton.IsEnabled = true;
@@ -208,7 +208,7 @@ public partial class ExportWindow
         {
             await DiscordChannels.Sender.DeleteAsync(sent.Webhook, sent.Message);
             _sent = null;
-            SentTitle.Text = $"Aus {sent.Channel.Label} gelöscht";
+            SentTitle.Text = L.F($"Aus {sent.Channel.Label} gelöscht");
             SentDeleteButton.Visibility = SentOpenButton.Visibility = Visibility.Collapsed;
         }
         catch (DiscordException ex)

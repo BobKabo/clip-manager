@@ -27,6 +27,15 @@ public sealed class SettingsStore
     public string VersionChangeBackupPath =>
         Path.Combine(Path.GetDirectoryName(FilePath) ?? string.Empty, "settings.vor-versionswechsel.json");
 
+    /// <summary>
+    /// Liegt eine Sicherung älterer Einstellungen da? Dann dürfen Dateien, die nur noch sie nennt (z.B. eigene Design-Bilder),
+    /// nicht aufgeräumt werden.
+    /// </summary>
+    public bool HasBackup => File.Exists(BrokenBackupPath) || File.Exists(VersionChangeBackupPath);
+
+    /// <summary>Kopie einer kaputten Einstellungsdatei, bevor mit Standardwerten weitergemacht wird.</summary>
+    private string BrokenBackupPath => FilePath + ".bak";
+
     /// <summary>Vor dem Installieren einer älteren Version aufrufen (siehe <see cref="VersionChangeBackupPath"/>).</summary>
     public void BackupForVersionChange()
     {
@@ -125,6 +134,51 @@ public sealed class SettingsStore
 
             settings.Version = 1;
         }
+
+        if (settings.Version < 2)
+        {
+            // Die Einstellungen merkten sich „Spur 1 an“ schon beim Ändern einer Farbe. Bei Clips mit Einzelspuren
+            // lief der Mix dann zusätzlich, der Ton war doppelt. Ohne den Eintrag gilt wieder die normale Regel.
+            if (settings.TrackEnabledByDefault is { Count: 1 } enabled && enabled.TryGetValue(0, out var mix) && mix)
+            {
+                enabled.Clear();
+            }
+
+            settings.Version = 2;
+        }
+
+        if (settings.Version < 3)
+        {
+            // Vorher gab es Clippy nur auf Deutsch: Wer es schon hat, behält das, egal wie Windows eingestellt ist.
+            settings.Language ??= L.German;
+            settings.Version = 3;
+        }
+    }
+
+    /// <summary>
+    /// Nur die Sprache lesen. Sie muss feststehen, bevor <see cref="Load"/> Listen mit Texten anlegt (z.B. Farb-Vorlagen).
+    /// </summary>
+    public string? ReadLanguage()
+    {
+        try
+        {
+            if (!File.Exists(FilePath) || JsonNode.Parse(File.ReadAllText(FilePath)) is not JsonObject json)
+            {
+                return null;
+            }
+
+            var settings = new AppSettings
+            {
+                Language = json[nameof(AppSettings.Language)]?.GetValue<string>(),
+                Version = json[nameof(AppSettings.Version)]?.GetValue<int>() ?? 0,
+            };
+            Migrate(settings, json.ToJsonString());
+            return settings.Language;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException or FormatException)
+        {
+            return null; // Load meldet das und nimmt Standardwerte
+        }
     }
 
     public AppSettings Load()
@@ -161,7 +215,7 @@ public sealed class SettingsStore
         }
         catch (JsonException)
         {
-            File.Copy(FilePath, FilePath + ".bak", overwrite: true);
+            File.Copy(FilePath, BrokenBackupPath, overwrite: true);
             return new AppSettings();
         }
     }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    Winziges Programm im Tray: zeigt die Clip-Einblendung und startet Clippy, sonst nichts.
+    Winziges Programm im Tray: zeigt die Clip-Einblendung, startet Clippy und passt auf die eigene Aufnahme auf.
     Auf GitHub als Native AOT gebaut (eine kleine exe ohne .NET-Laufzeit), siehe .github/actions/bauen.
   -->
   <PropertyGroup>
@@ -35,6 +35,11 @@
   <ItemGroup>
     <!-- Derselbe Code wie in Clippy (Einstellungen, Designs), aber ohne die große Core-Bibliothek -->
     <Compile Include="..\ClipManager.Core\Toast\*.cs" LinkBase="Toast" />
+    <Compile Include="..\ClipManager.Core\Language\L.cs" LinkBase="Language" />
+    <EmbeddedResource Include="..\ClipManager.Core\Language\en.txt" LogicalName="en.txt" />
+    <Using Include="ClipManager.Core.Language" />
     <EmbeddedResource Include="logo.png" LogicalName="logo.png" />
+    <!-- Logo mit rotem oder gelbem Punkt, für das Symbol neben der Uhr -->
+    <EmbeddedResource Include="symbole\*.png" LogicalName="%(Filename)" />
   </ItemGroup>
 </Project>

@@ -17,6 +17,8 @@ public static class EffectRender
     /// <summary>
     /// Mischt [from, to) im Original in <paramref name="output"/> (32-Bit-Float, Stereo).
     /// Plugins auf dem UI-Thread laden, rechnen im Hintergrund, beenden wieder auf dem UI-Thread.
+    /// <paramref name="onlyTrack"/>: nur diese Spur mit ihren Plugins, auch wenn sie aus ist, ohne Lautstärke-Regler,
+    /// eigene Sounds und Plugins für „Alle Spuren“ (Discord-Sound aus einer Spur).
     /// </summary>
     public static async Task RenderAsync(
         EditTimeline timeline,
@@ -25,9 +27,11 @@ public static class EffectRender
         TimeSpan to,
         string output,
         IProgress<double>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        int? onlyTrack = null)
     {
-        var tracks = timeline.AudibleTracks.Where(t => t.Index < wavFiles.Count).Select(t => t.Index).ToList();
+        var tracks = (onlyTrack is { } only ? timeline.Tracks.Where(t => t.Index == only) : timeline.AudibleTracks)
+            .Where(t => t.Index < wavFiles.Count).Select(t => t.Index).ToList();
         var created = new List<EffectSlot>();
         try
         {
@@ -37,7 +41,7 @@ public static class EffectRender
                 foreach (var effect in timeline.EffectsFor(track, rangeId).Where(e => e.Enabled))
                 {
                     var plugin = VstHost.Instance.Create(effect, out var error)
-                        ?? throw new InvalidOperationException($"Plugin „{effect.Name}“ ließ sich nicht laden: {error}");
+                        ?? throw new InvalidOperationException(L.F($"Plugin „{effect.Name}“ ließ sich nicht laden: {error}"));
                     var slot = new EffectSlot(effect.Id, effect.Name, plugin);
                     created.Add(slot);
                     chain.Add(slot);
@@ -49,8 +53,8 @@ public static class EffectRender
             var perTrack = tracks.ToDictionary(t => t, t => new TrackFx(
                 Load(t),
                 timeline.EffectRangesOf(t).Select(r => (new RangeChain(r.Id), Load(t, r.Id))).ToList()));
-            IReadOnlyList<EffectSlot> master = Load(AudioEffect.AllTracks);
-            await Task.Run(() => Render(timeline, wavFiles, tracks, perTrack, master, from, to, output, progress, ct), ct);
+            IReadOnlyList<EffectSlot> master = onlyTrack == null ? Load(AudioEffect.AllTracks) : [];
+            await Task.Run(() => Render(timeline, wavFiles, tracks, perTrack, master, from, to, output, progress, ct, onlyTrack != null), ct);
         }
         finally
         {
@@ -78,7 +82,8 @@ public static class EffectRender
         TimeSpan to,
         string output,
         IProgress<double>? progress,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool trackOnly)
     {
         var format = WaveFormat.CreateIeeeFloatWaveFormat(VstHost.SampleRate, 2);
         var readers = new List<WaveFileReader>();
@@ -96,13 +101,18 @@ public static class EffectRender
                 var effects = new TrackEffects(ranges, timeline) { Position = from };
                 effects.Set(perTrack[index]);
                 var aligned = new LatencySkip(effects, effects.Latency);
-                var track = new TrackPlayer.TrackSampleProvider(aligned, timeline, index, TrackPlayer.TrackStage.Level) { Position = from };
-                mixer.AddMixerInput(track);
+                mixer.AddMixerInput(trackOnly
+                    ? aligned
+                    : new TrackPlayer.TrackSampleProvider(aligned, timeline, index, TrackPlayer.TrackStage.Level) { Position = from });
             }
 
-            // Eigene Sounds (Objekte) mit in den Mix, wie in der Vorschau vor den Plugins für „Alle Spuren“.
-            sounds = new TrackPlayer.SoundObjectsProvider(timeline, format) { Position = from };
-            mixer.AddMixerInput(sounds);
+            // Eigene Sounds (Objekte) mit in den Mix, wie in der Vorschau vor den Plugins für „Alle Spuren“. Sounds, die in
+            // einer Zeitlupe normal weiterlaufen, mischt erst FFmpeg dazu (nach dem Tempo).
+            if (!trackOnly)
+            {
+                sounds = new TrackPlayer.SoundObjectsProvider(timeline, format, () => timeline.Speeds) { Position = from };
+                mixer.AddMixerInput(sounds);
+            }
 
             ISampleProvider mixed = new LatencySkip(new EffectChain(mixer) { Slots = master }, master.Sum(s => (long)s.Plugin.LatencySamples));
             Directory.CreateDirectory(Path.GetDirectoryName(output)!);

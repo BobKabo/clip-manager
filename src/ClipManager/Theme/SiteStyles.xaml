@@ -23,15 +23,28 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Border Background="Transparent">
-                        <Path
-                            Data="{StaticResource SiteLogoShape}"
-                            Fill="{DynamicResource SiteSignalBrush}"
-                            SnapsToDevicePixels="True"
-                            Stretch="Uniform" />
+                        <Grid>
+                            <Path
+                                Data="{StaticResource SiteLogoShape}"
+                                Fill="{DynamicResource SiteLogoFill}"
+                                SnapsToDevicePixels="True"
+                                Stretch="Uniform" />
+                            <Image
+                                RenderOptions.BitmapScalingMode="HighQuality"
+                                Source="{DynamicResource SiteLogoImage}"
+                                Stretch="Uniform" />
+                        </Grid>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Jedes Icon im Programm: zeigt das getauschte Symbol oder eigene Bild (Theme/Icons.cs) -->
+    <Style TargetType="ui:SymbolIcon">
+        <Setter Property="theme:Icons.Symbol" Value="{Binding Symbol, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="theme:Icons.Filled" Value="{Binding Filled, RelativeSource={RelativeSource Self}}" />
+        <Setter Property="theme:Icons.Set" Value="{DynamicResource SiteIconSet}" />
     </Style>
 
     <Style x:Key="SiteFocus">
@@ -69,13 +82,13 @@
                         <Border
                             Margin="{TemplateBinding theme:Look.Depth}"
                             Background="{TemplateBinding theme:Look.Edge}"
-                            CornerRadius="0,0,8,8" />
+                            CornerRadius="{DynamicResource SiteCorner8Bottom}" />
                         <Border
                             Padding="{TemplateBinding Padding}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8">
+                            CornerRadius="{DynamicResource SiteCorner8}">
                             <ContentPresenter
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -135,13 +148,13 @@
                         <Border
                             Margin="{TemplateBinding theme:Look.Depth}"
                             Background="{TemplateBinding theme:Look.Edge}"
-                            CornerRadius="0,0,8,8" />
+                            CornerRadius="{DynamicResource SiteCorner8Bottom}" />
                         <Border
                             Padding="{TemplateBinding Padding}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8">
+                            CornerRadius="{DynamicResource SiteCorner8}">
                             <StackPanel HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -286,13 +299,13 @@
                         <Border
                             Margin="{TemplateBinding theme:Look.Depth}"
                             Background="{TemplateBinding theme:Look.Edge}"
-                            CornerRadius="0,0,8,8" />
+                            CornerRadius="{DynamicResource SiteCorner8Bottom}" />
                         <Border
                             Padding="{TemplateBinding Padding}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="8">
+                            CornerRadius="{DynamicResource SiteCorner8}">
                             <ContentPresenter
                                 HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                 VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -443,13 +456,13 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
                     <Grid>
-                        <Border Margin="{TemplateBinding theme:Look.Depth}" Background="{TemplateBinding theme:Look.Edge}" CornerRadius="0,0,8,8" />
+                        <Border Margin="{TemplateBinding theme:Look.Depth}" Background="{TemplateBinding theme:Look.Edge}" CornerRadius="{DynamicResource SiteCorner8Bottom}" />
                         <Border
                             Padding="{TemplateBinding Padding}"
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="8">
+                            CornerRadius="{DynamicResource SiteCorner8}">
                             <ContentPresenter VerticalAlignment="Center" />
                         </Border>
                     </Grid>
@@ -491,12 +504,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBox">
                     <Grid x:Name="Root">
-                        <Border Margin="{TemplateBinding theme:Look.Depth}" Background="{TemplateBinding theme:Look.Edge}" CornerRadius="0,0,8,8" />
+                        <Border Margin="{TemplateBinding theme:Look.Depth}" Background="{TemplateBinding theme:Look.Edge}" CornerRadius="{DynamicResource SiteCorner8Bottom}" />
                         <Border
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="8" />
+                            CornerRadius="{DynamicResource SiteCorner8}" />
                         <!-- Ganze Fläche öffnet und schließt die Liste -->
                         <ToggleButton
                             ClickMode="Press"
@@ -544,7 +557,7 @@
                                 Background="{DynamicResource SiteInkBrush}"
                                 BorderBrush="{DynamicResource SiteSideBrush}"
                                 BorderThickness="1"
-                                CornerRadius="8">
+                                CornerRadius="{DynamicResource SiteCorner8}">
                                 <ScrollViewer>
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                                 </ScrollViewer>
@@ -580,7 +593,7 @@
                         x:Name="Face"
                         Padding="10,8"
                         Background="Transparent"
-                        CornerRadius="5">
+                        CornerRadius="{DynamicResource SiteCorner5}">
                         <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -655,7 +668,7 @@
                             Background="{DynamicResource SiteWellBrush}"
                             BorderBrush="{DynamicResource SiteSideBrush}"
                             BorderThickness="1"
-                            CornerRadius="6">
+                            CornerRadius="{DynamicResource SiteCorner6}">
                             <Border
                                 x:Name="Knob"
                                 Width="16"
@@ -663,7 +676,7 @@
                                 Margin="3,0,0,0"
                                 HorizontalAlignment="Left"
                                 Background="{DynamicResource SiteMutedBrush}"
-                                CornerRadius="3">
+                                CornerRadius="{DynamicResource SiteCorner3}">
                                 <Border.RenderTransform>
                                     <TranslateTransform x:Name="Shift" />
                                 </Border.RenderTransform>
@@ -750,7 +763,7 @@
                                 <Thumb Width="10" Height="20">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="{DynamicResource SiteBoneBrush}" CornerRadius="3" />
+                                            <Border Background="{DynamicResource SiteBoneBrush}" CornerRadius="{DynamicResource SiteCorner3}" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -792,7 +805,7 @@
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <ScrollViewer
                             x:Name="PART_ContentHost"
                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -837,7 +850,7 @@
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <DockPanel>
                             <ContentPresenter
                                 x:Name="IconHost"
@@ -922,7 +935,7 @@
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Focusable="False" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -967,7 +980,7 @@
                             Background="{DynamicResource SiteWellBrush}"
                             BorderBrush="{DynamicResource SiteSideBrush}"
                             BorderThickness="1"
-                            CornerRadius="5">
+                            CornerRadius="{DynamicResource SiteCorner5}">
                             <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                                 <Path
                                     x:Name="Check"
@@ -1047,12 +1060,12 @@
                             Background="{DynamicResource SiteWellBrush}"
                             BorderBrush="{DynamicResource SiteSideBrush}"
                             BorderThickness="1"
-                            CornerRadius="5">
+                            CornerRadius="{DynamicResource SiteCorner5}">
                             <Border
                                 x:Name="Dot"
                                 Margin="4"
                                 Background="{DynamicResource SiteSignalBrush}"
-                                CornerRadius="2"
+                                CornerRadius="{DynamicResource SiteCorner2}"
                                 Visibility="Collapsed" />
                         </Border>
                         <ContentPresenter
@@ -1099,7 +1112,7 @@
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <ScrollViewer Padding="{TemplateBinding Padding}" Focusable="False">
                             <ItemsPresenter />
                         </ScrollViewer>
@@ -1122,7 +1135,7 @@
                         Margin="3"
                         Padding="{TemplateBinding Padding}"
                         Background="{TemplateBinding Background}"
-                        CornerRadius="4">
+                        CornerRadius="{DynamicResource SiteCorner4}">
                         <ContentPresenter
                             HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
@@ -1159,7 +1172,7 @@
                         Background="{DynamicResource SiteInkBrush}"
                         BorderBrush="{DynamicResource SiteSideBrush}"
                         BorderThickness="1"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}">
                             <ContentPresenter.Resources>
                                 <Style TargetType="TextBlock">
@@ -1189,7 +1202,7 @@
                         Background="{DynamicResource SiteInkBrush}"
                         BorderBrush="{DynamicResource SiteSideBrush}"
                         BorderThickness="1"
-                        CornerRadius="8">
+                        CornerRadius="{DynamicResource SiteCorner8}">
                         <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </ScrollViewer>
@@ -1212,7 +1225,7 @@
                         x:Name="Face"
                         Padding="{TemplateBinding Padding}"
                         Background="Transparent"
-                        CornerRadius="5">
+                        CornerRadius="{DynamicResource SiteCorner5}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="MenuIcon" />
@@ -1272,7 +1285,7 @@
                                     Background="{DynamicResource SiteInkBrush}"
                                     BorderBrush="{DynamicResource SiteSideBrush}"
                                     BorderThickness="1"
-                                    CornerRadius="8"
+                                    CornerRadius="{DynamicResource SiteCorner8}"
                                     Grid.IsSharedSizeScope="True">
                                     <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
@@ -1318,125 +1331,13 @@
         </Setter>
     </Style>
 
-    <!-- ===== Meldungen und Nachfragen (Dialogs.cs): Tinte, große Überschrift, Knöpfe rechts unten ===== -->
-    <views:UpperText x:Key="SiteUpper" />
-    <Style TargetType="ui:MessageBox">
-        <Setter Property="Background" Value="{DynamicResource SiteInkBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource SiteBoneBrush}" />
-        <Setter Property="FontFamily" Value="{DynamicResource ContentControlThemeFontFamily}" />
-        <Setter Property="FontSize" Value="14" />
-        <Setter Property="MinWidth" Value="360" />
-        <Setter Property="MaxWidth" Value="620" />
-        <Setter Property="WindowStyle" Value="ToolWindow" />
-        <Setter Property="ResizeMode" Value="NoResize" />
-        <Setter Property="ShowInTaskbar" Value="False" />
-        <Setter Property="SizeToContent" Value="WidthAndHeight" />
-        <!-- Wie bei WPF-UI: ohne das malt Windows seine eigene Titelleiste dazu -->
-        <Setter Property="WindowChrome.WindowChrome">
-            <Setter.Value>
-                <WindowChrome
-                    CaptionHeight="1"
-                    CornerRadius="0"
-                    GlassFrameThickness="-1"
-                    ResizeBorderThickness="0"
-                    UseAeroCaptionButtons="False" />
-            </Setter.Value>
-        </Setter>
-        <Setter Property="SnapsToDevicePixels" Value="True" />
-        <Setter Property="UseLayoutRounding" Value="True" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ui:MessageBox">
-                    <Border
-                        Background="{DynamicResource SiteInkBrush}"
-                        BorderBrush="{DynamicResource SiteSideBrush}"
-                        BorderThickness="1"
-                        TextElement.Foreground="{DynamicResource SiteBoneBrush}">
-                        <AdornerDecorator>
-                            <Grid Margin="24,20,24,26">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock
-                                    MaxWidth="460"
-                                    Margin="0,0,0,14"
-                                    HorizontalAlignment="Left"
-                                    Style="{DynamicResource SiteHeading}"
-                                    Text="{Binding Title, Converter={StaticResource SiteUpper}, RelativeSource={RelativeSource TemplatedParent}}"
-                                    TextWrapping="Wrap" />
-                                <ContentPresenter Grid.Row="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}">
-                                    <ContentPresenter.Resources>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="TextWrapping" Value="Wrap" />
-                                            <Setter Property="LineHeight" Value="20" />
-                                        </Style>
-                                    </ContentPresenter.Resources>
-                                </ContentPresenter>
-                                <StackPanel
-                                    Grid.Row="2"
-                                    Margin="0,24,0,0"
-                                    HorizontalAlignment="Right"
-                                    Orientation="Horizontal">
-                                    <ui:Button
-                                        x:Name="Primary"
-                                        Appearance="{TemplateBinding PrimaryButtonAppearance}"
-                                        Command="{Binding TemplateButtonCommand, Mode=OneTime, RelativeSource={RelativeSource TemplatedParent}}"
-                                        CommandParameter="{x:Static ui:MessageBoxButton.Primary}"
-                                        Content="{TemplateBinding PrimaryButtonText}"
-                                        Icon="{TemplateBinding PrimaryButtonIcon}"
-                                        IsDefault="True" />
-                                    <ui:Button
-                                        x:Name="Secondary"
-                                        Margin="10,0,0,0"
-                                        Appearance="{TemplateBinding SecondaryButtonAppearance}"
-                                        Command="{Binding TemplateButtonCommand, Mode=OneTime, RelativeSource={RelativeSource TemplatedParent}}"
-                                        CommandParameter="{x:Static ui:MessageBoxButton.Secondary}"
-                                        Content="{TemplateBinding SecondaryButtonText}"
-                                        Icon="{TemplateBinding SecondaryButtonIcon}" />
-                                    <ui:Button
-                                        x:Name="Close"
-                                        Margin="10,0,0,0"
-                                        Appearance="{TemplateBinding CloseButtonAppearance}"
-                                        Command="{Binding TemplateButtonCommand, Mode=OneTime, RelativeSource={RelativeSource TemplatedParent}}"
-                                        CommandParameter="{x:Static ui:MessageBoxButton.Close}"
-                                        Content="{TemplateBinding CloseButtonText}"
-                                        Icon="{TemplateBinding CloseButtonIcon}"
-                                        IsCancel="True" />
-                                </StackPanel>
-                            </Grid>
-                        </AdornerDecorator>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsPrimaryButtonEnabled" Value="False">
-                            <Setter TargetName="Primary" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                        <Trigger Property="PrimaryButtonText" Value="">
-                            <Setter TargetName="Primary" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                        <Trigger Property="IsSecondaryButtonEnabled" Value="False">
-                            <Setter TargetName="Secondary" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                        <Trigger Property="SecondaryButtonText" Value="">
-                            <Setter TargetName="Secondary" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                        <Trigger Property="CloseButtonText" Value="">
-                            <Setter TargetName="Close" Property="Visibility" Value="Collapsed" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <!-- ===== Flächen und Schrift ===== -->
     <!-- Karte wie die großen Link-Kacheln der Webseite: dicke Unterkante -->
     <Style x:Key="GlassCard" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource SiteFaceBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SiteSideBrush}" />
         <Setter Property="BorderThickness" Value="1,1,1,5" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="{DynamicResource SiteCorner10}" />
         <Setter Property="Padding" Value="22,18" />
         <Setter Property="Margin" Value="0,0,0,16" />
     </Style>
@@ -1466,7 +1367,7 @@
         <Setter Property="Background" Value="{DynamicResource SiteInkBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource SiteSideBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="{DynamicResource SiteCorner10}" />
     </Style>
 
     <!-- Riesige Überschrift in Großbuchstaben -->
@@ -1507,4 +1408,42 @@
         <Setter Property="Foreground" Value="{DynamicResource SiteLitBrush}" />
         <Setter Property="OpacityMask" Value="{StaticResource SiteStripes}" />
     </Style>
+
+    <!-- Spiel-Icon (GameIcon): Bild, sonst farbiges Feld mit Anfangsbuchstabe. Größe gibt das ContentControl vor. -->
+    <DataTemplate x:Key="GameIconTemplate" DataType="{x:Type views:GameIcon}">
+        <Grid Background="{DynamicResource SiteWellBrush}" UseLayoutRounding="True">
+            <Border Background="{Binding LetterBackground}" Visibility="{Binding LetterVisibility}">
+                <Viewbox Margin="3">
+                    <TextBlock
+                        FontWeight="Bold"
+                        Foreground="White"
+                        Text="{Binding Letter}" />
+                </Viewbox>
+            </Border>
+            <Image
+                RenderOptions.BitmapScalingMode="HighQuality"
+                Source="{Binding Image}"
+                Stretch="UniformToFill" />
+        </Grid>
+    </DataTemplate>
+    <!-- Nur ein gefundenes Bild, ohne Buchstaben als Ersatz (Stand der Aufnahme) -->
+    <DataTemplate x:Key="FoundIconTemplate" DataType="{x:Type views:GameIcon}">
+        <Image
+            Width="24"
+            Height="24"
+            Margin="0,0,10,0"
+            RenderOptions.BitmapScalingMode="HighQuality"
+            Source="{Binding Image}"
+            Stretch="UniformToFill">
+            <Image.Style>
+                <Style TargetType="Image">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Image}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Image.Style>
+        </Image>
+    </DataTemplate>
 </ResourceDictionary>

@@ -51,7 +51,7 @@ public partial class ExportWindow
 
             if (!fits)
             {
-                ShowLinkError("Der Clip ist zum Hochladen zu lang (höchstens 200 MB). Kürzer schneiden hilft.");
+                ShowLinkError(L.T("Der Clip ist zum Hochladen zu lang (höchstens 200 MB). Kürzer schneiden hilft."));
                 return;
             }
 
@@ -72,10 +72,10 @@ public partial class ExportWindow
         }
 
         if (!await Dialogs.ConfirmAsync(
-                "Clip ins Internet hochladen?",
-                "Clippy lädt den Clip zu catbox.moe hoch, ohne Konto. Jeder mit dem Link kann ihn sehen, sofort zurückholen geht nicht. "
-                + LinkDuration.Explain(LinkDuration.Normalize(App.Settings.LinkHours)),
-                "Hochladen"))
+                L.T("Clip ins Internet hochladen?"),
+                L.T("Clippy lädt den Clip zu catbox.moe hoch, ohne Konto. Jeder mit dem Link kann ihn sehen, sofort zurückholen geht nicht.")
+                + " " + LinkDuration.Explain(LinkDuration.Normalize(App.Settings.LinkHours)),
+                L.T("Hochladen")))
         {
             return false;
         }
@@ -93,7 +93,7 @@ public partial class ExportWindow
         SendErrorText.Visibility = LinkErrorText.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
         ProgressBarControl.Value = 0;
-        ProgressText.Text = "Lade hoch …";
+        ProgressText.Text = L.T("Lade hoch …");
         using var cts = new CancellationTokenSource();
         _cts = cts;
         var uploaded = false;
@@ -101,7 +101,7 @@ public partial class ExportWindow
         {
             uploaded = f >= 0.99;
             ProgressBarControl.Value = f;
-            ProgressText.Text = f < 0.99 ? "Lade hoch …" : "Warte auf den Link …";
+            ProgressText.Text = f < 0.99 ? L.T("Lade hoch …") : L.T("Warte auf den Link …");
         });
         try
         {
@@ -109,15 +109,15 @@ public partial class ExportWindow
             _linkUri = await Catbox.Value.UploadAsync(path, hours, progress, cts.Token);
             ProgressPanel.Visibility = Visibility.Collapsed;
             LinkBox.Text = _linkUri.AbsoluteUri;
-            LinkStatus.Text = "Jeder mit dem Link kann den Clip sehen. " + LinkDuration.Explain(hours);
+            LinkStatus.Text = L.T("Jeder mit dem Link kann den Clip sehen.") + " " + LinkDuration.Explain(hours);
             LinkPanel.Visibility = Visibility.Visible; // allein, zusammen mit „Fertig!“ wäre das Fenster zu hoch
             await CopyLinkAsync();
         }
         catch (OperationCanceledException)
         {
             ShowLinkError(uploaded
-                ? "Abgebrochen. Der Clip kann schon hochgeladen sein, aber den Link kennt niemand."
-                : "Abgebrochen.");
+                ? L.T("Abgebrochen. Der Clip kann schon hochgeladen sein, aber den Link kennt niemand.")
+                : L.T("Abgebrochen."));
         }
         catch (LinkUploadException ex)
         {
@@ -126,7 +126,7 @@ public partial class ExportWindow
         catch (Exception ex)
         {
             Log.Error("Hochladen fehlgeschlagen", ex);
-            ShowLinkError("Das Hochladen hat nicht geklappt.");
+            ShowLinkError(L.T("Das Hochladen hat nicht geklappt."));
         }
         finally
         {
@@ -139,8 +139,8 @@ public partial class ExportWindow
         if (_linkUri is { } link)
         {
             LinkTitle.Text = await ClipboardFiles.SetTextAsync(link.AbsoluteUri)
-                ? "✓ Link kopiert, einfach mit Strg+V einfügen"
-                : "Hochgeladen. Die Zwischenablage ist gerade belegt, drück auf „Link kopieren“.";
+                ? L.T("✓ Link kopiert, einfach mit Strg+V einfügen")
+                : L.T("Hochgeladen. Die Zwischenablage ist gerade belegt, drück auf „Link kopieren“.");
         }
     }
 

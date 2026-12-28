@@ -38,6 +38,12 @@ public static class ToastMini
         {
             FillFromClippy(config);
             config.Save(ToastConfig.DefaultPath);
+            var recording = new OwnRecordingMemory(config.Recording, config.ClipSound, config.ClipSoundVolume);
+            if (App.Settings.OwnRecording != recording && (config.Recording || App.Settings.OwnRecording is not null))
+            {
+                App.Settings.OwnRecording = recording;
+                App.SaveSettings();
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -95,6 +101,12 @@ public static class ToastMini
         try
         {
             var config = Load();
+            if (!config.KnowsRecording && App.Settings.OwnRecording is { On: true } before)
+            {
+                Log.Info("Aufnahme: nach einer älteren Version wieder eingeschaltet");
+                (config.Recording, config.Autostart, config.ClipSound, config.ClipSoundVolume) = (true, true, before.ClipSound, before.ClipSoundVolume);
+            }
+
             if (!config.Active || !IsAvailable)
             {
                 return;
@@ -126,7 +138,15 @@ public static class ToastMini
 
         if (config.Active)
         {
-            Start();
+            if (IsRunning)
+            {
+                // Die Aufnahme ein- oder ausschalten macht das Mini-Programm selbst, sobald es die neue Datei gelesen hat
+                Send(new ToastSignal(ToastSignal.Config));
+            }
+            else
+            {
+                Start();
+            }
         }
         else
         {
@@ -161,6 +181,16 @@ public static class ToastMini
         }
     }
 
+    /// <summary>Beenden und warten, bis Mini-Programm und Aufnahme zu sind (ein Clip, der gerade geschrieben wird, wird noch fertig).</summary>
+    public static async Task StopAsync()
+    {
+        Stop();
+        for (var i = 0; i < 400 && (IsRunning || Recording.AdminSetup.IsRecording()); i++)
+        {
+            await Task.Delay(100);
+        }
+    }
+
     /// <summary>Einblendung einmal auf dem Bildschirm zeigen, auch wenn sie noch ausgeschaltet ist.</summary>
     public static Task<bool> TestAsync(string game, string clipPath) => TestAsync(new ToastSignal(ToastSignal.Test, game, "", clipPath));
 
@@ -180,6 +210,19 @@ public static class ToastMini
 
         return Send(signal);
     }
+
+    /// <summary>
+    /// Einzelne Werte ändern, ohne den Rest anzufassen (Einblendung und Aufnahme teilen sich die Datei), und gleich anwenden.
+    /// </summary>
+    public static ToastConfig Change(Action<ToastConfig> change)
+    {
+        var config = ToastConfig.Update(ToastConfig.DefaultPath, change);
+        Apply(config);
+        return config;
+    }
+
+    /// <summary>Läuft die Aufnahme gerade nicht, soll das Mini-Programm es sofort nochmal versuchen.</summary>
+    public static void RetryRecorder() => Send(new ToastSignal(ToastSignal.Config));
 
     private static bool Send(ToastSignal signal)
     {
@@ -217,17 +260,17 @@ public static class ToastMini
             return true;
         }, IntPtr.Zero);
 
-        var list = new List<ToastMonitor> { new(ToastConfig.MonitorGame, "Da, wo das Spiel läuft"), new(ToastConfig.MonitorPrimary, "Immer Hauptmonitor") };
+        var list = new List<ToastMonitor> { new(ToastConfig.MonitorGame, L.T("Da, wo das Spiel läuft")), new(ToastConfig.MonitorPrimary, L.T("Immer Hauptmonitor")) };
         if (screens.Count > 1)
         {
             foreach (var s in screens.Where(s => !s.Primary))
             {
                 // Nummer wie in den Windows-Einstellungen (\\.\DISPLAY2 → 2)
                 var number = new string(s.Device.Reverse().TakeWhile(char.IsDigit).Reverse().ToArray());
-                list.Add(new ToastMonitor(s.Device, $"Immer Monitor {number} ({s.Width}×{s.Height})"));
+                list.Add(new ToastMonitor(s.Device, L.F($"Immer Monitor {number} ({s.Width}×{s.Height})")));
             }
 
-            list.Add(new ToastMonitor(ToastConfig.MonitorAll, "Auf allen Monitoren"));
+            list.Add(new ToastMonitor(ToastConfig.MonitorAll, L.T("Auf allen Monitoren")));
         }
 
         return list;

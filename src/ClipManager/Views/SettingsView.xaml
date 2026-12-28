@@ -2,6 +2,8 @@
     x:Class="ClipManager.Views.SettingsView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:l="clr-namespace:ClipManager.Language"
+    xmlns:recording="clr-namespace:ClipManager.Recording"
     xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:views="clr-namespace:ClipManager.Views"
@@ -43,7 +45,7 @@
                         Margin="-4,22,0,0"
                         HorizontalAlignment="Left"
                         Style="{StaticResource SiteTitle}"
-                        Text="ALLGEMEIN" />
+                        Text="{l:T 'ALLGEMEIN'}" />
                     <ContentControl
                         x:Name="StatusHost"
                         HorizontalAlignment="Right"
@@ -53,12 +55,12 @@
                 </Grid>
                 <!-- Allgemein -->
                 <views:ColumnsPanel x:Name="SecGeneral" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Wo deine Clips liegen und wie sie angezeigt werden." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Wo deine Clips liegen und wie sie angezeigt werden.'}" />
                     <!-- Clip-Ordner -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="CLIP-ORDNER" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Hier sucht das Programm nach deinen Clips." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'CLIP-ORDNER'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Hier sucht das Programm nach deinen Clips.'}" />
                             <ListBox
                                 x:Name="FolderList"
                                 MinHeight="46"
@@ -68,38 +70,51 @@
                                     Margin="0,0,10,0"
                                     Appearance="Primary"
                                     Click="AddFolder_Click"
-                                    Content="Ordner hinzufügen"
+                                    Content="{l:T 'Ordner hinzufügen'}"
                                     Icon="{ui:SymbolIcon FolderAdd24}" />
                                 <ui:Button
                                     Click="RemoveFolder_Click"
-                                    Content="Entfernen"
+                                    Content="{l:T 'Entfernen'}"
                                     Icon="{ui:SymbolIcon Delete24}" />
                             </StackPanel>
                             <ui:ToggleSwitch
                                 x:Name="SubfoldersSwitch"
                                 Margin="0,22,0,0"
                                 Checked="SubfoldersSwitch_Changed"
-                                Content="Unterordner mit durchsuchen"
+                                Content="{l:T 'Unterordner mit durchsuchen'}"
                                 Unchecked="SubfoldersSwitch_Changed" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Spiel-Icons -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'SPIEL-ICONS'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Zeigt kleine Icons der Spiele auf den Clips, in der Spiel-Auswahl und an Kategorien, die wie ein Spiel heißen. Clippy sucht sie zuerst auf deinem PC. Fehlt eins, wird der Name des Spiels einmal an die Steam-Suche geschickt. Ist ein Icon falsch: Rechtsklick auf den Clip, dann „Icon ändern“. Dort kannst du die Suche für dieses Spiel ausschalten.'}" />
+                            <ui:ToggleSwitch
+                                x:Name="GameIconsSwitch"
+                                Checked="GameIconsSwitch_Changed"
+                                Content="{l:T 'Spiel-Icons zeigen'}"
+                                Unchecked="GameIconsSwitch_Changed" />
                         </StackPanel>
                     </Border>
 
                     <!-- Neue Clips -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="NEUE CLIPS" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Nimmt bei allen Clips das „NEU“ weg, zum Beispiel wenn du viele alte Clips auf einmal hinzugefügt hast. Clips, die danach dazukommen, werden wieder als neu markiert." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'NEUE CLIPS'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Nimmt bei allen Clips das „NEU“ weg, zum Beispiel wenn du viele alte Clips auf einmal hinzugefügt hast. Clips, die danach dazukommen, werden wieder als neu markiert.'}" />
                             <StackPanel Orientation="Horizontal">
                                 <ui:Button
                                     Click="MarkAllSeen_Click"
-                                    Content="Alle als gelesen markieren"
+                                    Content="{l:T 'Alle als gelesen markieren'}"
                                     Icon="{ui:SymbolIcon CheckmarkCircle24}" />
                                 <TextBlock
                                     x:Name="MarkAllSeenStatus"
                                     Margin="12,0,0,0"
                                     VerticalAlignment="Center"
                                     Style="{StaticResource Label}"
-                                    Text="Fertig, alle Clips sind gelesen."
+                                    Text="{l:T 'Fertig, alle Clips sind gelesen.'}"
                                     Visibility="Collapsed" />
                             </StackPanel>
                         </StackPanel>
@@ -109,11 +124,11 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="PLAYER" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Wie Clips im Editor angezeigt werden." />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Wie Clips im Editor angezeigt werden.'}" />
                             <ui:ToggleSwitch
                                 x:Name="VideoColorsSwitch"
                                 Checked="VideoColorsSwitch_Changed"
-                                Content="Kräftigere Farben im Player (aus, falls das Bild zu dunkel wirkt)"
+                                Content="{l:T 'Kräftigere Farben im Player (aus, falls das Bild zu dunkel wirkt)'}"
                                 Unchecked="VideoColorsSwitch_Changed" />
                         </StackPanel>
                     </Border>
@@ -121,12 +136,12 @@
                     <!-- VST-Plugins -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="VST-PLUGINS" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Effekte wie Hall, EQ oder Kompressor auf einzelne Tonspuren, alle Spuren oder nur einen Bereich legen. Geht mit 64-Bit-VST3-Plugins. Eingeschaltet gibt es im Editor an jeder Spur einen FX-Knopf." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'VST-PLUGINS'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Effekte wie Hall, EQ oder Kompressor auf einzelne Tonspuren, alle Spuren oder nur einen Bereich legen. Geht mit 64-Bit-VST3-Plugins. Eingeschaltet gibt es im Editor an jeder Spur einen FX-Knopf.'}" />
                             <ui:ToggleSwitch
                                 x:Name="VstSwitch"
                                 Checked="VstSwitch_Changed"
-                                Content="VST-Plugins im Editor"
+                                Content="{l:T 'VST-Plugins im Editor'}"
                                 Unchecked="VstSwitch_Changed" />
                         </StackPanel>
                     </Border>
@@ -134,12 +149,12 @@
                     <!-- KI fürs Verfolgen -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="KI FÜRS VERFOLGEN" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Beim erweiterten Zoom kann Clippy ein Objekt automatisch verfolgen. Normal macht das eine kleine, schnelle KI, die schon dabei ist. Sie rechnet auf deiner Grafikkarte (NVIDIA, AMD oder Intel), sonst auf dem Prozessor." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'KI FÜRS VERFOLGEN'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Beim erweiterten Zoom kann Clippy ein Objekt automatisch verfolgen. Normal macht das eine kleine, schnelle KI, die schon dabei ist. Sie rechnet auf deiner Grafikkarte (NVIDIA, AMD oder Intel), sonst auf dem Prozessor.'}" />
                             <ui:ToggleSwitch
                                 x:Name="Sam2Switch"
                                 Checked="Sam2Switch_Changed"
-                                Content="SAM 2 benutzen (sehr genau, lädt einmal ~190 MB)"
+                                Content="{l:T 'SAM 2 benutzen (sehr genau, lädt einmal ~190 MB)'}"
                                 Unchecked="Sam2Switch_Changed" />
                             <theme:SegmentBar
                                 x:Name="Sam2Progress"
@@ -155,12 +170,12 @@
                                     x:Name="Sam2InfoButton"
                                     Margin="0,0,8,0"
                                     Click="Sam2Info_Click"
-                                    Content="Was ist SAM 2?"
+                                    Content="{l:T 'Was ist SAM 2?'}"
                                     Icon="{ui:SymbolIcon Info24}" />
                                 <ui:Button
                                     x:Name="Sam2RemoveButton"
                                     Click="Sam2Remove_Click"
-                                    Content="SAM 2 löschen"
+                                    Content="{l:T 'SAM 2 löschen'}"
                                     Icon="{ui:SymbolIcon Delete24}"
                                     Visibility="Collapsed" />
                             </StackPanel>
@@ -170,12 +185,12 @@
                     <!-- Speicherplatz -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="SPEICHERPLATZ" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Rechts oben siehst du, wie viel Platz auf der Festplatte mit deinen Clips frei ist. Clippy warnt dich einmal, wenn sie fast voll ist." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'SPEICHERPLATZ'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Rechts oben siehst du, wie viel Platz auf der Festplatte mit deinen Clips frei ist. Clippy warnt dich einmal, wenn sie fast voll ist.'}" />
                             <ui:ToggleSwitch
                                 x:Name="DiskWarningSwitch"
                                 Checked="DiskWarning_Changed"
-                                Content="Warnen, wenn die Festplatte fast voll ist"
+                                Content="{l:T 'Warnen, wenn die Festplatte fast voll ist'}"
                                 Unchecked="DiskWarning_Changed" />
                             <DockPanel x:Name="DiskWarningRow" Margin="0,16,0,2">
                                 <TextBlock
@@ -183,7 +198,7 @@
                                     VerticalAlignment="Center"
                                     DockPanel.Dock="Left"
                                     Style="{StaticResource Label}"
-                                    Text="Warnen ab" />
+                                    Text="{l:T 'Warnen ab'}" />
                                 <TextBlock
                                     x:Name="DiskWarningText"
                                     MinWidth="40"
@@ -207,8 +222,8 @@
                     <!-- Zwischenspeicher -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="ZWISCHENSPEICHER" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst) und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'ZWISCHENSPEICHER'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Hier legt Clippy die Tonspuren für den Editor (als WAV, damit du jede Spur einzeln hörst), abspielbare Kopien von WebM-Videos und die Vorschaubilder ab. Alles darin darf weg, Clippy erstellt es bei Bedarf neu.'}" />
                             <TextBlock
                                 x:Name="CacheFolderText"
                                 Style="{StaticResource Label}"
@@ -217,30 +232,30 @@
                                 x:Name="CacheSizeText"
                                 Margin="0,4,0,0"
                                 Foreground="{DynamicResource SiteMutedBrush}"
-                                Text="Belegt: …" />
+                                Text="{l:T 'Belegt: …'}" />
                             <WrapPanel Margin="0,14,0,0">
                                 <ui:Button
                                     x:Name="ChangeCacheButton"
                                     Margin="0,0,10,12"
                                     Click="ChangeCacheFolder_Click"
-                                    Content="Ordner ändern …"
+                                    Content="{l:T 'Ordner ändern …'}"
                                     Icon="{ui:SymbolIcon FolderArrowRight24}" />
                                 <ui:Button
                                     x:Name="ResetCacheButton"
                                     Margin="0,0,10,12"
                                     Click="ResetCacheFolder_Click"
-                                    Content="Standard"
+                                    Content="{l:T 'Standard'}"
                                     Icon="{ui:SymbolIcon ArrowReset24}" />
                                 <ui:Button
                                     Margin="0,0,10,12"
                                     Click="OpenCacheFolder_Click"
-                                    Content="Öffnen"
+                                    Content="{l:T 'Öffnen'}"
                                     Icon="{ui:SymbolIcon FolderOpen24}" />
                                 <ui:Button
                                     x:Name="ClearCacheButton"
                                     Margin="0,0,10,12"
                                     Click="ClearAudioCache_Click"
-                                    Content="Tonspuren leeren"
+                                    Content="{l:T 'Tonspuren leeren'}"
                                     Icon="{ui:SymbolIcon Delete24}" />
                             </WrapPanel>
                             <DockPanel Margin="0,4,0,0">
@@ -249,7 +264,7 @@
                                     VerticalAlignment="Center"
                                     DockPanel.Dock="Left"
                                     Style="{StaticResource Label}"
-                                    Text="Tonspuren höchstens" />
+                                    Text="{l:T 'Tonspuren höchstens'}" />
                                 <TextBlock
                                     x:Name="AudioCacheLimitText"
                                     MinWidth="48"
@@ -270,19 +285,19 @@
                             <TextBlock
                                 Margin="0,12,0,0"
                                 Style="{StaticResource Hint}"
-                                Text="Wird es mehr, löscht Clippy die Tonspuren, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus." />
+                                Text="{l:T 'Wird es mehr, löscht Clippy die Tonspuren und WebM-Kopien, die am längsten nicht gebraucht wurden. Nach 3 Tagen ohne Nutzung fliegen sie sowieso raus.'}" />
                         </StackPanel>
                     </Border>
                 </views:ColumnsPanel>
 
                 <!-- Export -->
                 <views:ColumnsPanel x:Name="SecExport" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Wie groß Clips für Discord werden dürfen und wo fertige Exporte landen." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Wie groß Clips für Discord werden dürfen und wo fertige Exporte landen.'}" />
                     <!-- Discord -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="DISCORD" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Deine Stufe ist beim Export vorausgewählt. Falls Discord die Limits ändert, kannst du sie hier anpassen." />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Deine Stufe ist beim Export vorausgewählt. Falls Discord die Limits ändert, kannst du sie hier anpassen.'}" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -295,7 +310,7 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Style="{StaticResource Label}" Text="Ich habe" />
+                                <TextBlock Style="{StaticResource Label}" Text="{l:T 'Ich habe'}" />
                                 <ComboBox
                                     x:Name="TierCombo"
                                     Grid.Column="1"
@@ -303,7 +318,7 @@
                                     HorizontalAlignment="Left"
                                     SelectionChanged="TierCombo_SelectionChanged" />
 
-                                <TextBlock Grid.Row="1" Margin="0,16,0,0" Style="{StaticResource Label}" Text="Limit ohne Nitro (MB)" />
+                                <TextBlock Grid.Row="1" Margin="0,16,0,0" Style="{StaticResource Label}" Text="{l:T 'Limit ohne Nitro (MB)'}" />
                                 <TextBox
                                     x:Name="FreeLimitBox"
                                     Grid.Row="1"
@@ -313,7 +328,7 @@
                                     HorizontalAlignment="Left"
                                     LostFocus="LimitBox_LostFocus" />
 
-                                <TextBlock Grid.Row="2" Margin="0,10,0,0" Style="{StaticResource Label}" Text="Limit Nitro Basic (MB)" Padding="0,0,20,0" />
+                                <TextBlock Grid.Row="2" Margin="0,10,0,0" Style="{StaticResource Label}" Text="{l:T 'Limit Nitro Basic (MB)'}" Padding="0,0,20,0" />
                                 <TextBox
                                     x:Name="BasicLimitBox"
                                     Grid.Row="2"
@@ -323,7 +338,7 @@
                                     HorizontalAlignment="Left"
                                     LostFocus="LimitBox_LostFocus" />
 
-                                <TextBlock Grid.Row="3" Margin="0,10,0,0" Style="{StaticResource Label}" Text="Limit Nitro (MB)" />
+                                <TextBlock Grid.Row="3" Margin="0,10,0,0" Style="{StaticResource Label}" Text="{l:T 'Limit Nitro (MB)'}" />
                                 <TextBox
                                     x:Name="NitroLimitBox"
                                     Grid.Row="3"
@@ -339,14 +354,14 @@
                     <!-- Discord-Channels -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="DISCORD-CHANNELS" />
-                            <TextBlock Style="{StaticResource Hint}" Text="In diese Channels kannst du Clips direkt senden, nach dem Exportieren oder per Rechtsklick in der Bibliothek." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'DISCORD-CHANNELS'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'In diese Channels kannst du Clips direkt senden, nach dem Exportieren oder per Rechtsklick in der Bibliothek.'}" />
                             <StackPanel x:Name="DiscordList" />
                             <ui:Button
                                 Click="AddDiscord_Click"
-                                Content="Channel hinzufügen"
+                                Content="{l:T 'Channel hinzufügen'}"
                                 Icon="{ui:SymbolIcon Add24}" />
-                            <TextBlock Margin="0,24,0,8" Style="{StaticResource Label}" Text="Dein Name (steht in Discord über dem Clip)" TextWrapping="Wrap" />
+                            <TextBlock Margin="0,24,0,8" Style="{StaticResource Label}" Text="{l:T 'Dein Name (steht in Discord über dem Clip)'}" TextWrapping="Wrap" />
                             <Grid Width="260" HorizontalAlignment="Left">
                                 <ui:TextBox
                                     x:Name="DiscordNameBox"
@@ -359,7 +374,7 @@
                                 x:Name="DiscordNameHint"
                                 Margin="0,6,0,0"
                                 Foreground="{DynamicResource SiteDangerBrush}"
-                                Text="Diesen Namen erlaubt Discord nicht (z. B. darf „Discord“ nicht drin vorkommen)."
+                                Text="{l:T 'Diesen Namen erlaubt Discord nicht (z. B. darf „Discord“ nicht drin vorkommen).'}"
                                 TextWrapping="Wrap"
                                 Visibility="Collapsed" />
                         </StackPanel>
@@ -368,8 +383,8 @@
                     <!-- Export-Ordner -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="EXPORT-ORDNER" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Hier landen fertig komprimierte Clips. Clips in diesem Ordner tauchen nicht in der Bibliothek auf." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'EXPORT-ORDNER'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Hier landen fertig komprimierte Clips. Clips in diesem Ordner tauchen nicht in der Bibliothek auf.'}" />
                             <TextBlock
                                 x:Name="ExportFolderText"
                                 Foreground="{DynamicResource SiteBoneBrush}"
@@ -378,139 +393,164 @@
                                 <ui:Button
                                     Margin="0,0,10,0"
                                     Click="ChangeExportFolder_Click"
-                                    Content="Ändern"
+                                    Content="{l:T 'Ändern'}"
                                     Icon="{ui:SymbolIcon Folder24}" />
                                 <ui:Button
                                     Margin="0,0,10,0"
                                     Click="OpenExportFolder_Click"
-                                    Content="Öffnen"
+                                    Content="{l:T 'Öffnen'}"
                                     Icon="{ui:SymbolIcon Open24}" />
                                 <ui:Button
                                     x:Name="ResetExportFolderButton"
                                     Click="ResetExportFolder_Click"
-                                    Content="Standard"
+                                    Content="{l:T 'Standard'}"
                                     Icon="{ui:SymbolIcon ArrowReset24}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
                 </views:ColumnsPanel>
 
-                <!-- Tonspuren -->
-                <views:ColumnsPanel x:Name="SecTracks" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Namen, Farben und welche Spuren beim Öffnen an sind." />
-                    <!-- Tonspur-Namen -->
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="TONSPUREN" />
-                            <ItemsControl x:Name="TrackNameList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,0,0,10">
-                                            <TextBlock
-                                                Width="64"
-                                                DockPanel.Dock="Left"
-                                                Style="{StaticResource Label}"
-                                                Text="{Binding Label}" />
-                                            <Button
-                                                Width="28"
-                                                Height="28"
-                                                Margin="0,0,8,0"
-                                                Padding="0"
-                                                Background="Transparent"
-                                                BorderThickness="0"
-                                                Click="TrackColor_Click"
-                                                Cursor="Hand"
-                                                DockPanel.Dock="Left"
-                                                ToolTip="Farbe ändern">
-                                                <Button.Template>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border
-                                                            Background="{Binding ColorBrush}"
-                                                            x:Name="Swatch"
-                                                            BorderBrush="{DynamicResource SiteSideBrush}"
-                                                            BorderThickness="1"
-                                                            CornerRadius="5" />
-                                                        <ControlTemplate.Triggers>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="Swatch" Property="BorderBrush" Value="{DynamicResource SiteBoneBrush}" />
-                                                                <Setter TargetName="Swatch" Property="BorderThickness" Value="2" />
-                                                            </Trigger>
-                                                        </ControlTemplate.Triggers>
-                                                    </ControlTemplate>
-                                                </Button.Template>
-                                            </Button>
-                                            <ui:Button
-                                                Margin="8,0,0,0"
-                                                Padding="8,6"
-                                                Appearance="Transparent"
-                                                Click="RemoveTrackName_Click"
-                                                DockPanel.Dock="Right"
-                                                Icon="{ui:SymbolIcon Dismiss24}"
-                                                ToolTip="Letzte Spur entfernen"
-                                                Visibility="{Binding RemoveVisibility}" />
-                                            <CheckBox
-                                                Margin="12,0,0,0"
-                                                VerticalAlignment="Center"
-                                                Click="TrackEnabled_Click"
-                                                Content="Standardmäßig an"
-                                                DockPanel.Dock="Right"
-                                                IsChecked="{Binding Enabled}"
-                                                ToolTip="Ist diese Spur beim Öffnen eines Clips angehakt (im Export)?" />
-                                            <ui:TextBox
-                                                LostFocus="TrackName_LostFocus"
-                                                PlaceholderText="{Binding Placeholder}"
-                                                Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <ui:Button
-                                Margin="0,4,0,4"
-                                HorizontalAlignment="Left"
-                                Click="AddTrackName_Click"
-                                Content="Spur hinzufügen"
-                                Icon="{ui:SymbolIcon Add24}" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="WAS IST WAS?" />
-                            <TextBlock Style="{StaticResource Hint}" Text="So heißen die Spuren im Editor bei jedem Clip, zum Beispiel Spur 1 = Alles, Spur 2 = Spiel, Spur 3 = Mikro. Leer lassen = „Spur N“." />
-                            <TextBlock Style="{StaticResource Hint}" Text="In der Farbe wird die Wellenform gezeichnet. Klick auf das Farbfeld, um sie zu ändern." />
-                            <TextBlock
-                                Margin="0"
-                                Style="{StaticResource Hint}"
-                                Text="Mit dem Haken legst du fest, welche Spuren beim Öffnen eines Clips an sind." />
-                        </StackPanel>
-                    </Border>
-                </views:ColumnsPanel>
-
                 <!-- Design -->
                 <views:ColumnsPanel x:Name="SecDesign" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Die Farbe von Clippy, der Hintergrund und was beim Start zu sehen ist." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Farben, Schrift, Icons und Logo von Clippy, und was beim Start zu sehen ist. Alles ändert sich sofort.'}" />
+                    <!-- Fertige Designs -->
+                    <Border views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'FERTIGE DESIGNS'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Ein Klick stellt Farben, Schrift, Ecken und Hintergrund um. Danach kannst du unten alles einzeln ändern. Eigene Icons und dein Logo bleiben.'}" />
+                            <WrapPanel x:Name="DesignPresetList" Margin="0,0,0,8" />
+                            <WrapPanel>
+                                <ui:Button
+                                    Margin="0,0,10,8"
+                                    Click="SaveDesign_Click"
+                                    Content="{l:T 'Als Datei speichern …'}"
+                                    Icon="{ui:SymbolIcon Save24}"
+                                    ToolTip="{l:T 'Dein ganzes Design samt Icons und Logo in eine Datei, zum Aufheben oder Weitergeben'}" />
+                                <ui:Button
+                                    Margin="0,0,10,8"
+                                    Click="LoadDesign_Click"
+                                    Content="{l:T 'Datei laden …'}"
+                                    Icon="{ui:SymbolIcon FolderOpen24}" />
+                                <ui:Button
+                                    x:Name="ResetDesignButton"
+                                    Margin="0,0,10,8"
+                                    Click="ResetDesign_Click"
+                                    Content="{l:T 'Alles zurücksetzen'}"
+                                    Icon="{ui:SymbolIcon ArrowReset24}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                     <!-- Farbe -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="FARBE" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Eine Farbe für alles: Knöpfe, Karten, Ränder und Hintergrund werden daraus gemischt. „Passend zum Design“ ist das Lime von eyt.to, mit eigenem Farbverlauf dessen kräftigste Farbe." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'FARBE'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Eine Farbe für alles: Knöpfe, Karten, Ränder und Hintergrund werden daraus gemischt. „Passend zum Design“ ist das Lime von eyt.to, mit eigenem Farbverlauf dessen kräftigste Farbe.'}" />
                             <WrapPanel x:Name="AccentModeList" Margin="0,0,0,10" />
                             <WrapPanel x:Name="AccentColorList" />
                             <TextBlock
                                 Margin="0,4,0,0"
                                 Style="{StaticResource Hint}"
-                                Text="Eigene Farben mit „+ Farbe“, entfernen per Rechtsklick. Sehr dunkle Farben macht Clippy heller, damit man alles lesen kann." />
+                                Text="{l:T 'Eigene Farben mit „+ Farbe“, entfernen per Rechtsklick. Sehr dunkle Farben macht Clippy heller, damit man alles lesen kann.'}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Hintergrund -->
+                    <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'HINTERGRUND UND SCHRIFTFARBE'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Dunkel oder hell, beides geht. Ist die Schrift auf dem Hintergrund kaum zu lesen, gleicht Clippy sie an.'}" />
+                            <DockPanel Margin="0,0,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Hintergrund'}" />
+                                <WrapPanel x:Name="GroundColorList" />
+                            </DockPanel>
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Schriftfarbe'}" />
+                                <WrapPanel x:Name="TextColorList" />
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Zeichen-Raster'}" />
+                                <ComboBox
+                                    x:Name="GridCombo"
+                                    Width="260"
+                                    HorizontalAlignment="Left"
+                                    SelectionChanged="GridCombo_SelectionChanged" />
+                            </DockPanel>
+                            <ui:ToggleSwitch
+                                x:Name="LightsSwitch"
+                                Margin="0,18,0,0"
+                                Checked="LightsSwitch_Changed"
+                                Content="{l:T 'Weiches Licht im Hintergrund'}"
+                                Unchecked="LightsSwitch_Changed" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Schrift und Ecken -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'SCHRIFT UND ECKEN'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Jede Schrift, die auf deinem PC installiert ist.'}" />
+                            <DockPanel Margin="0,0,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Schrift'}" />
+                                <ComboBox
+                                    x:Name="FontCombo"
+                                    Width="260"
+                                    MaxDropDownHeight="420"
+                                    HorizontalAlignment="Left"
+                                    SelectionChanged="FontCombo_SelectionChanged" />
+                            </DockPanel>
+                            <DockPanel Margin="0,16,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Ecken'}" />
+                                <TextBlock
+                                    x:Name="CornerText"
+                                    Width="90"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Right"
+                                    Style="{StaticResource Label}" />
+                                <Slider
+                                    x:Name="CornerSlider"
+                                    VerticalAlignment="Center"
+                                    IsMoveToPointEnabled="True"
+                                    IsSnapToTickEnabled="True"
+                                    Maximum="2"
+                                    Minimum="0"
+                                    TickFrequency="0.25"
+                                    ValueChanged="CornerSlider_ValueChanged" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
                     <!-- Farbverlauf -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="FARBVERLAUF" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Statt des ruhigen Hintergrunds von eyt.to ein eigener Farbverlauf hinter dem Programm." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'FARBVERLAUF'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Statt des ruhigen Hintergrunds von eyt.to ein eigener Farbverlauf hinter dem Programm.'}" />
                             <ui:ToggleSwitch
                                 x:Name="ThemeSwitch"
                                 Checked="ThemeSwitch_Changed"
-                                Content="Eigener Farbverlauf"
+                                Content="{l:T 'Eigener Farbverlauf'}"
                                 Unchecked="ThemeSwitch_Changed" />
                             <StackPanel x:Name="ThemePanel" Margin="0,18,0,0" Visibility="Collapsed">
                                 <Border
@@ -519,9 +559,9 @@
                                     Margin="0,0,0,16"
                                     BorderBrush="{DynamicResource SiteSideBrush}"
                                     BorderThickness="1" />
-                                <TextBlock Margin="0,0,0,8" Style="{StaticResource Label}" Text="Vorlagen" />
+                                <TextBlock Margin="0,0,0,8" Style="{StaticResource Label}" Text="{l:T 'Vorlagen'}" />
                                 <WrapPanel x:Name="ThemePresetList" Margin="0,0,0,12" />
-                                <TextBlock Margin="0,0,0,8" Style="{StaticResource Label}" Text="Farben (auf ein Feld klicken zum Ändern)" />
+                                <TextBlock Margin="0,0,0,8" Style="{StaticResource Label}" Text="{l:T 'Farben (auf ein Feld klicken zum Ändern)'}" />
                                 <WrapPanel x:Name="ThemeColorList" Margin="0,0,0,12" />
                                 <DockPanel Margin="0,0,0,8">
                                     <TextBlock
@@ -529,7 +569,7 @@
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Left"
                                         Style="{StaticResource Label}"
-                                        Text="Richtung" />
+                                        Text="{l:T 'Richtung'}" />
                                     <Slider
                                         x:Name="ThemeAngleSlider"
                                         IsMoveToPointEnabled="True"
@@ -543,7 +583,7 @@
                                         VerticalAlignment="Center"
                                         DockPanel.Dock="Left"
                                         Style="{StaticResource Label}"
-                                        Text="Stärke" />
+                                        Text="{l:T 'Stärke'}" />
                                     <Slider
                                         x:Name="ThemeStrengthSlider"
                                         IsMoveToPointEnabled="True"
@@ -554,68 +594,92 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+                    <!-- Icons und Logo -->
+                    <Border views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'ICONS UND LOGO'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Klick auf ein Icon, um ein anderes auszusuchen oder ein eigenes Bild zu nehmen. Rechtsklick holt das alte zurück. Einfarbige Bilder mit durchsichtigem Hintergrund nehmen die Farben von Clippy an.'}" />
+                            <WrapPanel Margin="0,0,0,18">
+                                <Border
+                                    Width="110"
+                                    Height="64"
+                                    Margin="0,0,16,8"
+                                    Padding="10"
+                                    Background="{DynamicResource SiteInkBrush}"
+                                    BorderBrush="{DynamicResource SiteSideBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource SiteCorner6}">
+                                    <ContentControl Focusable="False" IsTabStop="False" Style="{StaticResource SiteLogo}" />
+                                </Border>
+                                <ui:Button
+                                    Margin="0,0,10,8"
+                                    VerticalAlignment="Center"
+                                    Click="PickLogo_Click"
+                                    Content="{l:T 'Eigenes Logo …'}"
+                                    Icon="{ui:SymbolIcon ImageAdd24}" />
+                                <ui:Button
+                                    x:Name="ResetLogoButton"
+                                    Margin="0,0,24,8"
+                                    VerticalAlignment="Center"
+                                    Click="ResetLogo_Click"
+                                    Content="{l:T 'Standard'}"
+                                    Icon="{ui:SymbolIcon ArrowReset24}" />
+                                <ui:ToggleSwitch
+                                    x:Name="FilledIconsSwitch"
+                                    Margin="0,0,24,8"
+                                    VerticalAlignment="Center"
+                                    Checked="FilledIconsSwitch_Changed"
+                                    Content="{l:T 'Icons ausgefüllt'}"
+                                    Unchecked="FilledIconsSwitch_Changed" />
+                                <ui:Button
+                                    x:Name="ResetIconsButton"
+                                    Margin="0,0,0,8"
+                                    VerticalAlignment="Center"
+                                    Click="ResetIcons_Click"
+                                    Content="{l:T 'Alle Icons zurücksetzen'}"
+                                    Icon="{ui:SymbolIcon ArrowReset24}" />
+                            </WrapPanel>
+                            <WrapPanel x:Name="IconList" />
+                        </StackPanel>
+                    </Border>
                     <!-- Startbildschirm (eigene Datei: SplashSettingsCard) -->
                     <views:SplashSettingsCard x:Name="SplashCard" views:ColumnsPanel.Wide="True" />
                 </views:ColumnsPanel>
 
                 <!-- Aufnahme -->
-                <views:ColumnsPanel x:Name="SecRecord" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Clippy hält die letzten Sekunden deines Spiels fest. Drückst du die Clip-Taste, wird ein Clip daraus." />
-                    <!-- Eingebaute Aufnahme (eigenes Programm im Ordner „rekorder“) -->
-                    <Border x:Name="RecorderCard" views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="CLIPS AUFNEHMEN" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Läuft neben der Uhr weiter, auch wenn Clippy zu ist. Erkennt Spiele von selbst, neue Clips landen gleich in der Bibliothek. Läuft gerade ein anderes Aufnahme-Programm wie OBS, mach es zu: Pro Spiel kommt nur eins an das Bild." />
-                            <ui:ToggleSwitch
-                                x:Name="RecorderSwitch"
-                                Checked="Recorder_Changed"
-                                Content="Clips mit Clippy aufnehmen"
-                                Unchecked="Recorder_Changed" />
-                            <ui:ToggleSwitch
-                                x:Name="RecorderAutostartSwitch"
-                                Margin="0,12,0,0"
-                                Checked="Recorder_Changed"
-                                Content="Aufnahme schon mit Windows starten"
-                                Unchecked="Recorder_Changed" />
-                            <ui:Button
-                                x:Name="RecorderButton"
-                                Margin="0,16,0,4"
-                                HorizontalAlignment="Left"
-                                Appearance="Primary"
-                                Click="RecorderOpen_Click"
-                                Content="Taste, Qualität und Tonspuren einstellen …"
-                                Icon="{ui:SymbolIcon Record24}" />
-                        </StackPanel>
-                    </Border>
-                </views:ColumnsPanel>
+                <!-- Eingebaute Aufnahme (eigene Datei: Recording/RecordingPage) -->
+                <StackPanel x:Name="SecRecord" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Clippy hält die letzten Sekunden deines Spiels fest. Drückst du die Clip-Taste, wird ein Clip daraus.'}" />
+                    <recording:RecordingPage x:Name="RecordingPage" />
+                </StackPanel>
 
                 <!-- Clip-Einblendung (eigene Datei: ToastSettings) -->
                 <StackPanel x:Name="SecToast" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Kleine Animation auf deinem Monitor, wenn ein Clip gespeichert wurde, ein Spiel aufgenommen wird oder dein Mikro nichts aufnimmt." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Kleine Animation auf deinem Monitor, wenn ein Clip gespeichert wurde, ein Spiel aufgenommen wird oder dein Mikro nichts aufnimmt.'}" />
                     <views:ToastSettings x:Name="ToastSettings" />
                 </StackPanel>
 
                 <views:ColumnsPanel x:Name="SecApp" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="Updates, FFmpeg und wer mitgeholfen hat." />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Updates, FFmpeg und wer mitgeholfen hat.'}" />
                     <!-- Updates -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource CardTitle}" Text="UPDATES" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Neue Versionen kommen direkt von GitHub. Beim Start wird automatisch nachgeschaut." />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Neue Versionen kommen direkt von GitHub. Beim Start wird automatisch nachgeschaut.'}" />
                             <TextBlock x:Name="UpdateStatusText" Style="{StaticResource Label}" TextWrapping="Wrap" />
                             <WrapPanel Margin="0,16,0,0">
                                 <ui:Button
                                     x:Name="CheckUpdateButton"
                                     Margin="0,0,10,12"
                                     Click="CheckUpdate_Click"
-                                    Content="Nach Updates suchen"
+                                    Content="{l:T 'Nach Updates suchen'}"
                                     Icon="{ui:SymbolIcon ArrowSync24}" />
                                 <ui:Button
                                     x:Name="InstallUpdateButton"
                                     Margin="0,0,10,12"
                                     Appearance="Success"
                                     Click="InstallUpdate_Click"
-                                    Content="Installieren"
+                                    Content="{l:T 'Installieren'}"
                                     Icon="{ui:SymbolIcon ArrowDownload24}"
                                     Visibility="Collapsed" />
                                 <ui:Button
@@ -624,14 +688,14 @@
                                     Click="Changelog_Click"
                                     Content="Changelog"
                                     Icon="{ui:SymbolIcon History24}"
-                                    ToolTip="Was sich in jeder Version geändert hat" />
+                                    ToolTip="{l:T 'Was sich in jeder Version geändert hat'}" />
                                 <ui:Button
                                     x:Name="OtherVersionButton"
                                     Margin="0,0,10,12"
                                     Click="OtherVersion_Click"
-                                    Content="Andere Version …"
+                                    Content="{l:T 'Andere Version …'}"
                                     Icon="{ui:SymbolIcon ArrowUndo24}"
-                                    ToolTip="Eine ältere (oder andere) Version installieren" />
+                                    ToolTip="{l:T 'Eine ältere (oder andere) Version installieren'}" />
                             </WrapPanel>
                             <StackPanel x:Name="OtherVersionPanel" Margin="0,4,0,0" Visibility="Collapsed">
                                 <WrapPanel>
@@ -645,34 +709,66 @@
                                         x:Name="InstallOtherVersionButton"
                                         Margin="0,0,0,12"
                                         Click="InstallOtherVersion_Click"
-                                        Content="Diese Version installieren"
+                                        Content="{l:T 'Diese Version installieren'}"
                                         Icon="{ui:SymbolIcon ArrowDownload24}"
                                         IsEnabled="False" />
                                 </WrapPanel>
                                 <TextBlock
                                     Margin="0,6,0,0"
                                     Style="{StaticResource Hint}"
-                                    Text="Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Zurück zur neuesten Version kommst du jederzeit über den Update-Knopf." />
+                                    Text="{l:T 'Deine Clips, Favoriten, Schnitte und Einstellungen bleiben. Zurück zur neuesten Version kommst du jederzeit über den Update-Knopf.'}" />
                             </StackPanel>
                             <ui:ToggleSwitch
                                 x:Name="BetaSwitch"
                                 Margin="0,12,0,0"
                                 Checked="BetaSwitch_Changed"
-                                Content="Beta-Versionen bekommen"
+                                Content="{l:T 'Beta-Versionen bekommen'}"
                                 Unchecked="BetaSwitch_Changed" />
                             <TextBlock
                                 Margin="0,12,0,0"
                                 Style="{StaticResource Hint}"
-                                Text="Beta = neue Sachen zum Testen, bevor sie für alle kommen. Kann noch Fehler haben. Ausschalten: beim nächsten normalen Update bist du wieder auf der normalen Version." />
+                                Text="{l:T 'Beta = neue Sachen zum Testen, bevor sie für alle kommen. Kann noch Fehler haben. Ausschalten: beim nächsten normalen Update bist du wieder auf der normalen Version.'}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Sprache -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'SPRACHE / LANGUAGE'}" />
+                            <ComboBox
+                                x:Name="LanguageBox"
+                                MinWidth="240"
+                                Margin="0,4,0,0"
+                                HorizontalAlignment="Left"
+                                SelectionChanged="LanguageBox_SelectionChanged">
+                                <ComboBoxItem Content="{l:T 'Wie Windows'}" />
+                                <ComboBoxItem Content="Deutsch" />
+                                <ComboBoxItem Content="English" />
+                            </ComboBox>
+                            <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="{l:T 'Gilt auch für die Aufnahme und die Einblendungen.'}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Startmenü -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'STARTMENÜ'}" />
+                            <ui:ToggleSwitch
+                                x:Name="StartMenuSwitch"
+                                Margin="0,4,0,0"
+                                Checked="StartMenuSwitch_Changed"
+                                Content="{l:T 'Clippy im Startmenü'}"
+                                Unchecked="StartMenuSwitch_Changed" />
+                            <TextBlock x:Name="StartMenuHint" Margin="0,6,0,0" Style="{StaticResource Hint}" />
                         </StackPanel>
                     </Border>
 
                     <!-- Betas per Häkchen (nur mit „Beta-Versionen bekommen“) -->
                     <Border x:Name="BetaCard" Style="{StaticResource Card}" Visibility="Collapsed">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="WELCHE BETAS WILLST DU HABEN?" />
-                            <TextBlock Style="{StaticResource Hint}" Text="Hak an, was du testen willst. Mehrere geht auch: dann baut GitHub eine Version mit allen zusammen (dauert ca. 10 Minuten). Nichts angehakt = normale Version." />
-                            <TextBlock x:Name="BetaListStatus" Style="{StaticResource Hint}" Text="Lade offene Betas …" />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'WELCHE BETAS WILLST DU HABEN?'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Hak an, was du testen willst. Mehrere geht auch: dann baut GitHub eine Version mit allen zusammen (dauert ca. 10 Minuten). Nichts angehakt = normale Version.'}" />
+                            <TextBlock x:Name="BetaListStatus" Style="{StaticResource Hint}" Text="{l:T 'Lade offene Betas …'}" />
                             <ItemsControl x:Name="BetaList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -682,7 +778,7 @@
                                             Background="{DynamicResource SiteWellBrush}"
                                             BorderBrush="{DynamicResource SiteSideBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8">
+                                            CornerRadius="{DynamicResource SiteCorner8}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
@@ -711,7 +807,7 @@
                                                     Padding="8,2"
                                                     VerticalAlignment="Top"
                                                     Background="{DynamicResource SiteFaceHoverBrush}"
-                                                    CornerRadius="4">
+                                                    CornerRadius="{DynamicResource SiteCorner4}">
                                                     <TextBlock FontSize="12" Foreground="{DynamicResource SiteMutedBrush}" Text="{Binding Tag}" />
                                                 </Border>
                                             </Grid>
@@ -737,7 +833,7 @@
                                     Margin="12,0,0,0"
                                     Appearance="Primary"
                                     Click="BetaInstall_Click"
-                                    Content="Installieren"
+                                    Content="{l:T 'Installieren'}"
                                     Icon="{ui:SymbolIcon ArrowDownload24}" />
                             </Grid>
 
@@ -760,17 +856,17 @@
 
                             <!-- Einmalig: GitHub-Schlüssel -->
                             <StackPanel x:Name="TokenPanel" Margin="0,16,0,0" Visibility="Collapsed">
-                                <TextBlock Style="{StaticResource CardTitle}" Text="EINMALIG: SCHLÜSSEL VON GITHUB" />
-                                <TextBlock Style="{StaticResource Hint}" Text="Damit Clippy für dich bei GitHub eine Kombi bauen lassen darf. Der Schlüssel kann nur Builds starten, sonst nichts. Er wird verschlüsselt nur auf deinem PC gespeichert." />
+                                <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'EINMALIG: SCHLÜSSEL VON GITHUB'}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Damit Clippy für dich bei GitHub eine Kombi bauen lassen darf. Der Schlüssel kann nur Builds starten, sonst nichts. Er wird verschlüsselt nur auf deinem PC gespeichert.'}" />
                                 <TextBlock Foreground="{DynamicResource SiteBoneBrush}" TextWrapping="Wrap">
-                                    1. Auf „Bei GitHub erstellen“ klicken (ist schon ausgefüllt)<LineBreak />
-                                    2. Bei „Repository access“ „Only select repositories“ und dann clip-manager auswählen<LineBreak />
-                                    3. Unten auf „Generate token“ klicken und den Schlüssel kopieren<LineBreak />
-                                    4. Hier einfügen und speichern</TextBlock>
+                                    <Run Text="{l:T '1. Auf „Bei GitHub erstellen“ klicken (ist schon ausgefüllt)'}" /><LineBreak />
+                                    <Run Text="{l:T '2. Bei „Repository access“ „Only select repositories“ und dann clip-manager auswählen'}" /><LineBreak />
+                                    <Run Text="{l:T '3. Unten auf „Generate token“ klicken und den Schlüssel kopieren'}" /><LineBreak />
+                                    <Run Text="{l:T '4. Hier einfügen und speichern'}" /></TextBlock>
                                 <ui:Button
                                     Margin="0,12,0,0"
                                     Click="TokenOpenGitHub_Click"
-                                    Content="Bei GitHub erstellen"
+                                    Content="{l:T 'Bei GitHub erstellen'}"
                                     Icon="{ui:SymbolIcon Open24}" />
                                 <PasswordBox x:Name="TokenBox" Margin="0,12,0,0" />
                                 <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
@@ -778,7 +874,7 @@
                                         x:Name="TokenSaveButton"
                                         Appearance="Primary"
                                         Click="TokenSave_Click"
-                                        Content="Speichern und bauen"
+                                        Content="{l:T 'Speichern und bauen'}"
                                         Icon="{ui:SymbolIcon Key24}" />
                                     <TextBlock x:Name="TokenStatusText" Margin="12,0,0,0" Style="{StaticResource Label}" TextWrapping="Wrap" />
                                 </StackPanel>
@@ -787,7 +883,7 @@
                                 x:Name="TokenRemoveButton"
                                 Margin="0,14,0,0"
                                 Click="TokenRemove_Click"
-                                Content="GitHub-Schlüssel entfernen"
+                                Content="{l:T 'GitHub-Schlüssel entfernen'}"
                                 Icon="{ui:SymbolIcon Delete24}"
                                 Visibility="Collapsed" />
                         </StackPanel>
@@ -796,8 +892,8 @@
                     <!-- FFmpeg -->
                     <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource CardTitle}" Text="FFMPEG UND GRAFIKKARTE" />
-                            <TextBlock Style="{StaticResource Hint}" Text="FFmpeg schneidet und komprimiert die Clips. Mit NVIDIA oder AMD geht der Export über die Grafikkarte deutlich schneller." />
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'FFMPEG UND GRAFIKKARTE'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'FFmpeg schneidet und komprimiert die Clips. Mit NVIDIA oder AMD geht der Export über die Grafikkarte deutlich schneller.'}" />
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" MinWidth="160" />
@@ -811,7 +907,7 @@
                                 </Grid.RowDefinitions>
                                 <TextBlock Style="{StaticResource Label}" Text="Status" />
                                 <TextBlock x:Name="FfmpegStatusText" Grid.Column="1" Style="{StaticResource Label}" TextWrapping="Wrap" />
-                                <TextBlock Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource Label}" Text="Pfad" />
+                                <TextBlock Grid.Row="1" Margin="0,8,0,0" Style="{StaticResource Label}" Text="{l:T 'Pfad'}" />
                                 <TextBlock
                                     x:Name="FfmpegPathText"
                                     Grid.Row="1"
@@ -829,13 +925,13 @@
                                     x:Name="CheckFfmpegButton"
                                     Margin="0,0,10,0"
                                     Click="CheckFfmpeg_Click"
-                                    Content="Erneut prüfen"
+                                    Content="{l:T 'Erneut prüfen'}"
                                     Icon="{ui:SymbolIcon ArrowClockwise24}" />
                                 <ui:Button
                                     Click="OpenLog_Click"
-                                    Content="Log-Ordner öffnen"
+                                    Content="{l:T 'Log-Ordner öffnen'}"
                                     Icon="{ui:SymbolIcon DocumentText24}"
-                                    ToolTip="Für die Fehlersuche: log.txt aus diesem Ordner an Claude schicken" />
+                                    ToolTip="{l:T 'Für die Fehlersuche: log.txt aus diesem Ordner an Claude schicken'}" />
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -852,20 +948,20 @@
                                 DockPanel.Dock="Left" />
                             <StackPanel>
                                 <TextBlock Style="{StaticResource CardTitle}" Text="CREDITS" />
-                                <TextBlock Style="{StaticResource Label}" Text="Der Name Clippy stammt von Yippie, das Logo von eyt.to." TextWrapping="Wrap" />
+                                <TextBlock Style="{StaticResource Label}" Text="{l:T 'Der Name Clippy stammt von Yippie, das Logo von eyt.to.'}" TextWrapping="Wrap" />
                                 <TextBlock
                                     Margin="0,10,0,0"
                                     Style="{StaticResource Hint}"
-                                    Text="Basiert auf Clippy von KevOnFire (github.com/KevOnFire/clip-manager)" />
-                                <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="Das Design kommt von eyt.to: Farben, Schrift, Hintergrund und Knöpfe." />
+                                    Text="{l:T 'Basiert auf Clippy von KevOnFire (github.com/KevOnFire/clip-manager)'}" />
+                                <TextBlock Margin="0,10,0,0" Style="{StaticResource Hint}" Text="{l:T 'Das Design kommt von eyt.to: Farben, Schrift, Hintergrund und Knöpfe.'}" />
                                 <TextBlock
                                     Margin="0,10,0,0"
                                     Style="{StaticResource Hint}"
-                                    Text="KI fürs Verfolgen: VitTrack aus dem OpenCV Zoo und SAM 2.1 von Meta (ONNX-Fassung von square-zero-labs), beide unter Apache-Lizenz 2.0." />
+                                    Text="{l:T 'KI fürs Verfolgen: VitTrack aus dem OpenCV Zoo und SAM 2.1 von Meta (ONNX-Fassung von square-zero-labs), beide unter Apache-Lizenz 2.0.'}" />
                                 <ui:Button
                                     Margin="0,18,0,4"
                                     Click="GitHub_Click"
-                                    Content="Clippy auf GitHub"
+                                    Content="{l:T 'Clippy auf GitHub'}"
                                     Icon="{ui:SymbolIcon Open24}"
                                     ToolTip="github.com/BobKabo/clip-manager" />
                             </StackPanel>
@@ -901,13 +997,12 @@
                         <StackPanel Orientation="Horizontal" />
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
-                <ListBoxItem Content="allgemein" Tag="SecGeneral" />
+                <ListBoxItem Content="{l:T 'allgemein'}" Tag="SecGeneral" />
                 <ListBoxItem Content="export" Tag="SecExport" />
-                <ListBoxItem Content="tonspuren" Tag="SecTracks" />
                 <ListBoxItem Content="design" Tag="SecDesign" />
-                <ListBoxItem Content="aufnahme" Tag="SecRecord" />
-                <ListBoxItem Content="einblendung" Tag="SecToast" />
-                <ListBoxItem Content="programm" Tag="SecApp" />
+                <ListBoxItem Content="{l:T 'aufnahme'}" Tag="SecRecord" />
+                <ListBoxItem Content="{l:T 'einblendung'}" Tag="SecToast" />
+                <ListBoxItem Content="{l:T 'programm'}" Tag="SecApp" />
             </ListBox>
             <Button
                 x:Name="LibraryButton"
@@ -915,7 +1010,7 @@
                 Click="Library_Click"
                 DockPanel.Dock="Right"
                 Style="{StaticResource TabButton}"
-                ToolTip="Zurück zu deinen Clips">
+                ToolTip="{l:T 'Zurück zu deinen Clips'}">
                 <StackPanel Orientation="Horizontal">
                     <Path
                         Margin="0,1,8,0"
@@ -927,7 +1022,7 @@
                 </StackPanel>
             </Button>
             <TextBlock x:Name="Prompt" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
-                <Run Foreground="{DynamicResource SiteBoneBrush}" Text="clippy" /><Run x:Name="PromptPath" Foreground="{DynamicResource SiteMutedBrush}" Text="/allgemein" /><Run Foreground="{DynamicResource SiteSignalBrush}" Text=" &gt;" />
+                <Run Foreground="{DynamicResource SiteBoneBrush}" Text="clippy" /><Run x:Name="PromptPath" Foreground="{DynamicResource SiteMutedBrush}" Text="{l:T '/allgemein'}" /><Run Foreground="{DynamicResource SiteSignalBrush}" Text=" &gt;" />
             </TextBlock>
         </DockPanel>
     </Grid>
