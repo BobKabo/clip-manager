@@ -392,7 +392,15 @@ if (Test-Path "$Programm/ClipManager.exe") {
     $clippy = Start-Process "$Programm/ClipManager.exe" -PassThru
     Pruefe (Warte { @(Get-ChildItem $daten -Filter 'library.kaputt-*.db').Count -eq 1 } 40) 'Kaputte Bibliothek liegt beiseite'
     Pruefe (Warte { @(Get-ChildItem $daten -Filter 'aufnahme.kaputt-*.json').Count -eq 1 } 10) 'Kaputte Aufnahme-Einstellungen auch'
-    Pruefe (Warte { $clippy.Refresh(); $clippy.MainWindowTitle -match 'Clippy|kaputt' -and (Test-Path "$daten/library.db") } 30) "Clippy startet trotzdem (Fenster: $($clippy.MainWindowTitle))"
+    # Die Meldung „konnte nicht gestartet werden“ heißt auch „Clippy“: Erst eine echte neue Datenbank zeigt, dass es weitergeht
+    $echt = {
+        try {
+            $datei = [IO.File]::Open("$daten/library.db", 'Open', 'Read', 'ReadWrite, Delete')
+            try { $kopf = [byte[]]::new(15); $n = $datei.Read($kopf, 0, 15); $n -eq 15 -and [Text.Encoding]::ASCII.GetString($kopf) -eq 'SQLite format 3' } finally { $datei.Dispose() }
+        } catch { $false }
+    }
+    Pruefe (Warte $echt 20) 'Eine neue, leere Bibliothek ist da'
+    Pruefe (Warte { $clippy.Refresh(); $clippy.MainWindowTitle -match 'Clippy|kaputt' } 30) "Clippy startet trotzdem (Fenster: $($clippy.MainWindowTitle))"
     Start-Sleep 6; Foto '5-kaputte-dateien'
     Pruefe (-not $clippy.HasExited) 'Und bleibt offen'
     if (-not $clippy.HasExited) { $clippy.Kill() }
