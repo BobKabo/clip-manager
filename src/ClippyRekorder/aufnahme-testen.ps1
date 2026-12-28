@@ -11,6 +11,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $minilog = "$env:LOCALAPPDATA/Clippy-eyt/mini-log.txt"
+# Die Aufnahme spricht wie Windows, auf GitHub also Englisch
 function Warnungen { return [regex]::Matches((Get-Content $minilog -Raw -ErrorAction SilentlyContinue) ?? '', 'Warnung: .+') | ForEach-Object Value }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
@@ -224,7 +225,7 @@ Pruefe (Warte { @(Warnungen).Count -ge 1 } 30) 'Pause vergessen: Warnung beim Sp
 Start-Sleep -Milliseconds 1500; Foto '6-warnung-pause'
 $browser = Start-Process "$Out/browser/firefox.exe" -PassThru -ArgumentList "-x 640 -y 360 $testbild"
 Start-Sleep 2; NachVorne $browser; Start-Sleep 2; $browser.Kill(); NachVorne $spiel; Start-Sleep 14
-Pruefe (@(Warnungen).Count -eq 1 -and @(Warnungen)[0] -match 'pausiert') "Und zwar nur einmal, auch nach dem Raus- und Reintabben ($(@(Warnungen) -join ', '))"
+Pruefe (@(Warnungen).Count -eq 1 -and @(Warnungen)[0] -match 'pausiert|paused') "Und zwar nur einmal, auch nach dem Raus- und Reintabben ($(@(Warnungen) -join ', '))"
 Pruefe ((Stand 'recorder') -eq 'paused') 'Die Pause bleibt dabei an'
 $spiel.Kill()
 [void] (Frage @{ cmd = 'pause'; on = $false })
@@ -305,8 +306,9 @@ Einstellungen 'game' 8 -6 30 480
 [void] (Frage @{ cmd = 'reload' })
 Pruefe (Warte { (Get-Content $minilog -Raw -ErrorAction SilentlyContinue) -cmatch 'NICHT auf: kein Bild von Mein Testspiel Teil 2' } 45) 'Bei „Nur das Spiel“ genauso'
 NachVorne $spiel
-Pruefe (Warte { @(Warnungen) -match 'Kein Bild von' } 40) 'Und beim Spielen kommt eine Warnung'
+Pruefe (Warte { @(Warnungen) -match 'Kein Bild von|No picture from' } 40) 'Und beim Spielen kommt eine Warnung'
 Start-Sleep -Milliseconds 1500; Foto '6-warnung-kein-bild'
+Start-Sleep 12; Pruefe (@(Warnungen).Count -eq 2) "Auch hier nur eine ($(@(Warnungen) -join ', '))"
 $spiel.Kill()
 
 # Virenscanner nimmt das Aufnahme-Programm weg und gibt es später zurück
