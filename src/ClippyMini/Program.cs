@@ -439,8 +439,13 @@ internal static unsafe class Program
         switch (signal.Event)
         {
             case ToastSignal.State:
-                Recorder.State = (signal.Text, signal.Game, signal.Title);
+                Recorder.State = (signal.Text, signal.Game, signal.Title, signal.NoPicture);
                 Recorder.StateChanged();
+                if (Recorder.HasNoPicture)
+                {
+                    Log.Write(Recorder.Describe());
+                }
+
                 Tray(1);
                 TrayMenu.Current?.Refresh();
                 break;
@@ -733,6 +738,7 @@ internal static unsafe class Program
 
         return Recorder.State.Name switch
         {
+            _ when Recorder.HasNoPicture => Dotted(ref _pauseIcon, "pause"),
             "capturing" or "ending" => Dotted(ref _recordIcon, "aufnahme"),
             "paused" or "obs" or "failed" => Dotted(ref _pauseIcon, "pause"),
             _ => _icon,
@@ -805,7 +811,7 @@ internal static unsafe class Program
         items.Add(new TrayItem(CmdAutostart, TrayIconKind.Power, L.T("Mit Windows starten"), On: config.Autostart));
         items.Add(new TrayItem(0));
         items.Add(new TrayItem(CmdQuit, TrayIconKind.Quit, Recorder.Wanted ? L.T("Beenden (auch die Aufnahme)") : L.T("Beenden")));
-        var dot = !Recorder.Wanted ? 0xFF4CC38Au : recording ? 0xFFFF4D52u : state is "paused" or "obs" or "failed" ? 0xFFF5B83Du : 0xFF8F8A96u;
+        var dot = !Recorder.Wanted ? 0xFF4CC38Au : Recorder.HasNoPicture ? 0xFFF5B83Du : recording ? 0xFFFF4D52u : state is "paused" or "obs" or "failed" ? 0xFFF5B83Du : 0xFF8F8A96u;
         return (items, Recorder.Wanted ? Recorder.Describe() : L.T("Aufnahme ist aus"), dot);
     }
 

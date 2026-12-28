@@ -234,6 +234,10 @@ public partial class RecordingPage : UserControl
             text = status.Error.Length > 0 ? status.Error : L.T("Die Aufnahme geht gerade nicht.");
             retry = true;
         }
+        else if (status is { NoPicture: true, ShowsDesktop: true })
+        {
+            text = L.F($"{status.Game} läuft, aber Clippy bekommt kein Bild davon. ") + L.T("Solange ist dein Desktop im Clip.");
+        }
         else if (status.NoPicture)
         {
             text = L.F($"{status.Game} läuft, aber Clippy bekommt kein Bild davon. ")

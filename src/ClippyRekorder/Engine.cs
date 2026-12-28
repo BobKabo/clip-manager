@@ -39,7 +39,7 @@ internal sealed class Engine
     private int _exitCode;
 
     /// <summary>Das weiß das Tray-Programm schon (für sein Symbol und das Menü).</summary>
-    private (nint Window, string State, string? Game, string Error) _told;
+    private (nint Window, string State, string? Game, string Error, string? NoPicture) _told;
     private nuint _clipKey, _pauseKey;
 
     private long _bufferSince, _retryAt;
@@ -710,11 +710,13 @@ internal sealed class Engine
         var error = _buffer is null ? _error : "";
         var state = starting ? "starting" : _paused ? "paused" : _obsRuns ? "obs" : error.Length > 0 ? "failed"
             : _buffer is not null ? hooked || !NeedsGame ? "capturing" : "ending" : "idle";
-        var told = (TrayLink.Window, state, hooked ? target?.Name : null, error);
+        // In der Pause sucht niemand nach dem Bild, dann stimmt auch nichts nicht
+        var noPicture = _games.IsWaitingLong && state is not ("paused" or "obs") ? target?.Name : null;
+        var told = (TrayLink.Window, state, hooked ? target?.Name : null, error, noPicture);
         if (told != _told)
         {
             _told = told;
-            TrayLink.Send("state", told.Item3, error, text: state);
+            TrayLink.Send("state", told.Item3, error, text: state, noPicture: noPicture);
         }
 
         _status.Write(
@@ -727,7 +729,7 @@ internal sealed class Engine
             ("mic", _buffer is null ? "idle" : _mic.State),
             ("recorder", state),
             ("game", target?.Name),
-            ("picture", target is null || hooked || !_games.IsWaitingLong ? 1 : 0),
+            ("picture", noPicture is null ? 1 : 0),
             ("source", _settings.Picture switch { Picture.Game => "game", Picture.Monitor => "monitor", _ => "gameOrMonitor" }),
             ("error", error),
             ("encoder", _buffer?.EncoderName),

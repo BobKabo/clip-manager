@@ -1,3 +1,4 @@
+using ClipManager.Core.Storage;
 using ClipManager.Core.Toast;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -68,12 +69,51 @@ public sealed class RecordingConfig
         }
     }
 
+    /// <summary>
+    /// Wie <see cref="Load"/>, aber eine kaputte Datei wird umbenannt: Sonst sähe es aus wie „noch nie eingerichtet“, und das nächste
+    /// Einrichten würde Mixer und Filter überschreiben.
+    /// </summary>
+    /// <param name="aside">Dort liegt die kaputte Datei jetzt, null = es gab keine.</param>
+    public static RecordingConfig? LoadOrSetAside(string path, DateTime now, out string? aside)
+    {
+        aside = null;
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            try
+            {
+                if (Parse(File.ReadAllText(path)) is { } config)
+                {
+                    return config;
+                }
+            }
+            catch (JsonException ex)
+            {
+                Log.Error("Aufnahme-Einstellungen sind kaputt", ex);
+            }
+
+            aside = BrokenFiles.SetAside(path, now);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Aufnahme-Einstellungen lesen", ex);
+        }
+
+        return null;
+    }
+
     /// <summary>Ein <c>null</c> in der Datei zählt wie „nicht angegeben“, dann gilt der Standard.</summary>
     public static RecordingConfig? Parse(string json)
     {
         var root = JsonNode.Parse(json);
         RemoveNulls(root);
-        return root.Deserialize<RecordingConfig>(Json);
+        var config = root.Deserialize<RecordingConfig>(Json);
+        config?.Hotkeys.DropDoubled();
+        return config;
     }
 
     private static void RemoveNulls(JsonNode? node)
@@ -133,6 +173,7 @@ public sealed class RecordingConfig
             (UnknownFullscreen, PauseWhenObsRuns, Clip.NameByGame) = (before.UnknownFullscreen, before.PauseWhenObsRuns, before.Clip.NameByGame);
             (OnlyWithGame, SaveGpu) = (before.OnlyWithGame, before.SaveGpu);
             Hotkeys.Pause = before.Hotkeys.Pause;
+            Hotkeys.DropDoubled();
         }
 
         return this;
@@ -319,6 +360,15 @@ public sealed class RecordingHotkeys
 {
     public RecordingHotkey? Clip { get; set; }
     public RecordingHotkey? Pause { get; set; }
+
+    /// <summary>Dieselbe Taste für beides hieße: Clip speichern und im selben Moment anhalten. Dann bleibt sie nur zum Clippen.</summary>
+    public void DropDoubled()
+    {
+        if (Clip?.IsSame(Pause) == true)
+        {
+            Pause = null;
+        }
+    }
 }
 
 public sealed class RecordingHotkey
@@ -332,6 +382,10 @@ public sealed class RecordingHotkey
 
     /// <summary>So steht die Taste auf der Tastatur („Ü“), null = aus dem Namen.</summary>
     public string? Label { get; set; }
+
+    /// <summary>Drückt man für beide dasselbe? Die Beschriftung zählt nicht.</summary>
+    public bool IsSame(RecordingHotkey? other) =>
+        Key.Length > 0 && other is not null && (Key, Ctrl, Shift, Alt, Win) == (other.Key, other.Ctrl, other.Shift, other.Alt, other.Win);
 
     [JsonIgnore]
     public string Text => (Win ? "Windows + " : "") + Obs.ObsHotkeys.Describe(Label ?? Obs.ObsHotkeys.LabelOf(Key), Ctrl, Shift, Alt);

@@ -43,6 +43,9 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     /// <summary>Kommt von Clippys eigener Aufnahme. Den Clip-Ton spielt dann das Mini-Programm, bei OBS macht das ein Skript.</summary>
     public bool FromRecorder { get; init; }
 
+    /// <summary>Nur bei <see cref="State"/>: Dieses Spiel läuft, aber die Aufnahme bekommt kein Bild davon. Leer = alles gut.</summary>
+    public string NoPicture { get; init; } = "";
+
     /// <summary>Fensterklasse des Mini-Programms, darüber finden es OBS-Skript, Clippy und der Installer.</summary>
     public const string WindowClass = AppIdentity.MiniWindowClass;
 
@@ -65,7 +68,7 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
         return new ToastSignal(name, Get("game"), Get("title"), Get("path"),
             int.TryParse(Get("seconds"), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) ? seconds : 0, Get("text"))
         {
-            FromRecorder = Get("source") == "clippy",
+            FromRecorder = Get("source") == "clippy", NoPicture = Get("nopicture"),
         };
     }
 

@@ -25,6 +25,9 @@ internal static unsafe class Recorder
     // Mit Adminrechten startet eine Windows-Aufgabe die Aufnahme. Das Programm selbst dürfen wir dann nicht anfassen, nur nachsehen, ob es da ist
     private static bool _viaTask, _seen, _taskFailed, _pauseAgain;
 
+    /// <summary>Das Programm fehlt, steht schon im Protokoll.</summary>
+    private static bool _missing;
+
     /// <summary>So lange darf die Aufgabe brauchen, bis die Aufnahme da ist.</summary>
     private const int TaskStartMs = 15000;
 
@@ -37,7 +40,7 @@ internal static unsafe class Recorder
     public static bool Wanted { get; private set; }
 
     /// <summary>Letzter gemeldeter Stand (capturing, idle, paused …) und das Spiel dazu.</summary>
-    public static (string Name, string Game, string Error) State { get; set; } = ("", "", "");
+    public static (string Name, string Game, string Error, string NoPicture) State { get; set; } = ("", "", "", "");
 
     /// <param name="doneMessage">Diese Nachricht bekommt das Fenster, wenn sich die Aufnahme beendet hat.</param>
     /// <returns>Wie <see cref="Launch"/>.</returns>
@@ -52,7 +55,7 @@ internal static unsafe class Recorder
     public static void Stop()
     {
         Wanted = false;
-        State = ("", "", "");
+        State = ("", "", "", "");
         var quit = OpenEventW(0x2, 0, "Local\\ClippyEytRekorderBeenden");
         if (quit != IntPtr.Zero)
         {
@@ -107,10 +110,18 @@ internal static unsafe class Recorder
 
         if (!File.Exists(Exe))
         {
-            Log.Write("Aufnahme fehlt: " + Exe);
-            State = ("failed", "", L.T("Das Aufnahme-Programm fehlt. Installier Clippy bitte neu."));
-            return 0;
+            // Vielleicht holt es der Virenscanner oder ein laufendes Update gleich zurück: weiter nachsehen
+            if (!_missing)
+            {
+                Log.Write("Aufnahme fehlt: " + Exe);
+            }
+
+            _missing = true;
+            State = ("failed", "", L.T("Das Aufnahme-Programm fehlt. Installier Clippy bitte neu."), "");
+            return Retry();
         }
+
+        _missing = false;
 
         // Nach einem Update ist die Kopie mit Adminrechten vielleicht zu alt, dann geht es normal weiter, bis man in Clippy einmal bestätigt hat
         if (!_taskFailed && ToastConfig.Load(ToastConfig.DefaultPath).RecordingAdmin && RecorderAdmin.IsReady(Path.GetDirectoryName(Exe)!) && LaunchTask())
@@ -129,7 +140,7 @@ internal static unsafe class Recorder
             if (CreateProcessW(Exe, p, IntPtr.Zero, IntPtr.Zero, 0, 0x08000020, IntPtr.Zero, Path.GetDirectoryName(Exe), &info, &process) == 0)
             {
                 Log.Write($"Aufnahme startet nicht: {Marshal.GetLastPInvokeError()}");
-                State = ("failed", "", L.T("Das Aufnahme-Programm lässt sich nicht starten. Blockiert es vielleicht der Virenschutz?"));
+                State = ("failed", "", L.T("Das Aufnahme-Programm lässt sich nicht starten. Blockiert es vielleicht der Virenschutz?"), "");
                 return Retry();
             }
         }
@@ -194,6 +205,7 @@ internal static unsafe class Recorder
         }
 
         Log.Write("Aufnahme mit Adminrechten beendet");
+        ForgetFailures();
         return Retry();
     }
 
@@ -287,24 +299,29 @@ internal static unsafe class Recorder
         _busy = 0;
 
         Log.Write($"Aufnahme beendet, Code 0x{code:X}");
+        ForgetFailures();
         if (State.Name == "paused")
         {
             return Retry();
         }
 
-        State = ("failed", "", State.Error.Length > 0 ? State.Error : L.T("Die Aufnahme hat sich beendet und startet gleich neu."));
+        State = ("failed", "", State.Error.Length > 0 ? State.Error : L.T("Die Aufnahme hat sich beendet und startet gleich neu."), "");
         return Retry();
     }
 
-    private static uint Retry()
+    /// <summary>
+    /// Lief sie eine Weile, war es kein Fehlstart. Nur aufrufen, wenn sie wirklich lief: Sonst zählt es nie bis <see cref="IsBroken"/>, und
+    /// niemand erfährt davon.
+    /// </summary>
+    private static void ForgetFailures()
     {
         if (Environment.TickCount64 - _started > 120000)
         {
             _failures = 0;
         }
-
-        return RetryMs[Math.Min(_failures++, RetryMs.Length - 1)];
     }
+
+    private static uint Retry() => RetryMs[Math.Min(_failures++, RetryMs.Length - 1)];
 
     /// <summary>Lief sie öfter hintereinander nicht an? Dann soll es der Nutzer einmal erfahren.</summary>
     public static bool IsBroken => _failures == 3;
@@ -376,9 +393,14 @@ internal static unsafe class Recorder
         return user;
     }
 
+    /// <summary>Ein Spiel läuft, aber es ist nicht im Bild (Anti-Cheat, läuft als Administrator).</summary>
+    public static bool HasNoPicture => State.Name is "idle" or "capturing" && State.NoPicture.Length > 0;
+
     /// <summary>So steht es im Menü und am Symbol neben der Uhr.</summary>
     public static string Describe() => State.Name switch
     {
+        "idle" when HasNoPicture => L.F($"Kein Bild von {State.NoPicture}"),
+        "capturing" when HasNoPicture => L.F($"Nimmt den Desktop auf, kein Bild von {State.NoPicture}"),
         "capturing" when State.Game.Length > 0 => L.F($"Nimmt {State.Game} auf"),
         "capturing" => L.T("Nimmt den Desktop auf"),
         "ending" => L.T("Spiel ist zu, letzter Clip geht noch"),

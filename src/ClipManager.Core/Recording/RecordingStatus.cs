@@ -17,6 +17,9 @@ public sealed record RecordingStatus
 
     /// <summary>Spiel da, aber OBS bekommt sein Bild nicht (Anti-Cheat, läuft als Administrator).</summary>
     public bool NoPicture { get; init; }
+
+    /// <summary>Spiel erkannt, im Bild ist aber (noch) der Desktop. Gibt es nur bei „Spiel, sonst Desktop“.</summary>
+    public bool ShowsDesktop { get; init; }
     public string Error { get; init; } = "";
     public string Encoder { get; init; } = "";
 
@@ -39,7 +42,7 @@ public sealed record RecordingStatus
     public double Fill(DateTimeOffset now) => Since is { } since && ClipSeconds > 0 ? Math.Clamp((now - since).TotalSeconds / ClipSeconds, 0, 1) : 0;
 
     /// <summary>Was gerade im Bild ist: das Spiel oder der Desktop.</summary>
-    public string What => Game.Length > 0 ? Game : "Desktop";
+    public string What => Game.Length > 0 && !ShowsDesktop ? Game : "Desktop";
 
     public string Headline => State switch
     {
@@ -47,6 +50,7 @@ public sealed record RecordingStatus
         "idle" when NoPicture => L.F($"Kein Bild von {Game}"),
         "idle" when Game.Length > 0 => L.F($"{Game} startet gerade …"),
         "idle" => L.T("Wartet auf ein Spiel"),
+        "capturing" when ShowsDesktop && NoPicture => L.F($"Nimmt den Desktop auf, kein Bild von {Game}"),
         "capturing" => L.F($"Nimmt auf: {What}"),
         "ending" => L.T("Spiel ist zu"),
         "paused" => L.T("Pausiert"),
@@ -70,7 +74,7 @@ public sealed record RecordingStatus
 
         return new RecordingStatus
         {
-            State = Get("recorder"), Game = Get("game"), NoPicture = Get("picture") == "0", Error = Get("error"), Encoder = Get("encoder"),
+            State = Get("recorder"), Game = Get("game"), NoPicture = Get("picture") == "0", ShowsDesktop = Get("recorder") == "capturing" && Get("state") == "idle", Error = Get("error"), Encoder = Get("encoder"),
             Since = Time("since"), ClipSeconds = (int)Number("length"), Saving = Get("saving") == "1",
             LastClip = Get("clip"), LastClipError = Get("cliperror"), LastClipAt = Time("cliptime"),
             IsAdmin = Get("admin") == "1",

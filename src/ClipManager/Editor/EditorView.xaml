@@ -983,7 +983,7 @@
                 ToolTip="{l:T 'Öffnet den Speichern-Dialog: in voller Qualität als Kopie, an einen anderen Ort oder Original ersetzen'}" />
             <ui:Button
                 x:Name="QuickSaveButton"
-                Margin="8,0,0,0"
+                Margin="32,0,0,0"
                 Click="QuickSave_Click"
                 Content="{l:T 'Original überschreiben'}"
                 Focusable="False"

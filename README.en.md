@@ -21,7 +21,7 @@ Press **F9** while playing and Clippy saves the last minute as a clip. Then cut 
 
 ## What Clippy can do
 
-- **Record:** one key saves the last 30 seconds to 5 minutes. Games are detected by themselves, with up to six audio tracks (everything mixed, game, mic, Discord, music, browser)
+- **Record:** one key saves the last seconds or minutes (adjustable from 5 seconds to 60 minutes). Games are detected by themselves, with up to six audio tracks (everything mixed, game, mic, Discord, music, browser)
 - **Find clips:** library with previews, filter by game, favorites, categories, search
 - **Edit:** cut, change the volume of single tracks, slow motion and time-lapse, zoom with AI tracking, text, boxes, blur, images, GIFs and sounds, VST3 plugins
 - **Share:** export to fit your Discord limit, send straight to a Discord channel, copy images or make GIFs

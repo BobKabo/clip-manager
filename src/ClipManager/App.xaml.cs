@@ -405,7 +405,7 @@ public partial class App : Application
                 Settings.NewClipsSince = DateTime.UtcNow;
                 SaveSettings();
             }
-            Db = new LibraryDb(Path.Combine(DataFolder, "library.db"));
+            Db = LibraryDb.OpenOrSetAside(Path.Combine(DataFolder, "library.db"), DateTime.Now, out var brokenLibrary);
 
             await Step(L.T("Zwischenspeicher vorbereiten …"), 25);
             DefaultCacheRoot = localDir;
@@ -452,6 +452,7 @@ public partial class App : Application
             }
 
             splash?.BeginExit();
+            await TellBrokenFilesAsync(brokenLibrary);
         }
         catch (Exception ex)
         {
@@ -463,6 +464,24 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown();
+        }
+    }
+
+    /// <summary>Etwas war kaputt und liegt jetzt beiseite. Nicht verschweigen: Sonst wundert man sich, wo die Sterne sind.</summary>
+    private static async Task TellBrokenFilesAsync(string? library)
+    {
+        if (library is not null)
+        {
+            await Dialogs.InfoAsync(L.T("Bibliothek war kaputt"),
+                L.T("Die Datei mit Favoriten, Schnitten, Namen und Kategorien ließ sich nicht mehr lesen. Clippy fängt damit leer an. Deine Videos sind alle noch da.\n\n")
+                + L.F($"Die alte Datei ist nicht gelöscht, sie liegt hier:\n{library}"));
+        }
+
+        if (Recording.OwnRecorder.BrokenConfig is { } recording)
+        {
+            await Dialogs.InfoAsync(L.T("Aufnahme-Einstellungen waren kaputt"),
+                L.T("Clippy konnte die Einstellungen der Aufnahme nicht mehr lesen. Schau bitte unter Einstellungen → Aufnahme nach und richte sie neu ein, sonst gibt es vielleicht keine Clips.\n\n")
+                + L.F($"Die alte Datei ist nicht gelöscht, sie liegt hier:\n{recording}"));
         }
     }
 
