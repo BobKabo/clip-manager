@@ -1563,6 +1563,8 @@
             </Border>
             <!-- GIF aus dieser Stelle: Karte über dem blauen Bereich im Filmstreifen (EditorView.Gif.cs) -->
             <editor:GifCard x:Name="GifPanel" Visibility="Collapsed" />
+            <!-- Sound fürs Discord-Soundboard: Karte über dem grünen Bereich (EditorView.Soundboard.cs) -->
+            <editor:SoundboardCard x:Name="SoundboardPanel" Visibility="Collapsed" />
         </Canvas>
     </Grid>
 </UserControl>

@@ -1631,9 +1631,10 @@ public partial class EditorView
         SelectOverlay(id);
         if (item.IsSound)
         {
-            // Sound: nur Bearbeiten (Karte) oder Löschen (Kev 13.12.2026)
+            // Sound: nur Bearbeiten (Karte) oder Löschen (Kev 13.12.2026), dazu Discord-Sound (eyt 28.12.2026)
             ShowMenu(
                 (L.T("Bearbeiten"), Wpf.Ui.Controls.SymbolRegular.Edit24, () => OpenSoundCard(id)),
+                SoundboardMenuItem(item.Range.Start, item.Range.End, soundId: id),
                 (L.F($"„{item.Label}“ löschen"), Wpf.Ui.Controls.SymbolRegular.Delete24, () =>
                 {
                     _timeline?.RemoveOverlay(id);
@@ -1707,6 +1708,7 @@ public partial class EditorView
                 (L.F($"Nur das behalten ({length})"), Wpf.Ui.Controls.SymbolRegular.ArrowStepIn24, () => _timeline?.KeepOnly(start, end)),
                 SpeedMenuItem(start, end),
                 GifMenuItem(start, end),
+                SoundboardMenuItem(start, end),
                 (L.T("Ab hier abspielen"), Wpf.Ui.Controls.SymbolRegular.Play24, () =>
                 {
                     Seek(start);
@@ -1720,6 +1722,7 @@ public partial class EditorView
             (L.F($"Nur das behalten ({length})"), Wpf.Ui.Controls.SymbolRegular.ArrowStepIn24, () => _timeline?.KeepOnly(start, end)),
             SpeedMenuItem(start, end),
             GifMenuItem(start, end),
+            SoundboardMenuItem(start, end),
             (L.T("Box hier einfügen"), Wpf.Ui.Controls.SymbolRegular.RectangleLandscape24, () => AddOverlay(OverlayKind.Box, start, end)),
             (L.T("Kreis hier einfügen"), Wpf.Ui.Controls.SymbolRegular.Oval24, () => AddOverlay(OverlayKind.Ellipse, start, end)),
             (L.T("Unschärfe hier einfügen"), Wpf.Ui.Controls.SymbolRegular.Blur24, () => AddOverlay(OverlayKind.Blur, start, end)),

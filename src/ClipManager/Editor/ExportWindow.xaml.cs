@@ -751,7 +751,7 @@ public partial class ExportWindow : FluentWindow
 
     private sealed record TargetItem(DiscordTier? Tier, string Label);
 
-    private static void DeleteFile(string? path)
+    internal static void DeleteFile(string? path)
     {
         if (path == null)
         {

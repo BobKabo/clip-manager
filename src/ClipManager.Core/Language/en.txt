@@ -5023,3 +5023,87 @@ Starte ein Spiel und drück {0}, dann ist hier dein erster Clip.
 
 Starte ein Spiel. „Clip speichern“ findest du mit einem Rechtsklick auf das Symbol neben der Uhr.
 = Start a game. You'll find “Save clip” by right-clicking the icon next to the clock.
+
+An dieser Stelle ist nichts zu hören. Nimm eine andere Stelle oder einen anderen Ton.
+= There is nothing to hear in this part. Pick another part or another sound source.
+
+Als Discord-Sound … ({0})
+= As Discord sound … ({0})
+
+Nur {0}
+= Only {0}
+
+Nur „{0}“
+= Only “{0}”
+
+Alles, was man hört
+= Everything you hear
+
+FFmpeg wurde nicht gefunden. Ohne FFmpeg geht kein Discord-Sound (siehe Einstellungen).
+= FFmpeg was not found. Discord sounds need FFmpeg (see Settings).
+
+Der Sound hat nicht geklappt.\n\n{0}
+= The sound didn't work.\n\n{0}
+
+Der Sound liegt nicht mehr im Zwischenspeicher. Mach ihn über „Nochmal anpassen“ einfach neu.
+= The sound is no longer in the cache. Just make it again with “Adjust again”.
+
+Abspielen ging nicht. Speichern geht trotzdem.
+= Playing didn't work. You can still save it.
+
+Discord-Sound speichern
+= Save Discord sound
+
+Discord erlaubt höchstens {0:0.0} s. Clippy bleibt knapp darunter, damit es sicher passt.
+= Discord allows {0:0.0} s at most. Clippy stays just below that so it always fits.
+
+Mache Sound …
+= Making sound …
+
+Hier ist alles rausgeschnitten
+= Everything here is cut out
+
+{0} zu lang
+= {0} too long
+
+Passt fürs Soundboard
+= Fits the soundboard
+
+Auf {0} kürzen
+= Shorten to {0}
+
+Sound machen
+= Make sound
+
+Sound fürs Discord-Soundboard
+= Sound for the Discord soundboard
+
+Was im Sound zu hören ist
+= What you hear in the sound
+
+So heißt die Datei. Discord erlaubt 2 bis 32 Zeichen.
+= The name of the file. Discord allows 2 to 32 characters.
+
+Anfang 0,1 s früher
+= Start 0.1 s earlier
+
+Anfang 0,1 s später
+= Start 0.1 s later
+
+Ende 0,1 s früher
+= End 0.1 s earlier
+
+Ende 0,1 s später
+= End 0.1 s later
+
+oder den grünen Bereich im Filmstreifen ziehen
+= or drag the green area in the filmstrip
+
+Clippy gleicht die Lautstärke an. Ist jemand anderes zu hören? Frag kurz, ob das okay ist.
+= Clippy evens out the volume. Is someone else in it? Quickly ask if they are okay with it.
+
+So kommt er ins Soundboard: speichern, dann in Discord unter Servereinstellungen → Soundboard hochladen. Dafür brauchst du auf dem Server das Recht, Sounds hinzuzufügen.
+= To get it on the soundboard: save it, then upload it in Discord under Server Settings → Soundboard. You need permission to add sounds on that server.
+
+Stopp
+= Stop

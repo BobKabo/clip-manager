@@ -80,6 +80,13 @@ public partial class EditorView
         TimelineView.Rendered += (_, _) => QueuePositionGif();
         TimelineView.GifRangeChanged += (_, range) =>
         {
+            if (_soundboardOpen)
+            {
+                _soundboardAnchor = Middle(range);
+                SetSoundboardRange(range);
+                return;
+            }
+
             _gifAnchor = Middle(range);
             SetGifRange(range);
         };
@@ -114,6 +121,7 @@ public partial class EditorView
 
         // Die anderen Karten sitzen an derselben Stelle.
         SetPlaying(false);
+        CloseSoundboard();
         HideStillCard();
         SelectZoom(null);
         SelectOverlay(null);
@@ -143,7 +151,7 @@ public partial class EditorView
         }
 
         _gifOpen = false;
-        TimelineView.GifRange = null;
+        ShowStripRange();
         Motion.FadeOut(GifPanel, done: UpdateGifVisibility);
     }
 
@@ -153,6 +161,7 @@ public partial class EditorView
     /// </summary>
     private void YieldGif()
     {
+        YieldSoundboard();
         if (!_gifOpen)
         {
             return;
@@ -172,7 +181,7 @@ public partial class EditorView
     private void UpdateGifVisibility()
     {
         GifPanel.Visibility = _gifOpen && !IsFullscreen ? Visibility.Visible : Visibility.Collapsed;
-        TimelineView.GifRange = _gifOpen ? _gifRange : null;
+        ShowStripRange();
         PositionGif();
     }
 

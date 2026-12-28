@@ -70,6 +70,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         InitSounds();
         InitStills();
         InitGif();
+        InitSoundboard();
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _saveTimer.Tick += (_, _) => FlushEdits();
 
@@ -1255,6 +1256,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         OnZoomsChanged();
         OnEffectsChanged();
         OnGifTimelineChanged();
+        OnSoundboardTimelineChanged();
 
         // Speichern gebündelt (beim Ziehen kommen viele Änderungen pro Sekunde).
         _editsDirty = true;
@@ -1415,6 +1417,11 @@ public partial class EditorView : System.Windows.Controls.UserControl
             case Key.Escape when _gifOpen:
                 CloseGif();
                 break;
+            case Key.Escape when _soundboardOpen && SoundboardPanel.CloseSourceList():
+                break;
+            case Key.Escape when _soundboardOpen:
+                CloseSoundboard();
+                break;
             default:
                 e.Handled = false;
                 break;
@@ -1481,6 +1488,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
         UpdateSeekSlider(Position);
         GifButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         UpdateGifVisibility();
+        UpdateSoundboardVisibility();
         PositionStillCard();
         FullscreenRequested?.Invoke(this, on);
     }
@@ -1632,6 +1640,7 @@ public partial class EditorView : System.Windows.Controls.UserControl
                 : default,
             (L.F($"Aus dem ganzen Clip rausschneiden ({length})"), Wpf.Ui.Controls.SymbolRegular.Cut24, () => _timeline?.RemoveRange(start, end)),
             SpeedMenuItem(start, end),
+            SoundboardMenuItem(start, end, track),
             (L.T("Ab hier abspielen"), Wpf.Ui.Controls.SymbolRegular.Play24, () =>
             {
                 Seek(start);
@@ -1951,6 +1960,8 @@ public partial class EditorView : System.Windows.Controls.UserControl
         _stillTimer.Stop();
         _stillCts?.Cancel();
         _gifCts?.Cancel();
+        _soundboardCts?.Cancel();
+        StopSoundboardPlayback();
         WatchMonitor(false);
         SetFullscreen(false);
         if (_timeline != null)
