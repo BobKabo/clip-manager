@@ -290,6 +290,7 @@ Grundregel: Alles, was sich ohne Fenster testen lässt, gehört nach `ClipManage
 | Tonspuren als WAV (Cache, 3 Tage seit letzter Nutzung, höchstens `AudioCacheMaxGb`, Standard 5 GB) | `%LocalAppData%\Clippy-eyt\audio\` (oder eigener Ordner `CacheFolder`) |
 | Zwischen-Exporte, Standbilder und GIFs (2 Tage) | `%TEMP%\Clippy-eyt\Export\` |
 | Fehler-Log | `%LocalAppData%\Clippy-eyt\log.txt` |
+| Kaputte `library.db` oder `aufnahme.json`, beim Start beiseitegelegt statt überschrieben (`BrokenFiles`) | gleicher Ordner, `library.kaputt-<Zeit>.db`, `aufnahme.kaputt-<Zeit>.json` |
 | Eingebaute Aufnahme: Einstellungen, Stand und Protokoll | `%AppData%\Clippy-eyt\aufnahme.json`, `aufnahme-stand.txt`, `%LocalAppData%\Clippy-eyt\aufnahme\protokoll.txt`, Clips in `Videos\Clippy` |
 | Exporte (Standard) | `Videos\Clip Manager Exporte` |
 

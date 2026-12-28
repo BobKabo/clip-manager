@@ -2470,8 +2470,8 @@ Speichern unter …
 Original überschreiben
 = Overwrite original
 
-Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb)
-= Quick save without asking: the original is replaced by the cut clip (full quality, the old original goes to the Recycle Bin)
+Schnellspeichern ohne Nachfrage: das Original wird durch den geschnittenen Clip ersetzt (volle Qualität, altes Original landet im Papierkorb). Alle Tonspuren werden dabei zu einer gemischt.
+= Quick save without asking: the original is replaced by the cut clip (full quality, the old original goes to the Recycle Bin). All audio tracks are mixed into one.
 
 Alles vor dem Abspielkopf fällt weg
 = Drops everything before the playhead
