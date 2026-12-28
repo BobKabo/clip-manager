@@ -34,6 +34,9 @@ public sealed record RecordingStatus
     public bool IsAdmin { get; init; }
     public GameAudioStatus Audio { get; init; } = GameAudioStatus.Unknown;
 
+    /// <summary>Gerade ordentlich beendet, zum Beispiel für neue Ton-Einstellungen. Meist ist sie gleich wieder da.</summary>
+    public bool JustClosed { get; init; }
+
     public bool IsRunning => State != "closed";
 
     public bool CanSave => State is "capturing" or "ending" && !Saving;
@@ -44,20 +47,10 @@ public sealed record RecordingStatus
     /// <summary>Was gerade im Bild ist: das Spiel oder der Desktop.</summary>
     public string What => Game.Length > 0 && !ShowsDesktop ? Game : "Desktop";
 
-    public string Headline => State switch
-    {
-        "starting" => L.T("Aufnahme startet …"),
-        "idle" when NoPicture => L.F($"Kein Bild von {Game}"),
-        "idle" when Game.Length > 0 => L.F($"{Game} startet gerade …"),
-        "idle" => L.T("Wartet auf ein Spiel"),
-        "capturing" when ShowsDesktop && NoPicture => L.F($"Nimmt den Desktop auf, kein Bild von {Game}"),
-        "capturing" => L.F($"Nimmt auf: {What}"),
-        "ending" => L.T("Spiel ist zu"),
-        "paused" => L.T("Pausiert"),
-        "obs" => L.T("Pausiert, OBS läuft"),
-        "failed" => L.T("Aufnahme geht gerade nicht"),
-        _ => L.T("Aufnahme ist aus"),
-    };
+    public Toast.RecorderMood Mood => Toast.RecorderWords.MoodOf(State, NoPicture);
+
+    public string Headline => State == "idle" && !NoPicture && Game.Length > 0 ? L.F($"{Game} startet gerade …")
+        : Toast.RecorderWords.Headline(State, ShowsDesktop ? "" : Game, NoPicture ? Game : "");
 
     public static RecordingStatus Parse(string? text, DateTimeOffset now)
     {
@@ -74,7 +67,7 @@ public sealed record RecordingStatus
 
         return new RecordingStatus
         {
-            State = Get("recorder"), Game = Get("game"), NoPicture = Get("picture") == "0", ShowsDesktop = Get("recorder") == "capturing" && Get("state") == "idle", Error = Get("error"), Encoder = Get("encoder"),
+            State = Get("recorder"), JustClosed = Get("recorder") == "closed", Game = Get("game"), NoPicture = Get("picture") == "0", ShowsDesktop = Get("recorder") == "capturing" && Get("state") == "idle", Error = Get("error"), Encoder = Get("encoder"),
             Since = Time("since"), ClipSeconds = (int)Number("length"), Saving = Get("saving") == "1",
             LastClip = Get("clip"), LastClipError = Get("cliperror"), LastClipAt = Time("cliptime"),
             IsAdmin = Get("admin") == "1",

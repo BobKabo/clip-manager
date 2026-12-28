@@ -402,21 +402,11 @@ internal static unsafe class Recorder
         return user;
     }
 
-    /// <summary>Ein Spiel läuft, aber es ist nicht im Bild (Anti-Cheat, läuft als Administrator).</summary>
-    public static bool HasNoPicture => State.Name is "idle" or "capturing" && State.NoPicture.Length > 0;
+    public static RecorderMood Mood => RecorderWords.MoodOf(State.Name, State.NoPicture.Length > 0);
 
-    /// <summary>So steht es im Menü und am Symbol neben der Uhr.</summary>
-    public static string Describe() => State.Name switch
-    {
-        "idle" when HasNoPicture => L.F($"Kein Bild von {State.NoPicture}"),
-        "capturing" when HasNoPicture => L.F($"Nimmt den Desktop auf, kein Bild von {State.NoPicture}"),
-        "capturing" when State.Game.Length > 0 => L.F($"Nimmt {State.Game} auf"),
-        "capturing" => L.T("Nimmt den Desktop auf"),
-        "ending" => L.T("Spiel ist zu, letzter Clip geht noch"),
-        "idle" => L.T("Wartet auf ein Spiel"),
-        "paused" => L.T("Aufnahme pausiert"),
-        "obs" => L.T("Pausiert, solange OBS läuft"),
-        "failed" => L.T("Aufnahme geht gerade nicht"),
-        _ => L.T("Aufnahme startet …"),
-    };
+    /// <summary>So steht es im Menü und am Symbol neben der Uhr, mit denselben Worten wie in Clippy.</summary>
+    public static string Describe() => RecorderWords.Headline(State.Name, State.Game, State.NoPicture);
+
+    /// <summary>Soll laufen, tut es aber nicht, und der nächste Versuch kommt erst später.</summary>
+    public static bool IsDown => Wanted && _process == IntPtr.Zero && !_viaTask;
 }

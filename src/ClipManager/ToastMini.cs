@@ -221,6 +221,9 @@ public static class ToastMini
         return config;
     }
 
+    /// <summary>Läuft die Aufnahme gerade nicht, soll das Mini-Programm es sofort nochmal versuchen.</summary>
+    public static void RetryRecorder() => Send(new ToastSignal(ToastSignal.Config));
+
     private static bool Send(ToastSignal signal)
     {
         var window = FindWindowW(ToastSignal.WindowClass, null);

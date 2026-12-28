@@ -180,6 +180,15 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <ui:ToggleSwitch x:Name="WarnSwitch" DockPanel.Dock="Right" AutomationProperties.Name="{l:T 'Warnen, wenn etwas nicht aufgenommen wird'}" />
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource RowLabel}" Text="{l:T 'Warnen, wenn etwas nicht aufgenommen wird'}" />
+                                    <TextBlock Style="{StaticResource RowValue}" Text="{l:T 'Ton und rote Einblendung, wenn beim Spielen nichts aufgenommen wird oder dein Mikro lange still ist.'}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- Schritt 4: Fertig -->

@@ -47,6 +47,28 @@ internal static class OwnRecorder
 
     public static RecordingStatus Status() => RecordingStatus.Read(Path.Combine(DataFolder, RecordingStatus.FileName), DateTimeOffset.UtcNow);
 
+    private static DateTime _expected = DateTime.UtcNow;
+
+    /// <summary>Gerade eingeschaltet oder neu versucht: Sie darf jetzt einen Moment brauchen.</summary>
+    public static void ExpectStart() => _expected = DateTime.UtcNow;
+
+    /// <summary>Der Stand für die Anzeige, überall derselbe.</summary>
+    public static RecordingHealth Health(RecordingStatus? status = null) => RecordingHealth.Of(IsOn, IsAvailable, status ?? Status(), DateTime.UtcNow - _expected);
+
+    /// <summary>Nochmal versuchen, egal was davon gerade nicht läuft.</summary>
+    public static void Retry()
+    {
+        ExpectStart();
+        if (!ToastMini.IsRunning)
+        {
+            ToastMini.Start();
+            return;
+        }
+
+        ToastMini.RetryRecorder();
+        _ = Link?.SendAsync("retry");
+    }
+
     /// <summary>Beim Start von Clippy: einmal übernehmen, was in der ersten eingebauten Aufnahme (bis v0.29) eingestellt war.</summary>
     public static void TakeOverOldSettings()
     {
@@ -159,6 +181,7 @@ internal static class OwnRecorder
             c.Enabled = toast ?? c.Enabled;
         });
         _isOn = true;
+        ExpectStart();
         Log.Info("Aufnahme: eingeschaltet");
         Switched?.Invoke();
     }

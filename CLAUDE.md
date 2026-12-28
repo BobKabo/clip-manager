@@ -59,6 +59,10 @@ Leuchtringen, Mica, Dock, Runden und Farbverläufen auf Rändern sind überholt,
     abgeschnittene ergänzt `AppSettings.TrackNameOf` aus den Spurnamen.
   - Absicherung: `ClippyMini` fragt alle 30 s nach und startet neu; VST-Filter, die zweimal abstürzen, bleiben aus (`VstGuard`). Beenden immer erst `ClippyMini --beenden`,
     dann `ClippyRekorder --beenden`. Mit Adminrechten (Standard aus): `AdminSetup` kopiert die Aufnahme nach `%ProgramFiles%\Clippy eyt Aufnahme` und legt eine Windows-Aufgabe an.
+  - **Ehrlicher Stand** (28.12.2026): Clippy fragt nur `OwnRecorder.Health()` (`Core/Recording/RecordingHealth`), die Worte dazu stehen in `Core/Toast/RecorderWords`
+    und gelten auch für das Symbol neben der Uhr. Eingeschaltet, aber tot = rot nach spätestens 25 s, nie „Aufnahme ist aus“.
+    Beim Spielen ohne Aufnahme (Pause, OBS, kein Bild, Fehler) schickt die Aufnahme `event=standstill` (`WarnWatch`, höchstens einmal pro Spielstart, nur bei sicher
+    erkannten Spielen), das Mini-Programm zeigt es rot mit Ton (`ToastConfig.WarnEnabled`, ab Werk an). Ist statt des Spiels der Desktop im Clip, warnt nichts, es steht nur da.
   - Einstellungen der ersten Aufnahme (bis v0.29, `rekorder\einstellungen.json`) übernimmt `RecordingMigration` beim ersten Start.
   - Test unter Windows: Workflow „Aufnahme-Test“ (`aufnahme.yml`, `aufnahme-testen.ps1`), läuft in PRs, die daran etwas ändern. Seite ansehen geht unter Wine mit leeren
     Dateien `ClippyMini.exe` und `rekorder\ClippyRekorder.exe`.

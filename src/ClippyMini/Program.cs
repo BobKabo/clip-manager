@@ -395,6 +395,13 @@ internal static unsafe class Program
         var wanted = ToastConfig.Load(ToastConfig.DefaultPath).Recording;
         if (wanted == Recorder.Wanted)
         {
+            if (Recorder.IsDown)
+            {
+                // „Nochmal versuchen“ in Clippy: nicht erst den nächsten Versuch abwarten
+                KillTimer(_window, TimerRecorder);
+                RetryRecorder(Recorder.Launch());
+            }
+
             return;
         }
 
@@ -441,7 +448,7 @@ internal static unsafe class Program
             case ToastSignal.State:
                 Recorder.State = (signal.Text, signal.Game, signal.Title, signal.NoPicture);
                 Recorder.StateChanged();
-                if (Recorder.HasNoPicture)
+                if (Recorder.State.NoPicture.Length > 0)
                 {
                     Log.Write(Recorder.Describe());
                 }
@@ -452,10 +459,34 @@ internal static unsafe class Program
             case ToastSignal.Problem:
                 Balloon(L.T("Die Aufnahme läuft nicht"), signal.Text);
                 break;
+            case ToastSignal.Standstill:
+                WarnStandstill(signal);
+                break;
             case ToastSignal.ClipError:
                 ClipFailed(signal.Text);
                 break;
         }
+    }
+
+    /// <summary>Man spielt, und nichts wird aufgenommen. Im exklusiven Vollbild sieht man die Einblendung nicht, dann bleibt der Ton.</summary>
+    private static void WarnStandstill(ToastSignal signal)
+    {
+        Log.Write("Warnung: " + signal.Text);
+        var config = ToastConfig.Load(ToastConfig.DefaultPath);
+        if (!config.WarnEnabled)
+        {
+            return;
+        }
+
+        ClipSound.Failed();
+        if (config.Paused)
+        {
+            Balloon(L.T("Clippy nimmt NICHT auf"), signal.Text);
+            return;
+        }
+
+        Next.Clear();
+        Play(config.ForAlarm(L.T("Nimmt NICHT auf")), signal.Text, signal.Title);
     }
 
     private static void ClipFailed(string reason)
@@ -736,11 +767,10 @@ internal static unsafe class Program
             return _icon;
         }
 
-        return Recorder.State.Name switch
+        return Recorder.Mood switch
         {
-            _ when Recorder.HasNoPicture => Dotted(ref _pauseIcon, "pause"),
-            "capturing" or "ending" => Dotted(ref _recordIcon, "aufnahme"),
-            "paused" or "obs" or "failed" => Dotted(ref _pauseIcon, "pause"),
+            RecorderMood.Recording => Dotted(ref _recordIcon, "aufnahme"),
+            RecorderMood.NotRecording => Dotted(ref _pauseIcon, "pause"),
             _ => _icon,
         };
     }
@@ -811,7 +841,12 @@ internal static unsafe class Program
         items.Add(new TrayItem(CmdAutostart, TrayIconKind.Power, L.T("Mit Windows starten"), On: config.Autostart));
         items.Add(new TrayItem(0));
         items.Add(new TrayItem(CmdQuit, TrayIconKind.Quit, Recorder.Wanted ? L.T("Beenden (auch die Aufnahme)") : L.T("Beenden")));
-        var dot = !Recorder.Wanted ? 0xFF4CC38Au : Recorder.HasNoPicture ? 0xFFF5B83Du : recording ? 0xFFFF4D52u : state is "paused" or "obs" or "failed" ? 0xFFF5B83Du : 0xFF8F8A96u;
+        var dot = !Recorder.Wanted ? 0xFF4CC38Au : Recorder.Mood switch
+        {
+            RecorderMood.Recording => 0xFFFF4D52u,
+            RecorderMood.NotRecording => 0xFFF5B83Du,
+            _ => 0xFF8F8A96u,
+        };
         return (items, Recorder.Wanted ? Recorder.Describe() : L.T("Aufnahme ist aus"), dot);
     }
 
@@ -937,7 +972,7 @@ internal static unsafe class Program
                     {
                         StartSignal(signal);
                     }
-                    else if (signal.Event is ToastSignal.State or ToastSignal.Problem or ToastSignal.ClipError)
+                    else if (signal.Event is ToastSignal.State or ToastSignal.Problem or ToastSignal.Standstill or ToastSignal.ClipError)
                     {
                         RecorderSignal(signal);
                     }

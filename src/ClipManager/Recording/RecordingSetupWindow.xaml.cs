@@ -41,6 +41,7 @@ public partial class RecordingSetupWindow : FluentWindow
     private string _clipSound;
     private int _step;
     private bool _applying;
+    private bool _warned;
 
     // Mikro-Test
     private MicTest? _mic;
@@ -94,6 +95,7 @@ public partial class RecordingSetupWindow : FluentWindow
         _clipSound = _before is null ? ObsScripts.ClipSound(ObsScripts.DefaultTarget) : mini.ClipSound;
         FillSounds();
         ToastSwitch.IsChecked = mini.Enabled;
+        WarnSwitch.IsChecked = _warned = _before is null || mini.WarnEnabled;
 
         _filled = true;
         _micTimer.Tick += (_, _) => ShowMic();
@@ -422,6 +424,7 @@ public partial class RecordingSetupWindow : FluentWindow
 
             // Fällt eine Spur weg, rutschen im Editor auch Farbe und an/aus mit auf. Bei einem zweiten Versuch ist das schon passiert
             OwnRecorder.Use(Build(App.Settings.RemoveTrack));
+            var fresh = _before is null;
             _before = OwnRecorder.Config!.Copy();
             var toast = ToastSwitch.IsChecked == true;
             if (OwnRecorder.IsOn)
@@ -432,6 +435,14 @@ public partial class RecordingSetupWindow : FluentWindow
             {
                 // Einblendung und Aufnahme zusammen ändern: Ginge erst die Einblendung aus, würde sich das Mini-Programm beenden
                 OwnRecorder.TurnOn(_clipSound, null, toast);
+            }
+
+            var warn = WarnSwitch.IsChecked == true;
+            if (fresh || warn != _warned)
+            {
+                // Wer schon eingerichtet war und hier nichts ändert, behält seine eigene Wahl beim Mikro
+                ToastMini.Change(c => (c.WarnEnabled, c.MicEnabled) = (warn, warn));
+                _warned = warn;
             }
 
             Applied = true;

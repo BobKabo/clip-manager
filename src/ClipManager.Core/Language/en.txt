@@ -4963,3 +4963,63 @@ Aufnahme-Einstellungen waren kaputt
 
 Clippy konnte die Einstellungen der Aufnahme nicht mehr lesen. Schau bitte unter Einstellungen → Aufnahme nach und richte sie neu ein, sonst gibt es vielleicht keine Clips.\n\n
 = Clippy could no longer read the recording settings. Please check Settings → Recording and set it up again, otherwise there may be no clips.\n\n
+
+Nimmt NICHT auf: kein Bild von {0}
+= NOT recording: no picture from {0}
+
+Bereit, wartet auf ein Spiel
+= Ready, waiting for a game
+
+Nimmt NICHT auf: pausiert
+= NOT recording: paused
+
+Nimmt NICHT auf: OBS läuft
+= NOT recording: OBS is running
+
+Nimmt NICHT auf: Aufnahme läuft nicht
+= NOT recording: recorder isn't running
+
+Nimmt NICHT auf
+= NOT recording
+
+Clippy nimmt NICHT auf
+= Clippy is NOT recording
+
+Clippy nimmt gerade NICHT auf
+= Clippy is NOT recording right now
+
+Die Aufnahme antwortet nicht.
+= The recording doesn't respond.
+
+Du hast die Aufnahme pausiert.
+= You paused the recording.
+
+Solange OBS läuft, überlässt Clippy ihm das Spiel.
+= While OBS is running, Clippy leaves the game to it.
+
+{0} läuft, aber Clippy bekommt kein Bild davon.
+= {0} is running, but Clippy gets no picture from it.
+
+Beim Spielen warnen, wenn Clippy nicht aufnimmt
+= Warn me while playing if Clippy isn't recording
+
+Zum Beispiel, wenn du die Pause vergessen hast oder kein Bild vom Spiel ankommt. Kurzer Ton und rote Einblendung, höchstens einmal pro Spielstart.
+= For example if you forgot the pause or no picture arrives from the game. A short sound and a red overlay, at most once per game start.
+
+Warnen, wenn etwas nicht aufgenommen wird
+= Warn me if something isn't recorded
+
+Ton und rote Einblendung, wenn beim Spielen nichts aufgenommen wird oder dein Mikro lange still ist.
+= Sound and red overlay if nothing is recorded while you play or your mic stays silent for long.
+
+Bereit
+= Ready
+
+Aufnahme ansehen
+= View recording
+
+Starte ein Spiel und drück {0}, dann ist hier dein erster Clip.
+= Start a game and press {0}, then your first clip shows up here.
+
+Starte ein Spiel. „Clip speichern“ findest du mit einem Rechtsklick auf das Symbol neben der Uhr.
+= Start a game. You'll find “Save clip” by right-clicking the icon next to the clock.

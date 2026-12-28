@@ -28,6 +28,7 @@ internal sealed class Engine
     private readonly Mixer _mixer = new();
     private readonly GameWatch _games = new();
     private readonly MicWatch _mic = new();
+    private readonly WarnWatch _warn = new();
     private readonly Usage _usage = new();
     private readonly List<(string Path, string Game, long Until)> _renames = [];
 
@@ -534,8 +535,13 @@ internal sealed class Engine
 
             _scene.ShowMonitor(!(_games.IsHooked && _scene.Game != 0) && (_buffer is not null || !NeedsGame || _games.IsHooked));
         }
+        else
+        {
+            _games.LookOnly(_settings);
+        }
 
         Update();
+        WarnIfStandingStill(now);
         if (_buffer is not null)
         {
             if (_games.Announce(now) is { } started)
@@ -545,6 +551,32 @@ internal sealed class Engine
 
             SendMic(_mic.Check(_mixer.Microphones, now));
         }
+    }
+
+    /// <summary>Man spielt, aber es gäbe keinen Clip: einmal pro Spielstart Bescheid sagen, solange man noch etwas ändern kann.</summary>
+    private void WarnIfStandingStill(long now)
+    {
+        if (_testUntil > 0)
+        {
+            return;
+        }
+
+        var why = _paused || _obsRuns ? Standstill.OnHold
+            : _buffer is null && _error.Length > 0 ? Standstill.Failed
+            : NeedsGame && _games.IsWaitingLong && IsSame(_games.Front, _games.Target) ? Standstill.NoPicture
+            : Standstill.None;
+        var recording = _buffer is { IsActive: true } && (!NeedsGame || _games.IsHooked);
+        if (_warn.IsDue(_games.Front, why, recording, now) && _games.Front is { } game)
+        {
+            TrayLink.Send("standstill", game.Name, game.Title, text: why switch
+            {
+                Standstill.NoPicture => Texts.F($"Kein Bild von {game.Name}"),
+                Standstill.Failed => _error,
+                _ => _paused ? Texts.T("Aufnahme ist pausiert") : Texts.T("OBS läuft, Clippy ruht"),
+            });
+        }
+
+        static bool IsSame(Game? a, Game? b) => a is not null && a.Path == b?.Path && a.Process == b.Process;
     }
 
     private int _alone;

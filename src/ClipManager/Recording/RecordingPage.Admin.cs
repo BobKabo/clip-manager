@@ -33,7 +33,7 @@ public partial class RecordingPage
 
         _settingAdmin = true;
         ShowAdmin();
-        _pressed = DateTime.UtcNow;
+        OwnRecorder.ExpectStart();
         string? problem;
         try
         {
@@ -45,7 +45,7 @@ public partial class RecordingPage
             _settingAdmin = false;
         }
 
-        _pressed = DateTime.UtcNow;
+        OwnRecorder.ExpectStart();
         ShowAdmin();
         if (problem is not null)
         {
