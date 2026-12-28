@@ -134,8 +134,8 @@ de.StartMenuIcon=Eintrag im &Startmenü (auch über die Windows-Suche zu finden)
 en.StartMenuIcon=Entry in the &Start menu (Windows search finds it too)
 de.StartNow=Clippy jetzt starten
 en.StartNow=Start Clippy now
-de.ForceClose=Clippy läuft noch und reagiert nicht.%n%nSoll das Setup es beenden? Ein Export, der gerade läuft, geht dabei verloren.
-en.ForceClose=Clippy is still running and does not respond.%n%nShould Setup end it? An export that is still running will be lost.
+de.CloseNow=Clippy ist noch offen.%n%nSoll das Setup es schließen? Ein Export, der gerade läuft, geht dabei verloren.
+en.CloseNow=Clippy is still open.%n%nShould Setup close it? An export that is still running will be lost.
 de.StillRunning=Clippy läuft noch. Mach es zu und klick dann auf "Zurück" und nochmal auf "Installieren".
 en.StillRunning=Clippy is still running. Close it, then click "Back" and "Install" again.
 de.RestartPc=Clippy ist aktualisiert, aber das alte Clippy ließ sich nicht beenden.%n%nStarte den PC bitte einmal neu, danach läuft die neue Version.
@@ -152,7 +152,7 @@ Name: "startmenuicon"; Description: "{cm:StartMenuIcon}"
 Type: filesandordirs; Name: "{app}\obs"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; BeforeInstall: MoveIfLocked
 
 [Icons]
 ; Bei Updates (/UPDATE) werden Verknüpfungen nicht angefasst: Wer das Desktop-Symbol gelöscht hat, bekommt es nicht wieder.
@@ -171,7 +171,7 @@ Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: CanRestart
 
 [Code]
 const
-  // Endung für Dateien, die noch jemand benutzt (siehe MoveLockedFiles)
+  // Endung für Dateien, die noch jemand benutzt (siehe MoveIfLocked)
   OldFileExt = '.clippy-alt';
 
 var
@@ -251,17 +251,16 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
+  // Vorher fragen: Clippy geht sofort zu, auch mitten im Export
+  if not WizardSilent and (GetArrayLength(ClippyProcesses) > 0) then
+    if MsgBox(CustomMessage('CloseNow'), mbConfirmation, MB_YESNO) <> IDYES then
+    begin
+      Result := CustomMessage('StillRunning');
+      Exit;
+    end;
+  // Klappt es auch hart nicht, geht es trotzdem weiter, siehe MoveIfLocked
   if not CloseClippy(False, 10) then
-  begin
-    if not WizardSilent then
-      if MsgBox(CustomMessage('ForceClose'), mbConfirmation, MB_YESNO) <> IDYES then
-      begin
-        Result := CustomMessage('StillRunning');
-        Exit;
-      end;
-    // Klappt auch das nicht, geht es trotzdem weiter, siehe MoveLockedFiles
     CloseClippy(True, 5);
-  end;
   // Nach Clippy, denn das startet das Mini-Programm
   StopMini;
 end;
@@ -285,44 +284,50 @@ begin
   Result := IsUpdate and not OldClippyRuns;
 end;
 
-// Räumt Dateien vom letzten Mal weg, soweit sie niemand mehr benutzt. Mit Move macht es zusätzlich Platz für die neuen: Eine laufende exe
-// oder geladene DLL lässt sich nicht überschreiben, aber umbenennen. Das andere Programm (ein Spiel, das Snipping Tool, ein hängendes Clippy) merkt nichts.
-procedure MoveLockedFiles(Folder: String; Move: Boolean);
+// Räumt Dateien vom letzten Mal weg, soweit sie niemand mehr benutzt.
+procedure DeleteOldFiles(Folder: String);
 var
   Find: TFindRec;
-  Path, Target: String;
-  I: Integer;
 begin
   if not FindFirst(Folder + '\*', Find) then
     Exit;
   try
     repeat
-      Path := Folder + '\' + Find.Name;
       if Find.Attributes and FILE_ATTRIBUTE_DIRECTORY <> 0 then
       begin
         if (Find.Name <> '.') and (Find.Name <> '..') then
-          MoveLockedFiles(Path, Move);
+          DeleteOldFiles(Folder + '\' + Find.Name);
       end
       else if Pos(OldFileExt, Find.Name) > 0 then
-        DeleteFile(Path)
-      else if Move and IsLocked(Path) then
-      begin
-        I := 1;
-        while FileExists(Path + OldFileExt + IntToStr(I)) do
-          I := I + 1;
-        Target := Path + OldFileExt + IntToStr(I);
-        if RenameFile(Path, Target) then
-        begin
-          Log('Noch in Benutzung, umbenannt: ' + Path);
-          MovedFrom.Add(Path);
-          MovedTo.Add(Target);
-          if CompareText(Find.Name, '{#AppExe}') = 0 then
-            OldClippyRuns := True;
-        end;
-      end;
+        DeleteFile(Folder + '\' + Find.Name);
     until not FindNext(Find);
   finally
     FindClose(Find);
+  end;
+end;
+
+// Macht Platz für die Datei, die Setup gleich schreibt ([Files], BeforeInstall): Eine laufende exe oder geladene DLL lässt sich
+// nicht überschreiben, aber umbenennen. Das andere Programm (ein Spiel, das Snipping Tool, ein hängendes Clippy) merkt nichts.
+// Fremde Dateien im selben Ordner kommen hier nie vorbei.
+procedure MoveIfLocked;
+var
+  Path, Target: String;
+  I: Integer;
+begin
+  Path := ExpandConstant(CurrentFileName);
+  if not FileExists(Path) or not IsLocked(Path) then
+    Exit;
+  I := 1;
+  while FileExists(Path + OldFileExt + IntToStr(I)) do
+    I := I + 1;
+  Target := Path + OldFileExt + IntToStr(I);
+  if RenameFile(Path, Target) then
+  begin
+    Log('Noch in Benutzung, umbenannt: ' + Path);
+    MovedFrom.Add(Path);
+    MovedTo.Add(Target);
+    if CompareText(ExtractFileName(Path), '{#AppExe}') = 0 then
+      OldClippyRuns := True;
   end;
 end;
 
@@ -336,7 +341,7 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
-    MoveLockedFiles(ExpandConstant('{app}'), True);
+    DeleteOldFiles(ExpandConstant('{app}'));
   if CurStep = ssPostInstall then
     Installed := True;
   // Beim Update gibt es keine letzte Seite, auf der es stehen könnte
@@ -378,7 +383,7 @@ begin
     if not CloseClippy(False, 10) then
       CloseClippy(True, 5);
     StopMini;
-    MoveLockedFiles(ExpandConstant('{app}'), False);
+    DeleteOldFiles(ExpandConstant('{app}'));
     RemoveAdminCopy;
     // Autostart-Einträge des Mini-Programms (ToastAutostart.cs) und der früheren Aufnahme
     RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Clippy eyt Einblendung');
