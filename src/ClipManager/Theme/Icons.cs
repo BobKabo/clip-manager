@@ -126,9 +126,18 @@ internal sealed class IconSet
         }
     }
 
-    private static BitmapImage Load(byte[] content, int width)
+    private static BitmapSource Load(byte[] content, int width)
     {
         using var stream = new MemoryStream(content);
+        if (DesignImages.ExtensionOf(content) == ".ico")
+        {
+            // Ein ICO hat mehrere Größen, BitmapImage nähme immer die erste (oft 16 × 16)
+            var best = BitmapDecoder.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames
+                .MaxBy(f => (f.PixelWidth * f.PixelHeight, f.Format.BitsPerPixel))!;
+            best.Freeze();
+            return best;
+        }
+
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
@@ -195,6 +204,10 @@ public static class Icons
     public static readonly DependencyProperty SetProperty = DependencyProperty.RegisterAttached(
         "Set", typeof(object), typeof(Icons), new PropertyMetadata(null, OnChanged));
 
+    /// <summary>Das Icon zeigt mit gefüllt/umrandet einen Zustand (Stern). Ein buntes eigenes Bild wird dann blass statt umrandet.</summary>
+    public static readonly DependencyProperty IsSwitchProperty = DependencyProperty.RegisterAttached(
+        "IsSwitch", typeof(bool), typeof(Icons), new PropertyMetadata(false, OnChanged));
+
     private static readonly DependencyProperty PictureProperty = DependencyProperty.RegisterAttached(
         "Picture", typeof(IconPicture), typeof(Icons), new PropertyMetadata(null));
 
@@ -205,6 +218,10 @@ public static class Icons
     public static bool GetFilled(DependencyObject element) => (bool)element.GetValue(FilledProperty);
 
     public static void SetFilled(DependencyObject element, bool value) => element.SetValue(FilledProperty, value);
+
+    public static bool GetIsSwitch(DependencyObject element) => (bool)element.GetValue(IsSwitchProperty);
+
+    public static void SetIsSwitch(DependencyObject element, bool value) => element.SetValue(IsSwitchProperty, value);
 
     public static object? GetSet(DependencyObject element) => element.GetValue(SetProperty);
 
@@ -225,6 +242,11 @@ public static class Icons
             var face = set.Face(icon.Symbol, icon.Filled);
             icon.SetCurrentValue(FontIcon.GlyphProperty, face.Glyph);
             ShowPicture(icon, face.Image);
+            if (icon.GetValue(PictureProperty) is IconPicture picture)
+            {
+                // Bunte Bilder können weder gefüllt noch umgefärbt werden, sonst sähe ein Favorit aus wie keiner
+                picture.Opacity = face.Image is { OneColor: false } && GetIsSwitch(icon) && !icon.Filled ? 0.4 : 1;
+            }
         }
         else if (d is TextBlock text && GetSymbol(d) != SymbolRegular.Empty)
         {

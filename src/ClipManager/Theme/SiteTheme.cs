@@ -54,6 +54,7 @@ internal static class SiteTheme
         Set(c.Bone, 1, "SiteBoneBrush");
         Set(c.Muted, 1, "SiteMutedBrush");
         Set(c.Faint, 1, "SiteFaintBrush");
+        Set(SiteColors.DefaultMuted, 1, "SiteOnVideoBrush"); // Text auf dem schwarzen Videobereich, auch in hellen Designs hell
         Set(c.Danger, 1, "SiteDangerBrush");
         Set(SiteColors.Mix(ink, c.Danger, 0.16), 1, "SiteDangerFaceBrush");
         Set(SiteColors.Mix(ink, c.Danger, 0.45), 1, "SiteDangerSideBrush");

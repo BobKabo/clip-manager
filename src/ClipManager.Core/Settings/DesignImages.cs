@@ -46,7 +46,10 @@ public sealed class DesignImages(string folder)
         if (!File.Exists(path))
         {
             Directory.CreateDirectory(Folder);
-            File.WriteAllBytes(path, content);
+            // Erst daneben schreiben: bricht es ab, gilt sonst ein halbes Bild für immer als vorhanden
+            var part = path + ".part";
+            File.WriteAllBytes(part, content);
+            File.Move(part, path, overwrite: true);
         }
 
         return name;
@@ -55,13 +58,20 @@ public sealed class DesignImages(string folder)
     /// <summary>Löscht Bilder, die kein Design mehr benutzt. Fremde Dateien im Ordner bleiben liegen.</summary>
     public void RemoveUnused(IEnumerable<string> used)
     {
-        if (!Directory.Exists(Folder))
+        string[] files;
+        try
         {
+            files = Directory.Exists(Folder) ? Directory.GetFiles(Folder) : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Nur Aufräumen: daran darf der Start nicht scheitern
+            Log.Error($"Ordner der Design-Bilder ist nicht lesbar: {Folder}", ex);
             return;
         }
 
         var keep = used.ToHashSet();
-        foreach (var path in Directory.GetFiles(Folder).Where(p => IsName(Path.GetFileName(p)) && !keep.Contains(Path.GetFileName(p))))
+        foreach (var path in files.Where(p => IsName(Path.GetFileName(p)) && !keep.Contains(Path.GetFileName(p))))
         {
             try
             {

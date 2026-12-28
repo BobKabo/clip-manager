@@ -346,7 +346,8 @@
                             Style="{StaticResource SiteGhostButton}"
                             ToolTip="{l:T 'Favorit'}">
                             <ui:SymbolIcon
-                                FontSize="18"
+                                FontSize="14"
+                                theme:Icons.IsSwitch="True"
                                 Filled="{Binding IsFavorite}"
                                 Symbol="Star24">
                                 <ui:SymbolIcon.Style>
@@ -365,7 +366,7 @@
                             Click="MoreButton_Click"
                             Style="{StaticResource SiteGhostButton}"
                             ToolTip="{l:T 'Mehr'}">
-                            <ui:SymbolIcon FontSize="18" Symbol="MoreVertical24" />
+                            <ui:SymbolIcon FontSize="14" Symbol="MoreVertical24" />
                         </Button>
                     </StackPanel>
                 </Grid>

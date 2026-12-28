@@ -46,7 +46,9 @@ public sealed class LookSettings
     /// Getauschte Icons: Name des Symbols ohne Größe ("Delete") → Name eines anderen Symbols oder Dateiname eines
     /// eigenen Bilds (<see cref="DesignImages"/>).
     /// </summary>
-    public Dictionary<string, string> Icons { get; set; } = new();
+    public Dictionary<string, string> Icons { get => _icons; set => _icons = value ?? new(); }
+
+    private Dictionary<string, string> _icons = new();
 
     /// <summary>Dateiname des eigenen Logos, null = Logo von eyt.</summary>
     public string? Logo { get; set; }
@@ -65,7 +67,7 @@ public sealed class LookSettings
     public string? ValidLogo() => DesignImages.IsName(Logo) ? Logo : null;
 
     /// <summary>Getauschte Icons ohne ungültige Einträge.</summary>
-    public IReadOnlyDictionary<string, string> ValidIcons() => (Icons ?? new())
+    public IReadOnlyDictionary<string, string> ValidIcons() => Icons
         .Where(e => IsSymbolName(e.Key) && (IsSymbolName(e.Value) || DesignImages.IsName(e.Value)))
         .Take(MaxIcons)
         .ToDictionary(e => e.Key, e => e.Value);

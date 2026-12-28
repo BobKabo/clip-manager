@@ -116,7 +116,7 @@
                     Click="Favorite_Click"
                     Focusable="False"
                     ToolTip="{l:T 'Favorit (Stern)'}">
-                    <ui:SymbolIcon x:Name="FavoriteIcon" Symbol="Star24" />
+                    <ui:SymbolIcon x:Name="FavoriteIcon" theme:Icons.IsSwitch="True" Symbol="Star24" />
                 </ui:Button>
             </StackPanel>
             <TextBlock
@@ -260,7 +260,7 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     FontSize="16"
-                    Foreground="{DynamicResource SiteMutedBrush}"
+                    Foreground="{DynamicResource SiteOnVideoBrush}"
                     Text="{l:T 'Lädt …'}" />
                 <!-- Beim Öffnen: Ton der Spuren wird geholt, erst danach startet der Clip von selbst -->
                 <Border
