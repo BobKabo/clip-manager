@@ -436,9 +436,9 @@ public partial class EditorView
     private void PositionStillCard()
     {
         var (side, bottom) = IsFullscreen ? (12, 12) : (28, 20);
-        var gifOnTheRight = GifPanel.Visibility == Visibility.Visible
-            && System.Windows.Controls.Canvas.GetLeft(GifPanel) + GifPanel.ActualWidth > ActualWidth - side - StillCard.Width;
-        var left = !IsFullscreen && (gifOnTheRight || ZoomTrackHud.Visibility == Visibility.Visible);
+        bool OnTheRight(FrameworkElement card) => card.Visibility == Visibility.Visible
+            && System.Windows.Controls.Canvas.GetLeft(card) + card.ActualWidth > ActualWidth - side - StillCard.Width;
+        var left = !IsFullscreen && (OnTheRight(GifPanel) || OnTheRight(SoundboardPanel) || ZoomTrackHud.Visibility == Visibility.Visible);
         StillCard.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         StillCard.Margin = new Thickness(left ? side + 60 : side, 0, side, bottom);
     }
@@ -498,9 +498,10 @@ public partial class EditorView
         _stillTimer.Stop();
         _stillCts?.Cancel();
         _gifCts?.Cancel();
+        _soundboardCts?.Cancel();
         try
         {
-            Task.WaitAll(new[] { _stillTask, _gifTask, _zoomTrackTask, _colorSpace ?? Task.CompletedTask }, TimeSpan.FromSeconds(3));
+            Task.WaitAll(new[] { _stillTask, _gifTask, _soundboardTask, _zoomTrackTask, _colorSpace ?? Task.CompletedTask }, TimeSpan.FromSeconds(3));
         }
         catch (AggregateException)
         {

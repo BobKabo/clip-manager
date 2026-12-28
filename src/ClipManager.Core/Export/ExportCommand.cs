@@ -273,7 +273,26 @@ public static class ExportCommand
 
         sb.Append($"[{videoOut}]{(post.Count > 0 ? string.Join(',', post) : "null")}[v]");
 
-        // Ton: pro Spur (und pro eigenem Sound) die Bereiche aneinanderhängen, dann alles mischen
+        AppendAudio(sb, ranges, pieces, offset, audioTracks, speeds, sounds, audioInput, 1 + layers.Count + (audioInput != null ? 1 : 0));
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Ton: pro Spur (und pro eigenem Sound) die Bereiche aneinanderhängen, dann alles zu [a] mischen (ohne Ton kommt nichts dazu).
+    /// <paramref name="firstInput"/> = Nummer der ersten Sound-Quelle.
+    /// </summary>
+    internal static void AppendAudio(
+        StringBuilder sb,
+        IReadOnlyList<TimeRange> ranges,
+        IReadOnlyList<SpeedPiece> pieces,
+        TimeSpan offset,
+        IReadOnlyList<TrackEdit> audioTracks,
+        IReadOnlyList<SpeedRange>? speeds,
+        IReadOnlyList<SoundLayer>? sounds,
+        string? audioInput,
+        int firstInput)
+    {
+        var n = pieces.Count;
         var soundList = sounds ?? Array.Empty<SoundLayer>();
         var sources = new List<(string Key, string Raw)>();
         var finished = new List<string>(); // schon geschnitten und an ihrem Platz (Sounds, die ihr Tempo behalten)
@@ -289,7 +308,6 @@ public static class ExportCommand
         if (soundList.Count > 0)
         {
             sb.Append(';');
-            var firstInput = 1 + layers.Count + (audioInput != null ? 1 : 0);
             for (var k = 0; k < soundList.Count; k++)
             {
                 var input = $"[{firstInput + k}:a:0]";
@@ -365,8 +383,6 @@ public static class ExportCommand
                 sb.Append($"amix=inputs={keys.Count}:duration=longest:normalize=0[a]");
             }
         }
-
-        return sb.ToString();
     }
 
     /// <summary>

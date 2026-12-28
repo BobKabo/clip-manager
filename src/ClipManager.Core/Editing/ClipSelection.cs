@@ -137,6 +137,16 @@ public static class ClipSelection
         return result;
     }
 
+    /// <summary>
+    /// Hinten kürzen, bis im Ergebnis höchstens <paramref name="seconds"/> übrig sind (ohne Rausgeschnittenes, mit
+    /// Zeitlupe/Zeitraffer). Ist die Stelle schon kurz genug, bleibt sie, wie sie ist.
+    /// </summary>
+    public static TimeRange Shorten(TimeRange range, IReadOnlyList<TimeRange> kept, IReadOnlyList<SpeedRange>? speeds, double seconds)
+    {
+        var pieces = Pieces(KeptWithin(kept, range.Start, range.End), speeds);
+        return SpeedMap.OutputDuration(pieces).TotalSeconds <= seconds ? range : new TimeRange(range.Start, FromOutput(pieces, seconds, true));
+    }
+
     /// <summary>Länge im fertigen GIF (mit Zeitlupe/Zeitraffer).</summary>
     public static TimeSpan OutputLength(IReadOnlyList<TimeRange> ranges, IReadOnlyList<SpeedRange>? speeds) =>
         SpeedMap.OutputDuration(Pieces(ranges, speeds));

@@ -82,7 +82,7 @@ public partial class EditorView
     /// <summary>Plugins hörbar und eingeschaltet (aus = Export ohne Plugins, wie die Vorschau).</summary>
     private bool UsesEffects => App.Settings.VstPlugins && _timeline?.HasActiveEffects == true;
 
-    public static async Task<string?> RenderEffectsMixAsync(ClipFile clip, EditTimeline timeline, TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct)
+    public static async Task<string?> RenderEffectsMixAsync(ClipFile clip, EditTimeline timeline, TimeSpan from, TimeSpan to, IProgress<double>? progress, CancellationToken ct, int? onlyTrack = null)
     {
         var ffmpeg = App.LocateFfmpeg();
         if (ffmpeg == null)
@@ -98,7 +98,7 @@ public partial class EditorView
 
         Directory.CreateDirectory(App.ExportTempFolder);
         var path = Path.Combine(App.ExportTempFolder, "ton-plugins-" + Guid.NewGuid().ToString("N")[..8] + ".wav");
-        await EffectRender.RenderAsync(timeline, wavs, from, to, path, progress, ct);
+        await EffectRender.RenderAsync(timeline, wavs, from, to, path, progress, ct, onlyTrack);
         return path;
     }
 
