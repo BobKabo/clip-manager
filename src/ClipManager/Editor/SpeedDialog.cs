@@ -70,7 +70,7 @@ internal static class SpeedDialog
         panel.Children.Add(new TextBlock
         {
             Text = L.T("So lange dauert es, bis das neue Tempo erreicht ist (und wieder zurück). 0 = sofort."),
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 12),
@@ -85,7 +85,7 @@ internal static class SpeedDialog
         var smoothHint = new TextBlock
         {
             Text = L.T("Sonst ruckelt starke Zeitlupe etwas. Nur im Export zu sehen, der dauert damit länger."),
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(28, 0, 0, 10),
@@ -94,7 +94,7 @@ internal static class SpeedDialog
         panel.Children.Add(new TextBlock
         {
             Text = L.T("Der Ton wird mit gestreckt, bleibt aber in der Tonhöhe gleich (keine Mickymaus-Stimme)."),
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
         });

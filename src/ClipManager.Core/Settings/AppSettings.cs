@@ -155,6 +155,11 @@ public sealed class AppSettings
     /// <summary>Eigenes Design mit Farbverlauf (standardmäßig aus).</summary>
     public ThemeSettings Theme { get; set; } = new();
 
+    /// <summary>Selbst angepasstes Aussehen: Hintergrund, Schrift, Ecken, Logo und Icons.</summary>
+    public LookSettings Look { get => _look; set => _look = value ?? new(); }
+
+    private LookSettings _look = new();
+
     /// <summary>Startbildschirm: welcher und in welchen Farben.</summary>
     public SplashSettings Splash { get => _splash; set => _splash = value ?? new(); }
 

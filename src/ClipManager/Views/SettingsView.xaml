@@ -412,7 +412,34 @@
 
                 <!-- Design -->
                 <views:ColumnsPanel x:Name="SecDesign" Visibility="Collapsed">
-                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Die Farbe von Clippy, der Hintergrund und was beim Start zu sehen ist.'}" />
+                    <TextBlock Style="{StaticResource SectionHint}" Text="{l:T 'Farben, Schrift, Icons und Logo von Clippy, und was beim Start zu sehen ist. Alles ändert sich sofort.'}" />
+                    <!-- Fertige Designs -->
+                    <Border views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'FERTIGE DESIGNS'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Ein Klick stellt Farben, Schrift, Ecken und Hintergrund um. Danach kannst du unten alles einzeln ändern. Eigene Icons und dein Logo bleiben.'}" />
+                            <WrapPanel x:Name="DesignPresetList" Margin="0,0,0,8" />
+                            <WrapPanel>
+                                <ui:Button
+                                    Margin="0,0,10,8"
+                                    Click="SaveDesign_Click"
+                                    Content="{l:T 'Als Datei speichern …'}"
+                                    Icon="{ui:SymbolIcon Save24}"
+                                    ToolTip="{l:T 'Dein ganzes Design samt Icons und Logo in eine Datei, zum Aufheben oder Weitergeben'}" />
+                                <ui:Button
+                                    Margin="0,0,10,8"
+                                    Click="LoadDesign_Click"
+                                    Content="{l:T 'Datei laden …'}"
+                                    Icon="{ui:SymbolIcon FolderOpen24}" />
+                                <ui:Button
+                                    x:Name="ResetDesignButton"
+                                    Margin="0,0,10,8"
+                                    Click="ResetDesign_Click"
+                                    Content="{l:T 'Alles zurücksetzen'}"
+                                    Icon="{ui:SymbolIcon ArrowReset24}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
                     <!-- Farbe -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
@@ -424,6 +451,95 @@
                                 Margin="0,4,0,0"
                                 Style="{StaticResource Hint}"
                                 Text="{l:T 'Eigene Farben mit „+ Farbe“, entfernen per Rechtsklick. Sehr dunkle Farben macht Clippy heller, damit man alles lesen kann.'}" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Hintergrund -->
+                    <Border views:ColumnsPanel.Column="1" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'HINTERGRUND UND SCHRIFTFARBE'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Dunkel oder hell, beides geht. Ist die Schrift auf dem Hintergrund kaum zu lesen, gleicht Clippy sie an.'}" />
+                            <DockPanel Margin="0,0,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Hintergrund'}" />
+                                <WrapPanel x:Name="GroundColorList" />
+                            </DockPanel>
+                            <DockPanel Margin="0,4,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Schriftfarbe'}" />
+                                <WrapPanel x:Name="TextColorList" />
+                            </DockPanel>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Zeichen-Raster'}" />
+                                <ComboBox
+                                    x:Name="GridCombo"
+                                    Width="260"
+                                    HorizontalAlignment="Left"
+                                    SelectionChanged="GridCombo_SelectionChanged" />
+                            </DockPanel>
+                            <ui:ToggleSwitch
+                                x:Name="LightsSwitch"
+                                Margin="0,18,0,0"
+                                Checked="LightsSwitch_Changed"
+                                Content="{l:T 'Weiches Licht im Hintergrund'}"
+                                Unchecked="LightsSwitch_Changed" />
+                        </StackPanel>
+                    </Border>
+                    <!-- Schrift und Ecken -->
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'SCHRIFT UND ECKEN'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Jede Schrift, die auf deinem PC installiert ist.'}" />
+                            <DockPanel Margin="0,0,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Schrift'}" />
+                                <ComboBox
+                                    x:Name="FontCombo"
+                                    Width="260"
+                                    MaxDropDownHeight="420"
+                                    HorizontalAlignment="Left"
+                                    SelectionChanged="FontCombo_SelectionChanged" />
+                            </DockPanel>
+                            <DockPanel Margin="0,16,0,0">
+                                <TextBlock
+                                    Width="130"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Left"
+                                    Style="{StaticResource Label}"
+                                    Text="{l:T 'Ecken'}" />
+                                <TextBlock
+                                    x:Name="CornerText"
+                                    Width="90"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center"
+                                    DockPanel.Dock="Right"
+                                    Style="{StaticResource Label}" />
+                                <Slider
+                                    x:Name="CornerSlider"
+                                    VerticalAlignment="Center"
+                                    IsMoveToPointEnabled="True"
+                                    IsSnapToTickEnabled="True"
+                                    Maximum="2"
+                                    Minimum="0"
+                                    TickFrequency="0.25"
+                                    ValueChanged="CornerSlider_ValueChanged" />
+                            </DockPanel>
                         </StackPanel>
                     </Border>
                     <!-- Farbverlauf -->
@@ -476,6 +592,54 @@
                                         ValueChanged="ThemeSlider_Changed" />
                                 </DockPanel>
                             </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <!-- Icons und Logo -->
+                    <Border views:ColumnsPanel.Wide="True" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource CardTitle}" Text="{l:T 'ICONS UND LOGO'}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="{l:T 'Klick auf ein Icon, um ein anderes auszusuchen oder ein eigenes Bild zu nehmen. Rechtsklick holt das alte zurück. Einfarbige Bilder mit durchsichtigem Hintergrund nehmen die Farben von Clippy an.'}" />
+                            <WrapPanel Margin="0,0,0,18">
+                                <Border
+                                    Width="110"
+                                    Height="64"
+                                    Margin="0,0,16,8"
+                                    Padding="10"
+                                    Background="{DynamicResource SiteInkBrush}"
+                                    BorderBrush="{DynamicResource SiteSideBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="{DynamicResource SiteCorner6}">
+                                    <ContentControl Focusable="False" IsTabStop="False" Style="{StaticResource SiteLogo}" />
+                                </Border>
+                                <ui:Button
+                                    Margin="0,0,10,8"
+                                    VerticalAlignment="Center"
+                                    Click="PickLogo_Click"
+                                    Content="{l:T 'Eigenes Logo …'}"
+                                    Icon="{ui:SymbolIcon ImageAdd24}" />
+                                <ui:Button
+                                    x:Name="ResetLogoButton"
+                                    Margin="0,0,24,8"
+                                    VerticalAlignment="Center"
+                                    Click="ResetLogo_Click"
+                                    Content="{l:T 'Standard'}"
+                                    Icon="{ui:SymbolIcon ArrowReset24}" />
+                                <ui:ToggleSwitch
+                                    x:Name="FilledIconsSwitch"
+                                    Margin="0,0,24,8"
+                                    VerticalAlignment="Center"
+                                    Checked="FilledIconsSwitch_Changed"
+                                    Content="{l:T 'Icons ausgefüllt'}"
+                                    Unchecked="FilledIconsSwitch_Changed" />
+                                <ui:Button
+                                    x:Name="ResetIconsButton"
+                                    Margin="0,0,0,8"
+                                    VerticalAlignment="Center"
+                                    Click="ResetIcons_Click"
+                                    Content="{l:T 'Alle Icons zurücksetzen'}"
+                                    Icon="{ui:SymbolIcon ArrowReset24}" />
+                            </WrapPanel>
+                            <WrapPanel x:Name="IconList" />
                         </StackPanel>
                     </Border>
                     <!-- Startbildschirm (eigene Datei: SplashSettingsCard) -->
@@ -614,7 +778,7 @@
                                             Background="{DynamicResource SiteWellBrush}"
                                             BorderBrush="{DynamicResource SiteSideBrush}"
                                             BorderThickness="1"
-                                            CornerRadius="8">
+                                            CornerRadius="{DynamicResource SiteCorner8}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
@@ -643,7 +807,7 @@
                                                     Padding="8,2"
                                                     VerticalAlignment="Top"
                                                     Background="{DynamicResource SiteFaceHoverBrush}"
-                                                    CornerRadius="4">
+                                                    CornerRadius="{DynamicResource SiteCorner4}">
                                                     <TextBlock FontSize="12" Foreground="{DynamicResource SiteMutedBrush}" Text="{Binding Tag}" />
                                                 </Border>
                                             </Grid>

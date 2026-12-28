@@ -9,7 +9,7 @@
     Title="{l:T 'Aufnahme einrichten'}"
     Width="760"
     ExtendsContentIntoTitleBar="True"
-    Icon="pack://application:,,,/Assets/eyt.ico"
+    Icon="{DynamicResource SiteWindowIcon}"
     ResizeMode="NoResize"
     ShowInTaskbar="False"
     SizeToContent="Height"

@@ -16,7 +16,7 @@ internal static class TrackChip
         {
             Width = 22,
             Height = 22,
-            CornerRadius = new CornerRadius(4),
+            CornerRadius = Theme.SiteTheme.Corner(4),
             Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(App.Settings.TrackColor(track))),
             Margin = new Thickness(0, 0, 8, 0),
             Child = new TextBlock
@@ -34,7 +34,7 @@ internal static class TrackChip
             row.Children.Add(new TextBlock { Text = note, Margin = new Thickness(8, 0, 0, 0), Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center });
         }
 
-        var chip = new Border { CornerRadius = new CornerRadius(6), Padding = new Thickness(8, 6, 12, 6), Margin = new Thickness(0, 0, 8, 8), Child = row };
+        var chip = new Border { CornerRadius = Theme.SiteTheme.Corner(6), Padding = new Thickness(8, 6, 12, 6), Margin = new Thickness(0, 0, 8, 8), Child = row };
         chip.SetResourceReference(Border.BackgroundProperty, "SiteWellBrush");
         return chip;
     }

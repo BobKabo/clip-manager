@@ -26,9 +26,9 @@ internal static class EditorColors
     private static readonly Dictionary<(string, double), Brush> Brushes = new();
     private static readonly Dictionary<(string, double, double, bool), Pen> Pens = new();
 
-    public static string Ink => SiteColors.Ink;
+    public static string Ink => App.Colors.Ink;
 
-    public static string Bone => SiteColors.Bone;
+    public static string Bone => App.Colors.Bone;
 
     public static string Signal => App.Colors.Signal;
 

@@ -33,7 +33,7 @@ public sealed partial class TimelineControl
     private static Pen ZoomBandPen => EditorColors.Pen(App.Colors.Line, 1);
     private static Brush ZoomPathBrush => EditorColors.Brush(EditorColors.Signal, 0.2);
     private static Pen ZoomPathPen => EditorColors.Pen(EditorColors.Signal, 1, 0.75);
-    private static Brush ZoomUnsureBrush => EditorColors.Brush(SiteColors.Danger);
+    private static Brush ZoomUnsureBrush => EditorColors.Brush(App.Colors.Danger);
     private static Brush ZoomLabelBrush => EditorColors.Brush(EditorColors.Bone);
 
     private bool _showZoom;

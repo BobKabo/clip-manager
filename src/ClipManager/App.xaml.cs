@@ -132,7 +132,8 @@ public partial class App : Application
     public static void ApplyAccent(bool force = false)
     {
         var palette = AccentColors.PaletteOf(AccentColors.Stops(Settings, WindowsAccent()));
-        var signature = palette.Signature;
+        var look = Settings?.Look ?? new LookSettings();
+        var signature = palette.Signature + look.Signature;
         if (!force && signature == _accentSignature)
         {
             return;
@@ -153,8 +154,8 @@ public partial class App : Application
 
         // Alles auf einmal austauschen: ein eigenes Wörterbuch zuletzt eingehängt hat Vorrang vor dem Design von WPF-UI.
         // Schlüssel, die WPF-UI direkt in die App-Ressourcen schreibt, werden dort entfernt, damit unsere gelten.
-        Colors = SiteColors.From(palette.Main.Primary);
-        var dictionary = SiteTheme.Create(Colors);
+        Colors = SiteColors.From(palette.Main.Primary, look.Background, look.Text);
+        var dictionary = SiteTheme.Create(Colors, look, DesignImages);
         var resources = Current.Resources;
         foreach (var key in dictionary.Keys)
         {
@@ -175,6 +176,10 @@ public partial class App : Application
     }
 
     private static ResourceDictionary? _accentDictionary;
+
+    /// <summary>Eigene Bilder für Logo und Icons.</summary>
+    public static DesignImages DesignImages { get; } = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.DataFolder, "Design-Bilder"));
 
     /// <summary>Aktuelle Farben, für alles, was im Code gezeichnet wird (Hintergrund, Zeitleiste, Startbildschirm).</summary>
     public static SiteColors Colors { get; private set; } = SiteColors.From(null);
@@ -422,6 +427,11 @@ public partial class App : Application
             await Step(L.T("Clips einlesen …"), 75);
             // Farben vor dem ersten Fenster setzen: im Code gebaute Symbole übernehmen später geänderte Farben nicht
             ApplyAccent();
+            if (!SettingsStore.HasBackup)
+            {
+                await Task.Run(() => DesignImages.RemoveUnused(Settings.Look.Images()));
+            }
+
             var window = new MainWindow();
             await Task.WhenAny(window.FirstLoad, Task.Delay(5000));
 

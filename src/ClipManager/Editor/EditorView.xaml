@@ -116,7 +116,7 @@
                     Click="Favorite_Click"
                     Focusable="False"
                     ToolTip="{l:T 'Favorit (Stern)'}">
-                    <ui:SymbolIcon x:Name="FavoriteIcon" Symbol="Star24" />
+                    <ui:SymbolIcon x:Name="FavoriteIcon" theme:Icons.IsSwitch="True" Symbol="Star24" />
                 </ui:Button>
             </StackPanel>
             <TextBlock
@@ -260,7 +260,7 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     FontSize="16"
-                    Foreground="{DynamicResource SiteMutedBrush}"
+                    Foreground="{DynamicResource SiteOnVideoBrush}"
                     Text="{l:T 'Lädt …'}" />
                 <!-- Beim Öffnen: Ton der Spuren wird geholt, erst danach startet der Clip von selbst -->
                 <Border
@@ -806,7 +806,7 @@
                                     Margin="0,6,0,0"
                                     Padding="10"
                                     Background="{DynamicResource SiteWellBrush}"
-                                    CornerRadius="6">
+                                    CornerRadius="{DynamicResource SiteCorner6}">
                                     <TextBlock
                                         HorizontalAlignment="Center"
                                         Foreground="{DynamicResource SiteMutedBrush}"
@@ -1053,7 +1053,7 @@
                 <Border
                     Padding="12,7"
                     Background="{StaticResource EditorTrackBrush}"
-                    CornerRadius="6">
+                    CornerRadius="{DynamicResource SiteCorner6}">
                     <TextBlock FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SiteInkBrush}" Text="{l:T '1 · Erst hier den Zeitraum festlegen: Griffe ziehen'}" />
                 </Border>
                 <Path
@@ -1098,7 +1098,7 @@
                                         Background="Transparent"
                                         BorderBrush="Transparent"
                                         BorderThickness="1"
-                                        CornerRadius="6">
+                                        CornerRadius="{DynamicResource SiteCorner6}">
                                         <ContentPresenter HorizontalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}" />
                                     </Border>
                                     <ControlTemplate.Triggers>
@@ -1136,7 +1136,7 @@
                     </Style>
                     <Style x:Key="ZoomChipStyle" TargetType="Border">
                         <Setter Property="Background" Value="{DynamicResource SiteWellBrush}" />
-                        <Setter Property="CornerRadius" Value="5" />
+                        <Setter Property="CornerRadius" Value="{DynamicResource SiteCorner5}" />
                         <Setter Property="Padding" Value="10,3" />
                         <Setter Property="VerticalAlignment" Value="Center" />
                     </Style>
@@ -1279,7 +1279,7 @@
                         </DockPanel>
                         <DockPanel Margin="0,0,0,4">
                             <TextBlock Style="{StaticResource ZoomLabelStyle}" Text="{l:T 'Bewegung'}" />
-                            <Border Padding="1.5,3" Background="{DynamicResource SiteWellBrush}" CornerRadius="8">
+                            <Border Padding="1.5,3" Background="{DynamicResource SiteWellBrush}" CornerRadius="{DynamicResource SiteCorner8}">
                                 <UniformGrid Columns="3">
                                     <ToggleButton x:Name="ZoomSmoothButton" Click="ZoomMotion_Click" Content="{l:T 'Weich'}" Style="{StaticResource ZoomSegStyle}" Tag="Smooth" ToolTip="{l:T 'Langsam los, schneller, langsam an'}" />
                                     <ToggleButton x:Name="ZoomLinearButton" Click="ZoomMotion_Click" Content="{l:T 'Gleichmäßig'}" Style="{StaticResource ZoomSegStyle}" Tag="Linear" />
@@ -1345,7 +1345,7 @@
                                 Padding="0"
                                 BorderBrush="Transparent"
                                 BorderThickness="1.5"
-                                CornerRadius="10">
+                                CornerRadius="{DynamicResource SiteCorner10}">
                             <StackPanel>
                             <TextBlock
                                 x:Name="ZoomTrackStep1Title"
@@ -1386,7 +1386,7 @@
                                     Padding="8,0,10,0"
                                     VerticalAlignment="Center"
                                     Background="{DynamicResource SiteWellBrush}"
-                                    CornerRadius="5"
+                                    CornerRadius="{DynamicResource SiteCorner5}"
                                     ToolTip="{l:T 'Welche KI verfolgt und ob die Grafikkarte (GPU) oder der Prozessor (CPU) rechnet. Genauer: SAM 2 in Einstellungen → Allgemein → KI fürs Verfolgen'}">
                                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                                         <Canvas Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Center">

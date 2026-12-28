@@ -34,8 +34,8 @@ public sealed partial class TimelineControl : FrameworkElement
     private static Brush LaneBrush => EditorColors.Brush(App.Colors.Well);
     private static Brush WaveBrush => EditorColors.Brush(EditorColors.Signal);
     private static Brush WaveOffBrush => EditorColors.Brush(App.Colors.Side);
-    private static Brush LaneMutedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, SiteColors.Danger, 0.2), 0.85);
-    private static Pen LaneMutedPen => EditorColors.Pen(SiteColors.Danger, 1.5);
+    private static Brush LaneMutedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, App.Colors.Danger, 0.2), 0.85);
+    private static Pen LaneMutedPen => EditorColors.Pen(App.Colors.Danger, 1.5);
     private const double HandleWidth = 10;
     private const double GrabDistance = 9;
     private const double EdgeGrab = 6;
@@ -72,7 +72,7 @@ public sealed partial class TimelineControl : FrameworkElement
     private TimeSpan _blockGrab;
     private IReadOnlyList<TimeRange> _blockMuted = Array.Empty<TimeRange>();
     private IReadOnlyList<DuckRange> _blockDucks = Array.Empty<DuckRange>();
-    private static Brush MutedGripBrush => EditorColors.Brush(SiteColors.Danger);
+    private static Brush MutedGripBrush => EditorColors.Brush(App.Colors.Danger);
     private static Brush RemovedGripBrush => EditorColors.Brush(EditorColors.Bone);
     private static Pen GripOutlinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.75);
     private static Pen GripLinePen => EditorColors.Pen(EditorColors.Ink, 1, 0.6);
@@ -84,16 +84,16 @@ public sealed partial class TimelineControl : FrameworkElement
 
     private static Brush Background => EditorColors.Brush(EditorColors.Ink);
     private static Brush OutsideBrush => EditorColors.Brush(EditorColors.Ink, 0.8);
-    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, SiteColors.Danger, 0.35), 0.75);
-    private static Pen RemovedPen => EditorColors.Pen(SiteColors.Danger, 2);
+    private static Brush RemovedBrush => EditorColors.Brush(SiteColors.Mix(EditorColors.Ink, App.Colors.Danger, 0.35), 0.75);
+    private static Pen RemovedPen => EditorColors.Pen(App.Colors.Danger, 2);
     private static Brush AccentBrush => EditorColors.Brush(EditorColors.Signal);
     private static Pen AccentPen => EditorColors.Pen(EditorColors.Signal, 3);
     private static Pen SplitPen => EditorColors.Pen(EditorColors.Bone, 2);
     private static Brush PlayheadBrush => EditorColors.Brush(EditorColors.Signal);
     private static Pen PlayheadPen => EditorColors.Pen(EditorColors.Signal, 2);
     private static Pen TickPen => EditorColors.Pen(App.Colors.Side, 1);
-    private static Brush TickTextBrush => EditorColors.Brush(SiteColors.Muted);
-    private static readonly Typeface Font = new(SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static Brush TickTextBrush => EditorColors.Brush(App.Colors.Muted);
+    private static Typeface Font => new(SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     private EditTimeline? _timeline;
     private ImageSource? _filmstrip;

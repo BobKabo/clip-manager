@@ -465,7 +465,7 @@ public partial class EditorView
             Background = EditorColors.Brush(EditorColors.Signal),
             BorderBrush = EditorColors.Brush(EditorColors.Ink),
             BorderThickness = new Thickness(2),
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = Theme.SiteTheme.Corner(5),
             Cursor = Cursors.Hand,
             ToolTip = L.T("Drehen (Shift: in 15°-Schritten)"),
             Child = new Path
@@ -1198,7 +1198,7 @@ public partial class EditorView
         }
         else
         {
-            OverlayPropsPanel.Children.Add(new TextBlock { Text = L.T("Stiftfarbe"), Foreground = EditorColors.Brush(SiteColors.Muted), VerticalAlignment = VerticalAlignment.Center });
+            OverlayPropsPanel.Children.Add(new TextBlock { Text = L.T("Stiftfarbe"), Foreground = EditorColors.Brush(App.Colors.Muted), VerticalAlignment = VerticalAlignment.Center });
         }
     }
 
@@ -1206,7 +1206,7 @@ public partial class EditorView
     {
         var template = new ControlTemplate(typeof(Button));
         var border = new FrameworkElementFactory(typeof(Border));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        border.SetResourceReference(Border.CornerRadiusProperty, "SiteCorner4");
         border.SetBinding(Border.BackgroundProperty, new System.Windows.Data.Binding("Background") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         border.SetBinding(Border.BorderBrushProperty, new System.Windows.Data.Binding("BorderBrush") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
         border.SetBinding(Border.BorderThicknessProperty, new System.Windows.Data.Binding("BorderThickness") { RelativeSource = System.Windows.Data.RelativeSource.TemplatedParent });
