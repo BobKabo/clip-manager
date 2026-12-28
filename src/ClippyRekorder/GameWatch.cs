@@ -21,7 +21,11 @@ internal sealed class GameWatch
     public bool IsHooked { get; private set; }
 
     /// <summary>Das Spiel ist schon lange da, aber OBS bekommt sein Bild nicht (Anti-Cheat, Spiel läuft als Administrator).</summary>
-    public bool IsWaitingLong => Target is not null && !IsHooked && Environment.TickCount64 - _targetSince > PictureTimeout;
+    /// <remarks>Zählt ab dem letzten Bild: Wechselt das Spiel die Auflösung oder lädt, ist es nur kurz weg.</remarks>
+    public bool IsWaitingLong => Target is not null && !IsHooked && Environment.TickCount64 - Math.Max(_targetSince, _lastSeen) > PictureTimeout;
+
+    /// <summary>Das Spiel, das man gerade vor sich hat. Steht nach <see cref="Look"/> oder <see cref="LookOnly"/> fest.</summary>
+    public Game? Front { get; private set; }
 
     /// <summary>Wer nach dem Beenden noch schnell clippt, hat das Spiel trotzdem im Clip.</summary>
     public Game? InClip(int clipSeconds) => IsHooked ? Target : InBuffer(clipSeconds) ? _last : null;
@@ -45,18 +49,10 @@ internal sealed class GameWatch
             SetTarget(null, settings, scene);
         }
 
-        // Erst beim zweiten Mal zählt es, sonst reicht schon ein kurz aufblitzendes Fenster
-        var found = GameFinder.InForeground(settings.NotGames, settings.AlwaysGames);
-        if (found is not null && !IsAllowed(found, settings))
-        {
-            found = null;
-        }
-
-        var settled = found is not null && found.Path == _candidate;
-        _candidate = found?.Path;
+        LookOnly(settings);
 
         // Ein unbekanntes Vollbild-Programm verdrängt kein richtiges Spiel, das gerade aufgenommen wird
-        if (settled && (found!.Path != Target?.Path || found.Process != Target.Process) && (found.Certain || !IsHooked || Target is { Certain: false }))
+        if (Front is { } found && (found.Path != Target?.Path || found.Process != Target.Process) && (found.Certain || !IsHooked || Target is { Certain: false }))
         {
             Log.Write($"Spiel erkannt: {found.Name} ({found.Exe}){(found.Certain ? "" : ", nur wegen Vollbild")}");
             SetTarget(found, settings, scene);
@@ -74,6 +70,20 @@ internal sealed class GameWatch
         {
             (_last, _lastSeen) = (Target, now);
         }
+    }
+
+    /// <summary>In der Pause: nur nachsehen, ob jemand spielt. Ans Bild geht dabei niemand, das gehört dann vielleicht OBS.</summary>
+    public void LookOnly(Settings settings)
+    {
+        // Erst beim zweiten Mal zählt es, sonst reicht schon ein kurz aufblitzendes Fenster
+        var found = GameFinder.InForeground(settings.NotGames, settings.AlwaysGames);
+        if (found is not null && !IsAllowed(found, settings))
+        {
+            found = null;
+        }
+
+        Front = found is not null && found.Path == _candidate ? found : null;
+        _candidate = found?.Path;
     }
 
     /// <summary>

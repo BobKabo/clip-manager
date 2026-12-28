@@ -171,28 +171,38 @@ public partial class MainWindow : FluentWindow
     private readonly DispatcherTimer _recorderTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private static readonly Brush RecordingBrush = new SolidColorBrush(Color.FromRgb(0x3F, 0xC4, 0x6A));
     private static readonly Brush IdleBrush = new SolidColorBrush(Color.FromRgb(0x8A, 0x8A, 0x8A));
-    private (string Text, string State, bool NoPicture)? _recorder;
+    private RecordingHealth? _recorder;
 
-    /// <summary>Kleine Anzeige: grüner Punkt = nimmt auf, grau = gerade nicht. Neue Clips kommen von selbst in die Bibliothek.</summary>
+    /// <summary>Kleine Anzeige: grün = nimmt auf, rot = nimmt nicht auf, grau = bereit oder aus. Neue Clips kommen von selbst in die Bibliothek.</summary>
     private void RefreshRecorder()
     {
-        var status = OwnRecorder.Status();
-        var shown = (status.Headline, status.State, status.NoPicture);
-        if (shown == _recorder)
+        var health = OwnRecorder.Health();
+        if (health == _recorder)
         {
             return;
         }
 
-        _recorder = shown;
-        RecorderPanel.Visibility = OwnRecorder.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-        RecorderPanel.ToolTip = L.T("Klick: Aufnahme ansehen und einstellen");
-        RecorderText.Text = status.Headline;
-        RecorderDot.Fill = status switch
+        _recorder = health;
+        // Fehlt das Programm, obwohl die Aufnahme an ist, muss das erst recht dastehen
+        RecorderPanel.Visibility = OwnRecorder.IsAvailable || health.IsBad ? Visibility.Visible : Visibility.Collapsed;
+        RecorderPanel.ToolTip = (health.Reason.Length > 0 ? health.Reason + "\n" : "") + L.T("Klick: Aufnahme ansehen und einstellen");
+        RecorderText.Text = health.Headline;
+        RecorderDot.Fill = health.Mood switch
         {
-            { State: "failed" } or { NoPicture: true } => WarnBrush,
-            { State: "capturing" or "ending" } => RecordingBrush,
+            RecorderMood.NotRecording => WarnBrush,
+            RecorderMood.Recording => RecordingBrush,
             _ => IdleBrush,
         };
+        if (health.IsBad)
+        {
+            RecorderText.Foreground = WarnBrush;
+        }
+        else
+        {
+            RecorderText.SetResourceReference(Wc.TextBlock.ForegroundProperty, "SiteMutedBrush");
+        }
+
+        _library.RecorderChanged();
     }
 
     private void RecorderPanel_Click(object sender, MouseButtonEventArgs e) => ShowRecorder();

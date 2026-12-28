@@ -59,6 +59,12 @@ public sealed class ToastConfig
 
     public string MicMonitor { get; set; } = MonitorGame;
 
+    /// <summary>
+    /// Beim Spielen warnen, wenn die eigene Aufnahme steht (vergessene Pause, kein Bild vom Spiel …). Von Anfang an an: Sonst merkt man es erst,
+    /// wenn der Clip fehlt.
+    /// </summary>
+    public bool WarnEnabled { get; set; } = true;
+
     /// <summary>„Recording: Spiel“ zeigen, wenn ein neu gestartetes Spiel aufgenommen wird.</summary>
     public bool StartEnabled { get; set; }
 
@@ -212,6 +218,17 @@ public sealed class ToastConfig
     }
 
     /// <summary>
+    /// So sieht eine Meldung aus, die man lesen muss: rot, am Platz der Clip-Einblendung, aber immer im Design mit zwei Zeilen Text und lange genug.
+    /// </summary>
+    public ToastConfig ForAlarm(string text)
+    {
+        var c = Clamped();
+        (c.Design, c.Text, c.Color) = (ToastDesigns.All[0].Id, text, "#E5484D");
+        c.Duration = Math.Max(c.Duration, 5);
+        return c;
+    }
+
+    /// <summary>
     /// So wird „Recording: Spiel“ gezeigt: Kopie, in der Design, Platz, Dauer, Farbe und Text die eigenen Werte sind.
     /// Zurück mit <see cref="SetStartLook"/>.
     /// </summary>
@@ -349,6 +366,7 @@ public sealed class ToastConfig
         Add("startschrift", StartTextColor);
         Flag("startpunkt", StartDot);
         Flag("aufnahme", Recording);
+        Flag("warnung", WarnEnabled);
         Flag("aufnahmeadmin", RecordingAdmin);
         Add("clipton", ClipSound);
         Num("cliptonlaut", ClipSoundVolume);
@@ -404,6 +422,7 @@ public sealed class ToastConfig
         c.StartBoxOpacity = Num("startkastendeckkraft", c.StartBoxOpacity);
         c.StartTextColor = Str("startschrift", c.StartTextColor);
         c.StartDot = Flag("startpunkt", c.StartDot);
+        c.WarnEnabled = Flag("warnung", c.WarnEnabled);
         c.KnowsRecording = values.ContainsKey("aufnahme");
         c.Recording = Flag("aufnahme", c.Recording);
         c.RecordingAdmin = Flag("aufnahmeadmin", c.RecordingAdmin);

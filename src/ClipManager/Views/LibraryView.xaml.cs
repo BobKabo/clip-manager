@@ -266,13 +266,13 @@ public partial class LibraryView : UserControl
 
         if (App.Settings.ClipFolders.Count == 0)
         {
-            ShowEmpty(L.T("Noch keine Clip-Ordner"), L.T("Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen."));
+            ShowNoClips(L.T("Noch keine Clip-Ordner"), L.T("Lass Clippy aufnehmen oder füge den Ordner hinzu, in dem deine Clips liegen."));
             return;
         }
 
         if (_allClips.Count == 0)
         {
-            ShowEmpty(L.T("Keine Clips gefunden"), L.T("In deinen Clip-Ordnern liegen noch keine Videos."));
+            ShowNoClips(L.T("Keine Clips gefunden"), L.T("In deinen Clip-Ordnern liegen noch keine Videos."));
             return;
         }
 
@@ -436,12 +436,48 @@ public partial class LibraryView : UserControl
         NextButton.IsEnabled = _page < pages - 1;
     }
 
-    private void ShowEmpty(string title, string hint)
+    /// <summary>
+    /// Noch gar keine Clips. Ist die Aufnahme aus, führt immer ein Knopf dorthin, ist sie an, steht hier, wie man zum ersten Clip kommt.
+    /// </summary>
+    private void ShowNoClips(string title, string hint)
     {
+        var health = OwnRecorder.Health();
+        if (health.IsBad)
+        {
+            ShowEmpty(L.T("Clippy nimmt gerade NICHT auf"), health.Reason, L.T("Aufnahme ansehen"));
+        }
+        else if (health.Mood is not null)
+        {
+            ShowEmpty(L.T("Bereit"), OwnRecorder.Config?.Hotkeys.Clip is { Key.Length: > 0 } key
+                ? L.F($"Starte ein Spiel und drück {key.Text}, dann ist hier dein erster Clip.")
+                : L.T("Starte ein Spiel. „Clip speichern“ findest du mit einem Rechtsklick auf das Symbol neben der Uhr."));
+        }
+        else
+        {
+            ShowEmpty(title, hint, OwnRecorder.IsAvailable ? L.T("Mit Clippy aufnehmen") : null);
+        }
+
+        _noClips = true;
+    }
+
+    private bool _noClips;
+
+    /// <summary>Der Stand der Aufnahme hat gewechselt. Steht er gerade in der leeren Bibliothek, dort auch.</summary>
+    public void RecorderChanged()
+    {
+        if (_noClips && EmptyState.Visibility == Visibility.Visible)
+        {
+            ShowPage();
+        }
+    }
+
+    private void ShowEmpty(string title, string hint, string? recorderButton = null)
+    {
+        _noClips = false;
         EmptyTitle.Text = title;
         EmptyHint.Text = hint;
-        EmptyRecorderButton.Visibility = OwnRecorder.IsAvailable && !OwnRecorder.IsOn && App.Settings.ClipFolders.Count == 0
-            ? Visibility.Visible : Visibility.Collapsed;
+        EmptyRecorderButton.Content = recorderButton;
+        EmptyRecorderButton.Visibility = recorderButton is null ? Visibility.Collapsed : Visibility.Visible;
         TileList.ItemsSource = null;
         _shownPaths.Clear();
         TileList.Visibility = Visibility.Collapsed;
@@ -453,7 +489,7 @@ public partial class LibraryView : UserControl
         }
     }
 
-    /// <summary>Neuer Nutzer ohne Clip-Ordner: eingebaute Aufnahme einrichten. Ihr Ordner kommt dabei von selbst dazu.</summary>
+    /// <summary>Aufnahme einrichten (ihr Ordner kommt dabei von selbst dazu) oder nachsehen, was bei ihr klemmt.</summary>
     private void EmptyRecorder_Click(object sender, RoutedEventArgs e)
     {
         RecorderRequested?.Invoke(this, EventArgs.Empty);

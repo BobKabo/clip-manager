@@ -21,7 +21,6 @@ public partial class RecordingPage : UserControl
     private JsonObject? _catalog;
     private bool _busy;
     private string _tab = "SoundTab";
-    private DateTime _pressed;
 
     public RecordingPage()
     {
@@ -154,7 +153,8 @@ public partial class RecordingPage : UserControl
 
         var seconds = Config.Clip.Seconds;
         var buffered = (int)Math.Round(status.Fill(now) * status.ClipSeconds);
-        StatusTitle.Text = status.IsRunning ? status.Headline : L.T("Aufnahme startet …");
+        var health = OwnRecorder.Health(status);
+        StatusTitle.Text = health.Headline;
         StatusIcon.Content = status.Game.Length > 0 ? Views.GameIcons.Get(status.Game) : null;
         BufferText.Text = $"{Time(buffered)} / {Time(seconds)}";
         BufferBar.Value = status.Fill(now);
@@ -163,11 +163,12 @@ public partial class RecordingPage : UserControl
         {
             "capturing" or "ending" when status.Saving => L.T("Clip wird gespeichert …"),
             "capturing" or "ending" => key is null ? L.F($"„Clip speichern“ sichert die letzten {Words(seconds)}.") : L.F($"Drück {key}, dann sind die letzten {Words(seconds)} ein Clip."),
+            "idle" when status.NoPicture => L.T("Gerade wird nichts aufgenommen."),
             "idle" => L.T("Sobald du ein Spiel startest, geht es von selbst los."),
             "paused" => L.T("Gerade wird nichts aufgenommen."),
             "obs" => L.T("Solange OBS läuft, überlässt Clippy ihm das Spiel. Mach OBS zu, dann geht es hier weiter."),
             "failed" => L.T("Clippy versucht es gleich von selbst nochmal."),
-            _ => L.T("Einen Moment …"),
+            _ => health.IsBad ? L.T("Gerade wird nichts aufgenommen.") : L.T("Einen Moment …"),
         };
 
         var facts = new List<string>();
@@ -200,7 +201,7 @@ public partial class RecordingPage : UserControl
         ClipButton.IsEnabled = status.CanSave;
         PauseButton.IsEnabled = status.IsRunning;
         PauseButton.Content = status.State == "paused" ? L.T("Fortsetzen") : L.T("Pause");
-        ShowProblem(status);
+        ShowProblem(status, health);
         if (Window.GetWindow(this)?.WindowState is { } window && OwnRecorder.Link is { } levels)
         {
             // Minimiert braucht niemand Pegel
@@ -215,24 +216,17 @@ public partial class RecordingPage : UserControl
 
     private bool _levelsOn = true;
 
-    private void ShowProblem(RecordingStatus status)
+    private void ShowProblem(RecordingStatus status, RecordingHealth health)
     {
         var retry = false;
         string? text = null;
-        if (!OwnRecorder.IsAvailable)
+        if (!status.IsRunning || status.State == "failed" || !OwnRecorder.IsAvailable)
         {
-            text = L.T("Das Aufnahme-Programm fehlt. Vielleicht hat ein Virenscanner es gelöscht. Installier Clippy bitte neu.");
+            (text, retry) = (health.Reason.Length > 0 ? health.Reason : null, health.CanRetry);
         }
-        else if (!status.IsRunning && DateTime.UtcNow - _pressed > TimeSpan.FromSeconds(15))
+        else if (status.Error.Length > 0)
         {
-            text = ToastMini.IsRunning ? L.T("Die Aufnahme antwortet nicht. Clippys Symbol neben der Uhr startet sie gleich nochmal.")
-                : L.T("Die Aufnahme läuft gerade nicht.");
-            retry = !ToastMini.IsRunning;
-        }
-        else if (status.State == "failed" || status.Error.Length > 0)
-        {
-            text = status.Error.Length > 0 ? status.Error : L.T("Die Aufnahme geht gerade nicht.");
-            retry = true;
+            (text, retry) = (status.Error, true);
         }
         else if (status is { NoPicture: true, ShowsDesktop: true })
         {
@@ -256,16 +250,7 @@ public partial class RecordingPage : UserControl
 
     private void Retry_Click(object sender, RoutedEventArgs e)
     {
-        _pressed = DateTime.UtcNow;
-        if (ToastMini.IsRunning)
-        {
-            _ = OwnRecorder.Link?.SendAsync("retry");
-        }
-        else
-        {
-            ToastMini.Start();
-        }
-
+        OwnRecorder.Retry();
         ShowStatus();
     }
 
@@ -316,7 +301,6 @@ public partial class RecordingPage : UserControl
             }
             else if (on)
             {
-                _pressed = DateTime.UtcNow;
                 OwnRecorder.TurnOn(null, null);
             }
             else if (await Dialogs.ConfirmAsync(L.T("Aufnahme ausschalten?"),
@@ -353,7 +337,7 @@ public partial class RecordingPage : UserControl
         if (window.Applied)
         {
             (_source, _filter) = (null, null);
-            _pressed = DateTime.UtcNow;
+            OwnRecorder.ExpectStart();
             _ = ShowFormsAsync();
         }
     }

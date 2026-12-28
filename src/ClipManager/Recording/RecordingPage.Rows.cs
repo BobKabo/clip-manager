@@ -231,7 +231,8 @@ public partial class RecordingPage
         ShowSound();
 
         NameSwitch.IsChecked = clip.NameByGame;
-        ToastSwitch.IsChecked = ToastMini.Load().Enabled;
+        var mini = ToastMini.Load();
+        (ToastSwitch.IsChecked, WarnSwitch.IsChecked) = (mini.Enabled, mini.WarnEnabled);
     }
 
     private static HotkeyBox Hotkey(RecordingHotkey? current, Action<RecordingHotkey?> changed, Func<RecordingHotkey?> other)
@@ -316,6 +317,8 @@ public partial class RecordingPage
     }
 
     private void Toast_Click(object sender, RoutedEventArgs e) => ToastMini.Change(c => (c.Enabled, c.Paused) = (ToastSwitch.IsChecked == true, false));
+
+    private void Warn_Click(object sender, RoutedEventArgs e) => ToastMini.Change(c => c.WarnEnabled = WarnSwitch.IsChecked == true);
 
     // ---------- Spiele ----------
 

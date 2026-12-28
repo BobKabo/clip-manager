@@ -752,14 +752,14 @@ public class RecordingEdgeTests
     private static readonly DateTimeOffset Now = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
 
     [Theory]
-    [InlineData("idle", "", "1", "Wartet auf ein Spiel", false)]
+    [InlineData("idle", "", "1", "Bereit, wartet auf ein Spiel", false)]
     [InlineData("idle", "Jörgs Spiel", "1", "Jörgs Spiel startet gerade …", false)]
-    [InlineData("idle", "Valorant", "0", "Kein Bild von Valorant", false)]
+    [InlineData("idle", "Valorant", "0", "Nimmt NICHT auf: kein Bild von Valorant", false)]
     [InlineData("capturing", "", "1", "Nimmt auf: Desktop", true)]
-    [InlineData("ending", "X", "1", "Spiel ist zu", true)]
-    [InlineData("paused", "", "1", "Pausiert", false)]
-    [InlineData("obs", "", "1", "Pausiert, OBS läuft", false)]
-    [InlineData("failed", "", "1", "Aufnahme geht gerade nicht", false)]
+    [InlineData("ending", "X", "1", "Spiel ist zu, letzter Clip geht noch", true)]
+    [InlineData("paused", "", "1", "Nimmt NICHT auf: pausiert", false)]
+    [InlineData("obs", "", "1", "Nimmt NICHT auf: OBS läuft", false)]
+    [InlineData("failed", "", "1", "Nimmt NICHT auf: Aufnahme läuft nicht", false)]
     public void Status_EveryState(string state, string game, string picture, string headline, bool canSave)
     {
         var status = RecordingStatus.Parse($"recorder={state}\r\ngame={game}\r\npicture={picture}\r\ntime=1800000000\r\n", Now);
@@ -793,7 +793,7 @@ public class RecordingEdgeTests
         using var writer = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         writer.Write("recorder=paused\ntime=1800000000"u8);
         writer.Flush();
-        Assert.Equal("Pausiert", RecordingStatus.Read(path, Now).Headline);
+        Assert.Equal("Nimmt NICHT auf: pausiert", RecordingStatus.Read(path, Now).Headline);
     }
 
     // ---------- Leitung ----------

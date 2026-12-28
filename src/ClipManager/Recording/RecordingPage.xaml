@@ -232,7 +232,9 @@
                         <ui:ToggleSwitch x:Name="NameSwitch" Click="Name_Click" Content="{l:T 'Clips nach dem Spiel benennen'}" />
                         <TextBlock Style="{StaticResource SwitchHint}" Text="{l:T '„Valorant 2026-12-27 20-15-03“ statt „Replay 2026-12-27 20-15-03“.'}" />
                         <ui:ToggleSwitch x:Name="ToastSwitch" Click="Toast_Click" Content="{l:T 'Einblendung zeigen, wenn ein Clip gespeichert ist'}" />
-                        <TextBlock Margin="52,0,0,0" Style="{StaticResource SwitchHint}" Text="{l:T 'Kommt vom selben kleinen Programm neben der Uhr. Aussehen und die anderen Einblendungen findest du unter „Einblendung“.'}" />
+                        <TextBlock Style="{StaticResource SwitchHint}" Text="{l:T 'Kommt vom selben kleinen Programm neben der Uhr. Aussehen und die anderen Einblendungen findest du unter „Einblendung“.'}" />
+                        <ui:ToggleSwitch x:Name="WarnSwitch" Click="Warn_Click" Content="{l:T 'Beim Spielen warnen, wenn Clippy nicht aufnimmt'}" />
+                        <TextBlock Margin="52,0,0,0" Style="{StaticResource SwitchHint}" Text="{l:T 'Zum Beispiel, wenn du die Pause vergessen hast oder kein Bild vom Spiel ankommt. Kurzer Ton und rote Einblendung, höchstens einmal pro Spielstart.'}" />
                     </StackPanel>
                 </Border>
             </recording:SideBySide>

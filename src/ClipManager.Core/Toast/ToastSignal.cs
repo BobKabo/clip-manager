@@ -34,6 +34,11 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     /// <summary>Nur eigene Aufnahme: Sie kommt nicht in Gang, <see cref="Text"/> sagt warum.</summary>
     public const string Problem = "problem";
 
+    /// <summary>
+    /// Nur eigene Aufnahme: Man spielt, aber es wird nichts aufgenommen (<see cref="Text"/> sagt warum). Kommt höchstens einmal pro Spielstart.
+    /// </summary>
+    public const string Standstill = "standstill";
+
     /// <summary>Nur eigene Aufnahme: Stand hat gewechselt, <see cref="Text"/> = capturing, idle, paused …, <see cref="Game"/> = Spiel.</summary>
     public const string State = "state";
 
@@ -59,7 +64,7 @@ public sealed record ToastSignal(string Event, string Game = "", string Title = 
     {
         var v = ReadPairs(content);
         if (!v.TryGetValue("event", out var name) || name is not (Clip or Test or MicSilent or MicBack or MicOff or MicTest or Start or StartTest
-                or ClipError or Problem or State or Config))
+                or ClipError or Problem or Standstill or State or Config))
         {
             return null;
         }
