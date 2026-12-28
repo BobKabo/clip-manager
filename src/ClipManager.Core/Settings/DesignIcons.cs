@@ -16,6 +16,7 @@ public static class DesignIcons
         new("Cut", L.T("Schneiden")),
         new("Send", L.T("Senden")),
         new("Copy", L.T("Kopieren")),
+        new("Link", L.T("Link kopieren")),
         new("Save", L.T("Speichern")),
         new("Settings", L.T("Einstellungen")),
         new("Search", L.T("Suche")),

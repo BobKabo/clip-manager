@@ -5107,3 +5107,105 @@ So kommt er ins Soundboard: speichern, dann in Discord unter Servereinstellungen
 
 Stopp
 = Stop
+
+Hochladen und Link kopieren
+= Upload and copy link
+
+Link kopieren
+= Copy link
+
+Im Browser öffnen
+= Open in browser
+
+Zurück zum Clip
+= Back to the clip
+
+Lädt den Clip ohne Konto zu catbox.moe hoch. Jeder mit dem Link kann ihn sehen.
+= Uploads the clip to catbox.moe without an account. Anyone with the link can watch it.
+
+Wie lange der Clip online bleibt
+= How long the clip stays online
+
+Bleibt online
+= Stays online
+
+1 Stunde online
+= Online for 1 hour
+
+{0} Stunden online
+= Online for {0} hours
+
+1 Tag online
+= Online for 1 day
+
+3 Tage online
+= Online for 3 days
+
+Er bleibt online, selbst löschen kannst du ihn nicht.
+= It stays online and you can't delete it yourself.
+
+Nach 1 Stunde verschwindet er von selbst.
+= It disappears by itself after 1 hour.
+
+Nach {0} Stunden verschwindet er von selbst.
+= It disappears by itself after {0} hours.
+
+Nach 1 Tag verschwindet er von selbst.
+= It disappears by itself after 1 day.
+
+Nach 3 Tagen verschwindet er von selbst.
+= It disappears by itself after 3 days.
+
+Der Clip ist zum Hochladen zu lang (höchstens 200 MB). Kürzer schneiden hilft.
+= The clip is too long to upload (200 MB at most). Cutting it shorter helps.
+
+Clip ins Internet hochladen?
+= Upload clip to the internet?
+
+Clippy lädt den Clip zu catbox.moe hoch, ohne Konto. Jeder mit dem Link kann ihn sehen, sofort zurückholen geht nicht.
+= Clippy uploads the clip to catbox.moe without an account. Anyone with the link can watch it, and you can't take it back right away.
+
+Hochladen
+= Upload
+
+Lade hoch …
+= Uploading …
+
+Warte auf den Link …
+= Waiting for the link …
+
+Jeder mit dem Link kann den Clip sehen.
+= Anyone with the link can watch the clip.
+
+Abgebrochen. Der Clip kann schon hochgeladen sein, aber den Link kennt niemand.
+= Cancelled. The clip may already be uploaded, but nobody knows the link.
+
+Das Hochladen hat nicht geklappt.
+= The upload didn't work.
+
+✓ Link kopiert, einfach mit Strg+V einfügen
+= ✓ Link copied, just paste it with Ctrl+V
+
+Hochgeladen. Die Zwischenablage ist gerade belegt, drück auf „Link kopieren“.
+= Uploaded. The clipboard is busy right now, press “Copy link”.
+
+Keine Verbindung zu Catbox. Prüf dein Internet und versuch es nochmal.
+= No connection to Catbox. Check your internet and try again.
+
+Die Verbindung ist beim Hochladen abgebrochen. Versuch es nochmal.
+= The connection was lost during the upload. Try again.
+
+Catbox nimmt von deinem Internet-Anschluss gerade nichts an. Falls ein VPN an ist, schalte es aus und versuch es nochmal.
+= Catbox isn't accepting anything from your internet connection right now. If a VPN is on, turn it off and try again.
+
+Der Clip ist für Catbox zu groß. Kürzer schneiden hilft.
+= The clip is too large for Catbox. Cutting it shorter helps.
+
+Gerade zu viel hochgeladen. Warte ein paar Minuten.
+= Too many uploads right now. Wait a few minutes.
+
+Catbox hat gerade Probleme. Versuch es später nochmal.
+= Catbox is having problems right now. Try again later.
+
+Catbox hat den Clip nicht angenommen (Fehler {0}).
+= Catbox didn't accept the clip (error {0}).
