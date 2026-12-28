@@ -56,6 +56,7 @@ internal static unsafe class Recorder
     {
         Wanted = false;
         State = ("", "", "", "");
+        _pauseAgain = false;
         var quit = OpenEventW(0x2, 0, "Local\\ClippyEytRekorderBeenden");
         if (quit != IntPtr.Zero)
         {
@@ -108,6 +109,9 @@ internal static unsafe class Recorder
             return 0;
         }
 
+        // Ein Fehlschlag überschreibt gleich den Stand, die Pause soll ihn überleben
+        _pauseAgain |= State.Name == "paused";
+
         if (!File.Exists(Exe))
         {
             // Vielleicht holt es der Virenscanner oder ein laufendes Update gleich zurück: weiter nachsehen
@@ -133,7 +137,7 @@ internal static unsafe class Recorder
         ProcessInfo process;
 
         // Nach einem Neustart soll sie nicht von selbst wieder loslegen, wenn man sie angehalten hatte
-        var line = $"\"{Exe}\"{(State.Name == "paused" ? " --pausiert" : "")}\0".ToCharArray();
+        var line = $"\"{Exe}\"{(_pauseAgain ? " --pausiert" : "")}\0".ToCharArray();
         fixed (char* p = line)
         {
             // 0x08000000 = ohne Konsole, 0x20 = normale Priorität
@@ -167,7 +171,6 @@ internal static unsafe class Recorder
         }
 
         (_viaTask, _seen, _silent, _started) = (true, false, 0, Environment.TickCount64);
-        _pauseAgain = State.Name == "paused";
         return true;
     }
 
@@ -300,6 +303,12 @@ internal static unsafe class Recorder
 
         Log.Write($"Aufnahme beendet, Code 0x{code:X}");
         ForgetFailures();
+        if (!File.Exists(Exe))
+        {
+            // Der Grund steht schon fest, den soll man nicht erst beim nächsten Versuch erfahren
+            return Launch();
+        }
+
         if (State.Name == "paused")
         {
             return Retry();
