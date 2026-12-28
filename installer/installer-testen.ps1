@@ -185,19 +185,27 @@ $gesperrt = $false
 try { [IO.File]::Open($hook, 'Open', 'ReadWrite', 'ReadWrite').Dispose() } catch { $gesperrt = $true }
 Pruefe $gesperrt 'DLL ist dadurch gesperrt'
 [void] [Clippy.Prozess]::NtSuspendProcess($haengt.Handle)
+# Gehört nicht zu Clippy, liegt aber im selben Ordner und ist offen: muss so heißen bleiben
+$fremdeDatei = Join-Path $appDir 'rekorder\fremd.dll'
+Set-Content $fremdeDatei 'fremd'
+$offeneDatei = [IO.File]::Open($fremdeDatei, 'Open', 'Read', 'Read, Delete')
 $setupLog = Join-Path $Out 'setup-von-hand.txt'
 $hand = Start-Process $Setup -ArgumentList '/LANG=de', '/NORESTART', "/LOG=`"$setupLog`"" -PassThru
 Start-Sleep 6
 # Willkommen, Zielordner, Symbole, Bereit
 foreach ($seite in 1..4) { Taste 'Clippy-Setup*' '{ENTER}'; Start-Sleep 2 }
-Start-Sleep 14; Foto '10-clippy-haengt'
-Taste 'Clippy-Setup*' '{ENTER}'  # Ja, beenden
+Start-Sleep 5; Foto '10-clippy-offen-frage'
+Pruefe (-not $haengt.HasExited) 'Setup fragt, bevor es Clippy schließt'
+Taste 'Clippy-Setup*' '{ENTER}'  # Ja, schließen
 for ($i = 0; $i -lt 90 -and -not ((Test-Path $setupLog) -and (Get-Content $setupLog -Raw) -match 'Installation process succeeded'); $i++) { Start-Sleep 1 }
 Start-Sleep 5; Foto '11-von-hand-fertig'
 Pruefe ((Get-Content $setupLog -Raw) -match 'Installation process succeeded') 'Drüberinstallieren klappt'
 Pruefe $haengt.HasExited 'Hängendes Clippy wurde beendet'
 Pruefe (-not $fremd.HasExited) 'Fremdes Programm läuft weiter'
 Pruefe ((Test-Path $hook) -and (Test-Path "$hook.clippy-alt1")) 'Gesperrte DLL ist umbenannt, die neue liegt da'
+Pruefe (Test-Path $fremdeDatei) 'Fremde Datei im selben Ordner heißt noch gleich'
+$offeneDatei.Dispose()
+Remove-Item $fremdeDatei
 $fremd | Stop-Process -Force
 Taste 'Clippy-Setup*' ' '        # Haken "Clippy jetzt starten" raus
 Start-Sleep 1
