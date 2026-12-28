@@ -18,13 +18,19 @@ internal sealed class MeterFader : FrameworkElement
         (-9, 0, Frozen(0x6D, 0x1F, 0x28), Frozen(0xFF, 0x4B, 0x58)),
     ];
 
-    private static readonly Brush MutedOff = Frozen(0x4C, 0x45, 0x50), MutedOn = Frozen(0x8C, 0x86, 0x91), Rail = Frozen(0xFF, 0xFF, 0xFF, 0x33),
-        Scale = Frozen(0xD9, 0xCD, 0xD6), FocusRing = Frozen(0xFF, 0xFF, 0xFF, 0x80);
+    private static readonly Brush MutedOff = Frozen(0x4C, 0x45, 0x50), MutedOn = Frozen(0x8C, 0x86, 0x91);
 
-    private static readonly Typeface Font = new(Theme.SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static Typeface Font => new(Theme.SiteTheme.Font, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(nameof(Accent), typeof(Brush), typeof(MeterFader),
         new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Knopf, Schiene und Spitze: Schriftfarbe des Designs, damit man sie auch auf hellem Grund sieht.</summary>
+    private static readonly DependencyProperty KnobProperty = DependencyProperty.Register("Knob", typeof(Brush), typeof(MeterFader),
+        new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    private static readonly DependencyProperty ScaleProperty = DependencyProperty.Register("Scale", typeof(Brush), typeof(MeterFader),
+        new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
 
     private readonly double[] _shown = [-100, -100];
     private double _peak = -100, _value;
@@ -37,6 +43,8 @@ internal sealed class MeterFader : FrameworkElement
     public MeterFader()
     {
         Height = 190;
+        SetResourceReference(KnobProperty, "SiteBoneBrush");
+        SetResourceReference(ScaleProperty, "SiteMutedBrush");
         Focusable = true;
         FocusVisualStyle = null;
         SetResourceReference(AccentProperty, "SiteSignalBrush");
@@ -103,6 +111,7 @@ internal sealed class MeterFader : FrameworkElement
 
     protected override void OnRender(DrawingContext d)
     {
+        var (knob, scale) = ((Brush)GetValue(KnobProperty), (Brush)GetValue(ScaleProperty));
         d.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
         var x = ActualWidth / 2 - 6;
         for (var i = 0; i < 2; i++)
@@ -121,20 +130,30 @@ internal sealed class MeterFader : FrameworkElement
 
         if (_peak > Bottom + 1)
         {
-            d.DrawRectangle(Brushes.White, null, new Rect(x, Y(_peak) - 1, 2 * BarWidth + 2, 2));
+            d.DrawRectangle(knob, null, new Rect(x, Y(_peak) - 1, 2 * BarWidth + 2, 2));
         }
 
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         for (var db = 0; db >= Bottom; db -= 12)
         {
-            var text = new FormattedText(db == 0 ? "0" : "−" + -db, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, 11, Scale, dpi);
+            var text = new FormattedText(db == 0 ? "0" : "−" + -db, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Font, 11, scale, dpi);
             d.DrawText(text, new Point(x + 2 * BarWidth + 10, Y(db) - text.Height / 2));
         }
 
         var rail = RailX;
-        d.DrawRectangle(Rail, null, new Rect(rail - 1.5, EdgeSpace, 3, Math.Max(0, ActualHeight - 2 * EdgeSpace)));
+        d.PushOpacity(0.2);
+        d.DrawRectangle(knob, null, new Rect(rail - 1.5, EdgeSpace, 3, Math.Max(0, ActualHeight - 2 * EdgeSpace)));
+        d.Pop();
         d.DrawRectangle(Accent, null, new Rect(rail - 1.5, Y(_value), 3, Math.Max(0, ActualHeight - EdgeSpace - Y(_value))));
-        d.DrawRoundedRectangle(Brushes.White, IsKeyboardFocused ? new Pen(FocusRing, 4) : null, new Rect(rail - 7, Y(_value) - 10, 14, 20), 2, 2);
+        var place = new Rect(rail - 7, Y(_value) - 10, 14, 20);
+        if (IsKeyboardFocused)
+        {
+            d.PushOpacity(0.5);
+            d.DrawRoundedRectangle(null, new Pen(knob, 4), place, 2, 2);
+            d.Pop();
+        }
+
+        d.DrawRoundedRectangle(knob, null, place, 2, 2);
     }
 
     /// <summary>Mitte der Schiene, auf der der Knopf sitzt.</summary>

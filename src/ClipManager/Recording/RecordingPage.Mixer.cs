@@ -80,7 +80,7 @@ public partial class RecordingPage
         var panel = new StackPanel();
         var frame = new Border
         {
-            Width = 150, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 8, 10, 9), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            Width = 150, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 8, 10, 9), CornerRadius = Theme.SiteTheme.Corner(8), BorderThickness = new Thickness(1),
             Child = panel, Cursor = Cursors.Hand,
         };
         frame.SetResourceReference(Border.BackgroundProperty, "SiteWellBrush");
@@ -319,7 +319,7 @@ public partial class RecordingPage
         foreach (var filter in source.Filters)
         {
             var row = new DockPanel { LastChildFill = true };
-            var frame = new Border { Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(9, 4, 4, 4), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Child = row, Cursor = Cursors.Hand };
+            var frame = new Border { Margin = new Thickness(0, 0, 0, 6), Padding = new Thickness(9, 4, 4, 4), CornerRadius = Theme.SiteTheme.Corner(6), BorderThickness = new Thickness(1), Child = row, Cursor = Cursors.Hand };
             frame.SetResourceReference(Border.BackgroundProperty, filter == _filter ? "AccentSoftBrush" : "SiteWellBrush");
             frame.SetResourceReference(Border.BorderBrushProperty, filter == _filter ? "SiteSignalBrush" : "SiteSideBrush");
             frame.MouseLeftButtonDown += (_, _) => SelectFilter(filter);

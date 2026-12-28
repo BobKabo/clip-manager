@@ -6,7 +6,7 @@
     xmlns:theme="clr-namespace:ClipManager.Theme"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="Clippy"
-    Icon="pack://application:,,,/Assets/eyt.ico"
+    Icon="{DynamicResource SiteWindowIcon}"
     Width="1280"
     Height="800"
     MinWidth="900"
@@ -75,7 +75,7 @@
                         Padding="8,3,8,3"
                         VerticalAlignment="Center"
                         Background="Transparent"
-                        CornerRadius="6"
+                        CornerRadius="{DynamicResource SiteCorner6}"
                         MouseLeftButtonUp="RecorderPanel_Click"
                         Visibility="Collapsed">
                         <StackPanel Orientation="Horizontal">

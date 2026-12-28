@@ -45,7 +45,7 @@
                             Background="{DynamicResource SiteWellBrush}"
                             BorderBrush="{DynamicResource SiteLineBrush}"
                             BorderThickness="2"
-                            CornerRadius="6">
+                            CornerRadius="{DynamicResource SiteCorner6}">
                             <ContentPresenter />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -193,7 +193,7 @@
                         Background="{DynamicResource SiteWellBrush}"
                         BorderBrush="{DynamicResource SiteLineBrush}"
                         BorderThickness="1"
-                        CornerRadius="6">
+                        CornerRadius="{DynamicResource SiteCorner6}">
                         <DockPanel>
                             <Rectangle
                                 x:Name="MicDot"
@@ -229,7 +229,7 @@
                     Background="{DynamicResource SiteWellBrush}"
                     BorderBrush="{DynamicResource SiteLineBrush}"
                     BorderThickness="1"
-                    CornerRadius="6">
+                    CornerRadius="{DynamicResource SiteCorner6}">
                     <DockPanel>
                         <Rectangle
                             x:Name="StatusDot"

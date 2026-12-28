@@ -30,7 +30,7 @@ public partial class GifCard : UserControl
     // Passt = Signal, knapp = Knochen, zu groß oder schiefgegangen = Rot
     private static Brush Good => EditorColors.Brush(EditorColors.Signal);
     private static Brush Tight => EditorColors.Brush(EditorColors.Bone);
-    private static Brush Bad => EditorColors.Brush(SiteColors.Danger);
+    private static Brush Bad => EditorColors.Brush(App.Colors.Danger);
 
     // Fertiges GIF in Schleife: Windows zeigt von einem GIF sonst nur das erste Bild.
     private readonly DispatcherTimer _loop = new(DispatcherPriority.Render);

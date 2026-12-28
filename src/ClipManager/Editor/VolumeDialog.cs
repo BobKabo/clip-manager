@@ -39,7 +39,7 @@ internal static class VolumeDialog
         panel.Children.Add(new TextBlock
         {
             Text = L.T("Minus = leiser, plus = lauter. −6 dB ist etwa halb so laut, −20 dB fast weg."),
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 14),
@@ -65,7 +65,7 @@ internal static class VolumeDialog
         panel.Children.Add(new TextBlock
         {
             Text = L.T("So lange dauert es, bis die neue Lautstärke erreicht ist (und wieder zurück). 0 = sofort."),
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             FontSize = 12,
             TextWrapping = TextWrapping.Wrap,
         });

@@ -41,11 +41,28 @@ internal static class Swatches
         return WithHover(new ControlTemplate(typeof(Button)) { VisualTree = root });
     }
 
+    /// <summary>Feld, das seinen Inhalt zeigt (Icon, Vorschau eines Designs); gewählt = Ecken ringsum.</summary>
+    public static ControlTemplate Tile(bool selected)
+    {
+        var field = Field(Brushes.Transparent);
+        field.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+        var root = new FrameworkElementFactory(typeof(Grid));
+        root.AppendChild(field);
+        if (selected)
+        {
+            var corners = new FrameworkElementFactory(typeof(CornerBrackets));
+            corners.SetValue(FrameworkElement.MarginProperty, new Thickness(-5));
+            root.AppendChild(corners);
+        }
+
+        return WithHover(new ControlTemplate(typeof(Button)) { VisualTree = root });
+    }
+
     private static FrameworkElementFactory Field(Brush brush)
     {
         var field = new FrameworkElementFactory(typeof(Border), "Field");
         field.SetValue(Border.BackgroundProperty, brush);
-        field.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+        field.SetResourceReference(Border.CornerRadiusProperty, "SiteCorner4");
         field.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         field.SetResourceReference(Border.BorderBrushProperty, "SiteSideBrush");
         return field;

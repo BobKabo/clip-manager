@@ -267,7 +267,7 @@ public partial class MainWindow : FluentWindow
         }
     }
 
-    private static readonly Brush WarnBrush = new SolidColorBrush(SiteTheme.ColorOf(SiteColors.Danger));
+    private static Brush WarnBrush => SiteTheme.Brush(App.Colors.Danger);
 
     private FrameworkElement DiskItem(DiskUsage usage, bool warn)
     {
@@ -294,7 +294,7 @@ public partial class MainWindow : FluentWindow
         {
             Padding = new Thickness(8, 3, 8, 3),
             Margin = new Thickness(2, 0, 0, 0),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Theme.SiteTheme.Corner(6),
             Background = System.Windows.Media.Brushes.Transparent,
             Child = panel,
             ToolTip = L.F($"Laufwerk {usage.Label}: {usage.UsedPercent:0} % belegt, {DiskUsage.FormatBytes(usage.FreeBytes)} von {DiskUsage.FormatBytes(usage.TotalBytes)} frei") +
@@ -774,6 +774,9 @@ public partial class MainWindow : FluentWindow
         UpdateChrome();
     }
 
+    /// <summary>Darf das Raster wandern? Im Editor steht es immer.</summary>
+    private bool MayMove => App.Settings.Look.ValidGrid() == GridMode.Moving && !(_editor != null && ReferenceEquals(PageHost.Content, _editor));
+
     /// <summary>
     /// Design anwenden: Lichtflecken und Zeichen-Raster in der gewählten Farbe, mit eigenem Farbverlauf dieser
     /// statt der Lichtflecken.
@@ -787,7 +790,9 @@ public partial class MainWindow : FluentWindow
 
         Backdrop.SetColors(App.Colors);
         var theme = App.Settings.Theme;
-        Backdrop.Glow = !theme.Enabled;
+        Backdrop.Glow = !theme.Enabled && App.Settings.Look.Lights;
+        Backdrop.Grid = App.Settings.Look.ValidGrid() != GridMode.Off;
+        Backdrop.Moving = MayMove;
         ThemeLayer.Visibility = theme.Enabled ? Visibility.Visible : Visibility.Collapsed;
         if (theme.Enabled)
         {
@@ -807,7 +812,7 @@ public partial class MainWindow : FluentWindow
         var inSettings = ReferenceEquals(PageHost.Content, _settings);
         TitleLogo.Visibility = inEditor ? Visibility.Visible : Visibility.Collapsed;
         PlaceStatus(inLibrary ? _library.StatusHost : inSettings ? _settings.StatusHost : StatusParking);
-        Backdrop.Moving = !inEditor;
+        Backdrop.Moving = MayMove;
         var fullscreen = _editor?.IsFullscreen == true && inEditor;
 
         // Wechsel zwischen Bibliothek, Editor und Einstellungen: neue Seite weich einblenden

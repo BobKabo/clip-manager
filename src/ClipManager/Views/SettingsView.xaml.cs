@@ -1347,6 +1347,7 @@ public partial class SettingsView : UserControl
     private void ShowTheme()
     {
         ShowAccent();
+        ShowLook();
         var theme = App.Settings.Theme;
         ThemePanel.Visibility = theme.Enabled ? Visibility.Visible : Visibility.Collapsed;
         ThemePreview.Background = ThemeBrush.Create(theme);

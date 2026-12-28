@@ -284,7 +284,7 @@ public partial class EditorView
         {
             Text = error ?? effect.Vendor,
             FontSize = 12,
-            Foreground = EditorColors.Brush(error != null ? SiteColors.Danger : SiteColors.Muted),
+            Foreground = EditorColors.Brush(error != null ? App.Colors.Danger : App.Colors.Muted),
             TextTrimming = TextTrimming.CharacterEllipsis,
             ToolTip = error,
         };
@@ -302,7 +302,7 @@ public partial class EditorView
         return new Border
         {
             Background = EditorColors.Brush(App.Colors.Well),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = Theme.SiteTheme.Corner(8),
             Padding = new Thickness(8, 6, 6, 6),
             Margin = new Thickness(0, 6, 0, 0),
             Child = dock,
@@ -496,7 +496,7 @@ public partial class EditorView
         {
             Text = plugin.Kind,
             FontSize = 12,
-            Foreground = EditorColors.Brush(SiteColors.Muted),
+            Foreground = EditorColors.Brush(App.Colors.Muted),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(8, 0, 0, 0),
         };
@@ -508,7 +508,7 @@ public partial class EditorView
             Background = EditorColors.Brush(App.Colors.Well),
             BorderBrush = Brushes.Transparent,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = Theme.SiteTheme.Corner(6),
             Padding = new Thickness(9, 7, 9, 7),
             Margin = new Thickness(0, 3, 0, 0),
             Cursor = System.Windows.Input.Cursors.Hand,

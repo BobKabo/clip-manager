@@ -90,7 +90,7 @@
                     Margin="0,2,0,8"
                     Padding="12,10"
                     Background="{DynamicResource SiteWellBrush}"
-                    CornerRadius="8">
+                    CornerRadius="{DynamicResource SiteCorner8}">
                     <StackPanel>
                         <DockPanel>
                             <TextBlock
@@ -226,7 +226,7 @@
                     x:Name="NoteBox"
                     Margin="0,8,0,0"
                     Padding="10,6"
-                    CornerRadius="6"
+                    CornerRadius="{DynamicResource SiteCorner6}"
                     Visibility="Collapsed">
                     <TextBlock x:Name="NoteText" FontSize="12" TextWrapping="Wrap" />
                 </Border>
